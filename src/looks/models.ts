@@ -82,15 +82,6 @@ const inked = (c: C2, p: Path2D, fill: string, w = 5) => {
 export const MODELS = {
   dusty: {
     height: 374,
-    features: {
-      eyes: [
-        [-0.037, 0.756],
-        [0.036, 0.757],
-      ],
-      brow: 0.771,
-      chin: 0.637,
-      mouth: [0.002, 0.693, 0.033, 0],
-    },
     basics: basics.dusty,
     acting: acts.dusty.acting,
     faces: acts.dusty.faces,
@@ -179,15 +170,6 @@ export const MODELS = {
   ace: {
     height: 362,
     sleeve: 0.03,
-    features: {
-      eyes: [
-        [-0.034, 0.793],
-        [0.034, 0.794],
-      ],
-      brow: 0.81,
-      chin: 0.671,
-      mouth: [0.001, 0.7185, 0.027, 0],
-    },
     basics: basics.ace,
     acting: acts.ace.acting,
     faces: acts.ace.faces,
@@ -271,15 +253,6 @@ export const MODELS = {
   stache: {
     height: 362,
     sleeve: 0.36,
-    features: {
-      eyes: [
-        [-0.037, 0.8125],
-        [0.036, 0.8135],
-      ],
-      brow: 0.829,
-      chin: 0.66,
-      mouth: [0, 0.7375, 0.027, 6],
-    },
     basics: basics.stache,
     acting: acts.stache.acting,
     faces: acts.stache.faces,
@@ -374,15 +347,6 @@ export const MODELS = {
   },
   snooze: {
     height: 360,
-    features: {
-      eyes: [
-        [-0.037, 0.799],
-        [0.035, 0.799],
-      ],
-      brow: 0.8165,
-      chin: 0.668,
-      mouth: [0, 0.7265, 0.0265, 0],
-    },
     basics: basics.snooze,
     acting: acts.snooze.acting,
     faces: acts.snooze.faces,

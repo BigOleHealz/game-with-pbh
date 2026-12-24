@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { CHARS, type CharId } from '../src/moves.ts';
 import { Deck } from '../src/speaker.ts';
-import { speak, VOICE_RATE, type Line, type Throat } from '../src/voice.ts';
+import { lips, SLICE, speak, VOICE_RATE, type Line, type Throat } from '../src/voice.ts';
 import { ANNOUNCER, CALLS, CRIES, FEASTS, PAIN, THROES, VOICES, wins } from '../src/voices.ts';
 
 const IDS = Object.keys(VOICES) as CharId[];
@@ -77,4 +77,16 @@ test('lines rotate: all of them come up before any returns, and never the same o
 
 test('a misspelled line is an error, not a silence', () => {
   assert.throws(() => speak(ANNOUNCER, { text: '', say: 'b l xx d' }), /no such sound: xx/);
+});
+
+test('a mouth moves for as long as the sound lasts, and opens unless it is a hum', () => {
+  for (const [name, who, l] of all) {
+    const m = lips(who, l);
+    assert.ok(Math.abs(m.length * SLICE - secs(speak(who, l))) < 0.15, `${name}: ${m.length * SLICE}`);
+    // a hum comes through the nose
+    const hum = l.say.split(' ').every((p) => /^(m|n|ng)\d?$/.test(p)),
+      most = Math.max(...m.map(([open]) => open));
+    assert.ok(hum ? most < 0.1 : most > 0.1, `${name} opens by ${most}`);
+    for (const [open, wide] of m) assert.ok(open >= 0 && open <= 1.1 && Math.abs(wide) <= 1, name);
+  }
 });

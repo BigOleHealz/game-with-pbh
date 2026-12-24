@@ -1,54 +1,87 @@
 """Turn a Meshy character (GLB, about a million triangles, no skeleton) into a fighter the game can pose.
 
-    blender -b --factory-startup -P tools/rig-model.py -- in.glb out.glb [triangles] [texture size]
+    blender -b --factory-startup -P tools/rig-model.py -- in.glb out.glb face.json [triangles] [texture size]
 
-The character must stand upright facing the viewer, arms out in an A shape, feet apart: Meshy's "A-pose".
+The character must stand upright facing the viewer, arms out in an A shape, feet apart: Meshy's "A-pose". face.json says
+where the eyes and mouth are, as docs/adding-a-fighter.md explains.
+
+Every fighter gets the same skeleton: a body, arms and legs with extra joints that share out bending and twisting, five
+fingers of three joints on each hand, a jaw, eyes and eyelids. Fingers that grew together are cut apart (rig_hands.py), and
+the head gets a mouth, teeth, a tongue and eyeballs (rig_face.py).
 """
+import json
+import os
 import sys
 
 import bpy
 import numpy as np
 from mathutils import Vector
+from mathutils.bvhtree import BVHTree
+from mathutils.kdtree import KDTree
+
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+from rig_face import CAP, EYE, LID, LINING, SKIN, TONGUE, TOOTH, Face, smooth  # noqa: E402
+from rig_hands import FINGERS, Hand, pieces  # noqa: E402
 
 args = sys.argv[sys.argv.index("--") + 1 :]
-SRC, OUT = args[0], args[1]
-TRIS = int(args[2]) if len(args) > 2 else 90000
-TEX = int(args[3]) if len(args) > 3 else 2048
+SRC, OUT, FACE = args[:3]
+TRIS = int(args[3]) if len(args) > 3 else 92000
+TEX = int(args[4]) if len(args) > 4 else 2048
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=SRC)
-body = next(o for o in bpy.data.objects if o.type == "MESH")
+full = next(o for o in bpy.data.objects if o.type == "MESH")
 for o in list(bpy.data.objects):
-    if o is not body:
+    if o is not full:
         bpy.data.objects.remove(o)
-bpy.context.view_layer.objects.active = body
-body.select_set(True)
+bpy.context.view_layer.objects.active = full
+full.select_set(True)
 bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
-body.name = body.data.name = "body"
+
+
+def points(mesh):
+    co = np.empty(len(mesh.vertices) * 3, np.float32)
+    mesh.vertices.foreach_get("co", co)
+    return co.reshape(-1, 3).astype(float)
+
+
+def triangles(mesh):
+    """Corners of every triangle, and where each corner is on the texture."""
+    mesh.calc_loop_triangles()
+    n = len(mesh.loop_triangles)
+    F, L = np.empty(n * 3, np.int32), np.empty(n * 3, np.int32)
+    mesh.loop_triangles.foreach_get("vertices", F)
+    mesh.loop_triangles.foreach_get("loops", L)
+    uv = np.empty(len(mesh.loops) * 2, np.float32)
+    mesh.uv_layers.active.data.foreach_get("uv", uv)
+    return F.reshape(-1, 3), uv.reshape(-1, 2)[L].reshape(-1, 3, 2)
+
+
+def build(name, P, F, UV, material):
+    mesh = bpy.data.meshes.new(name)
+    mesh.from_pydata(P, [], F)
+    mesh.uv_layers.new(name="uv").data.foreach_set("uv", UV.astype(np.float32).ravel())
+    mesh.materials.append(material)
+    mesh.polygons.foreach_set("use_smooth", np.ones(len(F), bool))
+    o = bpy.data.objects.new(name, mesh)
+    bpy.context.scene.collection.objects.link(o)
+    return o
+
 
 # Stand on the ground, 1.9 units tall, whatever size it came in.
-co = np.empty(len(body.data.vertices) * 3, dtype=np.float32)
-body.data.vertices.foreach_get("co", co)
-co = co.reshape(-1, 3)
+co = points(full.data)
 lo, hi = co.min(0), co.max(0)
 k = 1.9 / (hi[2] - lo[2])
 co = (co - [(lo[0] + hi[0]) / 2, 0, (lo[2] + hi[2]) / 2]) * k
-body.data.vertices.foreach_set("co", co.ravel().astype(np.float32))
+full.data.vertices.foreach_set("co", co.ravel().astype(np.float32))
 
 bpy.ops.object.mode_set(mode="EDIT")
 bpy.ops.mesh.select_all(action="SELECT")
 bpy.ops.mesh.remove_doubles(threshold=1e-5)
 bpy.ops.mesh.delete_loose()
 bpy.ops.object.mode_set(mode="OBJECT")
-full = body.copy()  # every detail of the original, for the bake below
-full.data = body.data.copy()
-bpy.context.scene.collection.objects.link(full)
 full.select_set(False)
-d = body.modifiers.new("d", "DECIMATE")
-d.ratio = min(1, TRIS / sum(len(p.vertices) - 2 for p in body.data.polygons))
-d.use_collapse_triangulate = True
-bpy.ops.object.modifier_apply(modifier="d")
-bpy.ops.object.shade_smooth()
+co = points(full.data)
 
 # Where the joints are. Heights come from the standard A-pose, the rest from the mesh itself.
 def middle(z, side, inner, outer=9.0, band=0.02):
@@ -95,6 +128,288 @@ for n in "LR":
     # Fingers move as one mitten with two hinges, enough to make a fist. They get their weights by hand below.
     J["knuckle" + n], J["mid" + n] = (J["wrist" + n].lerp(J["tip" + n], t) for t in (0.6, 0.88))
     BONES += [(f"fing{n}", f"knuckle{n}", f"mid{n}", f"hand{n}"), (f"fend{n}", f"mid{n}", f"tip{n}", f"fing{n}")]
+
+# Cut what has to come apart: the fingers, the lips, and holes for the eyes.
+P = co
+F, UV = triangles(full.data)
+rules = json.load(open(FACE))
+face = Face(rules, P)
+hands = {n: Hand(P, F, s, np.array(J["wrist" + n])) for n, s in (("L", 1), ("R", -1))}
+c = P[F].mean(1)
+# the lids are made anew on the shape of the face that was there
+some = np.flatnonzero((c[:, 2] > face.chin) & face.at_front(c, 0.08))
+skin = BVHTree.FromPolygons(P.tolist(), F[some].tolist())
+seen = lambda x, z: skin.ray_cast(Vector((x, -1, z)), Vector((0, 1, 0)))
+for e in face.eyes:
+    e.made = e.socket(lambda x, z: -seen(x, z)[0].y)
+    p, f = e.made[:2]
+    uv = np.zeros((len(f), 3, 2))
+    for i, t in enumerate(p[f][:, :, [0, 2]]):
+        # carry on the texture of whichever triangle was in the middle of this one
+        j = some[seen(*t.mean(0))[2]]
+        a, b, d = P[F[j]][:, [0, 2]]
+        way = np.array([b - a, d - a])
+        if abs(np.linalg.det(way)) > 1e-9:
+            uv[i] = UV[j][0] + (t - a) @ np.linalg.inv(way) @ (UV[j][1:] - UV[j][0])
+        if abs(uv[i] - UV[j].mean(0)).max() > 0.004 or not uv[i].any():
+            uv[i] = UV[j].mean(0)
+    e.uv = uv
+label = np.full(len(F), -1)  # 10 to 14 and 20 to 24 are fingers, 1 and 2 lips
+head = np.flatnonzero(c[:, 2] > face.chin)
+label[head] = face.lip_label(c[head])
+for n, h in hands.items():
+    mine = np.zeros(len(P), bool)
+    mine[np.unique(h.F)] = True
+    f = np.flatnonzero(mine[F].all(1) & (c[:, 0] * h.s > 0.2))
+    lab = h.cut_label(c[f] * [h.s, 1, 1])
+    label[f] = np.where(lab < 0, -1, lab + (10 if n == "L" else 20))
+keep = ~face.eye_holes(c)
+F, UV, label = F[keep], UV[keep], label[keep]
+# a corner shared by two labels becomes two corners, unless something that stays whole meets there too
+corners = np.column_stack([F.ravel(), np.repeat(label, 3)])
+kinds = np.unique(corners, axis=0)
+v, count = np.unique(kinds[:, 0], return_counts=True)
+whole = np.zeros(len(P), bool)
+whole[kinds[kinds[:, 1] < 0, 0]] = True
+many = np.zeros(len(P), bool)
+many[v[count > 1]] = True
+extra = kinds[many[kinds[:, 0]] & ~whole[kinds[:, 0]]]
+fresh = {(int(a), int(b)): len(P) + i for i, (a, b) in enumerate(extra)}
+F = np.array([fresh.get((int(a), int(b)), int(a)) for a, b in corners]).reshape(-1, 3) if fresh else F
+P = np.vstack([P, P[extra[:, 0]]])
+tag = np.full(len(P), -1)
+tag[F.ravel()] = np.repeat(label, 3)
+tag[np.flatnonzero(whole)[tag[np.flatnonzero(whole)] >= 10]] = -1  # the webs between fingers belong to none of them
+print("CUT", len(extra), "corners")
+
+# Fewer triangles, except where a camera comes close or a joint bends sharply.
+body = build("body", P, F, UV, full.data.materials[0])
+near = (P[:, 2] > face.chin - 0.02) & (-P[:, 1] > face.front - 0.075) & (P[:, 2] < face.brow + 0.03)
+fingers = np.isin(tag, np.r_[10:15, 20:25])
+for h in hands.values():
+    fingers |= (P[:, 0] * h.s > 0.3) & (P[:, 2] < h.wrist[2] - 0.02)
+weight = body.vertex_groups.new(name="coarse")
+for group, much in ((~(near | fingers), 1.0), (near, 0.02), (fingers & ~near, 0.6)):
+    weight.add(np.flatnonzero(group).tolist(), much, "REPLACE")
+for t in np.unique(tag[tag >= 0]):
+    body.vertex_groups.new(name=f"t{t}").add(np.flatnonzero(tag == t).tolist(), 1.0, "REPLACE")
+bpy.context.view_layer.objects.active = body
+d = body.modifiers.new("d", "DECIMATE")
+d.ratio = min(1, TRIS / len(F))
+d.vertex_group = "coarse"
+d.vertex_group_factor = 0.003
+d.use_collapse_triangulate = True
+bpy.ops.object.modifier_apply(modifier="d")
+
+P = points(body.data)
+F, UV = triangles(body.data)
+tags = np.zeros((len(P), 30))
+of = {g.index: int(g.name[1:]) for g in body.vertex_groups if g.name[0] == "t"}
+for vert in body.data.vertices:
+    for g in vert.groups:
+        if g.group in of:
+            tags[vert.index, of[g.group]] = g.weight
+label = tags[F].sum(1).argmax(1)
+label[tags[F].sum(1).max(1) < 0.5] = -1
+finger = np.where(tags[:, 10:].max(1) > 0.5, tags.argmax(1), -1)  # of every vertex
+c = P[F].mean(1)
+print("TRIANGLES", len(F), "face", int(((c[:, 2] > face.chin - 0.02) & (-c[:, 1] > face.front - 0.075) & (c[:, 2] < face.brow + 0.03)).sum()),
+      "hands", int(((abs(c[:, 0]) > 0.3) & (c[:, 2] < 0.03)).sum()))
+
+# Cutting fingers apart leaves crumbs behind.
+group = np.arange(len(P))
+while True:
+    least = group[F].min(1)
+    then = group.copy()
+    np.minimum.at(then, F.ravel(), np.repeat(least, 3))
+    then = then[then]
+    if (then == group).all():
+        break
+    group = then
+size = np.bincount(group[F[:, 0]], minlength=len(P))[group[F[:, 0]]]
+crumb = (label >= 0) & (label != 1) & (label != 2) & (size < 60)
+print("CRUMBS", int(crumb.sum()))
+F, UV, label, c = F[~crumb], UV[~crumb], label[~crumb], c[~crumb]
+
+# Every edge that only one triangle has is the edge of a cut.
+sides = np.sort(np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]]), axis=1)
+order = np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]])
+_, first, count = np.unique(sides, axis=0, return_index=True, return_counts=True)
+rim = first[count == 1]
+owner = label[rim % len(F)]
+rim = order[rim]
+
+
+def chains(edges):
+    """Edges joined end to end. Each has a direction already."""
+    after = {}
+    for a, b in edges:
+        after.setdefault(int(a), []).append(int(b))
+    ends = {int(b) for _, b in edges}
+    out = []
+    while any(after.values()):
+        start = next((a for a in after if after[a] and a not in ends), None)
+        if start is None:
+            start = next(a for a in after if after[a])
+        line = [start]
+        while after.get(line[-1]):
+            line.append(after[line[-1]].pop())
+            if line[-1] == start:
+                break
+        out.append(line)
+    return out
+
+
+lip_rims = {}
+for way, lab in (("top", 1), ("low", 2)):
+    line = max(chains(rim[(owner == lab) & (abs(P[rim].mean(1)[:, 2] - face.line(P[rim].mean(1)[:, 0])) < 0.006)]), key=len)
+    line = np.array(line if P[line[0], 0] < P[line[-1], 0] else line[::-1])
+    lip_rims[way] = line
+print("LIPS", {k: len(v) for k, v in lip_rims.items()}, "ends meet", lip_rims["top"][0] == lip_rims["low"][0], lip_rims["top"][-1] == lip_rims["low"][-1])
+face.fit_lips(P, np.unique(np.concatenate(list(lip_rims.values()))))
+lower = np.zeros(len(P), int)
+lower[lip_rims["top"]] = 1
+lower[lip_rims["low"]] = 2
+ends = [lip_rims["top"][0], lip_rims["top"][-1]]
+lower[ends] = 0
+
+# Rounded sides for the fingers where they were cut apart.
+def loops(edges):
+    """Closed rounds of edges that never touch themselves."""
+    after = {}
+    for a, b in edges:
+        after.setdefault(int(a), []).append(int(b))
+    out = []
+    for start in list(after):
+        while after[start]:
+            line = [start]
+            while after.get(line[-1]):
+                # where two rounds meet, stay with the same finger
+                ways = after[line[-1]]
+                b = ways.pop(next((i for i, w in enumerate(ways) if finger[w] == finger[line[-1]]), -1))
+                if b in line:
+                    k = line.index(b)
+                    out.append(line[k:])
+                    line = line[: k + 1]
+                    if k == 0:
+                        break
+                else:
+                    line.append(b)
+            out.append(line)
+    return [line for line in out if len(line) > 2]
+
+
+def by_finger(line):
+    """A cut goes down one finger and back up the next. Gives a round for each of them, and one for what is left at the web."""
+    own = finger[line]
+    turns = np.flatnonzero(own != np.roll(own, 1))
+    if not len(turns):
+        return [(line, int(own[0]))]
+    line = line[turns[0] :] + line[: turns[0]]
+    turns = [*(turns - turns[0]), len(line)]
+    out, web = [], []
+    for a, b in zip(turns, turns[1:]):
+        t, run = int(finger[line[a]]), line[a:b]
+        if t < 0:
+            web += run
+            continue
+        # it starts and ends at the web, which is not cut
+        if finger[line[a - 1]] < 0:
+            run = [line[a - 1], *run]
+        if finger[line[b % len(line)]] < 0 and line[b % len(line)] != run[0]:
+            run = [*run, line[b % len(line)]]
+        out.append((run, t))
+        web += [run[0], run[-1]]
+    web = [v for i, v in enumerate(web) if v != web[i - 1]]
+    return [r for r in [*out, (web, -1)] if len(r[0]) > 2]
+
+
+def lid(flat):
+    """Triangles that close a round of points with the least area. It never leaves an edge out, even if the round crosses itself."""
+    n = len(flat)
+    cost, best = np.zeros((n, n)), np.zeros((n, n), int)
+    for wide in range(2, n):
+        for a in range(n - wide):
+            b, k = a + wide, np.arange(a + 1, a + wide)
+            u, v = flat[k] - flat[a], flat[b] - flat[a]
+            total = cost[a, k] + cost[k, b] + abs(u[:, 0] * v[1] - u[:, 1] * v[0])
+            i = int(total.argmin())
+            cost[a, b], best[a, b] = total[i], k[i]
+    out, todo = [], [(0, n - 1)]
+    while todo:
+        a, b = todo.pop()
+        if b - a > 1:
+            k = int(best[a, b])
+            out.append((a, k, b))
+            todo += [(a, k), (k, b)]
+    return np.array(out)
+
+
+new = []  # (points, triangles, part, lip, extra, skin vertex to copy weights and texture from, or weights)
+mids = P[rim].mean(1)
+at_hand = np.zeros(len(rim), bool)
+for h in hands.values():
+    at_hand |= (mids[:, 0] * h.s > h.wrist[0] * h.s - 0.075) & (mids[:, 2] < h.wrist[2] + 0.02) & (mids[:, 2] > h.wrist[2] - 0.26)
+rounds = [r for line in loops(rim[at_hand & (owner != 1) & (owner != 2)]) if (finger[line] >= 0).any() for r in by_finger(line)]
+times = np.bincount(np.concatenate([line for line, _ in rounds]), minlength=len(P))
+for line, t in rounds:
+    # the cut follows single triangles, so even it out, and leave a little air between two fingers
+    if t < 0:
+        continue
+    q, m = P[line].copy(), (finger[line] < 0) | (times[line] > 1)
+    for i in range(40):
+        to = (np.roll(q, 1, 0) + np.roll(q, -1, 0)) / 2
+        q = q + (to - q) * (~m)[:, None] * [0.5 if i < 10 else 0, 0.5, 0.5 if i < 10 else 0]
+    own = P[F[label == t]].reshape(-1, 3)
+    away = -np.sign(np.median(own[:, 1]) - q[:, 1].mean())
+    q[:, 1] -= away * 0.0006 * smooth(0, 0.008, q[:, 2].max() - q[:, 2]) * (times[line] < 2)
+    P[line] = q
+for line, t in rounds:
+    q, own = P[line], P[F[label == t]].reshape(-1, 3) if t >= 0 else P[line] + [0, 0, 1]
+    # The side of a finger is round, so the lid over the cut has a narrower ring standing out from the finger.
+    # Work in the plane of the cut, with `out` pointing away from the finger.
+    n, mean = len(q), q.mean(0)
+    out = np.cross(q - mean, np.roll(q, -1, 0) - mean).sum(0)
+    out /= np.linalg.norm(out) + 1e-12
+    if out @ (np.median(own, 0) - mean) > 0:
+        out = -out
+    ax = np.cross(out, [0, 0, 1.0])
+    ax /= np.linalg.norm(ax)
+    flat = (q - mean) @ np.column_stack([ax, np.cross(out, ax)])
+    step = np.linalg.norm(np.roll(flat, -1, 0) - flat, axis=1)
+    run, whole = np.r_[0, np.cumsum(step)[:-1]], step.sum()
+    apart = abs(run[:, None] - run[None])
+    apart = np.minimum(apart, whole - apart)
+    gap = np.linalg.norm(flat[:, None] - flat[None], axis=2)
+    room = np.where(apart > np.minimum(0.012, whole * 0.3), gap, 0.02).min(1)
+    along = np.roll(flat, -1, 0) - np.roll(flat, 1, 0)
+    turn = np.sign((flat[:, 0] * np.roll(flat[:, 1], -1) - np.roll(flat[:, 0], -1) * flat[:, 1]).sum())
+    inward = np.column_stack([-along[:, 1], along[:, 0]]) * turn
+    inset = np.minimum(room * 0.27, 0.0042)
+    for i in range(8):
+        inward = np.roll(inward, 1, 0) + inward * 2 + np.roll(inward, -1, 0)
+        inward /= np.linalg.norm(inward, axis=1)[:, None] + 1e-12
+        inset = np.minimum(inset, (np.roll(inset, 1) + inset * 2 + np.roll(inset, -1)) / 4)
+    # the ring may cross itself in a tight corner, so the plain cut says which points go together
+    tri = lid(flat)
+    if t < 0:
+        new.append((q, tri, CAP, None, None, np.array(line)))
+        continue
+    i = np.arange(n)
+    j = (i + 1) % n
+    ring = q + (inward * inset[:, None]) @ np.array([ax, np.cross(out, ax)]) + out * (inset * 0.5)[:, None]
+    both = np.vstack([q, ring])
+    tri = np.vstack([tri + n, np.column_stack([i, j, j + n]), np.column_stack([i, j + n, i + n])])
+    faces = np.cross(both[tri[:, 1]] - both[tri[:, 0]], both[tri[:, 2]] - both[tri[:, 0]]) @ out
+    tri = np.where((faces < 0)[:, None], tri[:, ::-1], tri)
+    new.append((both, tri, CAP, None, None, np.r_[line, line]))
+print("CAPS", len(new), "longest", max(len(line) for line, _ in rounds))
+
+body.vertex_groups.clear()
+body.data.vertices.foreach_set("co", P.ravel().astype(np.float32))
+body.data.update()
+
+# The skeleton for a first guess at which bone moves what. Fingers and faces get theirs by hand further down.
 rig = bpy.data.objects.new("rig", bpy.data.armatures.new("rig"))
 bpy.context.scene.collection.objects.link(rig)
 bpy.context.view_layer.objects.active = rig
@@ -105,19 +420,37 @@ for name, a, b, parent in BONES:
     if parent:
         e.parent = rig.data.edit_bones[parent]
 bpy.ops.object.mode_set(mode="OBJECT")
-body.select_set(True)
+# Blender's bone heat gives up on a mesh with holes and cuts, so a whole and simpler copy gets it and passes it on.
+whole = full.copy()
+whole.data = full.data.copy()
+bpy.context.scene.collection.objects.link(whole)
+bpy.context.view_layer.objects.active = whole
+d = whole.modifiers.new("d", "DECIMATE")
+d.ratio = min(1, 60000 / len(whole.data.polygons))
+bpy.ops.object.modifier_apply(modifier="d")
+bpy.ops.object.select_all(action="DESELECT")
+whole.select_set(True)
 rig.select_set(True)
+bpy.context.view_layer.objects.active = rig
 bpy.ops.object.parent_set(type="ARMATURE_AUTO")
 
 # Every vertex as a row of weights, one column per bone.
 names = [b[0] for b in BONES]
 col = {n: i for i, n in enumerate(names)}
-nv = len(body.data.vertices)
-W = np.zeros((nv, len(names)))
-for v in body.data.vertices:
+nv = len(P)
+heat = np.zeros((len(whole.data.vertices), len(names)))
+tree = KDTree(len(heat))
+for v in whole.data.vertices:
+    tree.insert(v.co, v.index)
     for g in v.groups:
-        W[v.index, col[body.vertex_groups[g.group].name]] = g.weight
-P = np.array([v.co for v in body.data.vertices])
+        heat[v.index, col[whole.vertex_groups[g.group].name]] = g.weight
+tree.balance()
+W = np.zeros((nv, len(names)))
+for i, p in enumerate(P):
+    for _, j, far in tree.find_n(p, 3):
+        W[i] += heat[j] / (far + 1e-4)
+W /= np.maximum(W.sum(1, keepdims=True), 1e-9)
+bpy.data.objects.remove(whole)
 print("WEIGHTS missing", int((W.sum(1) < 1e-4).sum()), "of", nv)
 edges = np.array([e.vertices for e in body.data.edges])
 
@@ -153,22 +486,182 @@ for _ in range(200):
 W /= np.maximum(W.sum(1, keepdims=True), 1e-9)
 for _ in range(8):
     W = 0.5 * W + 0.5 * spread(W)
-for n, s in (("L", 1), ("R", -1)):
-    thumb = side * s < J["tip" + n].x * s - 0.032
-    hand = W[:, col["hand" + n]].copy()
-    past = lambda j: np.where(thumb, 0, np.clip((J[j + n].z + 0.009 - P[:, 2]) / 0.018, 0, 1))
-    a, b = past("knuckle"), past("mid")
-    W[:, col["hand" + n]] = hand * (1 - a)
-    W[:, col["fing" + n]] = hand * a * (1 - b)
-    W[:, col["fend" + n]] = hand * a * b
-top = np.argsort(-W, axis=1)[:, 4:]
-np.put_along_axis(W, top, 0, 1)
-W /= np.maximum(W.sum(1, keepdims=True), 1e-9)
-body.vertex_groups.clear()
-for n in names:
-    g = body.vertex_groups.new(name=n)
-    for i in np.flatnonzero(W[:, col[n]] > 0.004):
-        g.add([int(i)], float(W[i, col[n]]), "REPLACE")
+
+# The front of the head is stiff, down to the chin and round under it.
+stiff = smooth(face.hinge[1] * -1 - 0.01, face.hinge[1] * -1 + 0.04, -P[:, 1]) * smooth(face.chin - 0.012, face.chin + 0.004, P[:, 2])
+stiff = np.maximum(stiff, face.under(P))
+W *= (1 - stiff)[:, None]
+W[:, col["head"]] += stiff
+
+# From that guess to the real skeleton. Bones are listed with the joint they turn about and the bone they hang from.
+at = {n: np.array(v) for n, v in J.items()}
+SKELETON = [("pelvis", at["pelvis"], None), ("spine", at["spine"], "pelvis"), ("chest", at["chest"], "spine"),
+            ("neck", at["neck"], "chest"), ("head", at["head"], "neck"), ("jaw", face.hinge, "head")]
+for e, n in zip(face.eyes, "RL"):
+    middle_ = np.array([e.c[0], -e.depth, e.c[1]])
+    SKELETON += [(b + n, middle_, "head") for b in ("eye", "lidTop", "lidLow")]
+part = lambda a, b, t: at[a] + (at[b] - at[a]) * t
+for n in "LR":
+    a, b, c_, k_, h_, f_ = (x + n for x in ("shoulder", "elbow", "wrist", "knee", "hip", "ankle"))
+    SKELETON += [
+        # the plain name is the bone at its full turn, 0 has the swing alone, and 1 is half way
+        ("uarm0" + n, at[a], "chest"), ("uarm1" + n, at[a], "uarm0" + n), ("uarm" + n, at[a], "uarm0" + n),
+        ("elbow" + n, at[b], "uarm" + n), ("farm" + n, at[b], "uarm" + n), ("farm1" + n, at[b], "farm" + n),
+        ("farm2" + n, at[b], "farm" + n), ("hand" + n, at[c_], "farm2" + n),
+        ("thigh0" + n, at[h_], "pelvis"), ("thigh1" + n, at[h_], "thigh0" + n), ("thigh" + n, at[h_], "thigh0" + n),
+        ("knee" + n, at[k_], "thigh" + n), ("shin" + n, at[k_], "thigh" + n), ("foot" + n, at[f_], "shin" + n),
+    ]
+    for i, finger in enumerate(FINGERS):
+        for j in range(3):
+            SKELETON.append((f"{finger}{j + 1}{n}", hands[n].J[i][j] * [hands[n].s, 1, 1], f"{finger}{j}{n}" if j else "hand" + n))
+NAMES = [b[0] for b in SKELETON]
+at_ = {n: i for i, n in enumerate(NAMES)}
+V = np.zeros((nv, len(NAMES)))
+for n in ("pelvis", "spine", "chest", "neck", "head"):
+    V[:, at_[n]] = W[:, col[n]]
+
+
+def along(a, b):
+    """How far each point is along a limb, from 0 to 1."""
+    way = at[b] - at[a]
+    return ((P - at[a]) @ way) / (way @ way)
+
+
+def share(weight, t, bones, stops):
+    """Hand a limb's weight to the bones along it."""
+    for i, b in enumerate(bones):
+        hat = np.interp(t, stops, np.eye(len(stops))[i])
+        V[:, at_[b]] += weight * hat
+
+
+for n, h in hands.items():
+    for top, low, mid, joints, reach in (("uarm", "farm", "elbow", ("shoulder", "elbow", "wrist"), 0.034),
+                                         ("thigh", "shin", "knee", ("hip", "knee", "ankle"), 0.05)):
+        a, b, c_ = (x + n for x in joints)
+        up, down = W[:, col[top + n]].copy(), W[:, col[low + n]].copy()
+        t, r = along(a, b), along(b, c_)
+        # half the bend goes to a joint of its own, or the inside of an elbow folds flat
+        far = np.where(up > down, (1 - t) * np.linalg.norm(at[b] - at[a]), r * np.linalg.norm(at[c_] - at[b]))
+        bend = np.clip(1 - abs(far) / reach, 0, 1) ** 1.2 * 0.85 * (up + down > 0.6)
+        V[:, at_[mid + n]] = (up + down) * bend
+        up, down = up * (1 - bend), down * (1 - bend)
+        share(up, t, (top + "0" + n, top + "1" + n, top + n), (0.12, 0.45, 0.78))
+        if low == "farm":
+            share(down, r, ("farm" + n, "farm1" + n, "farm2" + n), (0.15, 0.52, 0.9))
+        else:
+            V[:, at_["shin" + n]] += down
+    V[:, at_["foot" + n]] = W[:, col["foot" + n]]
+
+    # Fingers
+    hand = W[:, col["hand" + n]] + W[:, col["fing" + n]] + W[:, col["fend" + n]]
+    mine = np.flatnonzero(hand > 0.004)
+    q = P[mine] * [h.s, 1, 1]
+    lab, cut = h.label(q), h.cut_label(q)
+    label_of = np.full(len(P), -1)
+    m = label // 10 == (1 if n == "L" else 2)
+    label_of[F[m].ravel()] = np.repeat(label[m] % 10, 3)
+    lab = np.where(label_of[mine] >= 0, label_of[mine], lab)
+    G = np.zeros((len(mine), 16))  # the hand, then three for each finger
+    step = lambda p, a, b, soft: smooth(-soft, soft, (q - p) @ ((b - a) / np.linalg.norm(b - a)))
+    for i in range(1, 5):
+        k0, k1, k2, tip = h.J[i]
+        w1 = step(k0, k0, k1, 0.012)
+        w2, w3 = step(k1, k0, k2, 0.0065), step(k2, k1, tip, 0.005)
+        m = lab == i
+        for j, w in enumerate((w1 * (1 - w2), w1 * w2 * (1 - w3), w1 * w2 * w3)):
+            G[m, 1 + i * 3 + j] = w[m]
+    root, k1, k2, tip = h.J[0]
+    seg = lambda a, b: np.linalg.norm(q - (a + np.clip(((q - a) @ (b - a)) / ((b - a) @ (b - a)), 0, 1)[:, None] * (b - a)), axis=1)
+    palm = np.minimum(seg(h.wrist * [h.s, 1, 1], h.J[1][0]), seg(h.wrist * [h.s, 1, 1], h.J[2][0]))
+    own = np.where(label_of[mine] == 0, 1, np.where(label_of[mine] > 0, 0, smooth(-0.012, 0.014, palm - seg(root, k1))))
+    w1 = own * smooth(-0.004, 0.026, (q - root) @ ((k1 - root) / np.linalg.norm(k1 - root)))
+    w2, w3 = step(k1, root, k2, 0.009), step(k2, k1, tip, 0.006)
+    G *= (1 - w1)[:, None]
+    G[:, 1], G[:, 2], G[:, 3] = w1 * (1 - w2), w1 * w2 * (1 - w3), w1 * w2 * w3
+    G[:, 0] = 1 - G[:, 1:].sum(1)
+    # the skin between the fingers gives a little
+    H = np.zeros((nv, 16))
+    H[:, 0] = 1
+    H[mine] = G
+    loose = np.zeros(nv, bool)
+    loose[mine[(cut < 0) & (label_of[mine] < 0)]] = True
+    for _ in range(7):
+        H[loose] = 0.4 * H[loose] + 0.6 * spread(H)[loose]
+    H /= H.sum(1, keepdims=True)
+    V[:, at_["hand" + n]] = hand * H[:, 0]
+    for i, finger in enumerate(FINGERS):
+        for j in range(3):
+            V[:, at_[f"{finger}{j + 1}{n}"]] = hand * H[:, 1 + i * 3 + j]
+
+# The face
+jaw = face.jaw(P, lower) * V[:, at_["head"]]
+V[:, at_["jaw"]] = jaw
+V[:, at_["head"]] -= jaw
+d = face.line(P[:, 0]) - P[:, 2]
+u = np.clip(abs(P[:, 0] - face.mid) / face.half, 0, 1)
+lip = np.where(lower == 1, 1, np.where(lower == 2, -1, -np.sign(d))) * np.exp(-((d / 0.0075) ** 2)) * np.sqrt(1 - u**2) * face.at_front(P, 0.04)
+
+# Everything that is not skin
+corner_uv = np.zeros((nv, 2))
+corner_uv[F.ravel()] = UV.reshape(-1, 2)
+allP, allF, allUV, info, allV = [P], [F], [UV], [np.column_stack([np.full(nv, SKIN), lip, np.zeros(nv)])], [V]
+
+
+def add(p, f, uv, about, weights):
+    f = np.asarray(f, int)
+    allF.append(f + sum(len(x) for x in allP))
+    allP.append(np.asarray(p, float))
+    allUV.append(uv)
+    info.append(about)
+    allV.append(weights)
+
+
+for p, f, kind, _, _, src in new:
+    uv = np.repeat(corner_uv[src[f[:, 0]]][:, None], 3, axis=1)
+    add(p, f, uv, np.column_stack([np.full(len(p), CAP), np.zeros(len(p)), np.zeros(len(p))]), V[src])
+for e, n in zip(face.eyes, "RL"):
+    p, f, own, lash, weights = e.made
+    w = np.zeros((len(p), len(NAMES)))
+    for b, v in weights.items():
+        w[:, at_[b if b == "head" else b + n]] = v
+    add(p, f, e.uv, np.column_stack([np.full(len(p), LID), own, lash]), w)
+top, low = P[lip_rims["top"]], P[lip_rims["low"]]
+# nothing in the mouth may come out through the skin in front of it
+skin_ = BVHTree.FromPolygons([Vector(p) for p in P], F.tolist())
+
+
+def behind(p, first=0, corners=0.0):
+    for i in range(first, len(p)):
+        hit = skin_.ray_cast(Vector((p[i, 0], -1.0, p[i, 2])), Vector((0, 1, 0)))[0]
+        if hit is not None:
+            # towards the corners the lips go back with the jaw, and the upper teeth do not
+            side = min(abs(p[i, 0] - face.mid) / face.half, 1)
+            p[i, 1] = max(p[i, 1], hit.y + 0.0028 + corners * side**2)
+    return p
+
+
+for p, f, kind, l, x, weights, *flat in [*face.eyeballs(), *face.lining(top, low), *face.teeth(low), *face.tongue(low)]:
+    if kind != EYE:
+        # the first ring of the lining is the edge of the lips itself
+        behind(p, len(p) // 3 if kind == LINING else 0, 0.011 if kind == TOOTH else 0)
+    w = np.zeros((len(p), len(NAMES)))
+    for b, v in weights.items():
+        w[:, at_[b]] = v
+    # turn every triangle to face outwards, or into the mouth for its lining
+    m, n_ = p[f].mean(1), np.cross(p[f[:, 1]] - p[f[:, 0]], p[f[:, 2]] - p[f[:, 0]])
+    if kind == LINING or len(p) == 23 * 4:
+        if len(p) == 23 * 4:
+            want = np.tile([0, -1, 0], (len(f), 1)) + (m - [face.mid, m[:, 1].max(), 0]) * [30, 0, 0]
+        else:
+            want = [face.mid, -(face.front - 0.024), face.line(face.mid)] - m
+    else:
+        want = m - p.mean(0)
+    wrong = (n_ * want).sum(1) < 0
+    if kind == LINING:
+        # its folds would fool a test of single triangles, but the palate faces down and the floor of the mouth up
+        wrong[:] = n_[np.asarray(x)[f].min(1) > 0.55, 2].sum() * np.sum(l) > 0
+    f = np.where(wrong[:, None], f[:, ::-1], f)
+    add(p, f, flat[0][f] if flat else np.zeros((len(f), 3, 2)), np.column_stack([np.full(len(p), kind), l, x]), w)
 
 img = next(i for i in bpy.data.images if i.size[0])
 print("TEXTURE", tuple(img.size))
@@ -180,13 +673,15 @@ if img.size[0] > TEX:
 scene = bpy.context.scene
 scene.render.engine = "CYCLES"
 scene.cycles.samples = 1
-rig.data.pose_position = "REST"
+bpy.data.objects.remove(rig)
+body.modifiers.clear()
 detail = bpy.data.images.new("detail", TEX, TEX, is_data=True)
 nodes = body.data.materials[0].node_tree.nodes
 links = body.data.materials[0].node_tree.links
 target = nodes.new("ShaderNodeTexImage")
 target.image = detail
 nodes.active = target
+material = body.data.materials[0]
 full.data.materials.clear()
 full.data.materials.append(bpy.data.materials.new("plain"))
 full.data.polygons.foreach_set("use_smooth", np.ones(len(full.data.polygons), dtype=bool))
@@ -200,21 +695,68 @@ tangent = nodes.new("ShaderNodeNormalMap")  # only so that the exporter includes
 links.new(target.outputs["Color"], tangent.inputs["Color"])
 links.new(tangent.outputs["Normal"], next(n for n in nodes if n.type == "BSDF_PRINCIPLED").inputs["Normal"])
 
-# Soft shade where surfaces crowd together: under a hat brim, inside a hood, between the fingers.
+# Put it all together, on the final skeleton.
 bpy.data.objects.remove(full)
+bpy.data.objects.remove(body)
+P, F, UV, info, V = (np.concatenate(x) for x in (allP, allF, allUV, info, allV))
+sides = np.sort(F, axis=1)
+good = np.zeros(len(F), bool)
+good[np.unique(sides, axis=0, return_index=True)[1]] = True  # none twice
+good &= (sides[:, 0] != sides[:, 1]) & (sides[:, 1] != sides[:, 2])
+F, UV = F[good], UV[good]
+body = build("body", P, F, UV, material)
+top = np.argsort(-V, axis=1)[:, 4:]
+np.put_along_axis(V, top, 0, 1)
+V /= np.maximum(V.sum(1, keepdims=True), 1e-9)
+for i, n in enumerate(NAMES):
+    g = body.vertex_groups.new(name=n)
+    for v in np.flatnonzero(V[:, i] > 0.004):
+        g.add([int(v)], float(V[v, i]), "REPLACE")
+rig = bpy.data.objects.new("rig", bpy.data.armatures.new("rig"))
+scene.collection.objects.link(rig)
+bpy.context.view_layer.objects.active = rig
+bpy.ops.object.mode_set(mode="EDIT")
+for name, where, parent in SKELETON:
+    e = rig.data.edit_bones.new(name)
+    e.head, e.tail = where, np.add(where, (0, 0, 0.02))
+    if parent:
+        e.parent = rig.data.edit_bones[parent]
+bpy.ops.object.mode_set(mode="OBJECT")
+body.parent = rig
+body.modifiers.new("rig", "ARMATURE").object = rig
+
+# What the game has to know about this face and these hands, in its own axes: y up and z to the front.
+turn = lambda p: [round(float(x), 5) for x in (p[0], p[2], -p[1])]
+body["fighter"] = json.dumps({
+    "eyes": [{"colour": e["colour"], "size": e.get("size", 0.0056) / (2 * face.eyes[0].R)} for e in rules["eyes"]],
+    # how far each lid turns to meet the other
+    "shut": [round(float(np.arcsin((e.top[1] - e.c[1]) / e.R) - np.arcsin((e.low[1] - e.c[1]) / e.R)), 4) for e in face.eyes],
+    "brow": face.brow,
+    "chin": face.chin,
+    "mouth": [round(float(x), 5) for x in (face.mid, face.line(face.mid), face.half, (face.line(face.mid) - face.lip[[0, -1], 1].mean()) / face.half**2)],
+    "tips": {n: [turn(h.J[i][3] * [h.s, 1, 1]) for i in range(5)] for n, h in hands.items()},
+})
+
+# Soft shade where surfaces crowd together: under a hat brim, inside a hood, between the fingers.
 scene.cycles.samples = 48
 scene.world = bpy.data.worlds.new("w")
 scene.world.light_settings.distance = 0.18
 shade = body.data.color_attributes.new("shade", "FLOAT_COLOR", "POINT")
 body.data.color_attributes.active_color = shade
+bpy.ops.object.select_all(action="DESELECT")
+body.select_set(True)
+bpy.context.view_layer.objects.active = body
 bpy.ops.object.bake(type="AO", target="VERTEX_COLORS")
 ao = np.empty(len(body.data.vertices) * 4, dtype=np.float32)
 shade.data.foreach_get("color", ao)
-body.data.attributes.new("_SHADE", "FLOAT", "POINT").data.foreach_set("value", ao[::4].copy())
+ao = np.where(info[:, 0] == SKIN, ao[::4], 1).astype(np.float32)
+body.data.attributes.new("_SHADE", "FLOAT", "POINT").data.foreach_set("value", ao)
+# what it is part of, how it goes with the lips, and how deep in the mouth or near the lashes
+body.data.attributes.new("_PART", "FLOAT_VECTOR", "POINT").data.foreach_set("vector", info.astype(np.float32).ravel())
 body.data.color_attributes.remove(body.data.color_attributes["shade"])
 for o in bpy.data.objects:
     o.select_set(o in (rig, body))
 bpy.ops.export_scene.gltf(filepath=OUT, export_format="GLB", export_yup=True, export_animations=False, export_image_format="JPEG",
                           export_jpeg_quality=93, export_tangents=False, export_skins=True, export_def_bones=False,
-                          export_attributes=True)
-print("DONE tris", len(body.data.polygons), {k: tuple(round(c, 3) for c in v) for k, v in J.items()})
+                          export_attributes=True, export_extras=True)
+print("DONE", len(F), "triangles,", len(NAMES), "bones")

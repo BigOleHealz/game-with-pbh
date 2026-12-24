@@ -1,6 +1,7 @@
 // How fighters act: what their faces show, how a blow is thrown with weight, and their little performances.
 // Nothing here affects the rules of a fight.
 import type { Fighter, Phase, Sim } from './sim.ts';
+import type { Shape } from './hands.ts';
 import type { Atk, Pose } from './poses.ts';
 
 export type Expr = 'cool' | 'strain' | 'hurt' | 'rage' | 'dead' | 'smug' | 'terror' | 'asleep' | 'yawn';
@@ -70,6 +71,8 @@ export interface Extra {
   touch?: [hand: 0 | 1, ahead: number, up: number, out: number];
   /** 1 is a clenched fist, 0 an open hand. Only 3D fighters have a use for it. */
   fist?: number;
+  /** A shape for both hands, or for the near and the far one. */
+  hands?: Shape | [near: Shape, far: Shape];
 }
 /** Poses in order, each with the frame it lasts until and how fast to blend into it. */
 export type Act = [until: number, pose: Pose, rate: number, extra?: Extra][];
