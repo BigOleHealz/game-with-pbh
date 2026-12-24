@@ -1,5 +1,7 @@
 import { AI, CPU } from './ai.ts';
+import { ANTIC_IDS, Antics, type AnticId } from './antics.ts';
 import { Sound } from './audio.ts';
+import { Awards, type Award } from './awards.ts';
 import { Camera, H, W, type Aim } from './camera.ts';
 import { FighterView } from './fighterView.ts';
 import { frame, reel, type Reel } from './cinema.ts';
@@ -13,6 +15,7 @@ import { CHARS, ROSTER, type CharId } from './moves.ts';
 import { tension } from './music.ts';
 import type { PostState } from './post.ts';
 import { $, mk, render } from './render.ts';
+import { PRIZE_AT } from './screens.ts';
 import { Seats, type Mode } from './seats.ts';
 import { save, settings, type Action } from './settings.ts';
 import { noInput, OMEN, Sim, SPLAT, type Ev, type Input } from './sim.ts';
@@ -131,6 +134,12 @@ export class Game {
     dark: 0,
     waves: [],
   };
+  /** Surprises in the background of a fight, and the ones players have had lately. */
+  antics!: Antics;
+  private had: AnticId[] = [];
+  /** Counts what the prizes on the results screen are for. */
+  awards = new Awards();
+  prizes: Award[] = [];
   imp: number[] = [];
   tripKick = 0;
   /** Blood spilled this match, 0 to 1. `p.spill` follows it. */
@@ -201,13 +210,9 @@ export class Game {
     this.imp = [];
     this.p.waves = [];
     this.world.set([]);
-    this.sim = new Sim(
-      a,
-      b,
-      params.has('seed') ? Number(params.get('seed')) : (Math.random() * 1e9) | 0,
-      this.stage.def,
-      this.hazards,
-    );
+    const seed = params.has('seed') ? Number(params.get('seed')) : (Math.random() * 1e9) | 0;
+    this.sim = new Sim(a, b, seed, this.stage.def, this.hazards);
+    this.surprise(seed);
     this.views = [new FighterView(a, false), new FighterView(b, a === b)];
     this.world.setCast(this.views);
     this.fx.solids = [
@@ -219,6 +224,25 @@ export class Game {
     ];
     this.ais = [new AI(0, 0.6), this.opponent(mode)];
     this.snap();
+  }
+  /** Get the next match's surprises ready. All of them come round before any comes back. */
+  private surprise(seed: number) {
+    this.antics?.stop();
+    this.had.push(...(this.antics?.done ?? []));
+    if (this.had.length > ANTIC_IDS.length - 3) this.had = this.had.slice(-2);
+    const { fx, snd } = this;
+    this.antics = new Antics(
+      seed,
+      {
+        gore: fx.gore,
+        blood: (x, y, z, dir, n, pow) => fx.blood(x, y, dir, n, pow, 1.4, z),
+        stain: (x, z, r) => fx.stains.push({ x, z, r, vx: 0, vz: 0 }),
+        sound: (s) => snd.antic(s),
+      },
+      this.had,
+    );
+    this.awards = new Awards();
+    this.prizes = [];
   }
   private opponent(mode: Mode) {
     return new AI(1, mode === '1p' ? CPU[settings.cpu] : 0.5);
@@ -931,7 +955,13 @@ export class Game {
     const frozen = s.hitstop > 0 || s.freeze > 0;
     s.step((this.inp = this.inputs()));
     const ev = s.ev.splice(0);
-    for (const e of ev) if (this.screen === 'fight' || (e.e !== 'round' && e.e !== 'win')) this.on(e);
+    for (const e of ev) {
+      if (this.screen === 'fight' || (e.e !== 'round' && e.e !== 'win')) this.on(e);
+      this.awards.on(e, s);
+      if (this.screen === 'fight' && !this.practicing) this.antics.on(e, s);
+      if (e.e === 'win') this.prizes = this.awards.give(s, this.antics.done);
+    }
+    if (!frozen) this.awards.tick(s);
     if (this.inPractice) this.training.after(s);
     const [v, w] = this.views;
     if (!frozen) {
@@ -961,6 +991,9 @@ export class Game {
     }
     this.rattle();
     if (!frozen || this.t % 4 === 0) this.fx.update();
+    if (!frozen) this.antics.update();
+    // the prizes are nailed up one by one
+    if (this.screen === 'fight' && s.phase === 'end' && this.prizes[PRIZE_AT.indexOf(s.pt)]) this.snd.nail();
     this.hud.update(this.slow > 0 ? 1 / SLOW : 1);
     if (this.screen !== 'fight' && s.phase === 'end' && s.pt > 150) {
       if (this.screen === 'arena') this.preview();
