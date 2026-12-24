@@ -25,7 +25,8 @@ Your browser opens on the title screen. Chrome is the best bet for frame rate.
 |---|---|---|
 | Move, jump, crouch | `W A S D` | arrow keys |
 | Light / heavy / kick | `F` / `G` / `H` | `J` / `K` / `L` |
-| Special (hold forward for a rush) | `R` | `I` |
+| Special: four of them, with no direction or while holding forward, down or back | `R` | `I` |
+| Powered-up special, for a third of the meter | `G` + `R` | `K` + `I` |
 | Ultra, when the meter is full | `T` | `O` |
 
 - Hold back to block. Crouch-block sweeps, stand to block jump attacks.
@@ -37,6 +38,8 @@ Your browser opens on the title screen. Chrome is the best bet for frame rate.
 - **Gates:** a wooden gate stands behind each player. Send someone flying into it twice, or throw a boulder at it once, and it comes down in pieces. It is back 25 seconds later.
 - **Rising blood:** the lake reddens and rises with every bit of damage done in a match, until it covers the floor. The eye turns to look at the worst hits.
 - Down + heavy launches, down + kick sweeps.
+- **Specials:** hold a direction and press special. There are no other stick motions to learn. Each fighter's four are listed below and in the pause menu's move list.
+- **Powered-up specials:** press heavy + special together, with a direction or without, to spend a third of the meter on a stronger version. The meter bar is split into thirds. Three powered-up specials cost as much as one ultra.
 - **Chains:** any attack that connects goes straight into a stronger one: light, kick, heavy, special, ultra. Up to three lights in a row. Press the next button early and it waits its turn.
 - **Air combos:** when a launcher hits, hold up to jump after them, then light, kick, heavy. The heavy slams them into the floor and they bounce, so there is time for more.
 - Light, heavy and kick are different attacks in the air. The harder the attack, the longer you are open if it misses.
@@ -44,7 +47,7 @@ Your browser opens on the title screen. Chrome is the best bet for frame rate.
 - **Finisher:** when END THEM appears, get close and press heavy. Every control is in the pause menu's move list.
 - **Settings** also has volume for master, music, effects and voices, graphics quality (automatic or fixed), and new keys and controller buttons for each player. Choices are saved in the browser, and **Reset to defaults** clears them.
 - `P` or `Esc` pauses, for the move list, settings, restart and quit. `M` mutes.
-- Two attacks pressed on the same frame: the stronger one comes out (ultra, special, heavy, kick, light).
+- Two attacks pressed on the same frame: the stronger one comes out (ultra, special, heavy, kick, light), unless the two have a meaning together, as light + kick, light + heavy and heavy + special do.
 - `` ` `` (above Tab) shows the input overlay: what each player holds, the buffered attack, the current move and frame, and how long each press took to reach the fight.
 
 ### Combos
@@ -55,7 +58,7 @@ The first two work for everyone. ↓ is down, ↑ is up, → is towards the oppo
 |---|---|
 | Easy | light, kick, heavy |
 | Medium | ↓ heavy, ↑, light, kick, heavy |
-| Hard: Vesna | light, kick, ↓ heavy, ↑, light, kick, heavy, land, ↓ heavy, → special |
+| Hard: Vesna | light, kick, ↓ heavy, ↑, light, kick, heavy, land, ↓ heavy, ← special |
 | Hard: Gozan | kick, ↓ heavy, ↑, kick, heavy, land, ↓ heavy, ↑, heavy |
 | Hard: Dusty | light, kick, ↓ heavy, ↑, kick, heavy, land, ↓ heavy, special |
 | Hard: Ace | light, kick, ↓ heavy, ↑, light, kick, heavy, land, ↓ heavy, special |
@@ -64,7 +67,7 @@ The first two work for everyone. ↓ is down, ↑ is up, → is towards the oppo
 
 Each hit does less than the one before. A combo ends after 12 hits or 40% of a health bar, not counting an ultra.
 
-**Xbox controllers** (one or two): stick or d-pad moves, `X` light, `Y` heavy, `A` kick, `B` special, `RB`/`RT` ultra, `Menu` pauses. In menus, `A` confirms and `B` goes back.
+**Xbox controllers** (one or two): stick or d-pad moves, `X` light, `Y` heavy, `A` kick, `B` special, `Y` + `B` powered-up special, `RB`/`RT` ultra, `Menu` pauses. In menus, `A` confirms and `B` goes back.
 
 **Quick start:** on fighter select, `Space` or `Menu` starts a solo fight at once, with whoever is highlighted.
 
@@ -76,6 +79,25 @@ Each hit does less than the one before. A combo ends after 12 hits or 40% of a h
 
 - **Vesna Kuroi**, the Pale Guillotine. Fast, long reach. Finisher: *Thousand Petals*.
 - **Gozan**, Ash Oni of the Ninth Pit. Slow, hits like a truck. Finisher: *Wishbone*.
+- **Dusty**, **Ace**, **Stache** and **Snooze** are 3D fighters whose models are not on GitHub.
+
+| | Special | → Special | ↓ Special | ← Special |
+|---|---|---|---|---|
+| Vesna | Crescent Moon: a flying blade | Guillotine Rush: a lunge | Petal Step: vanish and cut from behind | Exsanguinate: opens every wound at once |
+| Gozan | Pit Wave: fire along the ground | Bull Charge: runs through a hit | Grave Stomp: a low quake on both sides | Skull Splitter: slow, and can't be blocked |
+| Dusty | Hot Horseshoe: quick to throw | Stampede: a charge | Bear Trap: waits on the floor | Lasso: drags them in |
+| Ace | Fastball: the fastest shot | Line Drive: a bat swing on the run | Steal Home: a slide under high attacks | Curveball: drops in from above |
+| Stache | Ground and Pound: a wave of broken floor | Superman Punch: a leaping punch | Flying Knee: beats attacks as it starts | Come On Then: catches a strike and hits back |
+| Snooze | Lost Slipper: a thrown slipper | Sleepwalk: a stumbling lunge | Power Nap: rest to fill the meter, or to heal when powered up | Big Yawn: a cloud that makes them drowsy |
+
+Each fighter also has one thing nobody else has, shown as three marks under their health bar:
+
+- **Vesna, Open Wounds:** heavies and sword specials leave cuts, up to three. Exsanguinate tears them all open for extra damage.
+- **Gozan, Ash Hide:** three plates of ash. During a charge or a splitter, a plate takes a hit for half the damage and he keeps coming. They grow back.
+- **Dusty, Three Lucky Shoes:** three horseshoes to throw quickly one after another, then a wait for more.
+- **Ace, Three Strikes:** every third special that hits does half as much damage again and sends them flying to the wall.
+- **Stache, Short Fuse:** getting hurt fills the marks. When they are full, the next special is powered up for free.
+- **Snooze, Contagious:** heavies and specials make the opponent drowsy. At three marks they fall asleep, and are open until they wake or get hit.
 
 [How to add a fighter](docs/adding-a-fighter.md).
 
