@@ -1,7 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
 
-/** The part of the game object that `?debug` puts on `window.g`. */
-interface Game { screen: string; mode: string; sim: { phase: string; f: { hp: number }[] } }
+/*
+ * Without a graphics card a frame can take seconds to draw, so the fight is not played in real time:
+ * `?step` stops the game loop, the test advances it by hand and draws only some of the frames.
+ * The result is the same on a fast or a slow machine.
+ */
 
 function collectErrors(page: Page): string[] {
   const errors: string[] = [];
@@ -10,29 +13,66 @@ function collectErrors(page: Page): string[] {
   return errors;
 }
 
-const state = (page: Page) => page.evaluate(() => {
-  const g = (window as unknown as { g: Game }).g;
-  return { screen: g.screen, mode: g.mode, phase: g.sim.phase, hurt: g.sim.f.some((f) => f.hp < 100) };
-});
-
-test('a fight against the CPU starts from the title screen and runs with no console errors', async ({ page }) => {
+test('the game loop runs on its own with no console errors', async ({ page }) => {
   const errors = collectErrors(page);
   await page.goto('/?debug&seed=1');
+  await page.waitForFunction(() => (window as any).g?.t > 0, null, { polling: 250 });
+  expect(errors).toEqual([]);
+});
+
+test('a fight against the CPU starts from the title screen and plays to the end with no console errors', async ({ page }) => {
+  const errors = collectErrors(page);
+  await page.goto('/?debug&step&seed=1');
   await page.waitForFunction(() => 'g' in window);
-  expect(await state(page)).toMatchObject({ screen: 'title' });
 
-  await page.keyboard.press('Enter'); // FIGHT THE CPU
-  await expect.poll(async () => (await state(page)).screen).toBe('select');
-  await page.keyboard.press('Enter'); // FIGHT
-  await expect.poll(async () => await state(page)).toMatchObject({ screen: 'fight', mode: '1p' });
-  await expect.poll(async () => (await state(page)).phase).toBe('fight');
+  const result = await page.evaluate(() => {
+    const g = (window as any).g;
+    g.scale = 1; // fewer pixels, same drawing code
+    g.resize();
+    const draw = g.render.bind(g);
+    g.render = () => {};
+    let frames = 0;
+    const show = () => { draw(); frames++; };
+    const key = (type: 'keydown' | 'keyup', code: string) => dispatchEvent(new KeyboardEvent(type, { code }));
+    const tap = (code: string) => { key('keydown', code); g.frame(1000 / 60 + 0.01); key('keyup', code); };
 
-  // Keep attacking until someone is hurt, so hit effects, blood and sound run too.
-  await expect.poll(async () => {
-    await page.keyboard.press('KeyF');
-    return (await state(page)).hurt;
-  }).toBe(true);
-  await page.waitForTimeout(1000);
+    show();
+    const screens = [g.screen];
+    tap('Enter'); // FIGHT THE CPU
+    show();
+    screens.push(g.screen);
+    tap('Enter'); // FIGHT
+    screens.push(g.screen);
+    const mode = g.mode;
+    for (let n = 0; n < 1000 && g.sim.phase === 'intro'; n++) g.tick();
 
+    // Walk at the CPU and attack until it is hurt.
+    const [me, foe] = g.sim.f;
+    let landed = false;
+    for (let n = 0; n < 3000 && !landed; n++) {
+      const toward = foe.x > me.x ? 'KeyD' : 'KeyA';
+      key('keydown', toward);
+      if (n % 12 === 0) tap('KeyF');
+      else g.tick();
+      key('keyup', toward);
+      landed = foe.hp < 100;
+    }
+    // Draw the hit effects as they play out.
+    for (let n = 0; n < 6; n++) { for (let k = 0; k < 8; k++) g.tick(); show(); }
+
+    // Stand still and let the CPU win, drawing each new phase (knockouts, finisher) and now and then.
+    let phase = '';
+    const phases = new Set<string>();
+    for (let n = 0; n < 20_000 && g.sim.phase !== 'end'; n++) {
+      g.tick();
+      if (g.sim.phase !== phase || n % 240 === 0) show();
+      phase = g.sim.phase;
+      phases.add(phase);
+    }
+    for (let n = 0; n < 4; n++) { for (let k = 0; k < 40; k++) g.tick(); show(); }
+    return { screens, mode, landed, phase: g.sim.phase, phases: [...phases], frames };
+  });
+
+  expect(result).toMatchObject({ screens: ['title', 'select', 'fight'], mode: '1p', landed: true, phase: 'end' });
   expect(errors).toEqual([]);
 });
