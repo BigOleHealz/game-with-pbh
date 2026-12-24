@@ -12,6 +12,7 @@
     "test:record": "RECORD=1 node --test test/replays.test.ts",
     "typecheck": "tsc --noEmit -p tsconfig.test.json",
     "balance": "node scripts/balance.ts",
+    "stress": "node scripts/stress.ts",
     "test:smoke": "playwright test",
     "ci": "npm run typecheck && npm test && npm run build && npm run test:smoke"
   },

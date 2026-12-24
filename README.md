@@ -190,6 +190,8 @@ An arena's `finisher` is started with light + kick during END THEM. It has to wo
 
 `npm run balance` plays every pairing 4000 times, CPU against CPU, and prints win rates, round length, ultimates per round and the most used moves. With six fighters and two arenas it takes several minutes; run it after changing a move, with `-- --matches 500` for a quick look or `-- --stage lake` for one arena. It exits with an error if player 1 wins a mirror match less than 47% or more than 53% of the time, or if a fighter wins under 45% against another. `npm run balance -- --matches 500 --skill 0.42` changes the number of matches and the CPU skill. It uses the reference CPU, which sees everything at once, so the menu's CPU levels can be tuned (in `CPU`, `src/ai.ts`) without moving the balance numbers or the recorded fights.
 
+`npm run stress` times the bloodiest scenes on your own graphics card, and `-- --against <commit>` compares two versions. See `docs/performance.md` for how to use it, what the game aims for and what it costs.
+
 `npm run ci` runs everything GitHub Actions runs on each push and pull request: type checks, tests, the build and a browser smoke test that starts a fight (first time only: `npx playwright install chromium`, or set `PW_CHANNEL=chrome` to use your own Chrome).
 
 New or changed fight rules come with their own tests in `test/`. `test/replays.json` holds whole CPU fights, and `npm test` fails if any of them plays out differently. If you changed the balance or a rule on purpose, run `npm run test:record` and commit the new recording.

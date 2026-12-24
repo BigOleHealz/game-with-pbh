@@ -4,7 +4,7 @@ import { Gore, INNARDS, type Anchor, type Piece } from './gore.ts';
 import type { DiceStyle } from './moves.ts';
 import type { Pt } from './rig.ts';
 import type { StageDef } from './stages.ts';
-import { slab, thickness } from './world/slab.ts';
+import { hide, slab, thickness } from './world/slab.ts';
 type C2 = CanvasRenderingContext2D;
 const R = (a: number, b: number) => a + Math.random() * (b - a);
 const pick = <T>(a: readonly T[]) => a[Math.floor(Math.random() * a.length)];
@@ -14,6 +14,9 @@ export const MAX_STRANDS = 30;
 const MAX_STAINS = 900;
 /** Drops that may land on fighters and scenery in one tick. The rest fly past. */
 const CATCH = 5;
+/** The picture that a body is cut out of: its size, and how many pixels there are to a world unit. */
+const FRAME = 1000,
+  SHARP = 1.5;
 const hash = (n: number) => {
   const s = Math.sin(n * 127.1) * 43758.5453;
   return s - Math.floor(s);
@@ -352,22 +355,35 @@ export class Fx {
     if (this.stains.length < MAX_STAINS) this.stains.push({ x, z, r, vx, vz });
   }
 
-  /** Render the fighter once, then cut that picture into real pieces. */
-  dismember(v: FighterView, style: DiceStyle, dir: number) {
-    const S = 1.5,
-      W = 1200,
-      H = 1200,
-      ctr = { x: (v.j.hip.x + v.j.chest.x) / 2, y: (v.j.hip.y + v.j.chest.y) / 2 };
-    const src = document.createElement('canvas');
-    src.width = W;
-    src.height = H;
-    // kept in ordinary memory, since every piece is read back from it
+  /** A picture of a fighter as they are now, `S` pixels to a world unit, and what is in the middle of it. */
+  private photograph(v: FighterView, S: number, size: number) {
+    const ctr = { x: (v.j.hip.x + v.j.chest.x) / 2, y: (v.j.hip.y + v.j.chest.y) / 2 },
+      src = document.createElement('canvas');
+    src.width = src.height = size;
+    // kept in ordinary memory, since it is read back to see where the body is
     const c = src.getContext('2d', { willReadFrequently: true })!;
-    c.translate(W / 2, H / 2);
+    c.translate(size / 2, size / 2);
     c.scale(S, S);
     c.translate(-ctr.x, -ctr.y);
     v.draw(c);
-    const thick = thickness(c.getImageData(0, 0, W, H), S);
+    return { src, ctr, picture: c.getImageData(0, 0, size, size) };
+  }
+  private posed = new Set<string>();
+  /** The first picture of a fighter takes a while to get ready. Take it now, and not in the middle of a kill. */
+  rehearse(v: FighterView) {
+    if (this.posed.has(v.ch)) return;
+    this.posed.add(v.ch);
+    this.photograph(v, SHARP, FRAME);
+  }
+
+  /** Render the fighter once, then cut that picture into real pieces. */
+  dismember(v: FighterView, style: DiceStyle, dir: number) {
+    const S = SHARP,
+      W = FRAME,
+      H = FRAME,
+      { src, ctr, picture } = this.photograph(v, S, FRAME),
+      { data } = picture,
+      thick = thickness(picture, S);
     let polys: Pt[][] = [
       [
         { x: 0, y: 0 },
@@ -408,7 +424,8 @@ export class Fx {
     }
     for (const [o, a] of cuts) polys = polys.flatMap((p) => split(p, o, { x: Math.cos(a), y: Math.sin(a) }));
     polys = polys.map(ragged);
-    const made: Piece[] = [];
+    const skin = hide(carve(src, polys)),
+      made: Piece[] = [];
     for (const p of polys) {
       const xs = p.map((q) => q.x),
         ys = p.map((q) => q.y),
@@ -417,25 +434,15 @@ export class Fx {
         w = Math.ceil(Math.max(...xs)) - x0,
         h = Math.ceil(Math.max(...ys)) - y0;
       if (w < 6 || h < 6) continue;
-      const m = document.createElement('canvas');
-      m.width = w;
-      m.height = h;
-      const g = m.getContext('2d', { willReadFrequently: true })!;
-      g.translate(-x0, -y0);
-      g.beginPath();
-      p.forEach((q) => g.lineTo(q.x, q.y));
-      g.closePath();
-      g.save();
-      g.clip();
-      g.drawImage(src, 0, 0);
-      g.restore();
-      const px = g.getImageData(0, 0, w, h).data;
+      const within = inside(p),
+        flesh = (x: number, y: number, least: number) =>
+          data[(Math.floor(y) * W + Math.floor(x)) * 4 + 3] > least && within(x, y);
       let sx = 0,
         sy = 0,
         k = 0;
-      for (let y = 0; y < h; y += 6)
-        for (let x = 0; x < w; x += 6)
-          if (px[(y * w + x) * 4 + 3] > 200) {
+      for (let y = Math.max(0, y0); y < Math.min(H, y0 + h); y += 6)
+        for (let x = Math.max(0, x0); x < Math.min(W, x0 + w); x += 6)
+          if (flesh(x, y, 200)) {
             sx += x;
             sy += y;
             k++;
@@ -443,26 +450,22 @@ export class Fx {
       if (k < 45) continue;
       sx /= k;
       sy /= k;
-      // raw flesh along the cut faces only (source-atop keeps it on the body)
-      g.globalCompositeOperation = 'source-atop';
-      g.lineJoin = 'round';
-      for (const [col, lw] of [
-        ['#3a000c', 27],
-        ['#6e0614', 20],
-        ['#b02a35', 9],
-        ['#d8b48c', 3.5],
-      ] as const) {
-        g.strokeStyle = col;
-        g.lineWidth = lw;
-        if (lw === 3.5) g.setLineDash([7, 5, 3, 40]);
-        g.stroke();
-      }
-      g.setLineDash([]);
-      g.globalCompositeOperation = 'source-over';
-      const wx = ctr.x + (x0 + sx - W / 2) / S,
-        wy = ctr.y + (y0 + sy - H / 2) / S;
+      const wx = ctr.x + (sx - W / 2) / S,
+        wy = ctr.y + (sy - H / 2) / S;
       const G = this.gore.add('body', wx, wy, 0, 0, {
-        shape: slab(m, px, { x: sx, y: sy }, S, (x, y) => thick(x0 + x, y0 + y)),
+        shape: slab(
+          skin,
+          {
+            x: x0,
+            y: y0,
+            w,
+            h,
+            solid: (x, y) => x >= 0 && y >= 0 && x < W && y < H && flesh(x, y, 128),
+          },
+          { x: sx, y: sy },
+          S,
+          thick,
+        ),
         z: 0,
         vz: R(-1.5, 3),
         s: 1,
@@ -829,6 +832,55 @@ export class Fx {
     }
     c.globalAlpha = 1;
   }
+}
+
+/** The picture of a body with raw flesh along every cut. */
+function carve(src: HTMLCanvasElement, polys: Pt[][]) {
+  const img = document.createElement('canvas');
+  img.width = src.width;
+  img.height = src.height;
+  const g = img.getContext('2d')!;
+  g.drawImage(src, 0, 0);
+  // only where there is any body
+  g.globalCompositeOperation = 'source-atop';
+  g.lineJoin = 'round';
+  for (const [col, lw] of [
+    ['#3a000c', 27],
+    ['#6e0614', 20],
+    ['#b02a35', 9],
+    ['#d8b48c', 3.5],
+  ] as const) {
+    g.strokeStyle = col;
+    g.lineWidth = lw;
+    if (lw === 3.5) g.setLineDash([7, 5, 3, 40]);
+    for (const p of polys) {
+      g.beginPath();
+      for (const q of p) g.lineTo(q.x, q.y);
+      g.closePath();
+      g.stroke();
+    }
+  }
+  return img;
+}
+
+/** A test for whether a place is inside a shape. Quickest when asked row by row. */
+export function inside(p: Pt[]) {
+  let row = NaN,
+    xs: number[] = [];
+  return (x: number, y: number) => {
+    if (y !== row) {
+      row = y;
+      xs = [];
+      for (let i = 0; i < p.length; i++) {
+        const a = p[i],
+          b = p[(i + 1) % p.length];
+        if (a.y > y !== b.y > y) xs.push(a.x + ((y - a.y) / (b.y - a.y)) * (b.x - a.x));
+      }
+    }
+    let odd = false;
+    for (const at of xs) if (at > x) odd = !odd;
+    return odd;
+  };
 }
 
 /** Roughen straight cuts so they read as torn meat. Shared edges get the same noise on both sides. */

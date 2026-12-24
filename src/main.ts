@@ -113,6 +113,8 @@ export class Game {
   scale = 2;
   slow = 0;
   acc = 0;
+  /** Milliseconds since the last picture. */
+  private due = 0;
   p: PostState = {
     time: 0,
     trip: 0.2,
@@ -1108,6 +1110,7 @@ export class Game {
     this.stageId = stage;
     this.speaker.hush();
     this.start(a, b, mode);
+    for (const v of this.views) this.fx.rehearse(v);
     this.screen = 'fight';
     this.paused = false;
     closeAll(this);
@@ -1165,11 +1168,12 @@ export class Game {
     this.checkLost();
     for (const p of this.pads) for (const n of p.hits) padPress(this, p, n);
     for (const k of pressed.splice(0)) key(this, k);
+    // Frame times wobble by a fraction of a millisecond. Rounding them to the screen's rhythm keeps a
+    // 60Hz screen at one step per frame, instead of now and then none (a late press) and then two.
+    const beat = Math.round(dt / (STEP / 2)) * (STEP / 2),
+      { t } = this;
+    if (Math.abs(dt - beat) < 0.5) dt = beat;
     if (!this.paused) {
-      // Frame times wobble by a fraction of a millisecond. Rounding them to the screen's rhythm keeps a
-      // 60Hz screen at one step per frame, instead of now and then none (a late press) and then two.
-      const beat = Math.round(dt / (STEP / 2)) * (STEP / 2);
-      if (Math.abs(dt - beat) < 0.5) dt = beat;
       this.acc = Math.min(this.acc + dt * (this.slow > 0 ? SLOW : 1), 100);
       const m = this.mode;
       if (this.screen !== 'fight') this.mode = 'demo';
@@ -1182,6 +1186,11 @@ export class Game {
     if (this.screen === 'fight')
       this.snd.music(this.stage.def.music, tension(this.sim, this.spilt, !!this.ultimate()), this.paused);
     else this.snd.music('menu', MENU[this.screen]);
+    // The fight moves 60 times a second. A 120Hz screen would get every picture twice, for twice the work, so it
+    // is drawn as often as it moves. The numbers behind this are in docs/performance.md.
+    this.due += dt;
+    if (this.due < STEP - 0.5 && (this.t === t || this.due < STEP / 2 - 0.5)) return;
+    this.due = this.t === t ? Math.min(this.due - STEP, STEP) : 0;
     this.render();
   }
 }
