@@ -30,6 +30,8 @@ Your browser opens on the title screen. Chrome is the best bet for frame rate.
 - Lights chain into anything on hit. Heavies and kicks chain into specials and ultras.
 - **Finisher:** when END THEM appears, get close and press heavy.
 - `P` or `Esc` pauses, `M` mutes.
+- Two attacks pressed on the same frame: the stronger one comes out (ultra, special, heavy, kick, light).
+- `` ` `` (above Tab) shows the input overlay: what each player holds, the buffered attack, the current move and frame, and how long each press took to reach the fight.
 
 **Xbox controllers** (one or two): stick or d-pad moves, `X` light, `Y` heavy, `A` kick, `B` special, `RB`/`RT` ultra, `Menu` pauses. In menus, `A` confirms and `B` goes back.
 
@@ -52,6 +54,7 @@ TypeScript and Vite, with no runtime dependencies and no asset files. All art, a
 |---|---|
 | `src/main.ts` | The game itself: rounds, reactions to hits, the main loop |
 | `src/input.ts`, `src/seats.ts` | Keyboard and controllers, and which player holds which |
+| `src/overlay.ts` | The input overlay |
 | `src/menus.ts` | Title, character select, pause and results screens, and their keys |
 | `src/camera.ts`, `src/render.ts` | Camera movement, and drawing each frame |
 | `src/sim.ts`, `src/moves.ts`, `src/ai.ts` | Fight rules, frame data and CPU player. No rendering, so it can be tested in Node |
