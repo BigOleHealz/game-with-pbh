@@ -151,6 +151,7 @@ function soundItems(game: Game): Item[] {
       option(`${c.toUpperCase()} VOLUME`, STEPS, settings.volume[c], (v) => {
         settings.volume[c] = v;
         game.snd.level();
+        if (c === 'voices') game.speaker.call('fight'); // so that you can hear how loud it is
       }),
     ),
     option(

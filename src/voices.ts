@@ -1,0 +1,159 @@
+// Who sounds like what, and everything they say. All lines were written for this game, and none of the voices
+// is meant to sound like a real person. `say` spells a line in the sounds listed in voice.ts.
+import type { CharId } from './moves.ts';
+import type { Line, Throat } from './voice.ts';
+
+const line = (text: string, say: string, tune?: number[]): Line => ({ text, say, tune });
+
+export const ANNOUNCER: Throat = { pitch: 82, size: 0.9, growl: 0.42, breath: 0.12, speed: 0.92, drive: 1.7 };
+
+/** What the announcer says when. One is picked each time, never the same as the last. */
+export const CALLS = {
+  round1: [line('Round one!', 'r aw1 n d w ah2 n'), line('First course!', 'f er1 s t k ao2 r s')],
+  round2: [line('Round two!', 'r aw1 n d t uw2'), line('Second helping!', 's eh1 k ax n d hh eh1 l p ih ng')],
+  final: [line('Final round!', 'f ay1 n ax l r aw2 n d'), line('Last bite!', 'l ae1 s t b ay2 t')],
+  sudden: [
+    line('Sudden death!', 's ah1 d ax n d eh2 th'),
+    line('Next drop wins!', 'n eh1 k s t d r aa1 p w ih1 n z'),
+  ],
+  fight: [
+    line('Bleed!', 'b l iy2 d', [1.25, 1.35, 1.2, 0.8]),
+    line('Fight!', 'f ay2 t', [1.2, 1.4, 1.2, 0.85]),
+    line('Make a mess!', 'm ey1 k ax m eh2 s', [1.1, 1.1, 1.35, 0.85]),
+  ],
+  ko: [
+    line('Slain!', 's l ey2 n'),
+    line('Dead meat!', 'd eh1 d m iy2 t'),
+    line('Down they go!', 'd aw1 n dh ey g ow2'),
+    line('That was a spine!', 'dh ae1 t w ax z ax s p ay2 n'),
+  ],
+  draw: [
+    line('Nobody wins!', 'n ow1 b aa d iy w ih1 n z'),
+    line('Everybody dies!', 'eh1 v r iy b aa d iy d ay2 z'),
+  ],
+  finish: [
+    line('End them!', 'eh2 n d dh eh1 m', [1.2, 1.3, 1, 0.75]),
+    line('Open them up!', 'ow1 p ax n dh ax m ah2 p'),
+    line('No leftovers!', 'n ow1 l eh1 f t ow v er1 z'),
+  ],
+  crush: [line('Flattened!', 'f l ae2 t ax n d'), line('Pancake!', 'p ae1 n k ey2 k')],
+  burst: [line('Obliterated!', 'ax b l ih1 t er ey2 t ih d'), line('Get a mop!', 'g eh1 t ax m aa2 p')],
+  perfect: [
+    line('Not a scratch!', 'n aa1 t ax s k r ae2 t sh'),
+    line('Spotless! Disgusting!', 's p aa1 t l ax s _ d ih s g ah2 s t ih ng'),
+  ],
+  combo5: [
+    line('Juicy!', 'd sh uw1 s iy1', [1, 1.2, 1.1]),
+    line('Tasty!', 't ey1 s t iy1', [1, 1.2, 1.1]),
+    line('Tender!', 't eh1 n d er1', [1, 1.2, 1.1]),
+  ],
+  combo8: [
+    line('Butchery!', 'b uh1 t sh er iy1', [1.2, 1.3, 1.1]),
+    line('Oh, that is sick!', 'ow2 dh ae1 t ih z s ih1 k', [0.9, 1.3, 1.2, 1]),
+  ],
+} satisfies Record<string, Line[]>;
+export type Call = keyof typeof CALLS;
+
+export interface Voice {
+  throat: Throat;
+  /** For '... wins!'. */
+  name: string;
+  /** The finisher's name, which the announcer calls out over the pieces. */
+  finisher: Line;
+  /** The signature line comes first. Said on the ultimate and after winning the match, in turn. */
+  lines: Line[];
+}
+export const VOICES: Record<CharId, Voice> = {
+  vesna: {
+    throat: { pitch: 205, size: 1.14, growl: 0.02, breath: 0.4, speed: 0.95, drive: 1.6 },
+    name: 'v eh1 s n ax',
+    finisher: line('Thousand Petals!', 'th aw1 z ax n d p eh2 t ax l z'),
+    lines: [
+      line('Hold still, and bloom.', 'hh ow1 l d s t ih1 l _ ae n d b l uw1 m'),
+      line('You cut so easily.', 'y uw k ah1 t s ow iy1 z ih l iy'),
+    ],
+  },
+  gozan: {
+    throat: { pitch: 58, size: 0.76, growl: 0.75, breath: 0.2, speed: 0.88, drive: 3 },
+    name: 'g ow1 z aa n',
+    finisher: line('Wishbone!', 'w ih1 sh b ow2 n'),
+    lines: [
+      line('The pit is hungry!', 'dh ax p ih1 t ih z hh ah1 ng g r iy'),
+      line('I will wear your bones.', 'ay1 w ih l w eh1 r y ao r b ow1 n z'),
+    ],
+  },
+  dusty: {
+    throat: { pitch: 104, size: 0.95, growl: 0.12, breath: 0.15, speed: 0.86, drive: 1.8 },
+    name: 'd ah1 s t iy',
+    finisher: line('Buried at dawn!', 'b eh1 r iy d ae t d ao2 n'),
+    lines: [
+      line('Nothing personal, partner.', 'n ah1 th ih ng p er1 s ax n ax l _ p aa1 r t n er'),
+      line('Mind the boots.', 'm ay1 n d dh ax b uw1 t s'),
+    ],
+  },
+  ace: {
+    throat: { pitch: 142, size: 1.02, growl: 0.06, breath: 0.12, speed: 1.12, drive: 1.8 },
+    name: 'ey1 s',
+    finisher: line('Strike three!', 's t r ay1 k th r iy2'),
+    lines: [
+      line('Batter up!', 'b ae1 t er ah2 p', [1, 1.1, 1.4, 1]),
+      line('And the crowd goes wild!', 'ae n d dh ax k r aw1 d g ow z w ay2 l d'),
+    ],
+  },
+  stache: {
+    throat: { pitch: 90, size: 0.9, growl: 0.4, breath: 0.12, speed: 1, drive: 2.3 },
+    name: 's t ae1 sh',
+    finisher: line('Split decision!', 's p l ih1 t d ih s ih2 zh ax n'),
+    lines: [
+      line('Ding ding, sunshine!', 'd ih1 ng d ih1 ng _ s ah1 n sh ay1 n'),
+      line('Who is next?', 'hh uw1 ih z n eh1 k s t'),
+    ],
+  },
+  snooze: {
+    throat: { pitch: 112, size: 0.98, growl: 0.05, breath: 0.45, speed: 0.76, drive: 1.5 },
+    name: 's n uw1 z',
+    finisher: line('Lights out!', 'l ay1 t s aw2 t'),
+    lines: [
+      line('Five more minutes.', 'f ay1 v m ao1 r m ih1 n ax t s', [1, 0.95, 0.9, 0.7]),
+      line('Wake me when it is over.', 'w ey1 k m iy w eh n ih t s ow1 v er', [1, 0.95, 0.9, 0.7]),
+    ],
+  },
+};
+export const wins = (ch: CharId): Line =>
+  line(`${ch} wins!`, `${VOICES[ch].name} w ih2 n z`, [1.05, 1.1, 1.15, 0.8]);
+
+const cry = (say: string, tune: number[], rough: number): Line => ({ text: '', say, tune, rough });
+/** Noises every fighter makes in their own voice, from the least to the most pain. */
+export const CRIES = {
+  effort: [
+    cry('hh ah1', [1.5, 1.3, 1], 0.15),
+    cry('hh eh1', [1.3, 1.6, 1.2], 0.15),
+    cry('y ah1', [1.3, 1.7, 1.2], 0.2),
+    cry('hh ao1', [1.2, 1.4, 1], 0.2),
+  ],
+  grunt: [
+    cry('ah1 g', [1.6, 1.2, 0.9], 0.25),
+    cry('uh1 m', [1.4, 1.1, 0.8], 0.25),
+    cry('ao1 f', [1.7, 1.2, 0.9], 0.25),
+    cry('eh1 n', [1.5, 1.3, 0.9], 0.25),
+  ],
+  yell: [
+    cry('hh aa1 ah1', [1.8, 2.2, 1.6, 1.1], 0.35),
+    cry('ae1 ah1 g', [2, 2.1, 1.5, 1], 0.35),
+    cry('ao1 aa1', [1.6, 2.1, 1.7, 1.1], 0.35),
+  ],
+  scream: [
+    cry('hh aa2 ah1', [2.2, 2.9, 2.7, 1.6], 0.5),
+    cry('ae2 aa1 ah', [2.6, 3, 2.5, 1.4], 0.5),
+    cry('n ow2 ow1', [2, 2.8, 2.6, 1.5], 0.5),
+  ],
+  // the last thing they do. It ends under all that blood
+  death: [
+    cry('ae2 aa2 ah1 g ah g uh', [2.6, 3.1, 2.8, 1.7, 0.9, 0.7], 0.6),
+    cry('hh aa2 aa2 ah g l ah g', [2.2, 3, 3.2, 2, 1, 0.7], 0.6),
+    cry('n ow2 aa2 ah1 g l uh', [2, 2.7, 3, 1.9, 0.9, 0.7], 0.6),
+  ],
+} satisfies Record<string, Line[]>;
+export type Cry = keyof typeof CRIES;
+/** From the least to the most pain. A bigger one cuts a smaller one off. */
+export const PAIN = Object.keys(CRIES) as Cry[];
