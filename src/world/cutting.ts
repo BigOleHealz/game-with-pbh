@@ -34,6 +34,12 @@ export interface Flesh {
   /** Triangles: all of them, and the lighter list for further away. */
   near: ArrayLike<number>;
   far: ArrayLike<number>;
+  /** How many numbers at the start of those two make up the closed body. The rest are linings of clothes, what those
+   *  hide, and strings, which have no inside. All of them, if this is left out. */
+  solid?: readonly [near: number, far: number];
+  /** The loose ends of hair and clothes that swing a vertex, and how much each does, from 0 to 1. */
+  looseAt?: ArrayLike<number>;
+  looseBy?: Float32Array;
   /** How many bones the rig has. */
   rig: number;
   /** Which limb each of them belongs to. */
@@ -55,6 +61,8 @@ export interface Skin extends Mesh {
   uv: Float32Array;
   part: Float32Array;
   shade: Float32Array;
+  looseAt: Float32Array;
+  looseBy: Float32Array;
 }
 export interface Raw extends Mesh {
   /** How far under the skin it is, what it is (0 flesh, 1 bone, 2 marrow), and how it was cut (0 clean to 2 crushed). */
@@ -140,6 +148,9 @@ const smooth = (a: number, b: number, x: number) => {
   return t * t * (3 - 2 * t);
 };
 
+/** Stands in for a list that a body doesn't have: every number is 0. */
+const NONE: ArrayLike<number> = new Proxy([], { get: () => 0 });
+
 /** Vertices that cuts have made, after the body's own. */
 class Store {
   /** The number of the first one. */
@@ -150,6 +161,9 @@ class Store {
   uv: number[] = [];
   bone: number[] = [];
   weight: number[] = [];
+  /** The loose ends that swing them, in the same way as bones. */
+  end: number[] = [];
+  sway: number[] = [];
   part: number[] = [];
   shade: number[] = [];
   tissue: number[] = [];
@@ -179,12 +193,19 @@ class Store {
         : [this.bone, this.weight, v - this.from];
     return [0, 1, 2, 3].map((k) => [b[i * 4 + k], w[i * 4 + k]] as [number, number]);
   }
-  /** Mix the holds of several vertices, and keep the strongest four. */
-  static blend(all: [number, number][]): [number, number][] {
+  /** The loose ends that swing a vertex, and how much each. */
+  private swing(v: number): [number, number][] {
+    const { looseAt, looseBy } = this.body;
+    if (!looseAt || !looseBy) return [];
+    const [b, w, i] = v < this.from ? [looseAt, looseBy, v] : [this.end, this.sway, v - this.from];
+    return [0, 1, 2, 3].map((k) => [b[i * 4 + k], w[i * 4 + k]] as [number, number]);
+  }
+  /** Mix the holds of several vertices, and keep the strongest four. They add up to 1, or to what they did if `loose`. */
+  static blend(all: [number, number][], loose = false): [number, number][] {
     const sum = new Map<number, number>();
     for (const [b, w] of all) if (w > 0) sum.set(b, (sum.get(b) ?? 0) + w);
     const best = [...sum].sort((p, q) => q[1] - p[1]).slice(0, 4),
-      total = best.reduce((s, q) => s + q[1], 0) || 1;
+      total = loose ? 1 : best.reduce((s, q) => s + q[1], 0) || 1;
     while (best.length < 4) best.push([0, 0]);
     return best.map(([b, w]) => [b, w / total]);
   }
@@ -213,20 +234,27 @@ class Store {
         q = b < this.from ? 0 : this.tissue[(b - this.from) * 3 + k];
       this.tissue.push(k === 1 ? Math.max(p, q) : p + (q - p) * t);
     }
+    const both = (of: (v: number) => [number, number][]) => [
+      ...of(a).map(([i, w]) => [i, w * (1 - t)] as [number, number]),
+      ...of(b).map(([i, w]) => [i, w * t] as [number, number]),
+    ];
     this.grip(
-      Store.blend([
-        ...this.hold(a).map(([i, w]) => [i, w * (1 - t)] as [number, number]),
-        ...this.hold(b).map(([i, w]) => [i, w * t] as [number, number]),
-      ]),
+      Store.blend(both((v) => this.hold(v))),
+      Store.blend(
+        both((v) => this.swing(v)),
+        true,
+      ),
     );
     this.label.push(label);
     this.same.push(same);
     return this.size - 1;
   }
-  private grip(h: [number, number][]) {
-    for (const [b, w] of h) {
-      this.bone.push(b);
-      this.weight.push(w);
+  private grip(hold: [number, number][], swing: [number, number][]) {
+    for (let k = 0; k < 4; k++) {
+      this.bone.push(hold[k][0]);
+      this.weight.push(hold[k][1]);
+      this.end.push(swing[k]?.[0] ?? 0);
+      this.sway.push(swing[k]?.[1] ?? 0);
     }
   }
   sameOf(v: number) {
@@ -265,6 +293,8 @@ class Store {
     some(body.shade, this.shade, to.shade, 1);
     some(body.skinIndex, this.bone, to.bone, 4);
     some(body.skinWeight, this.weight, to.weight, 4);
+    some(body.looseAt ?? NONE, this.end, to.end, 4);
+    some(body.looseBy ?? NONE, this.sway, to.sway, 4);
     for (let k = 0; k < 3; k++) to.tissue.push(v < this.from ? 0 : this.tissue[(v - this.from) * 3 + k]);
     to.label.push(v < this.from ? label[v] : this.label[v - this.from]);
   }
@@ -276,7 +306,7 @@ class Store {
     this.part.push(0, 0, 0);
     this.shade.push(1);
     this.tissue.push(...tissue);
-    this.grip(hold);
+    this.grip(hold, []);
     this.label.push(label);
     this.same.push(same);
     return this.size - 1;
@@ -312,16 +342,16 @@ export function weld(position: ArrayLike<number>): Uint32Array {
 }
 
 export function carve(body: Flesh, cuts: readonly Cut[], inside: Inside, same = weld(body.position)): Carved {
-  const near = slice(body, cuts, body.near, same, inside),
-    far = slice(body, cuts, body.far, same),
+  const near = slice(body, cuts, body.near, body.solid?.[0], same, inside),
+    far = slice(body, cuts, body.far, body.solid?.[1], same),
     N = body.position.length / 3,
     { rig } = body;
   scatter(near, N);
   follow(far, N, near.label);
   // one list of new vertices for the skin of both, and one for the insides
   const edge = gather([
-      [near.store, near.skin, near.label],
-      [far.store, far.skin, far.label],
+      [near.store, near.skin.concat(near.thin), near.label],
+      [far.store, far.skin.concat(far.thin), far.label],
     ]),
     raw = gather([[near.store, near.raw, near.label]]);
   const skinIndex = new Uint16Array(N * 4);
@@ -335,6 +365,8 @@ export function carve(body: Flesh, cuts: readonly Cut[], inside: Inside, same = 
     shade: new Float32Array(m.shade),
     skinIndex: new Uint16Array(m.bone.map((b, i) => b + m.label[i >> 2] * rig)),
     skinWeight: new Float32Array(m.weight),
+    looseAt: new Float32Array(m.end),
+    looseBy: new Float32Array(m.sway),
   });
   const { position, normal, skinIndex: hold, skinWeight } = all(raw);
   return {
@@ -425,6 +457,8 @@ function gather(from: [Store, number[], ArrayLike<number>][]) {
     tissue: [] as number[],
     bone: [] as number[],
     weight: [] as number[],
+    end: [] as number[],
+    sway: [] as number[],
     label: [] as number[],
     index: [] as number[][],
   };
@@ -452,6 +486,8 @@ function slice(
   body: Flesh,
   cuts: readonly Cut[],
   list: ArrayLike<number>,
+  /** Where the closed body ends in it. */
+  solidTo = list.length,
   same: Uint32Array,
   inside?: Inside,
 ) {
@@ -463,6 +499,8 @@ function slice(
     side = new Float32Array(N),
     spots = new Map<string, number>();
   let skin: number[] = [],
+    /** What was cut of everything that has no inside. */
+    thin: number[] = [],
     raw: number[] = [];
   const mouths: Mouth[] = [];
   const labelOf = (v: number) => (v < N ? label[v] : store.label[v - N]);
@@ -519,7 +557,7 @@ function slice(
       /** The outline of the cut: from one spot to the next, with a vertex at each. */
       line: [number, number][] = [];
     /** Put a triangle where it belongs, or its parts. Returns whether it is still whole. */
-    const part = (a: number, b: number, d: number, out: number[] | null, meat: boolean) => {
+    const part = (a: number, b: number, d: number, out: number[] | null, kind: 'skin' | 'thin' | 'raw') => {
       const over = [a, b, d].map((v) => where(v) > 0),
         count = +over[0] + +over[1] + +over[2];
       if (count === 0 || count === 3) {
@@ -533,40 +571,44 @@ function slice(
         s = count === 1 ? 1 : 0,
         e = seam(x, y),
         f = seam(x, z),
-        to = out ?? skin;
+        to = out ?? (kind === 'thin' ? thin : skin);
       to.push(x, e[s], f[s], y, z, f[1 - s], y, f[1 - s], e[1 - s]);
-      if (inside && (meat || solid(Math.max(store.partOf(a), store.partOf(b), store.partOf(d)))))
+      if (
+        inside &&
+        kind !== 'thin' &&
+        (kind === 'raw' || solid(Math.max(store.partOf(a), store.partOf(b), store.partOf(d))))
+      )
         line.push(s ? [e[0], f[0]] : [f[0], e[0]]);
       return false;
     };
     for (let i = 0; i < whole.length; i += 3) {
       const l = label[whole[i]];
       if (whole[i] === whole[i + 1] || (l !== P && l !== Q)) continue;
-      if (!part(whole[i], whole[i + 1], whole[i + 2], null, false))
+      if (!part(whole[i], whole[i + 1], whole[i + 2], null, i < solidTo ? 'skin' : 'thin'))
         whole[i] = whole[i + 1] = whole[i + 2] = 0;
     }
-    const redo = (tris: number[], meat: boolean) => {
+    const redo = (tris: number[], kind: 'skin' | 'thin' | 'raw') => {
       const out: number[] = [],
         fresh = tris;
-      if (!meat) skin = out;
       for (let i = 0; i < fresh.length; i += 3) {
         const [a, b, d] = [fresh[i], fresh[i + 1], fresh[i + 2]],
           l = labelOf(a);
         // those that this very cut has made are done already
         if ((l !== P && l !== Q) || [a, b, d].some((v) => v >= N + made.length)) out.push(a, b, d);
-        else part(a, b, d, out, meat);
+        else part(a, b, d, out, kind);
       }
       return out;
     };
-    skin = redo(skin, false);
-    raw = redo(raw, true);
+    skin = redo(skin, 'skin');
+    thin = redo(thin, 'thin');
+    raw = redo(raw, 'raw');
     if (inside && line.length > 2)
       raw.push(
         ...face(store, line, c, seed, [n, U, V], [P, Q], inside, (v) => [along(v, U), along(v, V)], mouths),
       );
   });
   const left = whole.filter((_, i) => whole[i - (i % 3)] !== whole[i - (i % 3) + 1]);
-  return { parts, label, whole: left, store, skin, raw, mouths };
+  return { parts, label, whole: left, store, skin, thin, raw, mouths };
 }
 
 /** The points of each group of triangles that hang together, without groups that are only a scrap. */
@@ -588,7 +630,7 @@ function islands(tris: ArrayLike<number>, count: number): number[][] {
 }
 /** A cut can leave something in several bits, such as both feet. Make each a piece of its own. */
 function scatter(m: ReturnType<typeof slice>, count: number) {
-  const { store, label, whole, skin, raw, parts } = m,
+  const { store, label, whole, skin, thin, raw, parts } = m,
     size = store.size,
     up = Int32Array.from({ length: size }, (_, i) => i),
     top = (v: number) => {
@@ -601,7 +643,7 @@ function scatter(m: ReturnType<typeof slice>, count: number) {
     if (p !== q) up[Math.max(p, q)] = Math.min(p, q);
   };
   const labelOf = (v: number) => (v < count ? label[v] : store.label[v - count]);
-  for (const list of [whole, skin, raw])
+  for (const list of [whole, skin, thin, raw])
     for (let i = 0; i < list.length; i += 3) {
       join(list[i], list[i + 1]);
       join(list[i], list[i + 2]);

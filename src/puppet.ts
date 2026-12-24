@@ -8,6 +8,7 @@ import {
   HemisphereLight,
   Matrix4,
   MeshBasicMaterial,
+  MeshDepthMaterial,
   MeshStandardMaterial,
   NoColorSpace,
   ObjectSpaceNormalMap,
@@ -27,6 +28,7 @@ import {
 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { Face, Twist } from './acting.ts';
+import { Cloth, sway, swayed, type Hanging } from './cloth.ts';
 import type { Foot } from './footwork.ts';
 import type { Hold } from './hands.ts';
 import type { Pose } from './poses.ts';
@@ -59,6 +61,12 @@ interface Features {
   mouth: [x: number, y: number, half: number, droop: number];
   tips: Record<'L' | 'R', [number, number, number][]>;
 }
+/** What tools/loosen.py writes down. */
+interface Loose {
+  /** How many numbers at the start of each list of triangles close up the body as it was before anything was cut loose. */
+  solid: [near: number, far: number];
+  chains: Hanging[];
+}
 const FINGERS = ['index', 'middle', 'ring', 'little'] as const;
 /** What each vertex belongs to, in the first number of its `_part`. The second goes with the lips or eyes, and the third
  *  is how deep in the mouth it is, how far down a tooth, or how near the lashes. Skin is 0. */
@@ -68,7 +76,9 @@ const PART = /* glsl */ `
     #define LINING 3
     #define TONGUE 4
     #define LID 5
-    #define CAP 6`;
+    #define CAP 6
+    #define UNDER 7 // what clothes that hang loose hide, and cords
+    #define LINING_OF_CLOTH 8`;
 /** The muscles of the face, shared by the skin and its outline. A face at rest is left exactly as it is. */
 const muscles = /* glsl */ `
     uniform vec4 lips, moodA, moodB; // open, bite, corner on the +x side, on the -x side | brow, arch, lids, wide
@@ -193,7 +203,7 @@ const sink = /* glsl */ `
       vec3 k, q = position - woundAt[i].xyz; float s = woundDist(i, q, k);
       if (s > 1.) continue;
       float hard = abs(woundIn[i].w - 2.5) < 1. ? .16 : .42;
-      transformed -= normal * woundAt[i].w * hard * woundOpen(i) * (1. - smoothstep(.25, .95, s));
+      transformed -= normal * (_part.x > 7.5 ? -1. : 1.) * woundAt[i].w * hard * woundOpen(i) * (1. - smoothstep(.25, .95, s));
     }`;
 
 /** Shapes torn flesh and bone. */
@@ -215,7 +225,7 @@ const dress = {
     varying float vShade;
     attribute float _shade;`,
   vertex: /* glsl */ `
-    vBone = mat3(skinMatrix);
+    vBone = mat3(skinMatrix) * SWUNG;
     vRest = position;
     vPart = _part;
     vSmooth = normal;
@@ -248,7 +258,7 @@ const dress = {
     ${organs}
     // the second player's clothes are dyed. Heads and bare arms are left alone
     float arm = step(.235, abs(vRest.x)) * step(-.2, vRest.y) * (1.0 - smoothstep(sleeve - .01, sleeve + .01, vRest.y));
-    float cloth = alt * (1.0 - smoothstep(.6, .64, vRest.y)) * (1.0 - arm);
+    float cloth = alt * (1.0 - smoothstep(.6, .64, vRest.y)) * (1.0 - arm) * (1.0 - BARE);
     diffuseColor.rgb = mix(diffuseColor.rgb, (sqrt(grey(diffuseColor.rgb)) * 1.1 + .06) * tint, cloth * .75);
     // blood soaks in as health drops, running downwards. Less on faces
     float wet = 0.0;
@@ -259,7 +269,7 @@ const dress = {
       diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.13, .0, .008), vec3(.5, .0, .014), smoothstep(edge + .02, edge + .05, b)), wet * .95);
     }
     // blood that landed on them, from anyone
-    float spatter = part == 0 || part > TONGUE ? texture2D(spat, vMapUv).r : 0.0, spattered = smoothstep(.06, .1, spatter);
+    float spatter = part == 0 || (part > TONGUE && part != UNDER) ? texture2D(spat, vMapUv).r : 0.0, spattered = smoothstep(.06, .1, spatter);
     diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.36, .0, .012), vec3(.17, .0, .008), smoothstep(.15, .6, spatter)), spattered * .94);
     wet = max(wet, spattered);
     ${mask}
@@ -502,6 +512,9 @@ export class Puppet {
   /** Wounds that open with the toll of the match: where, from what level, and how deep they get. */
   private toll: { mark: Mark; from: number; most: number }[];
   private face: Features;
+  /** Hair and clothes that hang loose. None on models that tools/loosen.py has not seen. */
+  private hanging: Hanging[];
+  private solid?: Loose['solid'];
   /** How each hand is built: see measure(). */
   private built: Record<'L' | 'R', ReturnType<Puppet['measure']>>;
   private cutter?: Butcher;
@@ -528,6 +541,7 @@ export class Puppet {
       m.normalMap,
       height,
       JSON.parse(mesh.userData.fighter as string) as Features,
+      JSON.parse((mesh.userData.cloth as string | undefined) ?? 'null') as Loose | null,
       surface || undefined,
     );
   }
@@ -539,8 +553,11 @@ export class Puppet {
     detail: Texture,
     height: number,
     face: Features,
+    loose: Loose | null,
     surface?: Surface,
   ) {
+    this.hanging = loose?.chains ?? [];
+    this.solid = loose?.solid;
     this.face = face;
     this.surface = surface;
     this.geometry = skinned.geometry;
@@ -575,13 +592,13 @@ export class Puppet {
   private sample(): Skin {
     const { position, normal, skinIndex, skinWeight, _part } = this.geometry.attributes,
       STEP = 4;
-    let count = position.count;
-    // eyes and teeth come last, and no wound starts on those
-    while (_part.getX(count - 1) > 0) count--;
-    const n = Math.floor(count / STEP),
+    // no wound starts on eyes, on teeth, or under clothes
+    const some: number[] = [];
+    for (let v = 0; v < position.count; v += STEP) if (!_part.getX(v)) some.push(v);
+    const n = some.length,
       s: Skin = { at: new Float32Array(n * 3), normal: new Float32Array(n * 3), bone: new Uint8Array(n) };
     for (let i = 0; i < n; i++) {
-      const v = i * STEP;
+      const v = some[i];
       let most = 0;
       for (let k = 0; k < 4; k++)
         if (skinWeight.getComponent(v, k) > most) {
@@ -721,6 +738,7 @@ export class Puppet {
       name: this.geometry.uuid,
       near: this.geometry,
       far: this.far,
+      solid: this.solid,
       rest: this.rest,
       joints: Object.keys(this.index),
       brow: this.face.brow,
@@ -728,11 +746,14 @@ export class Puppet {
     }));
   }
 
-  /** A figure with its own pose, blood and dye. The mesh and textures are shared. */
-  actor(): Actor {
+  /** A figure with its own pose, blood and dye. The mesh and textures are shared. One that is `still` is only for
+   *  pictures, so nothing on it swings. */
+  actor(still = false): Actor {
+    const cloth = this.hanging.length ? new Cloth(this.hanging) : undefined;
     const blood = new SkinBlood(this.geometry);
     const u = {
       spat: { value: blood.texture },
+      loose: { value: cloth?.rows },
       rim: { value: new Color() },
       tint: { value: new Color() },
       dmg: { value: 0 },
@@ -794,23 +815,27 @@ export class Puppet {
       normalMapType: ObjectSpaceNormalMap,
       roughness: 0.85,
     });
-    skin.customProgramCacheKey = () => (this.surface ? 'rich' : 'plain');
+    const key = (this.surface ? 'rich' : 'plain') + (cloth ? ' loose' : ''),
+      hang = (code: string) => (cloth ? sway(code) : code),
+      move = cloth ? swayed : '';
+    skin.customProgramCacheKey = () => key;
     skin.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, u);
       const after = (code: string, chunk: string, add: string) =>
         code.replace(`#include <${chunk}>`, `#include <${chunk}>\n${add}`);
       s.vertexShader = after(
-        after(s.vertexShader, 'common', PARTS + dress.vertexPars + crater + muscles + smearPars),
+        after(hang(s.vertexShader), 'common', PARTS + dress.vertexPars + crater + muscles + smearPars),
         'skinnormal_vertex',
-        dress.vertex,
+        dress.vertex.replace('SWUNG', cloth ? 'mat3(swung)' : 'mat3(1.)'),
       );
       s.vertexShader = after(
         s.vertexShader,
         'begin_vertex',
-        `${sink}${pull}\nvFelt = transformed; vec3 unposed = transformed;`,
+        `${sink}${pull}\nvFelt = transformed; ${move} vec3 unposed = transformed;`,
       );
       s.vertexShader = after(s.vertexShader, 'skinning_vertex', smearBody);
-      let f = after(s.fragmentShader, 'common', dress.fragmentPars + peekPars);
+      const bare = this.surface ? 'float(part == UNDER && skin > .5)' : '0.0';
+      let f = after(s.fragmentShader, 'common', `#define BARE ${bare}\n${dress.fragmentPars}${peekPars}`);
       if (this.surface) {
         s.uniforms.ormMap = { value: this.surface.orm };
         s.uniforms.kindMap = { value: this.surface.kind };
@@ -831,16 +856,17 @@ export class Puppet {
       s.fragmentShader = after(f, 'lights_fragment_end', dress.light);
     };
     const line = new MeshBasicMaterial({ color: '#0b0412', side: BackSide });
+    line.customProgramCacheKey = () => key;
     line.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, u);
-      s.vertexShader = s.vertexShader
+      s.vertexShader = hang(s.vertexShader)
         .replace(
           '#include <common>',
           `#include <common>\nuniform float ink;${PARTS}${crater}${muscles}${smearPars}`,
         )
         .replace(
           '#include <begin_vertex>',
-          `#include <begin_vertex>${sink}${pull}\nvec3 unposed = transformed;`,
+          `#include <begin_vertex>${sink}${pull}\n${move} vec3 unposed = transformed;`,
         )
         .replace(
           '#include <skinning_vertex>',
@@ -898,11 +924,24 @@ export class Puppet {
     const object = add(skin),
       outline = add(line);
     object.castShadow = object.receiveShadow = true;
+    if (cloth) {
+      const dark = new MeshDepthMaterial();
+      dark.customProgramCacheKey = () => key;
+      dark.onBeforeCompile = (s) => {
+        Object.assign(s.uniforms, { loose: u.loose });
+        s.vertexShader = sway(s.vertexShader).replace(
+          '#include <begin_vertex>',
+          `#include <begin_vertex>\n${swayed}`,
+        );
+      };
+      object.customDepthMaterial = dark;
+    }
     outline.name = 'ink';
     object.add(outline);
     const inside = new Inside(
       {
         skin: this.geometry,
+        loose: cloth && u.loose,
         bones: () => this.butcher.skeleton(),
         rest: this.rest,
         joints: Object.keys(this.index),
@@ -928,7 +967,7 @@ export class Puppet {
       carve: (plan) => {
         // whatever was still catching up does so at once
         u.smear.value = 0;
-        return new Remains(this.butcher, plan, skin, bones);
+        return new Remains(this.butcher, plan, skin, bones, () => cloth?.settle());
       },
       blood,
       inside,
@@ -940,6 +979,7 @@ export class Puppet {
       },
       pose: (o) => {
         this.solve(o);
+        cloth?.update(this.mats, still ? NaN : o.tick);
         bones.forEach((b, i) => b.matrixWorld.copy(this.mats[i]));
         if (o.tick !== tick) {
           tick = o.tick;
@@ -1295,7 +1335,7 @@ export class Puppet {
     const gl = screen.gl!,
       { scene, camera, key, back } = (shared ??= studio()),
       size = Math.min(MAX, Math.ceil(o.half * 2 * o.density)),
-      sitter = (this.sitter ??= this.actor()),
+      sitter = (this.sitter ??= this.actor(true)),
       away = 1500;
     sitter.pose(o);
     key.position.set(o.face * 0.55, 0.75, 0.9);

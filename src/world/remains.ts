@@ -52,6 +52,8 @@ export interface Carcass {
   name: string;
   near: BufferGeometry;
   far: BufferGeometry;
+  /** How many numbers at the start of their triangles close up the body, if there is more to it than that. */
+  solid?: [near: number, far: number];
   rest: Rest;
   /** Joints of the rig, in order. */
   joints: string[];
@@ -89,7 +91,7 @@ function helper() {
 }
 let orders = 0;
 
-const SHARED = ['position', 'normal', 'uv', '_part', '_shade', 'skinWeight'] as const;
+const SHARED = ['position', 'normal', 'uv', '_part', '_shade', 'skinWeight', '_looseat', '_looseby'] as const;
 
 export class Butcher {
   readonly it: Carcass;
@@ -121,6 +123,12 @@ export class Butcher {
       shade: list('_shade'),
       near: it.near.index!.array,
       far: it.far.index!.array,
+      solid: it.solid,
+      looseAt: a._looseat?.array,
+      // the file has these as whole numbers up to 255
+      looseBy:
+        a._looseby &&
+        Float32Array.from({ length: a._looseby.count * 4 }, (_, i) => a._looseby.getComponent(i >> 2, i & 3)),
       rig: it.joints.length,
       limbs: Uint8Array.from(it.joints, (j) => LIMBS.indexOf(limbOf(j))),
     };
@@ -138,8 +146,13 @@ export class Butcher {
   }
 
   private frame(): Frame {
-    const { near, rest, joints, brow, chin } = this.it;
-    return { rest, joints, position: near.attributes.position.array, brow, chin };
+    const { rest, joints, brow, chin } = this.it,
+      { position, near, solid } = this.body,
+      own: number[] = [];
+    // bones have to fit into the body, without what clothes hide
+    for (const v of new Set(Array.from(near).slice(0, solid?.[0])))
+      own.push(position[v * 3], position[v * 3 + 1], position[v * 3 + 2]);
+    return { rest, joints, position: Float32Array.from(own), brow, chin };
   }
   /** Whether the skeleton can be shown without having to wait for it. */
   get boned() {
@@ -231,7 +244,7 @@ export class Butcher {
       }),
       own = this.it.near.attributes as Record<string, BufferAttribute>,
       body = make({
-        ...Object.fromEntries(SHARED.map((n) => [n, own[n]])),
+        ...Object.fromEntries(SHARED.filter((n) => own[n]).map((n) => [n, own[n]])),
         skinIndex: list(carved.skinIndex, 4),
       }),
       near = { body: list(carved.near), edge: list(edge.near) },
@@ -242,6 +255,8 @@ export class Butcher {
       uv: list(edge.uv, 2),
       _part: list(edge.part, 3),
       _shade: list(edge.shade),
+      _looseat: list(edge.looseAt, 4),
+      _looseby: list(edge.looseBy, 4),
     });
     body.setIndex(near.body);
     strip.setIndex(near.edge);
@@ -297,8 +312,18 @@ export class Remains {
   private rig: number;
   private close = true;
 
+  /** Let loose hair and clothes come to rest, a bit further each time. */
+  readonly settle: () => void;
+
   /** `skin` is what the fighter wears, and `bones` where their joints are now. */
-  constructor(butcher: Butcher, plan: PlanId, skin: Material, bones: readonly { matrixWorld: Matrix4 }[]) {
+  constructor(
+    butcher: Butcher,
+    plan: PlanId,
+    skin: Material,
+    bones: readonly { matrixWorld: Matrix4 }[],
+    settle = () => {},
+  ) {
+    this.settle = settle;
     this.it = butcher.it;
     this.made = butcher.cut(plan);
     const { carved, body, edge, raw } = this.made;

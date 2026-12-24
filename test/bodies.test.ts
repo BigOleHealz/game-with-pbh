@@ -99,7 +99,7 @@ const mannequin = ((): Flesh => {
     skinIndex,
     skinWeight,
     part: new Float32Array(N * 3),
-    shade: new Float32Array(N * 3),
+    shade: new Float32Array(N),
     near: Uint32Array.from(index),
     far: Uint32Array.from(index),
     rig: JOINTS.length,
@@ -171,7 +171,65 @@ for (const style of STYLES)
     });
     for (const list of [c.edge.position, c.raw.position, c.raw.normal])
       assert.ok(list.every(Number.isFinite));
+    for (const { skinWeight } of [c.edge, c.raw])
+      for (let v = 0; v < skinWeight.length; v += 4)
+        assert.ok(
+          Math.abs(skinWeight[v] + skinWeight[v + 1] + skinWeight[v + 2] + skinWeight[v + 3] - 1) < 1e-4,
+        );
   });
+
+test('clothes that hang loose are cut too, but are not flesh, and go on hanging from the same place', () => {
+  // a skirt around the hips, open below, that swings more the lower it goes
+  const N = mannequin.position.length / 3,
+    at0: number[] = [],
+    tris: number[] = [],
+    ROWS = 12,
+    ROUND = 24;
+  for (let r = 0; r <= ROWS; r++)
+    for (let i = 0; i < ROUND; i++) {
+      const a = (i / ROUND) * Math.PI * 2;
+      at0.push(Math.sin(a) * 0.24, 0.3 - r * 0.03, Math.cos(a) * 0.22);
+      if (r === ROWS) continue;
+      const [p, q] = [N + r * ROUND + i, N + r * ROUND + ((i + 1) % ROUND)];
+      tris.push(p, p + ROUND, q, q, p + ROUND, q + ROUND);
+    }
+  const n = at0.length / 3,
+    longer = (list: Float32Array, size: number, of = (_: number) => 0) =>
+      Float32Array.from([...list, ...Array.from({ length: n * size }, (_, i) => of(i))]),
+    looseBy = new Float32Array((N + n) * 4);
+  for (let i = 0; i < n; i++) looseBy[(N + i) * 4] = Math.floor(i / ROUND) / ROWS;
+  const dressed: Flesh = {
+      ...mannequin,
+      position: longer(mannequin.position, 3, (i) => at0[i]),
+      normal: longer(mannequin.normal, 3),
+      uv: longer(mannequin.uv, 2),
+      part: longer(mannequin.part, 3, (i) => (i % 3 ? 0 : 8)),
+      shade: longer(mannequin.shade, 1),
+      skinIndex: Uint16Array.from([...Array.from(mannequin.skinIndex), ...Array(n * 4).fill(0)]),
+      skinWeight: longer(mannequin.skinWeight, 4, (i) => (i % 4 ? 0 : 1)),
+      near: Uint32Array.from([...Array.from(mannequin.near), ...tris]),
+      far: Uint32Array.from([...Array.from(mannequin.far), ...tris]),
+      solid: [mannequin.near.length, mannequin.far.length],
+      looseAt: new Uint8Array((N + n) * 4).fill(3),
+      looseBy,
+    },
+    plan = planOf(planId('waist'), REST, JOINTS, at),
+    bare = cut(planId('waist')),
+    c = carve(dressed, plan, { bones, joint: at });
+  assert.equal(c.raw.index.length, bare.raw.index.length, 'the skirt grew flesh');
+  assert.deepEqual(c.parts, bare.parts);
+  const { part, position, looseAt, looseBy: by } = c.edge;
+  let some = 0;
+  for (let v = 0; v < part.length / 3; v++) {
+    if (part[v * 3] !== 8) continue;
+    some++;
+    assert.equal(looseAt[v * 4], 3);
+    // the same slope as the skirt itself
+    const sum = by[v * 4] + by[v * 4 + 1] + by[v * 4 + 2] + by[v * 4 + 3];
+    assert.ok(Math.abs(sum - (0.3 - position[v * 3 + 1]) / 0.36) < 1e-3);
+  }
+  assert.ok(some > ROUND, 'the skirt was not cut');
+});
 
 test('clean cuts, tears and crushing leave different faces', () => {
   /** How far a face strays from flat. */

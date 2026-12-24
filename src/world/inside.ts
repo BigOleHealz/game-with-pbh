@@ -1,5 +1,6 @@
 // The view inside a 3D fighter: for a moment there is a hole in the skin that always faces the camera, with their real
 // bones in it, which break where they are hit. Scenes ask for it with Cue.inside().
+import { LINKS, sway, swayed } from '../cloth.ts';
 import {
   BackSide,
   Bone,
@@ -81,17 +82,21 @@ export const peekIn = /* glsl */ `
   }`;
 
 /** The far wall of the hole: the inside of the skin, lined with muscle. */
-function lining(peek: Vector4) {
+function lining(peek: Vector4, loose?: Insider['loose']) {
   const m = new MeshStandardMaterial({ side: BackSide, roughness: 0.4, envMapIntensity: 0.3 });
-  m.customProgramCacheKey = () => 'lining';
+  m.customProgramCacheKey = () => (loose ? 'loose lining' : 'lining');
   m.onBeforeCompile = (s) => {
     s.uniforms.peek = { value: peek };
-    s.vertexShader = s.vertexShader
+    if (loose) s.uniforms.loose = loose;
+    s.vertexShader = (loose ? sway(s.vertexShader) : s.vertexShader)
       .replace(
         '#include <common>',
         '#include <common>\nattribute vec3 _part; varying vec3 vRest; varying float vWhat;',
       )
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = position; vWhat = _part.x;');
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>\nvRest = position; vWhat = _part.x; ${loose ? swayed : ''}`,
+      );
     s.fragmentShader = s.fragmentShader
       .replace(
         '#include <common>',
@@ -196,11 +201,15 @@ export function insideSample() {
   at('normal', 3, [0, 0, 1, 0, 0, 1, 0, 0, 1]);
   at('hub', 4, Array(12).fill(0));
   at('_part', 3, Array(9).fill(0));
+  at('_looseat', 4, Array(12).fill(0));
+  at('_looseby', 4, Array(12).fill(0));
   at('skinWeight', 4, [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]);
   one.setAttribute('skinIndex', new BufferAttribute(new Uint16Array(12), 4));
   const rig = new Skeleton([new Bone()], [new Matrix4()]),
     all = new Group();
-  for (const m of [lining(new Vector4()), boneMaterial().m]) {
+  // the kind for loose clothes too
+  const loose = { value: new Float32Array(LINKS * 12) };
+  for (const m of [lining(new Vector4()), lining(new Vector4(), loose), boneMaterial().m]) {
     const o = new SkinnedMesh(one, m);
     o.bind(rig, new Matrix4());
     o.frustumCulled = false;
@@ -230,6 +239,8 @@ export function bonesGeometry(s: Splinters) {
 /** What Inside has to know about a fighter. */
 export interface Insider {
   skin: BufferGeometry;
+  /** What swings their hair and clothes, for those who have any. See src/cloth.ts. */
+  loose?: { value: Float32Array | undefined };
   /** Their skeleton. Making it takes a while the first time. */
   bones(): BufferGeometry;
   rest: Rest;
@@ -252,7 +263,7 @@ export class Inside {
     this.it = it;
     this.rig = rig;
     this.peek = peek;
-    this.wall = lining(peek);
+    this.wall = lining(peek, it.loose);
     this.object.visible = false;
   }
   private add(g: BufferGeometry, m: MeshStandardMaterial) {

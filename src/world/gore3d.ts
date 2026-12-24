@@ -382,6 +382,7 @@ export class GoreView {
       part.pose();
     }
     for (const [r, all] of this.bodies) {
+      r.settle();
       for (const p of all)
         if (!now.has(p)) {
           all.delete(p);

@@ -129,7 +129,10 @@ export const rich = {
     float weave = floor(kinds.b * 3.0 + .5);
     fuzz = (1.0 - skin) * (1.0 - hair) * (1.0 - orm.b) * smoothstep(.5, .9, orm.g);
     restN = normalize(texture2D(normalMap, vMapUv).xyz * 2.0 - 1.0);
-    if (part > 0) {
+    if (part > CAP) {
+      restN = normalize(vSmooth);
+      if (part == LINING_OF_CLOTH) diffuseColor.rgb *= .5;
+    } else if (part > 0) {
       // made by hand, so its own shape is all there is to it
       restN = normalize(vSmooth);
       skin = part >= LID ? 1.0 : 0.0; hair = weave = fuzz = 0.0; shut = part >= LID ? max(orm.r, .75) : part == EYE ? .3 : .0;
