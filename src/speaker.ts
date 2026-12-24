@@ -101,9 +101,9 @@ export class Speaker {
     }
     low.type = 'lowshelf';
     low.frequency.value = 180;
-    low.gain.value = 5;
+    low.gain.value = 3;
     echo.buffer = tail;
-    wet.gain.value = 0.4;
+    wet.gain.value = 0.3;
     into.connect(low).connect(this.snd.voice);
     low.connect(echo).connect(wet).connect(this.snd.voice);
     return (this.hall = into);
@@ -145,7 +145,7 @@ export class Speaker {
     return from[d.next()];
   }
   private say(l: Line, rank = 1, after = 0) {
-    const ok = this.play('boss', ANNOUNCER, l, rank, 1, after);
+    const ok = this.play('boss', ANNOUNCER, l, rank, 0.85, after);
     if (ok) this.snd.dip(0.45, after + 1.4);
     return ok;
   }
