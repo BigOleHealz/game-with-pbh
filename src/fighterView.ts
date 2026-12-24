@@ -394,6 +394,7 @@ export class FighterView {
       }
       c.restore();
     }
+    if (look.drawBody) return look.drawBody(this, c);
     look.drawBack(this, c);
     this.paint(
       c,

@@ -1,10 +1,15 @@
+import { ace } from './fighters/ace.ts';
+import { dusty } from './fighters/dusty.ts';
 import { gozan } from './fighters/gozan.ts';
+import { snooze } from './fighters/snooze.ts';
+import { stache } from './fighters/stache.ts';
 import { vesna } from './fighters/vesna.ts';
 
 /** The roster, in fighter select order. docs/adding-a-fighter.md explains how to add to it. */
-const roster = { vesna, gozan };
+const roster = { vesna, gozan, dusty, ace, stache, snooze };
 export type CharId = keyof typeof roster;
 export const CHARS: Record<CharId, CharDef> = roster;
+/** Who can be picked. src/boot.ts takes out anyone whose 3D model is missing. */
 export const ROSTER = Object.keys(roster) as CharId[];
 
 export type Kind = 'slash' | 'blunt';
