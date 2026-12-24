@@ -1,5 +1,6 @@
 // Who sounds like what, and everything they say. All lines were written for this game, and none of the voices
-// is meant to sound like a real person. Cries are recordings where recordings.ts has them. `say` spells a line in the sounds listed in voice.ts.
+// is meant to sound like a real person. Cries are recordings where recordings.ts has them. `say` spells a line
+// in the sounds listed in voice.ts.
 import type { CharId, Encore } from './moves.ts';
 import type { Cast } from './recordings.ts';
 import type { BackdropId } from './stages.ts';

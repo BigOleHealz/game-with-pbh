@@ -28,8 +28,8 @@ const ANYONE = new Set<Cry>(['choke', 'gurgle', 'muffled', 'burp']);
 interface Noise {
   sound: AudioBuffer;
   lips: Lips[];
-  /** Whether there are words in it. */
-  words: boolean;
+  /** The words in it, if any. */
+  text: string;
   /** How fast to play it. */
   rate: number;
 }
@@ -37,6 +37,7 @@ interface Noise {
 interface Said {
   src: AudioBufferSourceNode;
   gain: GainNode;
+  text: string;
   start: number;
   end: number;
   rank: number;
@@ -122,7 +123,7 @@ export class Speaker {
       const d = speak(who, l),
         sound = new AudioBuffer({ length: d.length, sampleRate: VOICE_RATE });
       sound.copyToChannel(d, 0);
-      this.made.set(id, (m = { sound, lips: lips(who, l), words: !!l.text, rate: 1 }));
+      this.made.set(id, (m = { sound, lips: lips(who, l), text: l.text, rate: 1 }));
     }
     return m;
   }
@@ -138,7 +139,7 @@ export class Speaker {
     if (!l) this.mouths.set(sound, (l = gape(sound.getChannelData(0), sound.sampleRate)));
     // bigger people sound lower. The woman and the cows are fine as they are
     const rate = c === 'moo' || (cast === 'woman' && !his) ? 1 : throat.size;
-    return { sound, lips: l, words: false, rate };
+    return { sound, lips: l, text: '', rate };
   }
   /** What a fighter's mouth is doing at this moment, if they are making any noise. */
   mouth(who: 0 | 1): Lips | undefined {
@@ -181,14 +182,22 @@ export class Speaker {
     const made = what();
     src.buffer = made.sound;
     // the announcer always sounds the same; cries never quite do
-    src.playbackRate.value = made.rate * (slot !== 'boss' && !made.words ? 0.94 + Math.random() * 0.12 : 1);
+    src.playbackRate.value = made.rate * (slot !== 'boss' && !made.text ? 0.94 + Math.random() * 0.12 : 1);
     gain.gain.value = vol;
     src.connect(gain).connect(slot === 'boss' ? this.boss(c) : this.snd.voice);
     src.start(t + after);
     const long = src.buffer.duration / src.playbackRate.value;
-    this.now[slot] = { src, gain, rank, start: t + after, end: t + after + long, lips: made.lips };
+    this.now[slot] = {
+      src,
+      gain,
+      text: made.text,
+      rank,
+      start: t + after,
+      end: t + after + long,
+      lips: made.lips,
+    };
     // words have to be understood; cries only have to hurt
-    if (made.words) this.snd.makeRoom(after, long);
+    if (made.text) this.snd.makeRoom(after, long);
     return true;
   }
   private stop(slot: 'boss' | 0 | 1) {
