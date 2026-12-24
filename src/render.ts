@@ -3,6 +3,7 @@ import { text } from './hud.ts';
 import { CHARS } from './moves.ts';
 import { overlay } from './overlay.ts';
 import type { Game } from './main.ts';
+import { settings } from './settings.ts';
 import { arena, pauseMenu, results, select, title } from './screens.ts';
 import { fightKeys, line } from './glyphs.ts';
 
@@ -53,7 +54,7 @@ function dangers(game: Game, h: CanvasRenderingContext2D) {
 /** Draw one frame: world, characters, post effects, then the HUD or menu on top. */
 export function render(game: Game) {
   const { cam, world, fx, sim: s } = game,
-    sh = cam.shake * (game.calm ? 0.4 : 1);
+    sh = cam.shake * { full: 1, reduced: 0.4, off: 0 }[settings.shake];
   cam.place((Math.random() - 0.5) * sh * 2, (Math.random() - 0.5) * sh * 2);
   game.stage.update(s.arena, game.t, game.p);
   const order = s.f[0].st === 'attack' || s.f[0].st === 'finish' || s.f[1].hidden ? [1, 0] : [0, 1],

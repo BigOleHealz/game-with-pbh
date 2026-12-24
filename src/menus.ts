@@ -1,15 +1,49 @@
 // What each button does on each menu. How the menus look is in screens.ts.
-import { clearQueue, DIR, motors, PAD, queueKey, queuePad, rumble, type Pad } from './input.ts';
+import { clearQueue, DIR, PAD, queueKey, queuePad, rumble, type Pad } from './input.ts';
 import type { Game } from './main.ts';
 import { ROSTER, type CharId } from './moves.ts';
 import type { Mode, PadId } from './seats.ts';
 import type { StageId } from './stages.ts';
+import {
+  ACTIONS,
+  ATTACKS,
+  bindKey,
+  bindPad,
+  CHANNELS,
+  LEVELS,
+  MAX_VOLUME,
+  QUALITIES,
+  reset,
+  save,
+  settings,
+  type Action,
+  type Attack,
+} from './settings.ts';
 
 /** What the cursor can sit on: a fighter, or the dice. */
 export type Pick = CharId | 'random';
 export type ArenaPick = StageId | 'random';
 /** A menu page on top of the title or pause menu. */
-export type Page = 'moves' | 'settings' | null;
+export type Page = 'moves' | 'settings' | 'sound' | 'controls' | 'binds' | null;
+/** Where BACK goes from each page. */
+const PARENT = {
+  moves: null,
+  settings: null,
+  sound: 'settings',
+  controls: 'settings',
+  binds: 'controls',
+} as const;
+export const ACTION_NAMES: Record<Action, string> = {
+  l: 'LEFT',
+  r: 'RIGHT',
+  u: 'JUMP',
+  d: 'CROUCH',
+  lp: 'LIGHT',
+  hp: 'HEAVY',
+  lk: 'KICK',
+  sp: 'SPECIAL',
+  su: 'ULTRA',
+};
 
 const any = <T>(list: T[]) => list[Math.floor(Math.random() * list.length)];
 /** Anyone but ch, at random. */
@@ -20,20 +54,16 @@ export function rival(ch: CharId): CharId {
 interface Item {
   name: string;
   go(pad?: PadId): void;
+  /** Left and right change the choice, for lines that hold one. */
+  turn?(by: number): void;
 }
 /** The list of choices on screen now, if it is that kind of screen. */
 export function items(game: Game): Item[] {
   const home = { name: 'MAIN MENU', go: () => game.home() };
-  if (game.page === 'settings')
-    return [
-      { name: `FLASHING EFFECTS:  ${game.calm ? 'REDUCED' : 'FULL'}`, go: () => (game.calm = !game.calm) },
-      { name: `SOUND:  ${game.snd.muted ? 'OFF' : 'ON'}`, go: () => game.snd.toggle() },
-      {
-        name: `CONTROLLER RUMBLE:  ${motors.on ? 'ON' : 'OFF'}`,
-        go: () => (motors.on = !motors.on),
-      },
-      { name: 'BACK', go: () => open(game, null) },
-    ];
+  if (game.page === 'settings') return settingItems(game);
+  if (game.page === 'sound') return soundItems(game);
+  if (game.page === 'controls') return controlItems(game);
+  if (game.page === 'binds') return bindItems(game);
   if (game.page === 'moves') return [];
   if (game.screen === 'title')
     return [
@@ -59,17 +89,135 @@ export function items(game: Game): Item[] {
   ];
 }
 
-/** Open a page, or go back to the menu under it with the cursor where it was. */
-function open(game: Game, page: Page) {
-  if (page) {
-    game.under = game.menu;
-    game.menu = 0;
-  } else game.menu = game.under;
+/** A line that steps through a list of values. Choosing it wraps round; left and right stop at the ends. */
+function option<T>(
+  label: string,
+  values: readonly T[],
+  now: T,
+  set: (v: T) => void,
+  show: (v: T) => string = String,
+): Item {
+  const at = values.indexOf(now),
+    to = (n: number) => {
+      set(values[n]);
+      save();
+    };
+  return {
+    name: `${label}:  ${show(now).toUpperCase()}`,
+    go: () => to((at + 1) % values.length),
+    turn: (by) => {
+      const n = Math.max(0, Math.min(values.length - 1, at + by));
+      if (n !== at) to(n);
+    },
+  };
+}
+const back = (game: Game): Item => ({ name: 'BACK', go: () => close(game) });
+
+function settingItems(game: Game): Item[] {
+  return [
+    option(
+      'FLASHING EFFECTS',
+      [false, true],
+      game.calm,
+      (v) => (settings.calm = v),
+      (v) => (v ? 'reduced' : 'full'),
+    ),
+    option('SCREEN SHAKE', LEVELS, settings.shake, (v) => (settings.shake = v)),
+    option('RUMBLE', LEVELS, settings.rumble, (v) => (settings.rumble = v)),
+    option('GRAPHICS', QUALITIES, settings.quality, (v) => {
+      settings.quality = v;
+      game.setQuality();
+    }),
+    { name: 'SOUND', go: () => open(game, 'sound') },
+    { name: 'CONTROLS', go: () => open(game, 'controls') },
+    {
+      name: game.sure ? 'CHOOSE AGAIN TO RESET EVERYTHING' : 'RESET TO DEFAULTS',
+      go: () => {
+        if (game.sure) {
+          reset();
+          game.snd.level();
+          game.setQuality();
+        }
+        game.sure = !game.sure;
+      },
+    },
+    back(game),
+  ];
+}
+const STEPS = Array.from({ length: MAX_VOLUME + 1 }, (_, n) => n);
+function soundItems(game: Game): Item[] {
+  return [
+    ...CHANNELS.map((c) =>
+      option(`${c.toUpperCase()} VOLUME`, STEPS, settings.volume[c], (v) => {
+        settings.volume[c] = v;
+        game.snd.level();
+      }),
+    ),
+    option(
+      'SOUND',
+      [false, true],
+      !settings.muted,
+      () => game.snd.toggle(),
+      (v) => (v ? 'on' : 'off'),
+    ),
+    back(game),
+  ];
+}
+function controlItems(game: Game): Item[] {
+  const of = (player: 0 | 1, pad: boolean): Item => ({
+    name: `PLAYER ${player + 1}  ${pad ? 'CONTROLLER' : 'KEYBOARD'}`,
+    go: () => {
+      game.binds = { player, pad };
+      open(game, 'binds');
+    },
+  });
+  return [of(0, false), of(0, true), of(1, false), of(1, true), back(game)];
+}
+/** One line for each thing that can be moved. The screen adds what it is on now. */
+export function bindable(game: Game): readonly Action[] {
+  return game.binds.pad ? ATTACKS : ACTIONS;
+}
+function bindItems(game: Game): Item[] {
+  return [
+    ...bindable(game).map((a) => ({ name: ACTION_NAMES[a], go: () => (game.binding = a) })),
+    back(game),
+  ];
+}
+/** The next key or button after choosing an action goes on it. */
+function bound(game: Game, ok: boolean) {
+  if (!ok) return;
+  game.binding = null;
+  game.snd.ching();
+}
+function cancel(game: Game) {
+  game.binding = null;
+  game.snd.ui();
+}
+
+/** Open a page on top of the menu that is up. */
+function open(game: Game, page: NonNullable<Page>) {
+  game.under.push(game.menu);
+  game.menu = 0;
   game.page = page;
+}
+/** Back to the page below, with the cursor where it was. */
+function close(game: Game) {
+  if (!game.page) return;
+  game.page = PARENT[game.page];
+  game.menu = game.under.pop() ?? 0;
+  game.sure = false;
+}
+/** Drop every page, for a fresh menu. */
+export function closeAll(game: Game) {
+  game.page = null;
+  game.binding = null;
+  game.sure = false;
+  game.under = [];
+  game.menu = 0;
 }
 function pause(game: Game, on: boolean) {
   game.paused = on;
-  game.page = null;
+  closeAll(game);
   game.menu = 0;
   clearQueue();
 }
@@ -160,6 +308,12 @@ export function padPress(game: Game, pad: Pad, n: number) {
     button = n < DIR.l,
     asKey = PAD_KEY[n] ?? '';
   game.device = 'pad';
+  if (game.binding) {
+    // Menu and View back out, and so does B while it is a keyboard that is being changed
+    if (n === PAD.menu || n === PAD.view || (!game.binds.pad && n === PAD.b)) cancel(game);
+    else if (game.binds.pad) bound(game, bindPad(game.binds.player, game.binding as Attack, n));
+    return;
+  }
   if (game.screen === 'title' || (mode !== '2p' && game.screen !== 'fight')) {
     if (asKey) key(game, asKey, pad);
     return;
@@ -214,6 +368,11 @@ export function padPress(game: Game, pad: Pad, n: number) {
 /** One key press, on whichever screen is up. Most controller presses arrive here as keys, with the pad. */
 export function key(game: Game, k: string, pad?: PadId) {
   if (!pad) game.device = 'keys';
+  if (game.binding) {
+    if (k === 'Escape') cancel(game);
+    else if (!game.binds.pad) bound(game, bindKey(game.binds.player, game.binding, k));
+    return;
+  }
   if (k === 'KeyM') return game.snd.toggle();
   if (k === 'Backquote') {
     game.showInput = !game.showInput;
@@ -250,18 +409,25 @@ function listKey(game: Game, k: string, pad?: PadId) {
     step = STEP[k],
     ok = k === 'Enter' || k === 'Space';
   if (k === 'Escape' || (ok && game.page === 'moves')) {
-    if (game.page) open(game, null);
+    if (game.page) close(game);
     else if (game.screen === 'title') return;
     else if (game.paused) pause(game, false);
     else reselect(game);
   } else if (game.page === 'moves') {
     if (!step?.[0]) return;
     game.moveList = game.moveList ? 0 : 1;
-  } else if (step?.[1]) game.menu = (game.menu + step[1] + list.length) % list.length;
-  else if (ok || (step && game.page === 'settings' && game.menu < list.length - 1)) list[game.menu].go(pad);
+  } else if (step?.[1]) {
+    game.menu = (game.menu + step[1] + list.length) % list.length;
+    game.sure = false;
+  } else if (ok) list[game.menu].go(pad);
+  else if (step && list[game.menu]?.turn) list[game.menu].turn!(step[0]);
   else return;
   game.snd.ui();
 }
+
+/** A player's light attack also picks and joins, wherever they have put it. */
+const light = (i: 0 | 1) => settings.keys[i].lp[0];
+const picks = (k: string) => ['KeyF', 'KeyJ', light(0), light(1)].includes(k);
 
 /** Fighter select for one person: yourself and then who to fight, or both when only watching. */
 function soloKey(game: Game, k: string, pad?: PadId) {
@@ -269,7 +435,7 @@ function soloKey(game: Game, k: string, pad?: PadId) {
     step = STEP[k],
     now = k === 'Space';
   if (step) move(game, i, step);
-  else if (now || k === 'Enter' || k === 'KeyF' || k === 'KeyJ') {
+  else if (now || k === 'Enter' || picks(k)) {
     if (game.mode === '1p') game.seats.takeSolo(pad);
     if (now) fight(game);
     else lock(game, i);
@@ -299,8 +465,8 @@ function duoKey(game: Game, k: string) {
   }
   // Enter works for a keyboard player facing a controller, who has the keyboard to themselves
   const alone = ok && seats.keySeat(0) === seats.keySeat(1),
-    left = ['KeyA', 'KeyD', 'KeyW', 'KeyS', 'KeyF'].includes(k) || alone;
-  if (!left && !step && k !== 'KeyJ') return;
+    left = ['KeyA', 'KeyD', 'KeyW', 'KeyS', light(0)].includes(k) || alone;
+  if (!left && !step && k !== light(1)) return;
   const i = seats.keySeat(left ? 0 : 1);
   if (i === -1) return;
   game.lit[i] = 20;
@@ -329,7 +495,7 @@ function arenaKey(game: Game, k: string, pad?: PadId) {
     game.arena = cells[(at + cells.length) % cells.length];
     game.preview();
     game.snd.ui();
-  } else if (['Enter', 'Space', 'KeyF', 'KeyJ'].includes(k)) {
+  } else if (k === 'Enter' || k === 'Space' || picks(k)) {
     if (game.mode === '1p') game.seats.takeSolo(pad);
     fight(game);
   } else if (k === 'Escape') {

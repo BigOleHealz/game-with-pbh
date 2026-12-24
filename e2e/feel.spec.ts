@@ -24,7 +24,7 @@ test('controllers shake harder for harder hits, and ones that cannot shake do no
     };
     const all = [hit('light'), hit('heavy'), hit('special'), hit('special', true), hit('kill')];
     // switched off in the settings
-    w.key('KeyP'); w.g.page = 'settings'; w.g.menu = 2; w.key('Enter');
+    w.key('KeyP'); w.g.page = 'settings'; w.g.menu = 2; w.key('Enter'); w.key('Enter'); // full, reduced, off
     const off = hit('kill', false, true);
     w.key('Enter'); w.key('Escape'); w.key('KeyP');
     // a browser with no actuator, one without playEffect, one that throws and one that refuses
