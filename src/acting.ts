@@ -1,0 +1,211 @@
+// How fighters act: what their faces show, how a blow is thrown with weight, and their little performances.
+// Nothing here affects the rules of a fight.
+import type { Fighter, Phase, Sim } from './sim.ts';
+import type { Atk, Pose } from './poses.ts';
+
+export type Expr = 'cool' | 'strain' | 'hurt' | 'rage' | 'dead' | 'smug' | 'terror' | 'asleep' | 'yawn';
+
+/** The muscles of a face. All of them are 0 at rest, which is the face as the model or drawing has it. */
+export interface Face {
+  /** Inner ends of the eyebrows: 1 is up in fear, -1 down in anger. */
+  brow: number;
+  /** Outer ends of the eyebrows. */
+  arch: number;
+  /** -1 shuts the eyes, 1 opens them as wide as they go. */
+  lids: number;
+  /** 1 rolls the eyes back until only the whites show. */
+  roll: number;
+  /** How far the mouth is open, and how much of it is clenched teeth. */
+  open: number;
+  bite: number;
+  /** Corners of the mouth, up or down: the one nearer the viewer, and the other. */
+  near: number;
+  far: number;
+  /** 1 pulls the mouth wide, -1 makes it round. */
+  wide: number;
+}
+const face = (f: Partial<Face> = {}): Face => ({
+  brow: 0,
+  arch: 0,
+  lids: 0,
+  roll: 0,
+  open: 0,
+  bite: 0,
+  near: 0,
+  far: 0,
+  wide: 0,
+  ...f,
+});
+export const FACES: Record<Expr, Face> = {
+  cool: face(),
+  strain: face({
+    brow: -0.7,
+    arch: -0.2,
+    lids: -0.35,
+    open: 0.28,
+    bite: 1,
+    near: -0.3,
+    far: -0.3,
+    wide: 0.6,
+  }),
+  hurt: face({ brow: 0.35, arch: -0.7, lids: -0.9, open: 0.6, bite: 0.55, near: -0.7, far: -0.7, wide: 0.8 }),
+  rage: face({ brow: -1, arch: 0.5, lids: 0.3, open: 0.8, bite: 0.25, near: -0.2, far: -0.2, wide: 0.6 }),
+  dead: face({ brow: 0.5, arch: -0.3, lids: -0.3, roll: 1, open: 0.5, near: -0.5, far: -0.5, wide: -0.2 }),
+  smug: face({ brow: -0.25, arch: 0.7, lids: -0.4, near: 1, far: 0.25, wide: 0.5 }),
+  terror: face({ brow: 1, arch: 0.35, lids: 1, open: 0.75, near: -0.8, far: -0.8, wide: -0.1 }),
+  asleep: face({ brow: 0.2, lids: -1, open: 0.22, wide: -0.5 }),
+  yawn: face({ brow: 0.8, arch: 0.2, lids: -1, open: 1, wide: -0.7 }),
+};
+export const blend = (a: Face, b: Face, k: number): Face => {
+  const out = { ...a };
+  for (const m of Object.keys(a) as (keyof Face)[]) out[m] += (b[m] - a[m]) * k;
+  return out;
+};
+
+/** What goes with a pose. */
+export interface Extra {
+  face?: Expr;
+  /** A hand laid on their own head: 0 is the near one, 1 the far one. Then how far ahead of the middle of the
+   *  head, how far above it, and how far towards the viewer. */
+  touch?: [hand: 0 | 1, ahead: number, up: number, out: number];
+  /** 1 is a clenched fist, 0 an open hand. Only 3D fighters have a use for it. */
+  fist?: number;
+}
+/** Poses in order, each with the frame it lasts until and how fast to blend into it. */
+export type Act = [until: number, pose: Pose, rate: number, extra?: Extra][];
+
+/** The things a fighter does that nobody else would. */
+export interface Acting {
+  /** Breathing while they stand and wait: how fast, and what it moves. */
+  breath: { speed: number; by: Pose };
+  /** Now and then, when nobody is near. Also as a round begins. */
+  fidget: Act;
+  /** Having won. The last `again` frames repeat for as long as they are on screen. */
+  win: Act;
+  again: number;
+  /** Beaten, on the floor. */
+  loss: Act;
+  /** Beaten but still on their feet, waiting for the end. */
+  beg: Pose;
+}
+
+/** The beat of an act on frame n, or nothing once it is over. */
+export const beatOf = (act: Act, n: number) => act.find(([until]) => n < until);
+/** The same for an act whose last frames repeat. */
+export function looped(act: Act, n: number, again: number) {
+  const end = act[act.length - 1][0];
+  return beatOf(act, n < end ? n : end - again + ((n - end) % again))!;
+}
+
+/** A pose further along the way from a to b than b is. The first six angles are the body and arms. */
+export const beyond = (a: Pose, b: Pose, arms: number, legs = 0): Pose =>
+  b.map((v, i) => (i < 6 ? v + (v - a[i]) * arms : i < 10 ? v + (v - a[i]) * legs : v));
+
+/** What a blow needs to know about its move. */
+interface Timing {
+  s: number;
+  a: number;
+  r: number;
+  parry?: boolean;
+  rest?: unknown;
+  duck?: number;
+}
+/** The pose of a blow on frame t, or nothing once the arm is on its way back. Heavy ones coil further and further,
+ *  cross the whole distance in the last two frames, and then carry on past the target. */
+export function strike(t: number, m: Timing, a: Atk, from: Pose, big: boolean): [Pose, number] | null {
+  const snap = big ? 1 : 2,
+    // lying down, or standing and waiting to be hit, is not a swing
+    plain = !big || !!m.parry || !!m.rest || !!m.duck || !!a.wind[10] || !!a.hit[10];
+  if (t < m.s - snap) {
+    const k = t / Math.max(1, m.s - snap),
+      coil = beyond(from, a.wind, 0.02 + 0.2 * k * k);
+    if (plain) return [a.wind, 0.45];
+    // strength being held back
+    if (k > 0.55) coil[2] += (t % 2 ? 1.6 : -1.6) * k;
+    return [coil, 0.34];
+  }
+  if (t < m.s + m.a) return [a.hit, big ? 0.8 : 0.62];
+  if (t < m.s + m.a + m.r * 0.45)
+    return [a.follow ?? (plain ? a.hit : beyond(a.wind, a.hit, 0.16, 0.06)), plain ? 0.35 : 0.3];
+  return null;
+}
+
+/** On the losing side of an ultimate or a finisher, or about to be. */
+const doomed = (f: Fighter, s: Sim) =>
+  (s.phase === 'dizzy' || s.phase === 'finisher') && f.id !== s.winner && f.st !== 'dead';
+const OVER: Phase[] = ['dizzy', 'finisher', 'end'];
+
+/** What a fighter's face should show. `sting` is how many frames ago they last felt a blow. */
+export function feeling(f: Fighter, s: Sim, big: boolean, sting: number): Expr {
+  const foe = s.f[f.id ? 0 : 1];
+  if (f.st === 'dead') return 'dead';
+  if (f.st === 'asleep') return 'asleep';
+  if (sting < 18 && !['attack', 'win', 'finish'].includes(f.st)) return 'hurt';
+  if (doomed(f, s)) return 'terror';
+  switch (f.st) {
+    case 'hurt':
+    case 'launched':
+    case 'splat':
+    case 'down':
+      return 'hurt';
+    case 'held':
+    case 'dizzy':
+      return 'terror';
+    case 'finish':
+    case 'win':
+    case 'hurl':
+    case 'smash':
+    case 'throw':
+      return 'rage';
+    case 'attack':
+      return big ? 'rage' : 'strain';
+    case 'block':
+    case 'lift':
+    case 'carry':
+    case 'grab':
+    case 'part':
+    case 'getup':
+      return 'strain';
+  }
+  // here it comes
+  if (foe.mv === 'super' && !foe.landed && (s.freeze > 0 || foe.t < 16)) return 'terror';
+  if (foe.st === 'hurl' || foe.st === 'smash') return 'terror';
+  if (['down', 'launched', 'asleep', 'dizzy', 'splat'].includes(foe.st) || OVER.includes(s.phase))
+    return 'smug';
+  return 'cool';
+}
+
+/** Something with weight on a spring: it starts slowly, arrives late, swings past and settles. */
+export interface Sway {
+  x: number;
+  v: number;
+}
+export function spring(o: Sway, to: number, stiff: number, keep: number) {
+  o.v = (o.v + (to - o.x) * stiff) * keep;
+  o.x += o.v;
+}
+/** How far a body is wound up round its own axis, in degrees: hips first, then shoulders, then the head. */
+export interface Twist {
+  hips: number;
+  chest: number;
+  head: number;
+  /** Tipped towards the viewer. */
+  roll: number;
+}
+/**
+ * Where hips and shoulders want to be for a pose. The arms swing the shoulders, a kick turns the hip over,
+ * and the shoulders go against it.
+ */
+export function wring(to: Pose, rest: Pose): Twist {
+  const swing = (p: Pose) => Math.max(-26, Math.min(34, (p[2] - p[4]) * 0.2)),
+    stride = (p: Pose) => p[6] - p[8],
+    arms = swing(to) - swing(rest),
+    // stepping into a blow with the other leg must not hold the hips back
+    legs = Math.max(-4, Math.min(34, (stride(to) - stride(rest)) * 0.2));
+  return {
+    hips: arms * 0.55 + legs,
+    chest: swing(rest) + arms * 1.4 - legs * 0.4,
+    head: 0,
+    roll: arms * 0.1 - legs * 0.22,
+  };
+}

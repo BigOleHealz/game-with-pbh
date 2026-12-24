@@ -48,7 +48,9 @@ function lasso(game: Game, c: CanvasRenderingContext2D) {
 function snores(game: Game, c: CanvasRenderingContext2D) {
   for (const f of game.sim.f) {
     const m = f.st === 'attack' && f.mv ? moveOf(f.ch, f.mv, f.amp) : null;
-    if (f.st === 'asleep' || (m?.rest && f.t > m.s)) snore(c, game.views[f.id].j.head, game.t);
+    const v = game.views[f.id],
+      napping = v.expr === 'asleep' && (f.st === 'win' || (f.st === 'dead' && !f.hidden));
+    if (f.st === 'asleep' || napping || (m?.rest && f.t > m.s)) snore(c, game.views[f.id].j.head, game.t);
   }
 }
 
@@ -84,7 +86,7 @@ export function render(game: Game) {
   const order = (active.includes(s.f[0].st) && s.f[1].st !== 'throw') || s.f[1].hidden ? [1, 0] : [0, 1],
     star = game.ultimate()?.who,
     seen = order.filter((i) => !s.f[i].hidden),
-    aura = seen.some((i) => game.views[i].aura > 0.02);
+    aura = seen.some((i) => game.views[i].aura > 0.02 && !game.views[i].look.actor);
   world.back.paint(
     cam,
     fx.gore.pieces.length || fx.gore.ropes.length || aura

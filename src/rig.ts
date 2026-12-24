@@ -1,4 +1,5 @@
 // What the 2D fighter drawings are built from: joints, cloth, inked shapes, and the shape of a Look.
+import type { Acting, Expr, Face } from './acting.ts';
 import type { FighterView } from './fighterView.ts';
 import type { MoveId } from './moves.ts';
 import type { Atk, Pose } from './poses.ts';
@@ -192,6 +193,10 @@ export interface Look {
   poses: Record<string, Pose>;
   attacks: Record<MoveId, Atk>;
   throws: Record<'fwd' | 'back', Grapple>;
+  /** How they breathe, fidget, gloat and lose. */
+  acting: Acting;
+  /** What sets this fighter's expressions apart from the shared ones in acting.ts. */
+  faces?: Partial<Record<Expr, Partial<Face>>>;
   /** Pose and blend speed on frame t of this fighter's finisher. */
   finisher(t: number): [Pose, number];
   /** Frames of the finisher that leave a weapon trail (both ends excluded). */
@@ -211,6 +216,8 @@ export interface Look {
   drape(v: FighterView, H: (x: number, y: number) => Pt, wind: number): void;
   /** The edge of whatever hits, for swing trails. */
   trail(j: Joints): { a: Pt; b: Pt };
+  /** Drawn fighters: the colours of an arm and a leg that move too fast to see. */
+  smear?(p: Palette): [arm: string, leg: string];
   /** Swing trails get a white-hot edge. */
   sharp?: boolean;
   tailColor(p: Palette): string;

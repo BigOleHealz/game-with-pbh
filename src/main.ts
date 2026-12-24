@@ -791,10 +791,11 @@ export class Game {
     } else if (s.freeze > 0)
       // only whoever is about to strike moves
       s.f.forEach((f, i) => {
-        if (f.mv !== 'super') return;
+        if (f.mv !== 'super') return this.views[i].still(f, s);
         this.views[i].update(f, s);
         this.views[i].cloth();
       });
+    else s.f.forEach((f, i) => this.views[i].still(f, s));
     const ult = this.ultimate();
     if (ult && ult.part !== 'omen' && ult.n !== this.cued && ult.n)
       this.cue(ult.part, (this.cued = ult.n), ult.who);

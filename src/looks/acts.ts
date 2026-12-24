@@ -1,0 +1,206 @@
+// What the four 3D fighters do with themselves when they aren't hitting anyone.
+import type { Acting, Expr, Face } from '../acting.ts';
+import type { Pose } from '../poses.ts';
+
+/** Weight on both feet, at ease. */
+const EASE = [-10, -14, 14, 0];
+/** Flat on their back. */
+const BACK: Pose = [-4, -30, 165, 150, -60, -90, 6, -30, 28, 4, -89, 0];
+
+interface Character {
+  /** Their stance. */
+  idle: Pose;
+  acting: Acting;
+  faces?: Partial<Record<Expr, Partial<Face>>>;
+}
+
+const tip: Pose = [2, 6, 70, 150, -14, 22, -14, -30, 22, -6, 0, 0],
+  nod: Pose = [6, 24, 66, 146, -14, 22, -14, -32, 22, -8, 0, 0];
+/** Easy-going, one hand by his hip as if there were a gun there. */
+export const dusty: Character = {
+  idle: [4, -2, -14, 24, 44, 116, -16, -36, 25, -8, 0, 0],
+  faces: { smug: { near: 1.1, far: 0, lids: -0.5 } },
+  acting: {
+    breath: { speed: 0.065, by: [1.5, 1, 5, 3, 2, 5, 1.5, -1.5, -1.5, -1.5, 0, 0] },
+    fidget: [
+      [24, tip, 0.18, { face: 'smug', touch: [0, 30, 10, 26], fist: 0.3 }],
+      [48, nod, 0.2, { face: 'smug', touch: [0, 30, 10, 26], fist: 0.3 }],
+      [64, [-4, -10, 74, 116, -14, 22, -14, -30, 22, -6, 0, 0], 0.25, { face: 'smug', fist: 0.1 }],
+      [80, [8, 2, -26, 30, 30, 90, -18, -38, 26, -10, 0, 0], 0.15],
+    ],
+    win: [
+      [
+        34,
+        [-4, 4, 74, 156, -30, 60, ...EASE, 0, 0],
+        0.14,
+        { face: 'smug', touch: [0, 30, 10, 26], fist: 0.3 },
+      ],
+      [
+        84,
+        [10, 34, 66, 150, -30, 60, ...EASE, 0, 0],
+        0.12,
+        { face: 'cool', touch: [0, 30, 10, 26], fist: 0.3 },
+      ],
+      [104, [-8, -14, 100, 128, -32, 62, ...EASE, 0, 0], 0.2, { face: 'smug', fist: 0.1 }],
+      // thumbs in his belt
+      [260, [-10, -10, -34, 52, -28, 56, -14, -10, 18, 4, 0, 0], 0.12, { face: 'smug', fist: 0.6 }],
+      [320, [-8, 8, -36, 50, -30, 54, -10, -14, 20, 4, 0, 0], 0.08, { face: 'cool', fist: 0.6 }],
+    ],
+    again: 216,
+    // reaches for something that isn't there, and gives up
+    loss: [
+      [18, BACK, 0.4],
+      [40, [18, 24, 96, 108, -56, -84, 24, -40, 30, 2, -74, 0], 0.12, { face: 'hurt', fist: 0.1 }],
+      [66, [26, 30, 88, 92, -54, -82, 36, -44, 30, 2, -68, 0], 0.1, { face: 'hurt', fist: 0 }],
+      [400, [-4, -26, 130, 110, -60, -90, 10, -30, 28, 4, -89, 0], 0.32, { fist: 0.1 }],
+    ],
+    beg: [26, 16, 82, 96, 34, 112, -16, -36, 22, -8, 0, 0],
+  },
+};
+
+const wind: Pose = [26, 8, 30, 132, 44, 122, -26, -56, 40, -34, 0, 0],
+  pump: Pose = [-14, -26, 162, 178, 26, 118, -16, -20, 18, 0, 0, 0],
+  call: Pose = [-8, -14, 112, 112, -28, 56, -18, -16, 20, 2, 0, 0];
+/** Never stops moving. Bounces on his toes like a boxer. */
+export const ace: Character = {
+  idle: [10, -4, 22, 138, 52, 126, -18, -42, 27, -15, 0, 0],
+  faces: { smug: { open: 0.3, bite: 1, near: 1.1, far: 0.7, wide: 0.9, lids: -0.2 } },
+  acting: {
+    breath: { speed: 0.17, by: [1.2, 1, 5, 6, 3, 6, 6, -7, -6, -7, 0, 0] },
+    fidget: [
+      [22, [4, 4, 108, 172, 26, 112, -14, -30, 22, -8, 0, 0], 0.2, { touch: [0, 36, 16, 20], fist: 0.3 }],
+      [34, [6, 14, 108, 172, 26, 112, -14, -30, 22, -8, 0, 0], 0.3, { touch: [0, 38, 8, 20], fist: 0.3 }],
+      [52, [-2, -16, -18, 10, -16, 14, -20, -44, 28, -16, 0, 0], 0.22, { face: 'smug', fist: 0.4 }],
+      [66, [14, 12, -8, 16, -10, 18, -14, -30, 22, -8, 0, 0], 0.22, { face: 'smug', fist: 0.4 }],
+    ],
+    win: [
+      [12, wind, 0.35, { face: 'strain' }],
+      [28, pump, 0.55, { face: 'rage' }],
+      [40, wind, 0.4, { face: 'strain' }],
+      [60, pump, 0.55, { face: 'rage' }],
+      // calls his shot, like at the plate
+      [150, call, 0.16, { face: 'smug', fist: 0.25 }],
+      [210, [-4, -6, 104, 108, -24, 60, -18, -18, 22, 0, 0, 0], 0.1, { face: 'smug', fist: 0.25 }],
+    ],
+    again: 150,
+    // can't look
+    loss: [
+      [18, BACK, 0.4],
+      [
+        70,
+        [6, 6, 150, 250, 146, 246, 20, -46, 34, 2, -88, 0],
+        0.16,
+        { face: 'hurt', touch: [0, 24, -4, 26], fist: 0.2 },
+      ],
+      [400, [-4, -20, 172, 178, 120, 150, 10, -30, 28, 4, -89, 0], 0.18, { fist: 0.1 }],
+    ],
+    // whatever you want, man
+    beg: [6, 18, 58, 154, 50, 150, -14, -34, 20, -10, 0, 0],
+  },
+};
+
+const flex = (k: number): Pose => [
+  -10 - k * 6,
+  -14,
+  -100 - k * 8,
+  -196 - k * 14,
+  106 + k * 8,
+  200 + k * 14,
+  -22,
+  -18,
+  26,
+  2,
+  0,
+  0,
+];
+/** Wide, slow and planted. */
+export const stache: Character = {
+  idle: [7, 0, 22, 118, 40, 104, -23, -35, 31, -7, 0, 0],
+  faces: {
+    rage: { open: 1, bite: 0, wide: 0.4 },
+    smug: { arch: 1, near: 0.9, far: 0.9 },
+  },
+  acting: {
+    breath: { speed: 0.055, by: [3, 1, 6, 4, 4, 5, 1, -1, -1, -1, 0, 0] },
+    // twirls it
+    fidget: [
+      [22, [0, 2, 60, 150, 30, 96, -20, -30, 28, -4, 0, 0], 0.18, { touch: [0, 27, -18, 32], fist: 0.6 }],
+      [
+        34,
+        [-2, -4, 60, 150, 30, 96, -20, -30, 28, -4, 0, 0],
+        0.3,
+        { face: 'smug', touch: [0, 36, -8, 36], fist: 0.7 },
+      ],
+      [
+        46,
+        [0, 0, 60, 150, 30, 96, -20, -30, 28, -4, 0, 0],
+        0.3,
+        { face: 'smug', touch: [0, 27, -18, 32], fist: 0.6 },
+      ],
+      [
+        58,
+        [-4, -8, 60, 150, 30, 96, -20, -30, 28, -4, 0, 0],
+        0.3,
+        { face: 'smug', touch: [0, 38, -6, 36], fist: 0.7 },
+      ],
+      [76, [12, 6, 50, 112, 54, 110, -23, -38, 32, -10, 0, 0], 0.25, { face: 'strain' }],
+    ],
+    win: [
+      [18, [22, 14, 50, 100, 54, 104, -26, -44, 36, -18, 0, 0], 0.3, { face: 'strain' }],
+      [46, flex(0), 0.4, { face: 'rage' }],
+      [58, flex(1), 0.5, { face: 'strain' }],
+      [84, flex(0), 0.2, { face: 'smug' }],
+      [96, flex(1), 0.5, { face: 'strain' }],
+      [124, flex(0), 0.2, { face: 'rage' }],
+      [136, flex(1), 0.5, { face: 'strain' }],
+      [190, flex(0), 0.12, { face: 'smug' }],
+    ],
+    again: 132,
+    // beats the floor, with less and less in it
+    loss: [
+      [18, BACK, 0.4],
+      [30, [10, 6, 110, 130, -60, -90, 14, -36, 30, 4, -84, 0], 0.3, { face: 'rage' }],
+      [38, [-2, -14, 176, 182, -60, -90, 8, -32, 28, 4, -89, 0], 0.7, { face: 'strain' }],
+      [54, [6, 0, 126, 140, -60, -90, 12, -34, 30, 4, -86, 0], 0.22, { face: 'hurt' }],
+      [64, [-2, -18, 176, 182, -60, -90, 8, -32, 28, 4, -89, 0], 0.5, { face: 'hurt' }],
+      [400, BACK, 0.12],
+    ],
+    // still trying to get his fists up
+    beg: [22, 28, 26, 92, 44, 100, -22, -44, 28, -14, 0, 0],
+  },
+};
+
+const stretch: Pose = [-12, -26, 150, 226, 146, 222, -12, -10, 14, 2, 0, 0];
+/** Half asleep at the best of times. */
+export const snooze: Character = {
+  idle: [11, 9, 5, 92, 28, 94, -12, -28, 20, -6, 0, 0],
+  faces: {
+    cool: { lids: -0.42, arch: -0.2 },
+    smug: { lids: -0.6, near: 0.7, far: 0.4, arch: 0.3 },
+    strain: { lids: -0.55 },
+  },
+  acting: {
+    breath: { speed: 0.042, by: [3, 4, 4, 5, 3, 5, 1, -1, -1, -1, 0, 0] },
+    fidget: [
+      [12, [16, 18, 6, 60, 20, 60, -12, -30, 20, -8, 0, 0], 0.12],
+      [54, stretch, 0.1, { face: 'yawn', fist: 0.7 }],
+      [80, [14, 16, 70, 150, 12, 40, -12, -28, 20, -6, 0, 0], 0.13, { touch: [0, -4, 24, 34], fist: 0.3 }],
+    ],
+    // a yawn, one last look round, and down he goes
+    win: [
+      [70, stretch, 0.09, { face: 'yawn', fist: 0.7 }],
+      [104, [18, 26, 4, 14, 8, 18, -10, -18, 14, -2, 0, 0], 0.09, { face: 'asleep', fist: 0.3 }],
+      [128, [34, 14, 50, 60, 44, 54, 70, -40, 48, -70, 0, 0], 0.1, { fist: 0.2 }],
+      [300, [-4, 16, 172, 250, 14, 24, 12, -10, 46, -40, -88, 0], 0.09, { face: 'asleep', fist: 0.3 }],
+      [360, [-2, 12, 172, 250, 20, 34, 12, -10, 52, -34, -88, 0], 0.05, { face: 'asleep', fist: 0.3 }],
+    ],
+    again: 200,
+    // five more minutes
+    loss: [
+      [22, BACK, 0.4],
+      [50, [2, -8, 140, 220, -30, -50, 10, -30, 34, -10, -89, 0], 0.12, { face: 'yawn', fist: 0.4 }],
+      [400, [4, 14, 172, 250, 20, 40, 14, -10, 50, -40, -88, 0], 0.1, { face: 'asleep', fist: 0.3 }],
+    ],
+    beg: [20, 34, 4, 10, 8, 14, -12, -30, 18, -8, 0, 0],
+  },
+};

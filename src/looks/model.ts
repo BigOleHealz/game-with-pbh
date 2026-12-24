@@ -1,8 +1,9 @@
 // A look made from a rigged 3D model instead of drawing code.
+import { FACES, type Acting, type Expr, type Face } from '../acting.ts';
 import type { FighterView } from '../fighterView.ts';
 import type { MoveId } from '../moves.ts';
 import { CROUCH, type Atk, type Pose } from '../poses.ts';
-import type { Puppet, Shot3 } from '../puppet.ts';
+import type { Features, Puppet, Shot3 } from '../puppet.ts';
 import type { C2, Grapple, Look, Palette } from '../rig.ts';
 import type { Show } from '../ultimates/show.ts';
 
@@ -17,6 +18,10 @@ export interface ModelLook {
   /** rim, glow and glow2 light the fighter. a dyes the second player's clothes. */
   pal: [Partial<Palette>, Partial<Palette>];
   poses?: Record<string, Pose>;
+  /** Where the eyes, brows and mouth are on the model, so that they can move. */
+  features: Features;
+  acting: Acting;
+  faces?: Partial<Record<Expr, Partial<Face>>>;
   /** The down and back specials are each fighter's own. */
   attacks: Partial<Record<MoveId, Atk>> & Record<'dsp' | 'bsp', Atk>;
   throws: Record<'fwd' | 'back', Grapple>;
@@ -95,7 +100,17 @@ export const strikes: Record<Exclude<MoveId, 'dsp' | 'bsp'>, Atk> = {
   },
 };
 /** Fists come undone when a fighter is hurt. */
-const LIMP = { cool: 1, rage: 1, hurt: 0.35, dead: 0.2 };
+const LIMP: Record<Expr, number> = {
+  cool: 1,
+  strain: 1,
+  rage: 1,
+  smug: 0.9,
+  hurt: 0.35,
+  terror: 0.25,
+  dead: 0.2,
+  asleep: 0.3,
+  yawn: 0.8,
+};
 const base: Palette = {
   skin: '#e8b89a',
   skinS: '#8d4a5c',
@@ -122,7 +137,7 @@ export function modelLook(m: Puppet, d: ModelLook): Look {
     const rage = v.expr === 'rage',
       half = px(0.28),
       size = Math.min(1600, Math.ceil(half * 2 * density)),
-      key = [v.pal === look.pal[1], face, rage, size, Math.round(v.dmg * 5), v.wounds.key].join();
+      key = [v.pal === look.pal[1], face, v.expr, size, Math.round(v.dmg * 5), v.wounds.key].join();
     let c = busts.get(key);
     if (!c) {
       const pose = [0, rage ? 9 : 0, -8, 0, 8, 0, 0, 0, 0, 0, 0, 0];
@@ -144,6 +159,11 @@ export function modelLook(m: Puppet, d: ModelLook): Look {
         rim: v.pal.rim,
         tint: v.pal.a,
         ink: 0.45,
+        mood: { ...FACES[v.expr], ...d.faces?.[v.expr] },
+        smear: 0,
+        tick: 0,
+        glow: v.pal.glow,
+        aura: 0,
       });
       c = document.createElement('canvas');
       c.width = c.height = shot.size;
@@ -166,13 +186,19 @@ export function modelLook(m: Puppet, d: ModelLook): Look {
     flesh: d.skin ?? base.skin,
     turn: 42,
     headTurn: 42,
-    fist: LIMP[v.expr],
+    twist: v.twist,
+    fist: v.fist ?? LIMP[v.expr],
     alt: v.pal === look.pal[1],
     sleeve: d.sleeve,
     rim: v.pal.rim,
     tint: v.pal.a,
     ink: 1.3,
     hands: v.hands,
+    mood: v.mood,
+    smear: v.smear,
+    tick: v.time,
+    glow: v.pal.glow,
+    aura: v.aura,
   });
 
   const look: Look = {
@@ -192,6 +218,8 @@ export function modelLook(m: Puppet, d: ModelLook): Look {
     poses,
     attacks,
     throws: d.throws,
+    acting: d.acting,
+    faces: d.faces,
     finisher: d.finisher,
     ultra: d.ultra(attacks, poses),
     shoulders: [-18, 20, px(0.07)],
