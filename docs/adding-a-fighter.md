@@ -149,6 +149,7 @@ Nothing in `src/fighters` depends on this file, so the drawing can change comple
 ## 3. Add them to the roster
 
 - `src/moves.ts`: import `nova` and add it to `roster`. This sets the order on fighter select, which makes room by itself.
+- `src/voices.ts`: add a voice to `VOICES`: how their throat sounds, their name, their finisher and at least one line of their own. Lines are spelled in the sounds listed in `src/voice.ts`, with 1 or 2 after the vowels to stress. Don't imitate a real person. The build fails if you forget.
 - `src/looks/index.ts`: import the look and add it to `LOOKS`. The build fails if you forget.
 
 ## 4. Check it
