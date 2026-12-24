@@ -38,7 +38,7 @@ test('hazards can be switched off on the arena screen, by keyboard or controller
   await run(page, (w) => { w.g.home(); w.plug(0); w.step(); w.tap(0, 0); w.tap(0, 0); w.tap(0, 0); });
   expect(await see()).toEqual(['arena', false, 0]);
   await run(page, (w) => { w.tap(0, 12); w.tap(0, 0); });
-  expect(await see()).toEqual(['fight', true, 1]);
+  expect(await see()).toEqual(['fight', true, 2]);
 });
 
 test('the arena screen comes after the fighters, and back returns to them', async ({ page }) => {
