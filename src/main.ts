@@ -19,7 +19,9 @@ import { STAGES, type StageDef, type StageId } from './stages.ts';
 import { World } from './world/world.ts';
 
 const params = new URLSearchParams(location.search);
-const STEP = 1000 / 60;
+const STEP = 1000 / 60,
+  /** How fast the game runs in slow motion. */
+  SLOW = 0.38;
 type Screen = 'title' | 'select' | 'arena' | 'fight';
 
 export class Game {
@@ -159,9 +161,8 @@ export class Game {
     this.mode = mode;
     this.setStage(STAGES[this.stageId]);
     this.fx.clear(true);
-    this.hud.banners = [];
+    this.hud.call = null;
     this.hud.cut = null;
-    this.hud.counter = [0, 0];
     this.struck = [];
     this.p.gore = this.p.spill = this.spilt = this.p.shock = 0;
     this.imp = [];
@@ -231,13 +232,7 @@ export class Game {
         this.views.forEach((v) => {
           v.bloody *= 0.6;
         });
-        hud.say(
-          sim.f[0].wins + sim.f[1].wins === 2 ? 'FINAL ROUND' : `ROUND ${e.n}`,
-          62,
-          120,
-          '#ffffff',
-          ['壱', '弐', '参'][e.n - 1] ?? '終',
-        );
+        hud.say(sim.f[0].wins + sim.f[1].wins === 2 ? 'FINAL ROUND' : `ROUND ${e.n}`);
         snd.gong();
         // a sudden death says so in sound and color
         if (sim.sudden) {
@@ -252,7 +247,7 @@ export class Game {
         snd.gong();
         break;
       case 'fight':
-        hud.say('BLEED!', 38, 170, 'blood', '戦');
+        hud.say('BLEED!', 38);
         snd.boom();
         this.wave(this.cam.x, -150, 0.9);
         break;
@@ -290,7 +285,6 @@ export class Game {
           snd.block(e.power);
           this.cam.shake = Math.max(this.cam.shake, feel.shake);
           if (e.vic !== undefined) this.land(e.vic, feel);
-          if (e.power !== 'light') fx.word('block', e.x, e.y, 54);
         }
         break;
       case 'hit': {
@@ -320,9 +314,7 @@ export class Game {
         this.shock(e.x, { light: 0, heavy: counter ? 0.7 : 0.35, special: 0.8, kill: 1 }[e.power], e.dmg);
         this.land(e.vic, feel);
         snd.hit(e.kind === 'slash', e.power, counter);
-        if (big || Math.random() < 0.3) fx.word(e.kind, e.x, e.y, big ? 72 : 48);
         if (counter) {
-          hud.callCounter(e.vic ? 0 : 1);
           fx.ring(e.x, e.y, 150, '#36f0ff');
           fx.ring(e.x, e.y, 230, '#ffffff');
           fx.sparks(e.x, e.y, -e.dir, 14, ['#36f0ff', '#fff']);
@@ -337,7 +329,8 @@ export class Game {
         break;
       }
       case 'superStart':
-        hud.cut = { v: this.views[e.who], ch: sim.f[e.who].ch, t: 0, side: e.who ? -1 : 1 };
+        hud.cut = { v: this.views[e.who], t: 0, side: e.who ? -1 : 1 };
+        hud.say(CHARS[sim.f[e.who].ch].ultra.name);
         snd.charge();
         this.cineT = 70;
         this.tripKick = 1;
@@ -359,19 +352,19 @@ export class Game {
           fx.gore.drop(i);
           fx.gutSpill(hip.x, hip.y - 20, -f.face, 2);
         });
-        hud.say('SLAIN', 130, 170, 'blood', '殺');
+        hud.say('SLAIN');
         snd.gore();
         this.slow = 55;
         this.impact([1, 1, 2, 2, 3, 3]);
         break;
       case 'finishThem':
-        hud.say('END THEM', 130, 160, 'blood', '終');
+        hud.say('END THEM');
         snd.gong();
         this.slow = 30;
         this.tripKick = 1;
         break;
       case 'finisherStart':
-        hud.banners = [];
+        hud.call = null;
         this.kalT = 400;
         this.cineT = 400;
         this.tripKick = 1;
@@ -425,15 +418,7 @@ export class Game {
         this.tripKick = 1;
         this.kalT = Math.max(this.kalT, 160);
         this.views[e.vic ? 0 : 1].bloody = 1;
-        hud.say(
-          sim.pt < 1000 ? CHARS[w.ch].finisher.name : 'OBLITERATED',
-          200,
-          92,
-          'blood',
-          undefined,
-          -185,
-          45,
-        );
+        hud.say(sim.pt < 1000 ? CHARS[w.ch].finisher.name : 'OBLITERATED');
         if (e.style === 'petals') fx.petals(v.j.hip.x, -200, 120);
         break;
       }
@@ -453,7 +438,6 @@ export class Game {
         fx.sparks(e.x, e.y, 1, 20, ['#8ff4ff', '#fff', '#ffe14a']);
         fx.sparks(e.x, e.y, -1, 20, ['#8ff4ff', '#fff', '#ffe14a']);
         fx.ring(e.x, e.y, 150, '#8ff4ff');
-        fx.word('block', e.x, e.y, 60);
         snd.block('heavy');
         this.land(0, blockFeel('heavy'));
         snd.whoosh(true);
@@ -464,7 +448,7 @@ export class Game {
         this.cam.shake = Math.max(this.cam.shake, 6);
         break;
       case 'crush':
-        hud.say('FLATTENED', 110, 110, 'blood', undefined, -130);
+        hud.say('FLATTENED');
         fx.gore.drop(e.vic);
         fx.crush(e.x);
         snd.crush();
@@ -534,7 +518,6 @@ export class Game {
         fx.blood(x, e.y, -e.dir, 34, 0.8, 1.8);
         fx.rubble(x, e.y, 7);
         fx.mist(x, e.y, 5, 1, 30);
-        fx.word('blunt', x - e.dir * 90, e.y, 96);
         if (sim.f[e.vic].hp > 0) this.gut(e.vic);
         v.bloody = Math.min(1, v.bloody + 0.25);
         snd.splat();
@@ -603,7 +586,7 @@ export class Game {
     }
     this.rattle();
     if (!frozen || this.t % 4 === 0) this.fx.update();
-    this.hud.update();
+    this.hud.update(this.slow > 0 ? 1 / SLOW : 1);
     if (this.screen !== 'fight' && s.phase === 'end' && s.pt > 150) {
       if (this.screen === 'arena') this.preview();
       else {
@@ -726,7 +709,7 @@ export class Game {
       // 60Hz screen at one step per frame, instead of now and then none (a late press) and then two.
       const beat = Math.round(dt / (STEP / 2)) * (STEP / 2);
       if (Math.abs(dt - beat) < 0.5) dt = beat;
-      this.acc = Math.min(this.acc + dt * (this.slow > 0 ? 0.38 : 1), 100);
+      this.acc = Math.min(this.acc + dt * (this.slow > 0 ? SLOW : 1), 100);
       const m = this.mode;
       if (this.screen !== 'fight') this.mode = 'demo';
       while (this.acc >= STEP) {
