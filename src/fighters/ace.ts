@@ -11,7 +11,7 @@ export const ace: CharDef = {
   jump: 19.5,
   half: 34,
   height: 315,
-  dmgTaken: 0.766,
+  dmgTaken: 0.768,
   moves: {
     ...brawler,
     // a quick tag with the glove hand

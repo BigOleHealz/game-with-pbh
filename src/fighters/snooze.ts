@@ -11,7 +11,7 @@ export const snooze: CharDef = {
   jump: 18.5,
   half: 38,
   height: 318,
-  dmgTaken: 0.69,
+  dmgTaken: 0.687,
   moves: {
     ...brawler,
     // a slap, without looking
@@ -40,7 +40,7 @@ export const snooze: CharDef = {
       gore: 3,
       kind: 'blunt',
       adv: 11,
-      duck: 0.62,
+      duck: 0.58,
     },
     // long and lazy
     lk: {
@@ -75,7 +75,7 @@ export const snooze: CharDef = {
       a: 7,
       r: 26,
       dmg: 10.5,
-      box: [-100, -380, 235, 340],
+      box: [-130, -380, 265, 340],
       kb: 4,
       hs: 31,
       gore: 3,

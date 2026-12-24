@@ -21,7 +21,7 @@ export const dusty: CharDef = {
       a: 3,
       r: 11,
       dmg: 4.5,
-      box: [30, -265, 172, 60],
+      box: [30, -265, 160, 70],
       kb: 6,
       hs: 18,
       gore: 1,
