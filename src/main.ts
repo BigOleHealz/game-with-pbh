@@ -5,8 +5,9 @@ import { FighterView } from './fighterView.ts';
 import { Fx } from './fx.ts';
 import { Hud } from './hud.ts';
 import { clearQueue, held, listen, pressed, readPads, readPlayer, rumble, type Pad } from './input.ts';
-import { key, padPress } from './menus.ts';
-import { CHARS, type CharId } from './moves.ts';
+import { LOOKS } from './looks/index.ts';
+import { key, padPress, rival } from './menus.ts';
+import { CHARS, ROSTER, type CharId } from './moves.ts';
 import { Post, type PostState } from './post.ts';
 import { $, mk, render } from './render.ts';
 import { Seats, type Mode } from './seats.ts';
@@ -33,7 +34,7 @@ export class Game {
   screen: Screen = 'title';
   mode: Mode = 'demo';
   menu = 0;
-  pick: [CharId, CharId] = ['vesna', 'gozan'];
+  pick: [CharId, CharId] = [ROSTER[0], ROSTER[1]];
   locked = [false, false];
   seats = new Seats();
   /** Counts down after each player's last press, to light up their name on the select screen. */
@@ -74,7 +75,7 @@ export class Game {
   hot = 0;
 
   constructor() {
-    this.start('vesna', 'gozan', 'demo');
+    this.start(ROSTER[0], ROSTER[1], 'demo');
     this.screen = 'title';
     this.resize();
   }
@@ -167,7 +168,7 @@ export class Game {
       case 'shoot':
         snd.whoosh(true);
         snd.squelch(0.4);
-        fx.ring(e.x, e.y, 90, e.ch === 'vesna' ? '#36f0ff' : '#ff8a1f');
+        fx.ring(e.x, e.y, 90, LOOKS[e.ch].pal[0].glow);
         break;
       case 'block':
         fx.sparks(e.x, e.y, -e.dir, 22, ['#8ff4ff', '#fff', '#ffe14a']);
@@ -284,11 +285,7 @@ export class Game {
         this.kalT = Math.max(this.kalT, 160);
         this.views[e.vic ? 0 : 1].bloody = 1;
         hud.say(
-          e.style === 'burst'
-            ? 'OBLITERATED'
-            : e.style === 'tear'
-              ? CHARS.gozan.finisher
-              : CHARS.vesna.finisher,
+          sim.pt < 1000 ? CHARS[w.ch].finisher.name : 'OBLITERATED',
           200,
           92,
           'blood',
@@ -329,8 +326,8 @@ export class Game {
     if (!frozen || this.t % 4 === 0) this.fx.update();
     this.hud.update();
     if (this.screen !== 'fight' && s.phase === 'end' && s.pt > 150) {
-      const a = Math.random() < 0.5;
-      this.start(a ? 'vesna' : 'gozan', a ? 'gozan' : 'vesna', 'demo');
+      const a = ROSTER[Math.floor(Math.random() * ROSTER.length)];
+      this.start(a, rival(a), 'demo');
     }
     const [a, b] = s.f,
       fin = s.phase === 'finisher' || s.phase === 'dizzy',
@@ -381,7 +378,7 @@ export class Game {
   home() {
     this.paused = false;
     this.screen = 'title';
-    this.start('vesna', 'gozan', 'demo');
+    this.start(ROSTER[0], ROSTER[1], 'demo');
     this.sim.ev.length = 0;
   }
 

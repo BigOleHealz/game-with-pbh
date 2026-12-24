@@ -1,5 +1,7 @@
 // Gore, sparks, manga lettering and dismemberment.
-import type { FighterView, Pt } from './fighterView.ts';
+import type { FighterView } from './fighterView.ts';
+import type { DiceStyle } from './moves.ts';
+import type { Pt } from './rig.ts';
 type C2 = CanvasRenderingContext2D;
 const R = (a: number, b: number) => a + Math.random() * (b - a);
 const pick = <T>(a: readonly T[]) => a[Math.floor(Math.random() * a.length)];
@@ -257,7 +259,7 @@ export class Fx {
   }
 
   /** Render the fighter once, then cut that picture into real pieces. */
-  dismember(v: FighterView, style: 'petals' | 'tear' | 'burst', dir: number) {
+  dismember(v: FighterView, style: DiceStyle, dir: number) {
     const S = 1.5,
       W = 1200,
       H = 1200,

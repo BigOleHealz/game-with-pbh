@@ -306,7 +306,7 @@ export class Hud {
     c.moveTo(-820, 150);
     c.lineTo(820, 168);
     c.stroke();
-    text(c, CHARS[q.ch].superName, d * 210, 128, 74, '#ffec3d', { al: 'center', ink: '#0a0014' });
+    text(c, CHARS[q.ch].ultra.name, d * 210, 128, 74, '#ffec3d', { al: 'center', ink: '#0a0014' });
     c.restore();
   }
 }

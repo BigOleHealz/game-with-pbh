@@ -1,3 +1,4 @@
+import { CHARS } from './moves.ts';
 import type { Sim } from './sim.ts';
 
 /** The game's logical screen size, and where the floor sits on it. */
@@ -28,8 +29,8 @@ export class Camera {
       cx = s.phase === 'end' || vh ? wf.x * 0.7 + (vh?.x ?? wf.x) * 0.3 : (a.x + b.x) / 2;
     const tz =
       s.phase === 'finisher'
-        ? wf.ch === 'gozan' && s.pt < 1000
-          ? 1.02
+        ? s.pt < 1000
+          ? CHARS[wf.ch].finisher.zoom
           : 1.24
         : sup || fin
           ? 1.3

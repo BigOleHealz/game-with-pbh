@@ -3,7 +3,7 @@ import { FighterView } from './fighterView.ts';
 import { drip, text } from './hud.ts';
 import { clearQueue, DIR, PAD, queueKey, queuePad, rumble } from './input.ts';
 import type { Game } from './main.ts';
-import { CHARS, type CharId } from './moves.ts';
+import { CHARS, ROSTER, type CharId } from './moves.ts';
 import type { PadId } from './seats.ts';
 
 export function title(game: Game, h: CanvasRenderingContext2D) {
@@ -49,48 +49,31 @@ function items(game: Game) {
   ];
 }
 
-const heads: Record<CharId, FighterView> = {
-  vesna: new FighterView('vesna', false),
-  gozan: new FighterView('gozan', false),
-};
+/** Anyone but ch, at random. */
+export function rival(ch: CharId): CharId {
+  const rest = ROSTER.filter((c) => c !== ch);
+  return rest[Math.floor(Math.random() * rest.length)];
+}
+
+const heads = ROSTER.map((ch) => new FighterView(ch, false));
+/** Fighter select fits any roster: rows of up to four tiles, shrunk to fit. */
+const ROWS = Math.ceil(ROSTER.length / 4),
+  COLS = Math.ceil(ROSTER.length / ROWS),
+  TILE = Math.min(2 / COLS, 1 / ROWS);
+
 export function select(game: Game, h: CanvasRenderingContext2D) {
   h.fillStyle = 'rgba(5,0,14,.62)';
   h.fillRect(0, 0, W, H);
   drip(h, 'CHOOSE YOUR BUTCHER', 640, 78, 84, game.t);
-  (['vesna', 'gozan'] as CharId[]).forEach((ch, i) => {
-    const x = 340 + i * 600,
-      C = CHARS[ch],
-      v = heads[ch],
-      two = game.mode === '2p',
-      on = game.pick[0] === ch && (!two || !!game.seats.duo[0]),
-      on2 = game.pick[1] === ch && two && !!game.seats.duo[1];
-    v.time++;
-    v.expr = on || on2 ? 'rage' : 'cool';
-    const box = new Path2D(`M${x - 250},150 L${x + 270},150 L${x + 240},520 L${x - 280},520 Z`);
+  ROSTER.forEach((ch, i) => {
+    const row = Math.floor(i / COLS),
+      inRow = Math.min(COLS, ROSTER.length - row * COLS),
+      x = 640 + ((i % COLS) - (inRow - 1) / 2) * 600 * TILE;
     h.save();
-    h.save();
-    h.clip(box);
-    const g = h.createLinearGradient(0, 150, 0, 520);
-    g.addColorStop(0, v.pal.glow2);
-    g.addColorStop(1, '#12001f');
-    h.fillStyle = g;
-    h.fillRect(x - 300, 150, 600, 380);
-    text(h, C.kanji, x + (i ? 130 : -140), 300, 330, 'rgba(255,255,255,.28)', {
-      jp: true,
-      al: 'center',
-      skew: 0,
-      w: 0.01,
-    });
-    v.drawHead(h, x, 372, on || on2 ? 5 : 4.5, 0, i ? -1 : 1);
+    h.translate(x, 150 + (row + (1 - ROWS * TILE) / (2 * ROWS * TILE)) * 470 * TILE);
+    h.scale(TILE, TILE);
+    tile(game, h, ch, heads[i], x > 640);
     h.restore();
-    h.lineWidth = on || on2 ? 9 : 3;
-    h.strokeStyle = on ? '#ffec3d' : on2 ? '#36f0ff' : '#fff';
-    h.stroke(box);
-    h.restore();
-    text(h, C.name, x, 548, 56, '#fff', { al: 'center', ink: '#a8002c' });
-    text(h, C.title, x, 594, 25, '#ffb3d0', { al: 'center' });
-    if (on) text(h, game.locked[0] ? 'P1 LOCKED' : 'P1', x - 180, 176, 36, '#ffec3d', { al: 'center' });
-    if (on2) text(h, game.locked[1] ? 'P2 LOCKED' : 'P2', x + 180, 176, 36, '#36f0ff', { al: 'center' });
   });
   if (game.mode !== '2p') {
     text(h, 'LEFT/RIGHT      ENTER / PAD A   FIGHT      ESC / PAD B   BACK', 640, 668, 27, '#fff', {
@@ -118,6 +101,41 @@ function device(game: Game, i: 0 | 1) {
     return both ? 'KEYBOARD' : i ? 'KEYBOARD, ARROWS + J K L' : 'KEYBOARD, WASD + F G H';
   }
   return s.lost ? 'LOST, PRESS A OR ENTER' : `CONTROLLER ${s.pad + 1}`;
+}
+
+/** One fighter on the select screen, drawn from the top middle. `left` is which way they face. */
+function tile(game: Game, h: CanvasRenderingContext2D, ch: CharId, v: FighterView, left: boolean) {
+  const C = CHARS[ch],
+    two = game.mode === '2p',
+    on = game.pick[0] === ch && (!two || !!game.seats.duo[0]),
+    on2 = game.pick[1] === ch && two && !!game.seats.duo[1];
+  v.time++;
+  v.expr = on || on2 ? 'rage' : 'cool';
+  const box = new Path2D('M-250,0 L270,0 L240,370 L-280,370 Z');
+  h.save();
+  h.save();
+  h.clip(box);
+  const g = h.createLinearGradient(0, 0, 0, 370);
+  g.addColorStop(0, v.pal.glow2);
+  g.addColorStop(1, '#12001f');
+  h.fillStyle = g;
+  h.fillRect(-300, 0, 600, 380);
+  text(h, C.kanji, left ? 130 : -140, 150, 330, 'rgba(255,255,255,.28)', {
+    jp: true,
+    al: 'center',
+    skew: 0,
+    w: 0.01,
+  });
+  v.drawHead(h, 0, 222, on || on2 ? 5 : 4.5, 0, left ? -1 : 1);
+  h.restore();
+  h.lineWidth = on || on2 ? 9 : 3;
+  h.strokeStyle = on ? '#ffec3d' : on2 ? '#36f0ff' : '#fff';
+  h.stroke(box);
+  h.restore();
+  text(h, C.name, 0, 398, 56, '#fff', { al: 'center', ink: '#a8002c' });
+  text(h, C.title, 0, 444, 25, '#ffb3d0', { al: 'center' });
+  if (on) text(h, game.locked[0] ? 'P1 LOCKED' : 'P1', -180, 26, 36, '#ffec3d', { al: 'center' });
+  if (on2) text(h, game.locked[1] ? 'P2 LOCKED' : 'P2', 180, 26, 36, '#36f0ff', { al: 'center' });
 }
 
 export function results(game: Game, h: CanvasRenderingContext2D) {
@@ -198,11 +216,26 @@ function controls(game: Game, h: CanvasRenderingContext2D, y: number) {
   ].forEach(([a, b], i) => L(a, b, 840, i));
 }
 
-function flip(game: Game, i: 0 | 1) {
-  if (game.locked[i]) return;
-  game.pick[i] = game.pick[i] === 'vesna' ? 'gozan' : 'vesna';
+function move(game: Game, i: 0 | 1, [dx, dy]: [number, number]) {
+  const n = ROSTER.length,
+    at = ROSTER.indexOf(game.pick[i]),
+    row = (Math.floor(at / COLS) + dy + ROWS) % ROWS,
+    to = dy ? Math.min(row * COLS + (at % COLS), n - 1) : (at + dx + n) % n;
+  if (game.locked[i] || to === at) return;
+  game.pick[i] = ROSTER[to];
   game.snd.ui();
 }
+/** Where each key moves on the select screen: along the roster, and between rows. */
+const STEP: Record<string, [number, number] | undefined> = {
+  KeyA: [-1, 0],
+  KeyD: [1, 0],
+  KeyW: [0, -1],
+  KeyS: [0, 1],
+  ArrowLeft: [-1, 0],
+  ArrowRight: [1, 0],
+  ArrowUp: [0, -1],
+  ArrowDown: [0, 1],
+};
 /** Lock player i in, and start once both are. */
 function lock(game: Game, i: 0 | 1) {
   game.locked[i] = true;
@@ -248,7 +281,8 @@ export function padPress(game: Game, pad: PadId, n: number) {
       return;
     }
     game.lit[i] = 20;
-    if (n === DIR.l || n === DIR.r) flip(game, i);
+    const step = STEP[asKey];
+    if (step) move(game, i, step);
     else if (ok) lock(game, i);
     else if (n === PAD.b) {
       if (game.locked[i]) game.locked[i] = false;
@@ -291,9 +325,8 @@ export function key(game: Game, k: string, pad?: PadId) {
     game.snd.toggle();
     return;
   }
-  const L = k === 'ArrowLeft' || k === 'KeyA',
-    R = k === 'ArrowRight' || k === 'KeyD',
-    ok = k === 'Enter' || k === 'Space';
+  const ok = k === 'Enter' || k === 'Space',
+    step = STEP[k];
   if (game.screen === 'title') {
     if (k === 'ArrowUp' || k === 'KeyW') {
       game.menu = (game.menu + 3) % 4;
@@ -326,10 +359,10 @@ export function key(game: Game, k: string, pad?: PadId) {
       return;
     }
     if (game.mode === '1p') {
-      if (L || R) flip(game, 0);
+      if (step) move(game, 0, step);
       if (ok || k === 'KeyF' || k === 'KeyJ') {
         game.seats.takeSolo(pad);
-        game.pick[1] = game.pick[0] === 'vesna' ? 'gozan' : 'vesna';
+        game.pick[1] = rival(game.pick[0]);
         game.begin();
       }
     } else {
@@ -341,15 +374,15 @@ export function key(game: Game, k: string, pad?: PadId) {
       }
       // Enter works for a keyboard player facing a controller, who has the keyboard to themselves
       const alone = ok && seats.keySeat(0) === seats.keySeat(1),
-        left = k === 'KeyA' || k === 'KeyD' || k === 'KeyF' || alone;
-      if (!left && !L && !R && k !== 'KeyJ') return;
+        left = ['KeyA', 'KeyD', 'KeyW', 'KeyS', 'KeyF'].includes(k) || alone;
+      if (!left && !step && k !== 'KeyJ') return;
       const i = seats.keySeat(left ? 0 : 1);
       if (i === -1) return;
       game.lit[i] = 20;
       if (seats.duo[i] !== 'keys') {
         seats.duo[i] = 'keys';
         game.snd.ui();
-      } else if (L || R) flip(game, i);
+      } else if (step) move(game, i, step);
       else lock(game, i);
     }
   } else {
