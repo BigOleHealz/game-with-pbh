@@ -239,6 +239,17 @@ export class Game {
           ['壱', '弐', '参'][e.n - 1] ?? '終',
         );
         snd.gong();
+        // a sudden death says so in sound and color
+        if (sim.sudden) {
+          snd.boom();
+          this.flash(0.6, [1, 0.05, 0.1]);
+        }
+        break;
+      case 'tick':
+        snd.tick(e.n);
+        break;
+      case 'draw':
+        snd.gong();
         break;
       case 'fight':
         hud.say('BLEED!', 38, 170, 'blood', '戦');
