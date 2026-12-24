@@ -569,6 +569,23 @@ function slice(
   return { parts, label, whole: left, store, skin, raw, mouths };
 }
 
+/** The points of each group of triangles that hang together, without groups that are only a scrap. */
+function islands(tris: ArrayLike<number>, count: number): number[][] {
+  const up = Int32Array.from({ length: count }, (_, i) => i),
+    top = (v: number) => {
+      while (up[v] !== v) v = up[v] = up[up[v]];
+      return v;
+    },
+    all = new Map<number, Set<number>>();
+  for (let i = 0; i < tris.length; i += 3) for (const j of [1, 2]) up[top(tris[i + j])] = top(tris[i]);
+  for (let i = 0; i < tris.length; i++) {
+    const t = top(tris[i]);
+    if (!all.has(t)) all.set(t, new Set());
+    all.get(t)!.add(tris[i]);
+  }
+  const lists = [...all.values()].map((l) => [...l]).sort((p, q) => q.length - p.length);
+  return lists.filter((l, i) => !i || l.length > 12);
+}
 /** A cut can leave something in several bits, such as both feet. Make each a piece of its own. */
 function scatter(m: ReturnType<typeof slice>, count: number) {
   const { store, label, whole, skin, raw, parts } = m,
@@ -742,7 +759,8 @@ function face(
       }
       return Store.blend([...sum]);
     });
-  const out: number[] = [];
+  const out: number[] = [],
+    faces = islands(tris, xs.length);
   for (const s of [1, -1]) {
     const label = s > 0 ? behind : ahead,
       mine = xs.map((x, i) => {
@@ -765,14 +783,17 @@ function face(
           -1 - store.size,
         );
       });
-    let mid = 0;
-    for (let i = 0; i < deep.length; i++) if (deep[i] > deep[mid]) mid = i;
-    mouths.push({
-      v: mine[mid],
-      at: [0, 1, 2].map((k) => at[k] + xs[mid] * U[k] + ys[mid] * V[k]) as never,
-      n: n.map((c) => c * s) as never,
-      r: Math.sqrt(((xs.length - edge) * GRID * GRID * 0.866) / Math.PI),
-    });
+    // one cut can go through both legs, and leaves a wound on each
+    for (const face of faces) {
+      const mid = face.reduce((a, b) => (deep[b] > deep[a] ? b : a)),
+        inner = face.filter((i) => i >= edge).length;
+      mouths.push({
+        v: mine[mid],
+        at: [0, 1, 2].map((k) => at[k] + xs[mid] * U[k] + ys[mid] * V[k]) as never,
+        n: n.map((c) => c * s) as never,
+        r: Math.sqrt((Math.max(1, inner) * GRID * GRID * 0.866) / Math.PI),
+      });
+    }
     const from = out.length;
     for (let i = 0; i < tris.length; i += 3) {
       const [a, b, c] = [mine[tris[i]], mine[tris[i + 1]], mine[tris[i + 2]]];
