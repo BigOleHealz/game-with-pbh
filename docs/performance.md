@@ -14,11 +14,25 @@ The aim: 60 pictures a second in the bloodiest moments, on an M2 Pro at 2560x144
 
 Several runs on one computer take turns, so they don't measure each other. The other options are at the top of `scripts/stress.ts`.
 
+## Where it stands
+
+Measured on 24 December 2026 on an M2 Pro at 2560x1440, with `npm run stress -- --rounds 4`, against the version from before this work. Other programs were using the graphics card, so each frame counts at its quickest of four rounds.
+
+| Scene                     | Half of the frames under | 99% under          | Under 16.7 ms     |
+| ------------------------- | ------------------------ | ------------------ | ----------------- |
+| Calm fight, lake          | 8.1 ms (was 9.2)         | 10.0 ms (was 9.6)  | 100% (was 100%)   |
+| Everything at once, lake  | 12.2 ms (was 14.6)       | 16.4 ms (was 17.9) | 99.9% (was 93.5%) |
+| Finisher, lake            | 10.5 ms (was 12.1)       | 15.8 ms (was 15.7) | 99.5% (was 99.5%) |
+| Aftermath, lake           | 11.2 ms (was 14.0)       | 12.2 ms (was 15.0) | 100% (was 100%)   |
+| All scenes in both arenas |                          | 15.9 ms (was 17.3) | 99.8% (was 98.0%) |
+
+Counted as measured, interference included, 98.3% of all frames were under 16.7 ms (was 94.9%). The slowest frame left is the kill in a finisher, when the body is cut up: about 30 ms (was 42 to 45).
+
 ## Why it draws 60 times a second, and not 120
 
 The fight moves in 60 steps a second. Until December 2026, a 120 Hz screen got every picture twice, for twice the work.
 
-Smooth motion at 120 Hz would need new pictures in between the steps, each within 8.3 ms. On an M2 Pro a calm frame takes about 8 ms, before any blood, so it would only work at a visibly lower resolution. So the game draws each step once, on any screen. `Game.frame` in `src/main.ts` does this, and `e2e/input.spec.ts` checks it from 60 to 240 Hz. This is worth another look if a calm frame ever takes less than about 6 ms.
+Smooth motion at 120 Hz would need new pictures in between the steps, each within 8.3 ms. On an M2 Pro a calm frame takes about 8 ms and a bloody one 12 to 15, so it would only work at a visibly lower resolution. So the game draws each step once, on any screen. `Game.frame` in `src/main.ts` does this, and `e2e/input.spec.ts` checks it from 60 to 240 Hz. This is worth another look if a calm frame ever takes less than about 6 ms.
 
 ## Memory and loading
 
@@ -40,4 +54,6 @@ The game is ready to play 1.4 seconds after opening it from this computer.
 - Loose organs have two shapes. The simple one is shown unless the camera comes close (`CLOSE` in `src/world/gore3d.ts`). Ribs and chunks of meat keep all their triangles.
 - Fighters have two shapes as well: about 100,000 triangles close up, and 34,000 at fighting distance, in reflections and in shadows (`CLOSE` in `src/world/cards.ts`).
 - There is one renderer (`src/world/screen.ts`). Portraits and severed parts are drawn with it too, because a second one would keep its own copy of every texture.
+- Blood mist looks its clouds up in a small texture. Up to 64 puffs overlap, so anything worked out per pixel there costs a lot in an ultimate.
+- `World.setCast` gives fighters an empty bounding sphere. Otherwise three.js walks through every corner of a fighter the first time it shows one of their meshes, in the middle of the fight.
 - `World.warm` prepares shaders before the first fight. Anything new that first turns up in the middle of a fight belongs there too.
