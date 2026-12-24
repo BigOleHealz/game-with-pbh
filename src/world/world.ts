@@ -1,0 +1,209 @@
+// The 3D scene: one three.js renderer, the stage, the lights, the floor's reflection, and the fighters in it.
+import {
+  BasicShadowMap,
+  Color,
+  DirectionalLight,
+  FogExp2,
+  Group,
+  HemisphereLight,
+  Matrix4,
+  Mesh,
+  PCFShadowMap,
+  PerspectiveCamera,
+  Plane,
+  PMREMGenerator,
+  Scene,
+  ShaderMaterial,
+  SphereGeometry,
+  Vector3,
+  Vector4,
+  WebGLRenderer,
+  WebGLRenderTarget,
+  CanvasTexture,
+  type Texture,
+} from 'three';
+import type { Camera } from '../camera.ts';
+import type { FighterView } from '../fighterView.ts';
+import { Post, type PostState } from '../post.ts';
+import type { Stage } from '../stage.ts';
+import { FighterCard, Sheet } from './cards.ts';
+import { domeMaterial, Shared } from './materials.ts';
+
+/** Sizes to pass to `World.light`, for a stage that wants another mood. */
+const KEY = v(-520, 760, 900),
+  EYE = v(-360, 1000, -820);
+function v(x: number, y: number, z: number) {
+  return new Vector3(x, y, z);
+}
+
+export class World {
+  readonly gl: WebGLRenderer;
+  readonly post: Post;
+  readonly shared = new Shared();
+  readonly scene = new Scene();
+  /** 2D effects behind the fighters, and in front of them. */
+  readonly back = new Sheet(1);
+  readonly front = new Sheet(20);
+  private stage?: Stage;
+  private dome: Mesh;
+  private key = new DirectionalLight('#ffe9dc', 2.1);
+  /** Light from the giant eye, which throws the shadows. */
+  private eye = new DirectionalLight('#ff5f86', 3.4);
+  private pic = new WebGLRenderTarget(1, 1, { samples: 4, colorSpace: 'srgb' });
+  private mirror = new WebGLRenderTarget(1, 1, { colorSpace: 'srgb' });
+  private under = new PerspectiveCamera();
+  private cast: { view: FighterView; body: FighterCard }[] = [];
+  private stains?: CanvasTexture;
+
+  constructor(canvas: HTMLCanvasElement) {
+    this.gl = new WebGLRenderer({ canvas, alpha: false, antialias: false, powerPreference: 'high-performance' });
+    this.gl.setPixelRatio(1);
+    this.gl.setClearColor(0, 0);
+    this.gl.shadowMap.enabled = true;
+    this.gl.shadowMap.type = this.gl.capabilities.maxTextureSize > 8192 ? PCFShadowMap : BasicShadowMap;
+    this.post = new Post(this.gl);
+    const { scene, eye, key, shared } = this;
+    shared.mirror.value = this.mirror.texture;
+    shared.sky.value = this.post.skyPic.texture;
+    shared.skyAt.value = this.post.skyAt;
+    eye.castShadow = true;
+    eye.shadow.mapSize.set(2048, 2048);
+    Object.assign(eye.shadow.camera, { left: -1150, right: 1150, top: 900, bottom: -700, near: 100, far: 3200 });
+    eye.shadow.bias = -0.0006;
+    eye.shadow.normalBias = 1.5;
+    this.dome = new Mesh(new SphereGeometry(13000, 32, 24), domeMaterial(shared));
+    this.dome.frustumCulled = false;
+    this.dome.renderOrder = -10;
+    scene.add(this.dome, eye, eye.target, key, key.target, new HemisphereLight('#8a62d8', '#7a1230', 1.5));
+    scene.add(this.back.mesh, this.front.mesh);
+    this.environment();
+  }
+
+  /** Soft light and glints from all around, so that nothing looks like it is in a void. */
+  private environment() {
+    const s = new Scene(),
+      gen = new PMREMGenerator(this.gl);
+    s.add(
+      new Mesh(
+        new SphereGeometry(10, 32, 16),
+        new ShaderMaterial({
+          side: 1,
+          vertexShader: `varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
+          fragmentShader: `varying vec3 d; void main(){ vec3 n = normalize(d);
+            vec3 c = mix(vec3(.10, .01, .03), vec3(.10, .06, .22), smoothstep(-.3, .6, n.y));
+            c += vec3(2.6, .5, .8) * smoothstep(.8, .98, dot(n, normalize(vec3(0., .35, -1.))));
+            c += vec3(1.5, 1.2, 1.1) * smoothstep(.86, .97, dot(n, normalize(vec3(-.6, .75, .8))));
+            gl_FragColor = vec4(c, 1.); }`,
+        }),
+      ),
+    );
+    this.scene.environment = gen.fromScene(s, 0.02).texture;
+    this.scene.environmentIntensity = 0.7;
+    gen.dispose();
+  }
+
+  setStage(stage: Stage, floor: HTMLCanvasElement) {
+    if (this.stage) this.scene.remove(this.stage.root);
+    this.stage = stage;
+    this.scene.add(stage.root);
+    const { color, density } = stage.art.fog,
+      { shared } = this;
+    this.scene.fog = new FogExp2(color, density);
+    shared.fogColor.value = new Color(color);
+    shared.fogDensity.value = density;
+    shared.reach.value = floor.width / 2;
+    this.stains?.dispose();
+    this.stains = new CanvasTexture(floor);
+    this.stains.anisotropy = 4;
+    shared.stains.value = this.stains;
+    this.post.setSky(stage.art);
+  }
+
+  setCast(views: FighterView[]) {
+    for (const { body } of this.cast) this.scene.remove(body.object);
+    this.cast = views.map((view) => ({ view, body: new FighterCard(view) }));
+    this.scene.add(...this.cast.map((c) => c.body.object));
+  }
+
+  resize(w: number, h: number) {
+    this.gl.setSize(w, h, false);
+    this.pic.setSize(w, h);
+    this.mirror.setSize(Math.round(w * 0.42), Math.round(h * 0.42));
+    this.post.resize(w, h);
+  }
+
+  /** `order` lists the fighters from back to front. `flat` fighters have been squashed onto the floor. */
+  render(cam: Camera, p: PostState, t: number, order: { i: number; flat: boolean }[], px: number) {
+    const { gl, scene, shared, eye, key } = this,
+      { eye: lens } = cam,
+      stage = this.stage!;
+    shared.time.value = p.time;
+    shared.gore.value = p.gore;
+    this.stains!.needsUpdate = true;
+    cam.z && shared.stand.value.set(298, 1108);
+    for (const { body } of this.cast) body.object.visible = false;
+    order.forEach(({ i, flat }, n) => {
+      const { view, body } = this.cast[i];
+      body.object.visible = true;
+      body.update(px * cam.z, n + 4, flat);
+      shared.feet.value[i].set(view.j.hip.x, view.shadow);
+    });
+    for (const i of [0, 1]) if (!order.some((o) => o.i === i)) shared.feet.value[i].y = 0;
+    eye.target.position.set(cam.x, 0, 0);
+    eye.position.copy(EYE).add(eye.target.position);
+    key.target.position.set(cam.x, 150, 0);
+    key.position.copy(KEY).add(key.target.position);
+    const dim = 1 - p.cine * 1.1;
+    key.intensity = 2.1 * (1 - p.cine * 0.5);
+    scene.environmentIntensity = 0.7 * dim;
+    this.dome.position.copy(lens.position);
+
+    this.post.paintSky(p, lens);
+    this.reflect(lens, stage);
+    gl.setRenderTarget(this.pic);
+    gl.render(scene, lens);
+    this.post.render(this.pic.texture as Texture, p);
+  }
+
+  /** Draw the scene from below the floor, looking up, as the floor mirrors it. */
+  private reflect(lens: PerspectiveCamera, stage: Stage) {
+    const { under, gl, scene, shared } = this,
+      flip = (q: Vector3) => q.setY(-q.y),
+      ahead = new Vector3(0, 0, -1).applyQuaternion(lens.quaternion),
+      up = new Vector3(0, 1, 0).applyQuaternion(lens.quaternion);
+    under.position.copy(flip(lens.position.clone()));
+    under.up.copy(up).setX(-up.x);
+    under.up.y = Math.abs(under.up.y);
+    under.up.copy(flip(up.clone())).negate();
+    under.lookAt(under.position.clone().add(flip(ahead)));
+    under.updateMatrixWorld();
+    under.projectionMatrix.copy(lens.projectionMatrix);
+    shared.mirrorAt.value
+      .set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1)
+      .multiply(under.projectionMatrix)
+      .multiply(under.matrixWorldInverse);
+    // tilt the near plane so that nothing under the floor is drawn (Lengyel's oblique clipping)
+    const plane = new Plane(new Vector3(0, 1, 0), 0).applyMatrix4(under.matrixWorldInverse),
+      c = new Vector4(plane.normal.x, plane.normal.y, plane.normal.z, plane.constant),
+      m = under.projectionMatrix.elements,
+      q = new Vector4(
+        (Math.sign(c.x) + m[8]) / m[0],
+        (Math.sign(c.y) + m[9]) / m[5],
+        -1,
+        (1 + m[10]) / m[14],
+      );
+    c.multiplyScalar(2 / c.dot(q));
+    m[2] = c.x;
+    m[6] = c.y;
+    m[10] = c.z + 1;
+    m[14] = c.w;
+    under.projectionMatrixInverse.copy(under.projectionMatrix).invert();
+    for (const o of stage.scenery.unreflected) o.visible = false;
+    gl.setRenderTarget(this.mirror);
+    gl.render(scene, under);
+    for (const o of stage.scenery.unreflected) o.visible = true;
+    gl.shadowMap.autoUpdate = false; // the main picture reuses these shadows
+    queueMicrotask(() => (gl.shadowMap.autoUpdate = true));
+  }
+}
+export { Group, Matrix4 };

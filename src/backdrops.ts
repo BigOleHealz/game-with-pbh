@@ -1,30 +1,35 @@
-// The art behind each stage. Drawing only: what an object or hazard does is in arena.ts.
+// The scenery of each stage, in 3D. Looks only: what an object or hazard does is in arena.ts.
+import type { Object3D } from 'three';
 import type { Hazard, StageObject } from './arena.ts';
 import { lake } from './lake.ts';
+import type { PostState } from './post.ts';
 import type { BackdropId } from './stages.ts';
+import type { Shared } from './world/materials.ts';
 
-export type C2 = CanvasRenderingContext2D;
-
-/** A strip of scenery, painted once and then scrolled. */
-export interface Layer {
-  width: number;
-  /** How much it moves with the camera: 0 stays put, 1 moves with the fighters. */
-  depth: number;
-  scale: number;
-  y: number;
-  /** Mist colour where it meets the horizon. */
-  haze: string;
-  /** y = 0 is the horizon and up is negative. */
-  draw(c: C2): void;
+/** Something that stands in the arena. World units: y up, z towards the viewer, floor at 0, fight line at z = 0. */
+export interface Prop<T> {
+  /** Moved to the object's x and y by the stage. */
+  object: Object3D;
+  update(o: T, t: number): void;
+}
+export interface Scenery {
+  object: Object3D;
+  /** Hidden while the floor's reflection is drawn. */
+  unreflected: Object3D[];
+  update(t: number, p: PostState): void;
 }
 
 export interface Backdrop {
-  /** GLSL that defines `vec3 bg(vec2 uv)`: the sky, and the floor below `horizon`. See `COMP` in post.ts. */
+  /** GLSL that defines `vec3 sky(vec2 q)`: q is in screen heights, centred above the vanishing point, y up. */
   sky: string;
-  layers: Layer[];
-  /** One drawing for each kind of object and hazard, in world units. x = 0 is its middle, y = 0 the floor. */
-  objects: Record<string, (c: C2, o: StageObject, t: number) => void>;
-  hazards: Record<string, (c: C2, h: Hazard, t: number) => void>;
+  /** Where q = 0 is, in screen heights above the horizon. */
+  skyHeight: number;
+  /** Colour that distance fades to, and how thick the haze is. */
+  fog: { color: string; density: number };
+  build(s: Shared): Scenery;
+  /** One for each kind of object and hazard. x = 0 is its middle, y = 0 the floor. */
+  objects: Record<string, (s: Shared) => Prop<StageObject>>;
+  hazards: Record<string, (s: Shared) => Prop<Hazard>>;
 }
 
 export const BACKDROPS: Record<BackdropId, Backdrop> = { lake };
