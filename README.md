@@ -55,12 +55,21 @@ TypeScript and Vite, with no runtime dependencies and no asset files. All art, a
 | `src/menus.ts` | Title, character select, pause and results screens, and their keys |
 | `src/camera.ts`, `src/render.ts` | Camera movement, and drawing each frame |
 | `src/sim.ts`, `src/moves.ts`, `src/ai.ts` | Fight rules, frame data and CPU player. No rendering, so it can be tested in Node |
+| `src/stages.ts`, `src/arena.ts` | Each arena as data, and the rules for its objects and hazards. No rendering here either |
 | `src/fighters/` | Each fighter's moves, projectile, ultimate and finisher, as data |
 | `src/looks/` | Each fighter's colours, poses and drawing |
 | `src/fighterView.ts`, `src/rig.ts`, `src/poses.ts` | What all fighters share: skeleton, cel shading, hair and cloth physics |
 | `src/fx.ts` | Blood, dismemberment, sparks, manga lettering |
-| `src/post.ts` | WebGL2 shaders: sky, lake, feedback trails, kaleidoscope, bloom, impact frames |
-| `src/stage.ts`, `src/hud.ts`, `src/audio.ts` | Background, interface, synthesised sound |
+| `src/post.ts` | WebGL2 shaders: feedback trails, kaleidoscope, bloom, impact frames |
+| `src/stage.ts`, `src/backdrops.ts`, `src/lake.ts` | Draws the current arena, the list of arena art, and the art for the blood lake |
+| `src/hud.ts`, `src/audio.ts` | Interface, synthesised sound |
+
+### Adding an arena
+
+1. Describe it in `src/stages.ts`: size, floor, light, music, objects and hazards.
+2. Draw it in a file of its own, like `src/lake.ts`, and list that in `src/backdrops.ts`. It needs a sky shader, some scenery layers, and one drawing for each kind of object and hazard it uses.
+
+Objects break when fighters are thrown into them, and return on a timer. Hazards warn, hurt anyone standing in them, then rest. Every round starts with the arena whole again, but the blood on the floor stays.
 
 `npm test` runs the fight logic tests. `npm run build` type-checks and builds to `dist/`. Adding `?debug` to the URL exposes `g` (the game) and `sheet(frames, every)` in the console.
 
@@ -68,4 +77,4 @@ TypeScript and Vite, with no runtime dependencies and no asset files. All art, a
 
 New or changed fight rules come with their own tests in `test/`. `test/replays.json` holds whole CPU fights, and `npm test` fails if any of them plays out differently. If you changed the balance or a rule on purpose, run `npm run test:record` and commit the new recording.
 
-`npm test` also fails if line or function coverage of `sim.ts`, `moves.ts`, `ai.ts`, `seats.ts` and `fighters/` drops below 90%.
+`npm test` also fails if line or function coverage of `sim.ts`, `arena.ts`, `moves.ts`, `ai.ts`, `seats.ts` and `fighters/` drops below 90%.

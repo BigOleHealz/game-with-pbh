@@ -1,5 +1,7 @@
 // Pure game simulation: no DOM, no rendering. It emits events that fx/audio react to.
+import { Arena, type Body, type StageEv } from './arena.ts';
 import { CHARS, type Beat, type CharId, type DiceStyle, type Kind, type Move, type MoveId } from './moves.ts';
+import { STAGES, type HazardSpec, type StageDef } from './stages.ts';
 
 export type Btn = 'lp' | 'hp' | 'lk' | 'sp' | 'su';
 export interface Input {
@@ -76,6 +78,7 @@ export interface Proj {
 export type Phase = 'intro' | 'fight' | 'ko' | 'dizzy' | 'finisher' | 'end';
 
 export type Ev =
+  | StageEv
   | {
       e: 'hit';
       x: number;
@@ -102,7 +105,6 @@ export type Ev =
   | { e: 'strain'; x: number; y: number }
   | { e: 'win'; who: 0 | 1; perfect: boolean; gore: boolean };
 
-export const STAGE = 1000; // half width
 const HP = 100;
 const other = (i: 0 | 1): 0 | 1 => (i === 0 ? 1 : 0);
 
@@ -118,9 +120,11 @@ export class Sim {
   freeze = 0;
   winner: 0 | 1 = 0;
   seed: number;
+  arena: Arena;
 
-  constructor(a: CharId, b: CharId, seed = 1) {
+  constructor(a: CharId, b: CharId, seed = 1, stage: StageDef = STAGES.lake) {
     this.seed = seed;
+    this.arena = new Arena(stage);
     this.f = [this.mk(0, a), this.mk(1, b)];
     this.startRound();
   }
@@ -175,6 +179,7 @@ export class Sim {
       f.x = f.id ? 210 : -210;
       f.face = f.id ? -1 : 1;
     }
+    this.arena.reset();
     this.proj = [];
     this.phase = 'intro';
     this.pt = 0;
@@ -218,6 +223,7 @@ export class Sim {
     this.push();
     if (live) for (const f of this.f) this.strike(f);
     this.tickProj(live);
+    if (this.phase === 'fight') this.tickStage();
     this.flow();
   }
 
@@ -421,7 +427,7 @@ export class Sim {
         }
       }
     } else if (f.st === 'launched' && f.y >= 0) this.set(f, f.hp <= 0 ? 'dead' : 'down');
-    f.x = Math.max(-STAGE + 60, Math.min(STAGE - 60, f.x + f.vx));
+    f.x = this.arena.clamp(f.x + f.vx);
   }
 
   private tryAttack(f: Fighter, i: Input, fwd: boolean): boolean {
@@ -523,7 +529,7 @@ export class Sim {
     const n = f.lock;
     if (n <= u.hits * u.every && n % u.every === 0) {
       if (u.swap && n % (u.every * u.swap) === 0) {
-        const nx = Math.max(-STAGE + 60, Math.min(STAGE - 60, v.x + f.face * 105));
+        const nx = this.arena.clamp(v.x + f.face * 105);
         this.ev.push({ e: 'blink', x0: f.x, x1: nx, y: -160 });
         f.x = nx;
         f.face = f.face === 1 ? -1 : 1;
@@ -683,7 +689,7 @@ export class Sim {
     for (const p of this.proj) {
       p.t++;
       p.x += p.vx;
-      if (Math.abs(p.x) > STAGE + 150 || p.t > 110) p.dead = true;
+      if (Math.abs(p.x) > this.arena.def.half + 150 || p.t > 110) p.dead = true;
       if (p.dead || !live) continue;
       const f = this.f[p.owner],
         v = this.f[other(p.owner)],
@@ -706,6 +712,51 @@ export class Sim {
     this.proj = this.proj.filter((p) => !p.dead);
   }
 
+  private tickStage() {
+    const body = (v: Fighter): Body => ({
+      box: this.hurtbox(v),
+      open: !['down', 'getup', 'held'].includes(v.st) && !v.lock && !(v.st === 'launched' && v.juggle >= 4),
+      flying: v.st === 'launched' && Math.abs(v.vx) > 4,
+    });
+    const [a, b] = this.f,
+      hits = this.arena.step([body(a), body(b)], this.ev);
+    const hurt = this.f.flatMap((v) => {
+      const h = hits[v.id];
+      return h ? [{ v, h, dmg: h.dmg * CHARS[v.ch].dmgTaken }] : [];
+    });
+    // One burst can catch both. Whoever had less health falls first, and a dead heat replays the round.
+    if (hurt.length === 2 && a.hp === b.hp && hurt.every((q) => q.dmg >= q.v.hp)) {
+      this.startRound();
+      return;
+    }
+    hurt.sort((p, q) => p.v.hp - q.v.hp);
+    for (const { v, h, dmg } of hurt) if (this.phase === 'fight') this.burn(v, h, dmg);
+  }
+
+  /** A stage hazard hurts a fighter. Nobody gets combo or meter credit for it. */
+  private burn(v: Fighter, h: HazardSpec, dmg: number) {
+    const dir = v.x >= h.x ? 1 : -1;
+    this.ev.push({
+      e: 'hit',
+      x: v.x,
+      y: Math.max(v.y - 110, -h.height),
+      dir,
+      gore: h.gore,
+      kind: h.hit,
+      vic: v.id,
+      dmg: h.dmg,
+      heavy: true,
+    });
+    this.hitstop = 12;
+    v.juggle = v.st === 'launched' ? v.juggle + 1 : 1;
+    this.set(v, 'launched');
+    v.vy = -h.up;
+    v.vx = dir * h.kb;
+    v.y = Math.min(v.y, -2);
+    v.hp = Math.max(0, v.hp - dmg);
+    if (v.hp <= 0) this.kill(v, false);
+  }
+
   private push() {
     const [a, b] = this.f;
     if (a.hidden || b.hidden) return;
@@ -718,7 +769,7 @@ export class Sim {
         p = (min - Math.abs(d)) / 2;
       a.x -= s * p;
       b.x += s * p;
-      const lim = STAGE - 60;
+      const lim = this.arena.def.half - 60;
       for (const [f, g, k] of [
         [a, b, -s],
         [b, a, s],

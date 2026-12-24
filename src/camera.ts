@@ -35,7 +35,7 @@ export class Camera {
         : sup || fin
           ? 1.3
           : Math.max(0.82, Math.min(1.24, 760 / (d + 330)));
-    const lim = 1000 - W / 2 / this.z + 90;
+    const lim = s.arena.def.half - W / 2 / this.z + 90;
     this.x += (Math.max(-lim, Math.min(lim, cx)) - this.x) * 0.1;
     this.z += (tz - this.z) * 0.07;
     this.shake *= 0.87;
