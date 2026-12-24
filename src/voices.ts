@@ -1,6 +1,7 @@
 // Who sounds like what, and everything they say. All lines were written for this game, and none of the voices
-// is meant to sound like a real person. `say` spells a line in the sounds listed in voice.ts.
+// is meant to sound like a real person. Cries are recordings where recordings.ts has them. `say` spells a line in the sounds listed in voice.ts.
 import type { CharId, Encore } from './moves.ts';
+import type { Cast } from './recordings.ts';
 import type { BackdropId } from './stages.ts';
 import type { Line, Throat } from './voice.ts';
 
@@ -57,6 +58,8 @@ export type Call = keyof typeof CALLS;
 
 export interface Voice {
   throat: Throat;
+  /** Whose recorded cries they use. A man's, unless this says otherwise. */
+  cast?: Cast;
   /** For '... wins!'. */
   name: string;
   /** The finisher's name, which the announcer calls out over the pieces. */
@@ -69,6 +72,7 @@ export interface Voice {
 export const VOICES: Record<CharId, Voice> = {
   vesna: {
     throat: { pitch: 205, size: 1.14, growl: 0.02, breath: 0.4, speed: 0.95, drive: 1.6 },
+    cast: 'woman',
     name: 'v eh1 s n ax',
     finisher: line('Thousand Petals!', 'th aw1 z ax n d p eh2 t ax l z'),
     endings: {

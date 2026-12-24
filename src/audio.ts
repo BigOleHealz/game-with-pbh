@@ -1,12 +1,12 @@
-// Plays the sounds of foley.ts in layers, and the music. Everything is synthesised, unless recordings.ts says
-// otherwise.
+// Plays the sounds of foley.ts in layers, and the music. Everything is synthesised, except for what
+// recordings.ts lists.
 import type { AnticSound } from './antics.ts';
 import { Band } from './band.ts';
 import { FOLEY, RATE, render, takesOf, type Foley } from './foley.ts';
 import type { PieceKind } from './gore.ts';
 import type { Power } from './impact.ts';
 import type { TrackId } from './music.ts';
-import { RECORDINGS } from './recordings.ts';
+import { CRY_RECORDINGS, RECORDINGS } from './recordings.ts';
 import { MAX_VOLUME, save, settings, type Channel } from './settings.ts';
 
 /** Above everything there is to hear in the music, in Hz. */
@@ -103,6 +103,8 @@ export class Sound {
   private ducked = { to: 1, at: 0, hold: 0, end: 0 };
   /** How many recordings have replaced the takes of a sound. */
   private recorded = new Map<Foley, number>();
+  /** Recorded cries, by who and which: 'man scream'. */
+  cries = new Map<string, AudioBuffer[]>();
   /** The rumble before a killing blow. */
   private dread: { gain: GainNode; all: AudioScheduledSourceNode[]; end: number } | null = null;
   /** Seconds that pass for each second of the fight: more than one in slow motion. */
@@ -133,18 +135,30 @@ export class Sound {
     }
     return b;
   }
-  /** Fetch the recordings, and use each as soon as all of its files are in. */
+  /** Fetch the recordings, and use each sound as soon as all of its files are in. */
   private async record(c: AudioContext) {
-    for (const [s, { files }] of Object.entries(RECORDINGS) as [Foley, { files: string[] }][])
+    const get = async (files: string[], done: (all: AudioBuffer[]) => void) => {
       try {
-        const all = await Promise.all(
-          files.map(async (f) => c.decodeAudioData(await (await fetch(f)).arrayBuffer())),
+        done(
+          await Promise.all(files.map(async (f) => c.decodeAudioData(await (await fetch(f)).arrayBuffer()))),
         );
-        all.forEach((b, n) => this.takes.set(`${s}${n}`, b));
-        this.recorded.set(s, all.length);
       } catch {
         // the generated one will do
       }
+    };
+    await Promise.all([
+      ...Object.entries(RECORDINGS).map(([s, files]) =>
+        get(files, (all) => {
+          all.forEach((b, n) => this.takes.set(`${s}${n}`, b));
+          this.recorded.set(s as Foley, all.length);
+        }),
+      ),
+      ...Object.entries(CRY_RECORDINGS).flatMap(([cast, cries]) =>
+        Object.entries(cries).map(([cry, files]) =>
+          get(files, (all) => this.cries.set(`${cast} ${cry}`, all)),
+        ),
+      ),
+    ]);
   }
   /** Turn sound on. Browsers refuse until the player has done something, so this is called on every click,
    *  key and controller press, and picks up again after the system has paused the sound. */

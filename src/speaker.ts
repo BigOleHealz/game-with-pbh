@@ -3,7 +3,7 @@ import type { Sound } from './audio.ts';
 import { BOSS, ROSTER, type CharId } from './moves.ts';
 import { settings } from './settings.ts';
 import type { Ev, Sim } from './sim.ts';
-import { lips, SLICE, speak, VOICE_RATE, type Line, type Lips, type Throat } from './voice.ts';
+import { gape, lips, SLICE, speak, VOICE_RATE, type Line, type Lips, type Throat } from './voice.ts';
 import {
   ANNOUNCER,
   CALLS,
@@ -21,7 +21,18 @@ import {
 
 /** Cries with little breath behind them, which would drown in the noise around them. */
 const FAINT = new Set<Cry>(['choke', 'gurgle', 'whimper', 'muffled', 'gasp', 'plea']);
+/** Cries that sound the same out of any throat, so a woman can borrow a man's. */
+const ANYONE = new Set<Cry>(['choke', 'gurgle', 'muffled', 'burp']);
 
+/** Something to play, and the mouth that goes with it. */
+interface Noise {
+  sound: AudioBuffer;
+  lips: Lips[];
+  /** Whether there are words in it. */
+  words: boolean;
+  /** How fast to play it. */
+  rate: number;
+}
 /** Something being said, and when it is over. */
 interface Said {
   src: AudioBufferSourceNode;
@@ -61,7 +72,9 @@ export class Deck {
 }
 
 export class Speaker {
-  private made = new Map<string, { sound: AudioBuffer; lips: Lips[] }>();
+  private made = new Map<string, Noise>();
+  /** The mouths of recorded cries. */
+  private mouths = new Map<AudioBuffer, Lips[]>();
   private decks = new Map<string, Deck>();
   /** How many of their own lines each fighter has said, since those go in order. */
   private turns = new Map<CharId, number>();
@@ -109,9 +122,23 @@ export class Speaker {
       const d = speak(who, l),
         sound = new AudioBuffer({ length: d.length, sampleRate: VOICE_RATE });
       sound.copyToChannel(d, 0);
-      this.made.set(id, (m = { sound, lips: lips(who, l) }));
+      this.made.set(id, (m = { sound, lips: lips(who, l), words: !!l.text, rate: 1 }));
     }
     return m;
+  }
+  /** A cry: recorded if there is one, at the pitch of the fighter's own throat, and otherwise generated. */
+  private noise(who: 0 | 1, ch: CharId, c: Cry): Noise {
+    const { throat, cast = 'man' } = VOICES[ch],
+      his = cast === 'woman' && ANYONE.has(c),
+      all = this.snd.cries.get(`${his ? 'man' : cast} ${c}`);
+    if (!all)
+      return this.make(c === 'moo' ? STEER : throat, this.pick(`${who}${c}`, { ...CRIES, ...THROES }[c]));
+    const sound = this.pick(`${who}${c} ${cast}`, all);
+    let l = this.mouths.get(sound);
+    if (!l) this.mouths.set(sound, (l = gape(sound.getChannelData(0), sound.sampleRate)));
+    // bigger people sound lower. The woman and the cows are fine as they are
+    const rate = c === 'moo' || (cast === 'woman' && !his) ? 1 : throat.size;
+    return { sound, lips: l, words: false, rate };
   }
   /** What a fighter's mouth is doing at this moment, if they are making any noise. */
   mouth(who: 0 | 1): Lips | undefined {
@@ -142,7 +169,7 @@ export class Speaker {
     return (this.hall = into);
   }
   /** One voice each: something new cuts off what the same one was saying, unless that matters more. */
-  private play(slot: 'boss' | 0 | 1, who: Throat, l: Line, rank: number, vol: number, after = 0) {
+  private play(slot: 'boss' | 0 | 1, what: () => Noise, rank: number, vol: number, after = 0) {
     const c = this.snd.ctx;
     if (!c || !this.heard) return false;
     const t = c.currentTime,
@@ -151,17 +178,17 @@ export class Speaker {
     this.stop(slot);
     const src = c.createBufferSource(),
       gain = c.createGain();
-    const made = this.make(who, l);
+    const made = what();
     src.buffer = made.sound;
     // the announcer always sounds the same; cries never quite do
-    if (slot !== 'boss' && !l.text) src.playbackRate.value = 0.94 + Math.random() * 0.12;
+    src.playbackRate.value = made.rate * (slot !== 'boss' && !made.words ? 0.94 + Math.random() * 0.12 : 1);
     gain.gain.value = vol;
     src.connect(gain).connect(slot === 'boss' ? this.boss(c) : this.snd.voice);
     src.start(t + after);
     const long = src.buffer.duration / src.playbackRate.value;
     this.now[slot] = { src, gain, rank, start: t + after, end: t + after + long, lips: made.lips };
     // words have to be understood; cries only have to hurt
-    if (l.text) this.snd.makeRoom(after, long);
+    if (made.words) this.snd.makeRoom(after, long);
     return true;
   }
   private stop(slot: 'boss' | 0 | 1) {
@@ -186,29 +213,29 @@ export class Speaker {
     return from[d.next()];
   }
   private say(l: Line, rank = 1, after = 0) {
-    return this.play('boss', ANNOUNCER, l, rank, 0.85, after);
+    return this.play('boss', () => this.make(ANNOUNCER, l), rank, 0.85, after);
   }
   /** The announcer. Returns whether anybody could hear it. */
   call(c: Call, rank = 1, after = 0) {
     return this.say(this.pick(c, CALLS[c]), rank, after);
   }
   cry(who: 0 | 1, ch: CharId, c: Pain) {
-    this.play(who, VOICES[ch].throat, this.pick(`${who}${c}`, CRIES[c]), PAIN.indexOf(c), 0.75);
+    this.play(who, () => this.noise(who, ch, c), PAIN.indexOf(c), 0.75);
   }
   /** A scene has them make a noise. It knows best, so this cuts off anything else they were saying, and the
    *  music makes way. */
   act(who: 0 | 1, ch: CharId, c: Cry) {
-    const line: Line = this.pick(`${who}${c}`, { ...CRIES, ...THROES }[c]),
-      throat = c === 'moo' ? STEER : VOICES[ch].throat;
     this.stop(who);
-    if (this.play(who, throat, line, PAIN.length, FAINT.has(c) ? 1 : 0.85))
-      this.snd.dip(0.45, 0.5, this.now[who]!.src.buffer!.duration * 0.7);
+    if (!this.play(who, () => this.noise(who, ch, c), PAIN.length, FAINT.has(c) ? 1 : 0.85)) return;
+    const { start, end } = this.now[who]!;
+    this.snd.dip(0.45, 0.5, (end - start) * 0.7);
   }
   /** A fighter says their own line: the signature first, then the other, in turn. */
   boast(who: 0 | 1, ch: CharId, after = 0) {
     const n = this.turns.get(ch) ?? 0,
       { throat, lines } = VOICES[ch];
-    if (this.play(who, throat, lines[n % lines.length], PAIN.length, 1, after)) this.turns.set(ch, n + 1);
+    if (this.play(who, () => this.make(throat, lines[n % lines.length]), PAIN.length, 1, after))
+      this.turns.set(ch, n + 1);
   }
 
   /** Call out the finisher that has just killed someone. */

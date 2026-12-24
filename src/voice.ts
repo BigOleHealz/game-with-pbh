@@ -198,6 +198,20 @@ export function lips(who: Throat, line: Line, take = 0): Lips[] {
   return open.map((v, i) => [Math.min(1.1, v), wide[i]]);
 }
 
+/** The mouth of someone in a recording, one for each SLICE of it: the louder, the wider. */
+export function gape(d: Float32Array, rate: number): Lips[] {
+  const n = Math.round(SLICE * rate),
+    loud = Array.from({ length: Math.ceil(d.length / n) }, (_, i) => {
+      const s = d.subarray(i * n, (i + 1) * n);
+      return Math.sqrt(s.reduce((a, x) => a + x * x, 0) / s.length);
+    }),
+    top = Math.max(...loud, 1e-6);
+  return blur(
+    loud.map((v) => (v / top) ** 0.7),
+    6,
+  ).map((v) => [v, 0.25 * v]);
+}
+
 /** One take of someone saying something. Another `take` is the same line a little differently. */
 export function speak(who: Throat, line: Line, take = 0): Float32Array<ArrayBuffer> {
   const rnd = seeded(who, line, take),
