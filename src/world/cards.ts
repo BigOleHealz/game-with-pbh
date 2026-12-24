@@ -172,6 +172,10 @@ export class FighterBody {
       { hip, chest } = view.j;
     if (actor) {
       view.look.stand!(view, actor);
+      if (view.jolt) {
+        const by = new Matrix4().makeTranslation(view.jolt, 0, 0);
+        for (const b of (actor.object as SkinnedMesh).skeleton.bones) b.matrixWorld.premultiply(by);
+      }
       if (flat) {
         const lay = new Matrix4()
           .makeTranslation(hip.x, 6, 130)
@@ -198,6 +202,6 @@ export class FighterBody {
     mesh.scale.set(half * 2, half * 2, 1);
     mesh.rotation.x = flat ? TIP : 0;
     if (flat) mesh.position.set(x, -y * Math.cos(TIP) + 6, 130 + y * -Math.sin(TIP));
-    else mesh.position.set(x, -y, 0);
+    else mesh.position.set(x + view.jolt, -y, 0);
   }
 }

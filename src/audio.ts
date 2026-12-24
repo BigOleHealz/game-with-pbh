@@ -1,4 +1,5 @@
 // Everything is synthesised; there are no audio files.
+import type { Power } from './impact.ts';
 import { STAGES, type Music } from './stages.ts';
 
 type Note = [number, number];
@@ -6,6 +7,8 @@ export class Sound {
   ctx: AudioContext | null = null;
   private out!: GainNode;
   private mus!: GainNode;
+  /** The music goes through here, so that big hits can push it down for a moment. */
+  private duck!: GainNode;
   private noise!: AudioBuffer;
   private dist!: WaveShaperNode;
   muted = false;
@@ -27,7 +30,8 @@ export class Sound {
     this.out.connect(comp);
     this.mus = c.createGain();
     this.mus.gain.value = 0.34;
-    this.mus.connect(this.out);
+    this.duck = c.createGain();
+    this.mus.connect(this.duck).connect(this.out);
     this.noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate);
     const d = this.noise.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -107,14 +111,66 @@ export class Sound {
         t + i * 0.04,
       );
   }
-  hit(slash: boolean, h: boolean) {
-    this.tone('sine', [h ? 170 : 220, 38], h ? 1 : 0.6, h ? 0.32 : 0.16);
-    this.hiss('lowpass', h ? 3200 : 2200, 200, 1, h ? 0.9 : 0.55, h ? 0.2 : 0.1);
-    if (slash) {
-      this.hiss('highpass', 3000, 8500, 2, 0.4, 0.2);
-      this.tone('sawtooth', [2600, 900], 0.06, 0.18);
+  /** Drop the music to `to` of its volume, then let it back over `back` seconds. */
+  private dip(to: number, back: number) {
+    if (!this.ctx || !this.on) return;
+    const t = this.ctx.currentTime,
+      { gain } = this.duck;
+    gain.cancelScheduledValues(t);
+    gain.setValueAtTime(to, t);
+    gain.linearRampToValueAtTime(1, t + back);
+  }
+  /** Bones going: `n` dry cracks close together. */
+  private snap(n: number, v: number, after = 0) {
+    const t = (this.ctx?.currentTime ?? 0) + after;
+    for (let i = 0; i < n; i++)
+      this.hiss(
+        'bandpass',
+        1500 + Math.random() * 1600,
+        500,
+        3,
+        v,
+        0.035,
+        t + i * (0.022 + Math.random() * 0.02),
+      );
+  }
+  /** Each step up keeps what the one below has and adds something of its own, so that you can hear which it
+   *  was: a slap, then a thump with a crack in it, then a deep drop, then a skull caving in. */
+  hit(slash: boolean, power: Power, counter = false) {
+    const k = 0.93 + Math.random() * 0.14; // no two alike
+    if (power === 'light') {
+      this.tone('sine', [250 * k, 70], 0.5, 0.1);
+      this.hiss('lowpass', 2600 * k, 400, 1, 0.5, 0.07);
+      this.squelch(0.22);
+    } else {
+      this.tone('sine', [165 * k, 36], 1, 0.32);
+      this.hiss('lowpass', 3400 * k, 180, 1, 0.9, 0.2);
+      this.snap(2, 1.2);
+      this.squelch(0.7);
     }
-    this.squelch(h ? 0.7 : 0.35);
+    if (power === 'special' || power === 'kill') {
+      this.tone('sine', [88 * k, 24], 1.3, 0.6);
+      this.tone('sawtooth', [420 * k, 45], 0.2, 0.3);
+      this.dip(0.45, 0.5);
+    }
+    if (power === 'kill') {
+      this.snap(7, 2, 0.05);
+      this.hiss('lowpass', 900, 60, 1, 1.2, 0.7);
+      this.tone('sine', [58, 20], 1.4, 1.2);
+      this.dip(0.08, 1.6);
+    }
+    if (slash) {
+      const long = power === 'light' ? 0.12 : 0.24;
+      this.hiss('highpass', 3000, 8500, 2, 0.4, long);
+      this.tone('sawtooth', [2600 * k, 900], 0.06, long);
+    }
+    if (counter) {
+      // the only hit with notes that go up
+      this.tone('square', [520, 1560], 0.16, 0.16);
+      this.tone('triangle', [1560, 3120], 0.3, 0.3);
+      this.hiss('highpass', 6000, 9000, 1, 0.35, 0.18);
+      if (power !== 'kill') this.dip(0.3, 0.6);
+    }
   }
   /** Stone breaking. */
   crash() {
@@ -129,10 +185,14 @@ export class Sound {
     this.hiss('bandpass', 220, 620, 3, 1.1, 0.4);
     this.tone('sawtooth', [48, 85], 0.25, 0.4);
   }
-  block() {
-    this.tone('square', [1500, 700], 0.14, 0.12);
-    this.tone('triangle', [2900, 2300], 0.22, 0.3);
+  /** Metal, and nothing wet. Heavier hits ring lower, with a thud behind them. */
+  block(power: Power) {
+    const big = power !== 'light',
+      k = (big ? 0.62 : 1) * (0.96 + Math.random() * 0.08);
+    this.tone('square', [1500 * k, 700 * k], 0.14, 0.12);
+    this.tone('triangle', [2900 * k, 2300 * k], 0.24, big ? 0.45 : 0.25);
     this.hiss('highpass', 4000, 2000, 1, 0.25, 0.08);
+    if (big) this.tone('sine', [130, 55], 0.8, 0.2);
   }
   boom() {
     this.tone('sine', [130, 24], 1.3, 1.1);

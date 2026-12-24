@@ -1,5 +1,6 @@
 // Pure game simulation: no DOM, no rendering. It emits events that fx/audio react to.
 import { Arena, touches, type Body, type StageEv, type StageObject } from './arena.ts';
+import { blockFeel, COUNTER_HIT, hitFeel, powerOf, type Power } from './impact.ts';
 import {
   CHARS,
   type Beat,
@@ -139,9 +140,12 @@ export type Ev =
       kind: Kind;
       vic: 0 | 1;
       dmg: number;
-      heavy: boolean;
+      power: Power;
+      /** It caught the victim in the middle of an attack of their own. */
+      counter?: boolean;
     }
-  | { e: 'block'; x: number; y: number; dir: number }
+  /** `vic` is missing when two projectiles or objects meet. */
+  | { e: 'block'; x: number; y: number; dir: number; power: Power; vic?: 0 | 1 }
   /** Thrown into the wall at x. dir points out of the arena. */
   | { e: 'splat'; vic: 0 | 1; x: number; y: number; dir: number }
   | { e: 'whoosh'; ch: CharId; heavy: boolean }
@@ -372,7 +376,7 @@ export class Sim {
       if (hits.length > 1 && supers.length) hits = [supers[supers.length > 1 && this.rnd() < 0.5 ? 1 : 0]];
       let stop = this.hitstop;
       for (const h of hits) {
-        this.connect(h.f, h.v, h.m, h.x, h.y, h.f.face);
+        this.connect(h.f, h.v, h.m, h.x, h.y, h.f.face, h.counter);
         stop = Math.max(stop, this.hitstop);
       }
       this.hitstop = stop;
@@ -463,6 +467,7 @@ export class Sim {
       this.set(v, 'dizzy');
       v.y = 0;
       v.vx = v.vy = 0;
+      this.hitstop = Math.max(this.hitstop, hitFeel('kill').stop);
       this.ev.push({ e: 'finishThem' });
       return;
     }
@@ -474,7 +479,7 @@ export class Sim {
       v.vx = -v.face * 8;
       v.y = -4;
     }
-    this.hitstop = 22;
+    this.hitstop = Math.max(this.hitstop, hitFeel('kill').stop);
     this.ev.push({ e: 'ko' });
   }
 
@@ -906,7 +911,7 @@ export class Sim {
         kind: CHARS[f.ch].moves.super.kind,
         vic: v.id,
         dmg: Math.round(u.dmg),
-        heavy: false,
+        power: 'light',
       });
       this.hitstop = 2;
     }
@@ -925,10 +930,10 @@ export class Sim {
         kind: m.kind,
         vic: v.id,
         dmg: u.endDmg,
-        heavy: true,
+        power: v.hp <= 0 ? 'kill' : 'special',
       });
       this.ev.push({ e: 'superEnd', x: v.x, y: -170 });
-      this.hitstop = 16;
+      this.hitstop = hitFeel(v.hp <= 0 ? 'kill' : 'special').stop;
       if (this.phase === 'fight') {
         this.set(v, 'launched');
         v.y = -10;
@@ -1029,11 +1034,11 @@ export class Sim {
   }
 
   private pummel(f: Fighter, v: Fighter, { dmg, y, gore, kind }: Blow) {
-    const heavy = dmg >= 5;
     this.damage(f, v, dmg, false);
-    const dir = v.x >= f.x ? 1 : -1;
-    this.ev.push({ e: 'hit', x: v.x, y, dir, gore, kind, vic: v.id, dmg, heavy });
-    this.hitstop = heavy ? 11 : 5;
+    const dir = v.x >= f.x ? 1 : -1,
+      power: Power = v.hp <= 0 ? 'kill' : v.st === 'launched' ? 'special' : dmg >= 5 ? 'heavy' : 'light';
+    this.ev.push({ e: 'hit', x: v.x, y, dir, gore, kind, vic: v.id, dmg, power });
+    this.hitstop = hitFeel(power).stop;
   }
 
   /** An escaped throw: both are pushed apart, unhurt. */
@@ -1101,13 +1106,39 @@ export class Sim {
     const [bx, by, bw, bh] = m.box;
     const x = f.face === 1 ? f.x + bx : f.x - bx - bw;
     if (!this.overlap(x, f.y + by, bw, bh, v)) return null;
-    return { f, v, m, x: Math.max(x, Math.min(x + bw, v.x - f.face * 12)), y: f.y + by + bh * 0.4 };
+    return {
+      f,
+      v,
+      m,
+      x: Math.max(x, Math.min(x + bw, v.x - f.face * 12)),
+      y: f.y + by + bh * 0.4,
+      counter: this.open(v),
+    };
   }
 
-  private connect(f: Fighter, v: Fighter, m: Move, x: number, y: number, dir: number): boolean {
+  /** Winding up or swinging an attack that hasn't hit anything. Being hit now is a counter hit. */
+  private open(v: Fighter) {
+    if (v.st === 'hurl') return v.t < HURL.at;
+    if (v.st === 'smash') return v.t <= SMASH.to;
+    if (v.st === 'grab') return v.t < GRAB.to;
+    const m = v.st === 'attack' && !v.landed && this.move(v);
+    return !!m && v.t < m.s + m.a;
+  }
+
+  private connect(
+    f: Fighter,
+    v: Fighter,
+    m: Move,
+    x: number,
+    y: number,
+    dir: number,
+    counter: boolean,
+  ): boolean {
     if (['down', 'getup', 'held', 'throw', 'dead'].includes(v.st) || v.hidden) return false;
     if (this.spent(v)) return false;
     f.landed = true;
+    const moves = CHARS[f.ch].moves,
+      power = powerOf((Object.keys(moves) as MoveId[]).find((k) => moves[k] === m)!);
     const holdBack = v.face === 1 ? v.prevL : v.prevR;
     y = Math.max(-CHARS[v.ch].height + 40, Math.min(-30, y));
     if (this.phase === 'fight' && this.canBlock(v, m, holdBack, v.low)) {
@@ -1117,8 +1148,8 @@ export class Sim {
       f.vx = -dir * 3;
       v.hp = Math.max(1, v.hp - m.dmg * 0.08);
       f.meter = Math.min(100, f.meter + 3);
-      this.hitstop = 5;
-      this.ev.push({ e: 'block', x, y, dir });
+      this.hitstop = blockFeel(power).stop;
+      this.ev.push({ e: 'block', x, y, dir, power, vic: v.id });
       return true;
     }
     if (this.phase === 'dizzy') {
@@ -1131,9 +1162,9 @@ export class Sim {
         kind: m.kind,
         vic: v.id,
         dmg: m.dmg,
-        heavy: true,
+        power: 'kill',
       });
-      this.hitstop = 14;
+      this.hitstop = hitFeel('kill').stop;
       this.collapse(v);
       this.set(v, 'launched');
       v.y = -8;
@@ -1141,20 +1172,30 @@ export class Sim {
       v.vx = dir * 9;
       return true;
     }
-    if (m === CHARS[f.ch].moves.super) {
+    if (m === moves.super) {
       f.lock = 1;
       f.cut = v.reel ? Math.max(0.6, this.scale(f)) : 1;
       this.set(v, 'held');
       v.vy = 0;
       v.face = f.face === 1 ? -1 : 1;
-      this.ev.push({ e: 'hit', x, y, dir, gore: 3, kind: m.kind, vic: v.id, dmg: 1, heavy: true });
+      this.ev.push({
+        e: 'hit',
+        x,
+        y,
+        dir,
+        gore: 3,
+        kind: m.kind,
+        vic: v.id,
+        dmg: 1,
+        power: 'heavy',
+        counter,
+      });
       this.hitstop = 8;
       return true;
     }
-    const heavy = m.dmg >= 10;
-    const air = v.y < 0 || v.st === 'launched';
-    this.hitstop = heavy ? 12 : 7;
-    this.ev.push({ e: 'hit', x, y, dir, gore: m.gore, kind: m.kind, vic: v.id, dmg: m.dmg, heavy });
+    const air = v.y < 0 || v.st === 'launched',
+      dmg = m.dmg * (counter ? COUNTER_HIT.dmg : 1);
+    this.hitstop = hitFeel(power, counter).stop;
     if (m.up || m.kd || air) {
       this.juggle(v);
       v.bounce = !!m.spike && air;
@@ -1164,12 +1205,24 @@ export class Sim {
     } else {
       this.set(v, 'hurt');
       // long combos stun for less and less, so nothing loops
-      v.stun = m.hs - (v.reel ? Math.max(0, f.combo - 2) * 1.5 : 0);
+      v.stun = m.hs - (v.reel ? Math.max(0, f.combo - 2) * 1.5 : 0) + (counter ? COUNTER_HIT.stun : 0);
       v.vx = dir * m.kb;
     }
     // hitting someone in the air keeps you up there with them
     if (air && airborne(f.mv) && m === this.move(f)) f.vy = Math.min(f.vy, -5);
-    this.damage(f, v, m.dmg, false);
+    this.damage(f, v, dmg, false);
+    this.ev.push({
+      e: 'hit',
+      x,
+      y,
+      dir,
+      gore: m.gore,
+      kind: m.kind,
+      vic: v.id,
+      dmg,
+      power: v.hp <= 0 ? 'kill' : power,
+      counter,
+    });
     if (this.phase === 'fight' && v.hp > 0 && (f.combo >= COMBO.hits || f.comboDmg >= COMBO.dmg)) {
       this.set(v, 'launched');
       v.reel = true;
@@ -1193,7 +1246,8 @@ export class Sim {
         [bx, by, bw, bh] = m.proj!.box;
       if (this.overlap(p.vx > 0 ? p.x + bx : p.x - bx - bw, p.y + by, bw, bh, v)) {
         const was = f.landed;
-        if (this.connect(f, v, m, p.x, p.y + (m.proj!.hitY ?? 0), Math.sign(p.vx))) p.dead = true;
+        if (this.connect(f, v, m, p.x, p.y + (m.proj!.hitY ?? 0), Math.sign(p.vx), this.open(v)))
+          p.dead = true;
         f.landed = was || f.mv === p.mv;
       }
     }
@@ -1203,7 +1257,7 @@ export class Sim {
     ];
     if (a && b && Math.abs(a.x - b.x) < 40) {
       a.dead = b.dead = true;
-      this.ev.push({ e: 'block', x: a.x, y: -150, dir: 1 });
+      this.ev.push({ e: 'block', x: a.x, y: -150, dir: 1, power: 'special' });
     }
     this.proj = this.proj.filter((p) => !p.dead);
   }
@@ -1258,7 +1312,7 @@ export class Sim {
         if (p.owner === o.hot || p.dead || !touches(o.spec, o.x, o.y, [p.x - w / 2, p.y + top, w, h]))
           continue;
         p.dead = true;
-        this.ev.push({ e: 'block', x: p.x, y: p.y + top / 2, dir: Math.sign(p.vx) });
+        this.ev.push({ e: 'block', x: p.x, y: p.y + top / 2, dir: Math.sign(p.vx), power: 'special' });
       }
     const [a, b] = thrown;
     if (a && b && a.hot !== b.hot && touches(a.spec, a.x, a.y, box(b))) {
@@ -1309,22 +1363,26 @@ export class Sim {
       v.vx = dir * kb;
       v.hp = Math.max(1, v.hp - dmg * CHARS[v.ch].dmgTaken * 0.25);
       f.meter = Math.min(100, f.meter + 5);
-      this.hitstop = 9;
-      this.ev.push({ e: 'block', x, y, dir });
+      this.hitstop = blockFeel('special').stop;
+      this.ev.push({ e: 'block', x, y, dir, power: 'special', vic: v.id });
       return;
     }
-    this.ev.push({ e: 'hit', x, y, dir, gore: 7, kind: 'blunt', vic: v.id, dmg, heavy: true });
+    const counter = this.open(v),
+      hit = (power: Power) =>
+        this.ev.push({ e: 'hit', x, y, dir, gore: 7, kind: 'blunt', vic: v.id, dmg, power, counter });
     if (this.phase === 'dizzy') {
+      hit('kill');
       this.crush(v);
       return;
     }
-    this.hitstop = 18;
+    this.hitstop = hitFeel('special', counter).stop + 3;
     this.juggle(v);
     v.vy = slam ? -15 : -10;
     v.vx = dir * kb * (slam ? 0.5 : 0.85);
     v.y = Math.min(v.y, -2);
-    this.damage(f, v, dmg, false);
+    this.damage(f, v, dmg * (counter ? COUNTER_HIT.dmg : 1), false);
     v.flat = v.hp <= 0;
+    hit(v.flat ? 'kill' : 'special');
   }
 
   private tickStage() {
@@ -1360,9 +1418,9 @@ export class Sim {
       kind: h.hit,
       vic: v.id,
       dmg: h.dmg,
-      heavy: true,
+      power: dmg >= v.hp ? 'kill' : 'special',
     });
-    this.hitstop = 12;
+    this.hitstop = hitFeel('special').stop;
     this.juggle(v);
     v.vy = -h.up;
     v.vx = dir * h.kb;
@@ -1441,7 +1499,7 @@ export class Sim {
           kind: b.kind,
           vic: v.id,
           dmg: 5,
-          heavy: true,
+          power: 'heavy',
         });
         break;
       case 'cut':

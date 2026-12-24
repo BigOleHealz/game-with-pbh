@@ -133,6 +133,26 @@ test('a light attack pressed at the same time beats a throw, for every fighter',
     }
 });
 
+test('being hit out of a grab is a counter hit', () => {
+  const g = setup();
+  g.run(1, { press: 'th' }, { press: 'lp' });
+  g.until(() => g.f.st === 'hurt');
+  const hit = g.seen.find((e) => e.e === 'hit');
+  assert.ok(hit?.e === 'hit' && hit.counter);
+});
+
+test('the last blow of a throw is the hardest', () => {
+  for (const id of ROSTER)
+    for (const side of SIDES) {
+      const g = setup(0, id);
+      g.run(1, { press: 'th', l: side === 'back' });
+      g.until(() => g.f.st === 'idle');
+      const powers = g.seen.flatMap((e) => (e.e === 'hit' ? [e.power] : []));
+      assert.equal(powers.pop(), 'special', `${id} ${side}`);
+      assert.ok(powers.every((p) => p === 'light' || p === 'heavy'), `${id} ${side}`);
+    }
+});
+
 test('a throw beats a slow attack', () => {
   const g = setup();
   g.run(1, { press: 'th' }, { press: 'hp' });

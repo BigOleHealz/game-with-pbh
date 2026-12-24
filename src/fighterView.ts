@@ -49,6 +49,8 @@ export class FighterView {
     { x: 0, y: 0, z: 0, k: 0 },
     { x: 0, y: 0, z: 0, k: 0 },
   ];
+  /** How far the figure is knocked sideways right now. It rattles during a hit pause. */
+  jolt = 0;
 
   constructor(ch: CharId, alt: boolean) {
     this.ch = ch;
