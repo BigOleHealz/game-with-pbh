@@ -33,7 +33,7 @@ export class Shared {
   /** The sky for this frame, and how to look it up by world position. */
   sky: Value<Texture | null> = { value: null };
   skyAt = { value: new Matrix4() };
-  /** Blood on the floor. */
+  /** How deep the blood on the floor is, across the arena and along FIELD. */
   stains: Value<Texture | null> = { value: null };
   reach = { value: 1200 };
   /** x, and how close to the floor (0 to 1), of each fighter. */
@@ -50,8 +50,6 @@ export class Shared {
   shade = { value: new Vector3() };
   bounce = { value: new Vector3() };
   rim = { value: new Vector3() };
-  /** Where the camera is when it stands still, which is how blood on the floor is laid out. */
-  stand = { value: new Vector2() };
   private made = new Map<string, unknown>();
   /** Make something once, however many pieces use it. */
   once<T>(key: string, make: () => T): T {
@@ -248,6 +246,9 @@ export const NOISE = /* glsl */ `
   float h2(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
   float n2(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y); }`;
 
+/** The strip of floor that keeps blood, from the back of the arena to the front. */
+export const FIELD = { back: -170, front: 330 };
+
 /** The floor the fight happens on: wet, mirroring, and stained by whatever has bled on it. */
 export function floorMaterial(s: Shared, tex: Rock, mirror: number, ripple: string, color = '#5f5a74') {
   const m = new MeshStandardMaterial({ ...tex, color, metalness: 0, roughness: 0.8 });
@@ -261,7 +262,6 @@ export function floorMaterial(s: Shared, tex: Rock, mirror: number, ripple: stri
       reach: s.reach,
       feet: s.feet,
       soles: s.soles,
-      stand: s.stand,
       spill: s.spill,
       shine: { value: mirror },
       ripple: { value: new Color(ripple) },
@@ -280,9 +280,11 @@ export function floorMaterial(s: Shared, tex: Rock, mirror: number, ripple: stri
       .replace(
         '#include <common>',
         `#include <common>
-        uniform sampler2D mirrorPic, stains; uniform float time, reach, shine, spill; uniform vec2 feet[2], soles[4], stand; uniform vec3 ripple;
+        uniform sampler2D mirrorPic, stains; uniform float time, reach, shine, spill; uniform vec2 feet[2], soles[4]; uniform vec3 ripple;
         varying vec4 vMirror; varying vec3 vAt; float wet, rings, gash, flood, shade;
-        ${NOISE}`,
+        ${NOISE}
+        vec2 pool(vec2 p) { return vec2(p.x / reach * .5 + .5, (p.y - (${FIELD.back}.)) / ${FIELD.front - FIELD.back}.); }
+        float deep(vec2 u) { return texture2D(stains, u).r; }`,
       )
       .replace(
         '#include <map_fragment>',
@@ -293,12 +295,12 @@ export function floorMaterial(s: Shared, tex: Rock, mirror: number, ripple: stri
         wet = clamp(diffuseColor.a * .85 + .15, 0., 1.);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.34, .0, .016), flood * .94);
         wet = max(wet, flood);
-        // blood is kept as a strip: across the arena, and down the screen from the fight line
-        vec2 su = vec2((vAt.x + reach) / (2. * reach), 1. - (6. + stand.x * vAt.z / max(stand.y - vAt.z, 1.)) / 130.);
-        vec4 st = su.y > 0. && su.y < 1. ? texture2D(stains, su) : vec4(0.);
-        gash = st.a;
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.46, .0, .02), gash * .95);
-        wet = max(wet, gash * .72);
+        // blood lies as deep as what has fallen there, and seeps further along the joints of the stones
+        vec2 su = pool(vAt.xz); vec2 in01 = step(vec2(0.), su) * step(su, vec2(1.));
+        float deepness = deep(su) * in01.x * in01.y, level = deepness + (n2(vAt.xz * .11) - .5) * .06 + (diffuseColor.a - .4) * .05;
+        gash = smoothstep(.17, .2, level);
+        diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.2, .0, .007), vec3(.045, .0, .003), smoothstep(.2, .9, level)), gash * .97);
+        wet = max(wet, gash);
         rings = 0.; float under = 0.;
         for (int i = 0; i < 2; i++) {
           vec2 e = vAt.xz - vec2(feet[i].x, 0.); float r = length(e);
@@ -314,11 +316,21 @@ export function floorMaterial(s: Shared, tex: Rock, mirror: number, ripple: stri
         shade = 1. - under * .85;
         diffuseColor.rgb *= shade;`,
       )
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(.82, .16, wet);')
+      .replace(
+        '#include <roughnessmap_fragment>',
+        'float roughnessFactor = mix(mix(.82, .16, wet), .09, gash);',
+      )
       .replace(
         '#include <normal_fragment_maps>',
         `#include <normal_fragment_maps>
-        normal = normalize(mix(normal, nonPerturbedNormal, wet * .82));`,
+        normal = normalize(mix(normal, nonPerturbedNormal, wet * .82));
+        if (gash > .01) {
+          // its surface curves down to the edge, like that of any drop
+          vec2 e = vec2(1.6, 0.);
+          vec2 slope = vec2(deep(pool(vAt.xz + e.xy)) - deep(pool(vAt.xz - e.xy)), deep(pool(vAt.xz + e.yx)) - deep(pool(vAt.xz - e.yx)));
+          float rim = gash * smoothstep(.95, .25, level);
+          normal = normalize(normal - (viewMatrix * vec4(slope.x, 0., slope.y, 0.)).xyz * 2.4 * rim);
+        }`,
       )
       .replace(
         '#include <opaque_fragment>',
@@ -326,7 +338,7 @@ export function floorMaterial(s: Shared, tex: Rock, mirror: number, ripple: stri
         vec3 seen = texture2D(mirrorPic, vMirror.xy / vMirror.w + wob).rgb;
         float glance = pow(1. - clamp(dot(nonPerturbedNormal, geometryViewDir), 0., 1.), 2.5);
         seen = mix(seen, seen * vec3(1., .25, .3), max(gash, flood) * .7);
-        outgoingLight = mix(outgoingLight, seen * (.35 + .45 * shade), clamp(shine * (.05 + wet * .95) * (.3 + glance), 0., .8) * (1. - gash * .55));
+        outgoingLight = mix(outgoingLight, seen * (.35 + .45 * shade), clamp(shine * (.05 + wet * .95) * (.3 + glance), 0., .8) * (1. - gash * .3));
         outgoingLight += ripple * smoothstep(.75, 1., rings) * .16 * wet;
         #include <opaque_fragment>`,
       );

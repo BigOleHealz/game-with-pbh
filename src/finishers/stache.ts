@@ -9,10 +9,10 @@ import type { Cuts } from './index.ts';
 import {
   erupt,
   give,
-  gutLine,
   guts,
   neck,
   organ,
+  sinew,
   ramp,
   severed,
   stump,
@@ -112,17 +112,18 @@ const { clinch } = wrestle(STANCE),
 function flayed(c: C2, v: Prop['foe'], t: number) {
   const { hip, chest, head, e1, h1, e2, h2, k1, f1, k2, f2 } = v.j,
     shoulder = between(hip, chest, 0.92),
-    limb = (a: typeof hip, b: typeof hip, d: typeof hip, w: number) => {
-      const p = new Path2D();
-      p.moveTo(a.x, a.y);
-      p.lineTo(b.x, b.y);
-      p.lineTo(d.x, d.y);
-      gutLine(c, p, w, '#a80f2a', '#ff6a78');
+    /** z is how far to the viewer's side of the body it is. */
+    limb = (a: typeof hip, b: typeof hip, d: typeof hip, w: number, z: number) => {
+      sinew(
+        c,
+        [a, b, d].map((p) => ({ ...p, z })),
+        w,
+      );
       for (const [m, n] of [
         [a, b],
         [b, d],
       ])
-        organ(c, 'bone', between(m, n, 0.5), 0.72, Math.atan2(n.y - m.y, n.x - m.x));
+        organ(c, 'bone', { ...between(m, n, 0.5), z: z + w * 0.36 }, 0.72, Math.atan2(n.y - m.y, n.x - m.x));
     },
     up = Math.atan2(chest.y - hip.y, chest.x - hip.x) + Math.PI / 2,
     along = (k: number, side = 0) => {
@@ -131,13 +132,14 @@ function flayed(c: C2, v: Prop['foe'], t: number) {
     },
     beat = 1 + 0.18 * Math.max(0, Math.sin(t * 0.3)) ** 4,
     wob = Math.sin(t * 0.17);
-  limb(shoulder, e2, h2, 17);
-  limb(hip, k2, f2, 24);
-  limb(hip, k1, f1, 24);
-  const trunk = new Path2D();
-  trunk.moveTo(hip.x, hip.y);
-  trunk.lineTo(chest.x, chest.y);
-  gutLine(c, trunk, 62, '#8a0c24', '#c4304a');
+  limb(shoulder, e2, h2, 17, -24);
+  limb(hip, k2, f2, 24, -13);
+  limb(hip, k1, f1, 24, 13);
+  sinew(
+    c,
+    [hip, chest].map((p) => ({ ...p, z: 0 })),
+    56,
+  );
   organ(c, 'ribs', along(0.85), 1.5, up);
   organ(c, 'lung', along(0.95, -26), 1.15, up + 0.2 + wob * 0.05);
   organ(c, 'lung', along(0.95, 26), 1.15, up - 0.2 - wob * 0.05);
@@ -153,42 +155,23 @@ function flayed(c: C2, v: Prop['foe'], t: number) {
   );
   for (const s of [-1, 1]) organ(c, 'kidney', along(0.02, s * 34), 0.9, s * 0.4 + wob * 0.1);
   organ(c, 'heart', along(0.8, 4), 1.05 * beat, up);
-  limb(shoulder, e1, h1, 17);
+  limb(shoulder, e1, h1, 17, 34);
   // a skull with the brain for a hat
   const tilt = Math.atan2(head.y - chest.y, head.x - chest.x) + Math.PI / 2;
   c.save();
   c.translate(head.x, head.y);
   c.rotate(tilt);
   c.scale(1.35 * v.face, 1.35);
-  for (const [col, w] of [
-    ['#1a0008', 7],
-    ['#f3e2c4', 0],
-  ] as const) {
-    const skull = new Path2D(
-      'M-22,-8 C-22,-30 22,-30 22,-8 C22,4 16,8 15,14 L15,24 L-9,24 L-11,12 C-18,8 -22,2 -22,-8 Z',
-    );
-    if (w) {
-      c.strokeStyle = col;
-      c.lineWidth = w;
-      c.lineJoin = 'round';
-      c.stroke(skull);
-    } else {
-      c.fillStyle = col;
-      c.fill(skull);
-    }
-  }
-  c.fillStyle = '#c4122e';
-  c.fill(new Path2D('M-22,-8 C-20,2 -14,4 -11,12 L-9,24 L-3,24 L-6,6 Z'));
-  c.fillStyle = '#1a0008';
-  c.fill(new Path2D('M-6,20 L14,20 L14,17 L-6,17 Z M8,8 L12,8 L10,2 Z'));
+  organ(c, 'skull', { x: 0, y: 0, z: 0 });
   c.restore();
-  const face = (x: number, y: number) => ({
+  const face = (x: number, y: number, z: number) => ({
+    z,
     x: head.x + (Math.cos(tilt) * x * v.face - Math.sin(tilt) * y) * 1.35,
     y: head.y + (Math.sin(tilt) * x * v.face + Math.cos(tilt) * y) * 1.35,
   });
-  organ(c, 'brain', face(0, -24), 1.05, tilt);
-  organ(c, 'eye', face(2, -5), 0.75, tilt);
-  organ(c, 'eye', face(16, -5), 0.75, tilt);
+  organ(c, 'brain', face(0, -28, 0), 1.05, tilt);
+  organ(c, 'eye', face(1, -5, 23), 0.75, tilt);
+  organ(c, 'eye', face(17, -5, 15), 0.75, tilt);
 }
 
 const insideOut: Cut = {

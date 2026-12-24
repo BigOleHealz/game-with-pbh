@@ -160,7 +160,8 @@ TypeScript, Vite and three.js, with no asset files. All art, animation, sound, s
 | `src/fighterView.ts`, `src/rig.ts`, `src/poses.ts` | What all fighters share: skeleton, cel shading, hair and cloth physics |
 | `src/impact.ts` | How hard each kind of hit lands: pause, shake, gore, sparks and rumble, in one table |
 | `src/fx.ts` | Blood, dismemberment, sparks |
-| `src/gore.ts`, `src/goreArt.ts` | Organs, bones, severed parts and intestines: how they move (no drawing), and how they look |
+| `src/gore.ts`, `src/shown.ts` | Loose organs, bones, severed parts and intestines, and how they move (no drawing). `shown.ts` lists what a finisher holds up |
+| `src/world/gore3d.ts`, `src/world/organs.ts`, `src/world/flesh.ts`, `src/world/slab.ts`, `src/world/blood.ts` | How all of that looks in 3D: the shapes, the wet flesh, cut-off body parts, and blood in the air, in pools and on whatever it hits |
 | `src/wounds.ts`, `src/scars.ts` | Wounds on the fighters themselves: where they were hit and how the match wears them down (no drawing), and how that looks on the 2D fighters. `src/puppet.ts` shows it on the 3D ones |
 | `src/post.ts` | Full-screen shaders: the sky, feedback trails, kaleidoscope, bloom, impact frames |
 | `src/stage.ts`, `src/backdrops.ts`, `src/lake.ts`, `src/maw.ts`, `src/abattoir.ts` | Builds the current arena, the list of arena scenery, and the scenery of the blood lake, the mouth in its floor, and the slaughterhouse. `src/world/shapes.ts` has the shapes they share |

@@ -5,6 +5,7 @@ import { overlay } from './overlay.ts';
 import type { Game } from './main.ts';
 import { settings } from './settings.ts';
 import type { State } from './sim.ts';
+import { shown } from './shown.ts';
 import { reel, type Reel } from './cinema.ts';
 import { between, rope, snore, type Prop } from './ultimates/show.ts';
 import { arena, pauseMenu, results, select, title } from './screens.ts';
@@ -100,23 +101,23 @@ export function render(game: Game) {
     aura = seen.some((i) => game.views[i].aura > 0.02 && !game.views[i].look.actor);
   world.back.paint(
     cam,
-    fx.gore.pieces.length || fx.gore.ropes.length || aura
+    aura
       ? (c) => {
-          fx.drawGibs(c, cam.lay);
           for (const i of seen) game.views[i].drawAura(c);
         }
       : null,
   );
   world.front.paint(cam, (c) => {
+    shown.begin(c);
     for (const i of seen) game.views[i].drawTrail(c);
     projectiles(game, c);
     lasso(game, c);
     snores(game, c);
     props(game, c, r);
-    fx.drawBlood(c, cam.lay);
     fx.drawBits(c);
   });
   world.set(r?.cut.set?.(scene(game, r)) ?? []);
+  world.bleed(fx);
   world.render(
     cam,
     game.p,

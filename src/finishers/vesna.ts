@@ -349,9 +349,11 @@ const unravelled: Cut = {
     guts(
       c,
       // round and round, close enough together to touch
-      Array.from({ length: Math.round(6 + wound * 22) }, (_, i, all = 6 + wound * 22) => {
-        const k = i / all;
-        return { x: (k - 0.5) * long * 2, y: (i % 2 ? 1 : -1) * fat * (0.35 + 0.65 * Math.sin(k * Math.PI)) };
+      Array.from({ length: Math.round(12 + wound * 32) }, (_, i, all = 12 + wound * 32) => {
+        const k = i / all,
+          r = fat * (0.35 + 0.65 * Math.sin(k * Math.PI)),
+          a = (i * Math.PI) / 2;
+        return { x: (k - 0.5) * long * 2, y: Math.cos(a) * r, z: Math.sin(a) * r };
       }),
       15,
     );
