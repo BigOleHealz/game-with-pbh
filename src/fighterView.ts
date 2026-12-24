@@ -2,7 +2,7 @@
 // What is particular to each fighter comes from their Look, in src/looks.
 import { LOOKS } from './looks/index.ts';
 import { CHARS, type CharId } from './moves.ts';
-import { HEAVE, mix, type Pose } from './poses.ts';
+import { HEAVE, PINNED, mix, type Pose } from './poses.ts';
 import {
   clamp,
   hash,
@@ -68,6 +68,7 @@ export class FighterView {
     }
     if (f.st === 'land') return [P.crouch, f.stun > 3 ? 0.4 : 0.25];
     if (f.flat && f.st === 'dead') return [HEAVE.flat, 1];
+    if (f.st === 'splat') return [PINNED, 0.75];
     if (f.st === 'lift') return f.t < LIFT * 0.35 ? [HEAVE.grab, 0.4] : [HEAVE.carry, 0.22];
     if (f.st === 'hurl') return f.t < HURL.at - 1 ? [HEAVE.wind, 0.35] : [HEAVE.hurl, 0.5];
     if (f.st === 'smash') return f.t < SMASH.from ? [HEAVE.wind, 0.35] : [HEAVE.smash, 0.45];
@@ -155,7 +156,12 @@ export class FighterView {
     this.expr =
       f.st === 'dead'
         ? 'dead'
-        : f.st === 'hurt' || f.st === 'launched' || f.st === 'held' || f.st === 'dizzy' || f.st === 'down'
+        : f.st === 'hurt' ||
+            f.st === 'launched' ||
+            f.st === 'splat' ||
+            f.st === 'held' ||
+            f.st === 'dizzy' ||
+            f.st === 'down'
           ? 'hurt'
           : f.st === 'finish' || f.st === 'win' || f.st === 'hurl' || f.st === 'smash' || f.mv === 'super'
             ? 'rage'

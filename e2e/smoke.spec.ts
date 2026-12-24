@@ -43,6 +43,9 @@ test('a fight against the CPU starts from the title screen and plays to the end 
     screens.push(g.screen);
     tap('Enter'); // lock in
     tap('Enter'); // against a random CPU fighter
+    show();
+    screens.push(g.screen);
+    tap('Enter'); // FIGHT
     screens.push(g.screen);
     const mode = g.mode;
     for (let n = 0; n < 1000 && g.sim.phase === 'intro'; n++) g.tick();
@@ -74,6 +77,6 @@ test('a fight against the CPU starts from the title screen and plays to the end 
     return { screens, mode, landed, phase: g.sim.phase, phases: [...phases], frames };
   });
 
-  expect(result).toMatchObject({ screens: ['title', 'select', 'fight'], mode: '1p', landed: true, phase: 'end' });
+  expect(result).toMatchObject({ screens: ['title', 'select', 'arena', 'fight'], mode: '1p', landed: true, phase: 'end' });
   expect(errors).toEqual([]);
 });

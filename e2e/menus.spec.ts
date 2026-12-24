@@ -19,12 +19,29 @@ test('a player picks the CPU fighter, and a mirror match gets the second colours
   await run(page, (w) => { w.key('Enter'); w.key('Enter'); });
   expect(await run(page, (w) => [w.g.screen, w.g.locked, w.g.pick])).toEqual(['select', [true, false], ['vesna', 'random']]);
   expect(await run(page, (w) => { w.key('Escape'); return [w.g.screen, w.g.locked]; })).toEqual(['select', [false, false]]);
-  await run(page, (w) => { w.key('Enter'); w.key('ArrowRight'); w.key('Enter'); });
+  await run(page, (w) => { w.key('Enter'); w.key('ArrowRight'); w.key('Enter'); w.key('Enter'); });
   expect(await run(page, (w) => [w.g.screen, ...w.g.sim.f.map((f: any) => f.ch)])).toEqual(['fight', 'vesna', 'vesna']);
   expect(await run(page, (w) => w.g.views.map((v: any) => v.look.pal.indexOf(v.pal)))).toEqual([0, 1]);
 });
 
-test('with several arenas there is an arena screen, and back returns to the fighters', async ({ page }) => {
+test('hazards can be switched off on the arena screen, by keyboard or controller', async ({ page }) => {
+  await setup(page);
+  const see = () => run(page, (w) => { w.g.draw(); return [w.g.screen, w.g.hazards, w.g.sim.arena.hazards.length]; });
+  await run(page, (w) => { w.key('Enter'); w.key('Enter'); w.key('Enter'); });
+  expect(await see()).toEqual(['arena', true, 1]);
+  await run(page, (w) => w.key('ArrowDown'));
+  expect(await see()).toEqual(['arena', false, 0]);
+  await run(page, (w) => w.key('ArrowRight')); // only one arena: nowhere to go
+  await run(page, (w) => w.key('Enter'));
+  expect(await see()).toEqual(['fight', false, 0]);
+  // and it stays off for the next fight, until someone switches it back on
+  await run(page, (w) => { w.g.home(); w.plug(0); w.step(); w.tap(0, 0); w.tap(0, 0); w.tap(0, 0); });
+  expect(await see()).toEqual(['arena', false, 0]);
+  await run(page, (w) => { w.tap(0, 12); w.tap(0, 0); });
+  expect(await see()).toEqual(['fight', true, 1]);
+});
+
+test('the arena screen comes after the fighters, and back returns to them', async ({ page }) => {
   await setup(page);
   await run(page, (w) => { w.g.arenas = ['lake', 'lake']; w.key('Enter'); w.key('Enter'); w.key('Enter'); w.step(5); w.g.draw(); });
   expect(await run(page, (w) => [w.g.screen, w.g.mode, w.g.arena])).toEqual(['arena', '1p', 'lake']);
