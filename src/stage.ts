@@ -32,7 +32,9 @@ export class Stage {
     arena.objects.forEach((o, i) => {
       const q = this.props[i];
       q.object.visible = !o.gone;
-      q.object.position.set(o.x, -o.y, 0);
+      // carried and thrown things pass in front of the fighters, the rest stand behind them
+      const z = o.by !== null || o.y < 0 ? 45 : -75;
+      q.object.position.set(o.x, -o.y, z + (q.object.position.z - z) * 0.75);
       q.update(o, t);
     });
     arena.hazards.forEach((h, i) => {

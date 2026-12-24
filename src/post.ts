@@ -55,9 +55,9 @@ void main(){
   float far=1.-s.a;
   if(kal>.01){
     float a=atan(c.y,c.x)+time*.25, r=length(c), sg=6.2831/8.; a=abs(mod(a,sg)-sg*.5); vec2 ku=vec2(cos(a),sin(a))*r*.9/vec2(A,1.)+.5;
-    col=mix(col,hue(srgb(texture(sky,fract(ku+vec2(0.,.12))).rgb),time*1.4)*1.15,kal*far*far);
+    col=mix(col,hue(srgb(texture(sky,fract(ku+vec2(0.,.12))).rgb),time*1.4)*1.15,kal*min(1.,far*1.2));
   }
-  col=mix(col,col*vec3(.24,.16,.32),cine*min(1.,far*1.8));
+  col=mix(col,col*vec3(.24,.16,.32),cine*min(1.,far*3.4));
   float fa=.05*trip; vec2 pu=(rot(.006*trip*sin(time*.7))*(uv-.5))*(1.-.018*trip)+.5;
   vec3 pv=hue(texture(prev,pu).rgb,.22*trip);
   col=mix(col,max(col,pv*.975),clamp(trip*1.05-.12,0.,.88)*(1.-s.a*.97)); col=mix(col,pv,fa*far);
