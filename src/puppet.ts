@@ -841,7 +841,11 @@ export class Puppet {
       );
       s.vertexShader = after(s.vertexShader, 'skinning_vertex', smearBody);
       const bare = this.surface ? 'float(part == UNDER && skin > .5)' : '0.0';
-      let f = after(s.fragmentShader, 'common', `#define BARE ${bare}\n${dress.fragmentPars}${peekPars}${borePars}`);
+      let f = after(
+        s.fragmentShader,
+        'common',
+        `#define BARE ${bare}\n${dress.fragmentPars}${peekPars}${borePars}`,
+      );
       if (this.surface) {
         s.uniforms.ormMap = { value: this.surface.orm };
         s.uniforms.kindMap = { value: this.surface.kind };

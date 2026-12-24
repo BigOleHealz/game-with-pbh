@@ -14,6 +14,8 @@ const MOUND = -430,
   /** A look through the hole. */
   PEEP = 130,
   FLICK = 216,
+  /** When the ball comes down again, into his hand. */
+  BACK = 292,
   DROP = 236;
 /** Of the first one: when he starts to play with his food. */
 const JUGGLE = 208;
@@ -303,6 +305,20 @@ const middle: Cut = {
   },
   // smoking in his hand, then on its way, then somewhere over the fence
   set({ own, foe, n, t, dir }) {
+    if (n > BACK - 40 && n < 400) {
+      // what goes up
+      const hand = palm(own),
+        k = Math.min(1, (n - BACK + 40) / 40);
+      return [
+        {
+          id: 'ball',
+          x: hand.x + dir * (1 - k) * 260,
+          y: hand.y - 10 - (1 - k * k) * 700,
+          z: hand.z,
+          rz: Math.min(n, BACK) * 0.5,
+        },
+      ];
+    }
     if (n < 40 || n > STRIKE + 20) return [];
     const at = pitched({ own, foe, dir }, n);
     return [{ id: 'ball', ...at, rz: n < PITCH ? 0.4 : -dir * t * 0.8, ry: 0.5 }];
@@ -388,7 +404,7 @@ const frank = (A: Attacks): Cut => ({
         to: { orbit: 0.1, zoom: 1.15 },
       },
       // it closes on a scream
-      { at: 41, zoom: 3, orbit: 0.2, on: 1, look: 'head', cut: true, ease: 0.6, to: { zoom: 3.6 } },
+      { at: 41, zoom: 1.9, orbit: 0.12, on: 1, h: 190, rise: 330, cut: true, ease: 0.6, to: { zoom: 2.5 } },
       { at: CLAP - 3, zoom: 1.3, orbit: 0.15, on: 1, h: 180, rise: 90, cut: true, ease: 0.2 },
       {
         at: CLAP + 12,

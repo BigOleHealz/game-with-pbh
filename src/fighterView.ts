@@ -81,6 +81,9 @@ const LIMP: Record<Expr, number> = {
 /** From the ankle to the floor, on a drawing of a standing foot. */
 const ANKLE = 13;
 
+/** Drops that a cutscene can put on someone before most of the rest run off. */
+const SOAKED = 45;
+
 export class FighterView {
   ch: CharId;
   look: Look;
@@ -105,6 +108,9 @@ export class FighterView {
   talk?: Lips;
   /** How much whatever moves too fast to see is drawn out along its path, 0 to 1. */
   smear = 0;
+  /** In a cutscene, and how many drops have landed on them in it. */
+  private filmed = false;
+  private soaked = 0;
   /** The shape of the near and the far hand. */
   grasp: [Hold, Hold] = [HANDS.fist, HANDS.fist];
   /** Degrees the eyes turn towards the opponent, and up. */
@@ -523,6 +529,8 @@ export class FighterView {
     if (f.rot) this.pose[10] = f.rot;
     this.body = this.pose;
     this.face = f.face;
+    this.filmed = f.lock > 0 || s.phase === 'finisher';
+    if (!this.filmed) this.soaked = 0;
     // health handed back or cut between rounds, or taken when time runs out, is not an injury
     if (s.phase !== 'intro' && s.clock > 0) this.wounds.lost += clamp(this.hp - f.hp, 0, 100);
     this.hp = f.hp;
@@ -770,7 +778,9 @@ export class FighterView {
         else if (f.t < m.s + m.a + m.r * 0.45) [to, rate] = [(m.adv ?? 0) > 9 ? 6 : 15, 0.7];
       }
       if (out && !m.rest) fast = big ? 1 : 0.5;
-    } else if (f.lock || ['finish', 'throw', 'hurl', 'smash'].includes(f.st)) fast = 1;
+    } else if (f.lock || ['finish', 'throw', 'hurl', 'smash'].includes(f.st))
+      // cutscenes are seen from close by, where a long smear is all there would be to see
+      fast = this.filmed ? 0.3 : 1;
     this.lunge += (to - this.lunge) * rate;
     this.smear = Math.max(fast, this.smear * 0.5);
     if (this.smear < 0.03) this.smear = 0;
@@ -863,6 +873,8 @@ export class FighterView {
     return within(x, y, z, this.j);
   }
   take({ x, y, z, r }: Drop) {
+    // red from head to toe, nobody has a face any more
+    if (this.filmed && ++this.soaked > SOAKED && Math.random() < 0.94) return true;
     this.wounds.splash({ x, y, z, r: 3 + r }, this.j);
     return true;
   }

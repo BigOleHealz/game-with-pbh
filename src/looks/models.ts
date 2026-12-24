@@ -51,6 +51,24 @@ const JUGGLER: Poses = [
   ]),
 ];
 
+/** Finds a comb in what is left, and sees to his moustache. */
+const GROOM: Poses = [
+  [204, [58, 20, 34, 16, 20, 10, 30, -62, -20, -70, 0, 0], 0.14],
+  ...[0, 1, 2, 3].flatMap((i): Poses => [
+    [230 + i * 16, [-2, 4, 54, 158, -6, 24, ...EASY], 0.18],
+    [238 + i * 16, [-2, -6, 40, 172, -6, 24, ...EASY], 0.2],
+  ]),
+  [300, [-6, -14, 30, 60, -30, 60, ...EASY], 0.16],
+];
+
+/** Finds something soft, and is asleep on his feet with it a moment later. */
+const PILLOW: Poses = [
+  [178, [10, 30, -4, 6, 8, 16, -12, -22, 14, -4, 0, 0], 0.08],
+  [202, [58, 20, 34, 16, 28, 12, 30, -62, -20, -70, 0, 0], 0.14],
+  [222, [-10, -20, 44, 128, 40, 122, ...EASY], 0.16],
+  [330, [10, 34, 44, 158, 38, 152, ...EASY], 0.08],
+];
+
 /** A streak behind something thrown. */
 function streak(c: C2, p: Palette, t: number, len: number, w: number) {
   for (const [col, m] of [
@@ -353,9 +371,9 @@ export const MODELS = {
                     ? [chp.hit, 0.8]
                     : t < 128
                       ? [axe.wind, 0.1] // both fists, a long way up
-                      : t < 190
+                      : t < 176
                         ? [axe.hit, 0.9]
-                        : [brawler.win, 0.1],
+                        : after(GROOM, t),
     // a wave of broken ground
     drawShot(c, p, t) {
       for (let i = 4; i >= 0; i--) {
@@ -444,7 +462,7 @@ export const MODELS = {
                       ? [chp.wind, 0.6]
                       : t < 165
                         ? [chp.hit, 0.8]
-                        : [slump, 0.06],
+                        : after(PILLOW, t),
     // his slipper
     drawShot(c, p, t, { mv, t: age }) {
       if (mv === 'bsp') return yawn(c, p, age);

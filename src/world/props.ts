@@ -450,6 +450,47 @@ const SHAPES = {
       ]),
     ),
   ],
+  // half a zip, 100 long, and the tab that closes it
+  zip: () => [
+    dye(slab(100, 5, 3, 1).translate(50, 0, 0), '#3a1216'),
+    ...Array.from({ length: 13 }, (_, i) => dye(at(slab(4.4, 9, 6, 1.2), 4 + i * 7.6, 3, 0), '#c49a3c')),
+  ],
+  tab: () => [
+    dye(at(slab(17, 15, 9, 3), 0, 0, 0), '#d2a843'),
+    dye(at(new TorusGeometry(7, 2, 8, 18), 13, 0, 5, 0.5), '#e0bb5c'),
+    dye(at(slab(24, 10, 3, 2), 28, 0, 9, 0, -0.3), '#d2a843'),
+  ],
+  // someone, as a cover: skin outside, meat inside, 100 long from the turned-down edge to the feet
+  bag: () => [
+    ...Array.from({ length: 8 }, (_, i) => {
+      const w = 92 - i * 4.5 + (i % 2) * 3,
+        x = 11 + i * 12.4;
+      // quilted, and hanging down at both sides
+      return [
+        dye(at(slab(14.5, 17, w, 7.5), x, 9 - i * 0.7 + Math.sin(i * 2.1), 0), i % 2 ? '#a3604e' : '#8f4c3e'),
+        ...[1, -1].map((s) =>
+          dye(at(slab(14, 40, 12, 5.6), x, -8, s * w * 0.48, s * -0.22), i % 2 ? '#96543f' : '#844335'),
+        ),
+      ];
+    }).flat(),
+    // turned down at the top, with the lining showing
+    tube(
+      [v(2, -26, 50), v(0, 4, 49), v(-1, 17, 28), v(-2, 20, 0), v(-1, 17, -28), v(0, 4, -49), v(2, -26, -50)],
+      7.5,
+      '#7a1220',
+      60,
+    ),
+    tube(
+      [v(-5, -22, 47), v(-7, 4, 45), v(-8, 14, 25), v(-9, 17, 0), v(-8, 14, -25), v(-7, 4, -45)],
+      5,
+      '#c9a06a',
+      60,
+    ),
+    // and the zip, down the side you can see
+    ...Array.from({ length: 13 }, (_, i) =>
+      dye(at(slab(3.4, 5, 5, 1), 8 + i * 7.2, 9, 47 - i * 2.4), '#c49a3c'),
+    ),
+  ],
   // what is inside a piñata
   candy: () => [
     ball(13, '#ff3fa0', 0, 0, 0, 1.25, 1, 1),
@@ -467,7 +508,7 @@ const SHAPES = {
 } satisfies Record<string, () => BufferGeometry[]>;
 export type PropId = keyof typeof SHAPES;
 
-const METAL = new Set<PropId>(['clock']);
+const METAL = new Set<PropId>(['clock', 'zip', 'tab']);
 
 /** Nothing anyone brings to a killing is new: colours fade in patches, dirt settles in, and old blood stays. */
 function worn(m: MeshStandardMaterial) {

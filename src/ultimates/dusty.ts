@@ -44,8 +44,8 @@ export const ultra: Ultra = {
     { at: 85, x: POST + 205, y: 0, rot: -90 },
     { at: 94, x: POST + 178, y: -4, rot: -6 },
     { at: 112, x: POST + 178, y: -4, rot: -6 },
-    { at: 120, x: POST + 112, y: 0, rot: -4 },
-    { at: 200, x: POST + 112, y: 0, rot: -4 },
+    { at: 120, x: POST + 108, y: 0, rot: -4 },
+    { at: 200, x: POST + 108, y: 0, rot: -4 },
   ],
   hits: [
     { at: 20, dmg: 4, y: -170, gore: 3, kind: 'blunt', power: 'heavy', stop: 8 },

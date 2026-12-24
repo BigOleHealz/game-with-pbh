@@ -2,13 +2,15 @@
 import type { MoveId, Ultra } from '../moves.ts';
 import { CROUCH, wrestle, type Atk, type Pose } from '../poses.ts';
 import type { Layer } from '../audio.ts';
-import { build, FLOORED, flurry, shape, snore, STANCE, type Cue, type Show, snaps } from './show.ts';
+import { build, FLOORED, flurry, snore, STANCE, type Cue, type Show, snaps } from './show.ts';
 
 const FLOP = 25,
   TOSSES = [40, 53],
   ALARM = 64,
   SLAPS = [84, 93, 101],
-  STOMP = 122;
+  STOMP = 122,
+  /** Of the killing: when the clock comes back down, still going. */
+  ENCORE = 142;
 /** How far off the floor he is on top of someone. */
 const BED = -58;
 
@@ -107,12 +109,37 @@ export const show = (_: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
       [200, FLOORED, 0.3],
     ],
     grips: [[0, 17, 'neck', 'both']],
+    foeFaces: [
+      [FLOP, 'terror'],
+      [SLAPS[2] + 2, null],
+      [STOMP, 'terror'],
+    ],
     shots: [
       { at: 0, zoom: 1.5, orbit: -0.3, on: 0.5, h: 230, ease: 0.12 },
       { at: 20, zoom: 1.45, orbit: 0.2, on: 0.8, h: 120, ease: 0.14 },
-      { at: ALARM, zoom: 1.75, orbit: 0.36, on: 0.5, h: 150, cut: true, ease: 0.03 },
-      { at: 80, zoom: 1.6, orbit: -0.25, on: 1.6, h: 140, ease: 0.2 },
-      { at: 106, zoom: 1.2, orbit: 0, on: 0.8, h: 190, rise: -60, ease: 0.2 },
+      {
+        at: ALARM - 6,
+        zoom: 2.4,
+        orbit: 0.3,
+        on: 1,
+        look: 'head',
+        h: 20,
+        cut: true,
+        ease: 0.4,
+        to: { zoom: 2.7 },
+      },
+      { at: 76, zoom: 1.7, orbit: -0.25, on: 1.4, h: 140, cut: true, ease: 0.2 },
+      {
+        at: 106,
+        zoom: 1.3,
+        orbit: 0.2,
+        on: 0.8,
+        h: 180,
+        rise: -110,
+        cut: true,
+        ease: 0.2,
+        to: { zoom: 1.45, orbit: 0 },
+      },
     ],
     cues: [
       [6, (q) => q.cry('own', 'grunt')],
@@ -182,14 +209,35 @@ export const show = (_: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
       [43, both, 0.4],
       [70, smash, 0.9],
       [96, drowsy, 0.08],
-      [220, asleep, 0.14],
+      [ENCORE + 14, asleep, 0.14],
+      [ENCORE + 19, [0, 26, 60, 110, 150, 170, 14, -10, -10, -30, 86, 0], 0.5],
+      [ENCORE + 26, [0, 26, 60, 110, 70, 60, 14, -10, -10, -30, 86, 0], 0.85],
+      [220, asleep, 0.1],
     ],
     foe: [[60, FLOORED, 0.3]],
+    foeFaces: [
+      [12, null],
+      [46, 'terror'],
+    ],
     shots: [
       { at: 0, zoom: 1.4, orbit: 0.2, on: 0.4, h: 170, ease: 0.12 },
-      { at: 16, zoom: 1.75, orbit: -0.3, on: 0.2, h: 190, cut: true, ease: 0.03 },
-      { at: 40, zoom: 1.15, orbit: 0, on: 1, h: 170, ease: 0.3 },
-      { at: 96, zoom: 1.5, orbit: 0.3, on: 0.5, h: 110, ease: 0.03 },
+      { at: 16, zoom: 2.7, orbit: 0.35, on: 1, look: 'head', h: 14, cut: true, ease: 0.4, to: { zoom: 3.1 } },
+      { at: 30, zoom: 1.8, orbit: 0.35, on: 0.2, h: 200, rise: -150, cut: true, ease: 0.2 },
+      { at: 43, zoom: 1.35, orbit: 0, on: 1, h: 130, cut: true, ease: 0.3, to: { zoom: 1.5 } },
+      { at: 96, zoom: 1.5, orbit: 0.4, on: 0.5, h: 110, cut: true, to: { orbit: 0.1, zoom: 1.8 } },
+      {
+        at: ENCORE - 6,
+        zoom: 2.2,
+        orbit: -0.25,
+        on: 0,
+        look: 'head',
+        h: 16,
+        ahead: -40,
+        cut: true,
+        ease: 0.4,
+        to: { zoom: 2.4 },
+      },
+      { at: 180, zoom: 1.4, orbit: 0.25, on: 0.5, h: 120, rise: 80, cut: true, to: { orbit: 0, zoom: 1.6 } },
     ],
     cues: [
       [2, (q) => q.snd.hush(0.3)],
@@ -216,35 +264,60 @@ export const show = (_: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
         },
       ],
       [112, (q) => q.snd.play([['cloth', 0.7]])],
-      [130, (q) => q.snd.snore()],
-      [175, (q) => q.snd.snore()],
+      [124, (q) => q.snd.snore()],
+      [ENCORE, (q) => (q.snd.play([['fall', 0.4]]), ring(q))],
+      [ENCORE + 10, ring],
+      [
+        ENCORE + 20,
+        (q) => {
+          q.blow('steel', 0.5, [
+            ['smack', 0.6],
+            ['shatter', 0.6],
+            ['springs', 0.9, 0.03],
+          ]);
+        },
+      ],
+      [184, (q) => q.snd.snore()],
     ],
   },
-  draw(c, { own, foe, part, n, t, dir }) {
+  draw(c, { own, part, n, t }) {
     const dozing = part === 'scene' ? n > 14 && n < ALARM : part === 'fatal' && (n < 14 || n > 104);
     if (dozing) snore(c, own.j.head, t);
+  },
+  set({ own, foe, part, n, t, dir }) {
+    if (part === 'fatal' && n > ENCORE - 16) {
+      const k = Math.min(1, (n - ENCORE + 16) / 16),
+        dead = n >= ENCORE + 20,
+        hop = k === 1 && !dead ? Math.abs(Math.sin(t * 0.9)) * 12 : 0;
+      return [
+        {
+          id: 'clock',
+          x: own.j.head.x - dir * 62,
+          y: -(dead ? 12 : 32) - hop - (1 - k * k) * 640,
+          z: 46,
+          rz: k < 1 ? n * 0.3 : dead ? 0.16 : Math.sin(t * 2.2) * 0.22,
+          s: dead ? [0.72, 0.2, 0.6] : 0.55,
+        },
+      ];
+    }
     const since = part === 'scene' ? n - ALARM + 8 : part === 'fatal' ? n - 8 : -1,
       gone = part === 'scene' ? n - SLAPS[2] : n - 46;
-    if (since < 0 || gone > 16) return;
+    if (since < 0 || gone > 16) return [];
     // the alarm clock, just out of his reach
     const loud = since > 8 && gone < 0,
       k = Math.min(1, since / 6),
+      off = Math.max(0, gone),
       hop = loud ? Math.abs(Math.sin(t * 0.9)) * 12 : 0;
-    c.translate(foe.j.head.x + dir * (66 + Math.max(0, gone) * 14), -30 - hop - Math.max(0, gone) * 12);
-    c.rotate((loud ? Math.sin(t * 2.2) * 0.22 : 0) + Math.max(0, gone) * 0.4);
-    c.scale(k, k);
-    const dial = new Path2D();
-    dial.arc(0, 0, 25, 0, 7);
-    shape(c, new Path2D('M-20,18 L-26,30 L-14,24 Z M20,18 L26,30 L14,24 Z'), '#5a3aff');
-    shape(c, new Path2D('M-26,-14 A14,14 0 0 1 -6,-28 Z M26,-14 A14,14 0 0 0 6,-28 Z'), '#ffb43a');
-    shape(c, dial, '#ff3a5a');
-    c.fillStyle = '#fff8ec';
-    c.beginPath();
-    c.arc(0, 0, 18, 0, 7);
-    c.fill();
-    c.strokeStyle = '#07020f';
-    c.lineWidth = 4;
-    c.lineCap = 'round';
-    c.stroke(new Path2D('M0,0 L0,-12 M0,0 L8,4'));
+    return [
+      {
+        id: 'clock',
+        x: foe.j.head.x + dir * (72 + off * 14),
+        y: -32 - hop - off * 12,
+        z: 20,
+        rz: (loud ? Math.sin(t * 2.2) * 0.22 : 0) - dir * off * 0.4,
+        ry: 0.15,
+        s: 0.55 * k,
+      },
+    ];
   },
 });

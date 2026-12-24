@@ -1070,6 +1070,24 @@ export class Game {
   }
   pads: Pad[] = [];
 
+  /** Go straight to the end of a finisher. The rules still run all of it, so nothing comes out differently. */
+  skip() {
+    const s = this.sim,
+      all: Ev[] = [];
+    // no scene is anywhere near this long
+    for (let i = 0; i < 3000 && s.phase === 'finisher'; i++) {
+      s.step([noInput(), noInput()]);
+      all.push(...s.ev.splice(0));
+    }
+    // what is left of them has to be right. The blows are not needed
+    s.ev.push(...all.filter(({ e }) => !['hit', 'cut', 'strain', 'blink', 'lift'].includes(e)));
+  }
+  /** Whether a player has had enough: their ultimate button, once a finisher is under way. */
+  private bored() {
+    if (this.sim.phase !== 'finisher' || this.sim.pt < 40 || this.mode === 'demo') return false;
+    return this.inp[0].press === 'su' || (this.mode === '2p' && this.inp[1].press === 'su');
+  }
+
   tick() {
     this.t++;
     const s = this.sim,
@@ -1077,6 +1095,7 @@ export class Game {
     if (this.slow > 0) this.slow--;
     const frozen = s.hitstop > 0 || s.freeze > 0;
     s.step((this.inp = this.inputs()));
+    if (this.bored()) this.skip();
     const ev = s.ev.splice(0);
     this.staged = this.planned(ev);
     this.fx.close = this.filming(ev);
