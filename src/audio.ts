@@ -457,6 +457,12 @@ export class Sound {
     this.play([['whoosh', 0.5]]);
     this.hiss('bandpass', 1200, 7000, 2, 0.7, 0.07, (this.ctx?.currentTime ?? 0) + 0.05);
   }
+  /** Two fingers in the mouth. */
+  whistle() {
+    const t = this.ctx?.currentTime ?? 0;
+    this.tone('sine', [1500, 2500], 0.22, 0.2, t);
+    this.tone('sine', [2500, 1300], 0.26, 0.42, t + 0.24);
+  }
   /** Red-hot iron on skin. */
   sizzle() {
     this.hiss('highpass', 3800, 7500, 0.8, 0.5, 0.75);

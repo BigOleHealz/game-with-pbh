@@ -131,10 +131,12 @@ export function save() {
 }
 /** Back to how the game arrived. */
 export function reset() {
-  Object.assign(settings, defaults(still()));
+  // what has been discovered stays discovered
+  Object.assign(settings, { ...defaults(still()), found: settings.found });
   try {
     store()?.removeItem(STORE);
   } catch {}
+  if (settings.found.length) save();
 }
 /** Both halves of the keyboard are checked, since a lone player has the whole of it. */
 export function bindKey(player: 0 | 1, action: Action, code: string): boolean {

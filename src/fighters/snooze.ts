@@ -1,3 +1,4 @@
+import { endings } from '../finishers/gozan.ts';
 import { ultra } from '../ultimates/snooze.ts';
 import type { CharDef } from '../moves.ts';
 import { brawler } from './brawler.ts';
@@ -105,6 +106,7 @@ export const snooze: CharDef = {
     },
   },
   ultra,
+  endings,
   finisher: {
     name: 'LIGHTS OUT',
     zoom: 1.1,

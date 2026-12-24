@@ -29,6 +29,7 @@ import { Post, type PostState } from '../post.ts';
 import type { Stage } from '../stage.ts';
 import { FighterBody, Sheet } from './cards.ts';
 import { domeMaterial, Shared } from './materials.ts';
+import { Props, type Placed } from './props.ts';
 
 /** Where the lights are, relative to what the camera looks at. */
 const KEY = new Vector3(-520, 760, 900),
@@ -42,6 +43,7 @@ export class World {
   /** 2D effects behind the fighters, and in front of them. */
   readonly back = new Sheet(1);
   readonly front = new Sheet(20);
+  private props = new Props();
   private stage?: Stage;
   private dome: Mesh;
   private key = new DirectionalLight();
@@ -91,7 +93,7 @@ export class World {
     this.dome.frustumCulled = false;
     this.dome.renderOrder = -10;
     scene.add(this.dome, eye, eye.target, key, key.target, this.ambient);
-    scene.add(this.hit, this.back.mesh, this.front.mesh);
+    scene.add(this.hit, this.back.mesh, this.front.mesh, this.props.root);
     shared.stand.value.set(REST, DIST);
   }
 
@@ -165,12 +167,18 @@ export class World {
   /** Load every modelled fighter onto the graphics card now, so that the first fight doesn't stutter. */
   warm(ids: CharId[]) {
     const all = ids.flatMap((id) => LOOKS[id].actor?.().object ?? []);
-    if (!all.length) return;
+    this.props.set([{ id: 'bone', x: 0, y: -100, z: 0 }]);
     this.scene.add(...all);
     this.gl.shadowMap.needsUpdate = true;
     this.gl.setRenderTarget(this.pic);
     this.gl.render(this.scene, new Camera().eye);
     this.scene.remove(...all);
+    this.props.set([]);
+  }
+
+  /** The solid props of a cutscene, for this frame. */
+  set(placed: Placed[]) {
+    this.props.set(placed);
   }
 
   /** A burst of light on the fight line. y is down, as in the fight rules. */

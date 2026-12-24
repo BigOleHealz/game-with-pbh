@@ -1,3 +1,4 @@
+import { endings } from '../finishers/vesna.ts';
 import { ultra } from '../ultimates/vesna.ts';
 import type { CharDef } from '../moves.ts';
 
@@ -225,6 +226,7 @@ export const vesna: CharDef = {
     },
   },
   ultra,
+  endings,
   finisher: {
     name: 'THOUSAND PETALS',
     zoom: 1.24,

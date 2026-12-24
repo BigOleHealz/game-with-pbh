@@ -14,6 +14,7 @@ import {
   PlaneGeometry,
   ShaderMaterial,
   SkinnedMesh,
+  Vector3,
 } from 'three';
 import type { Camera } from '../camera.ts';
 import type { FighterView } from '../fighterView.ts';
@@ -177,6 +178,7 @@ export class FighterBody {
         const by = new Matrix4().makeTranslation(view.jolt, 0, 0);
         for (const b of (actor.object as SkinnedMesh).skeleton.bones) b.matrixWorld.premultiply(by);
       }
+      this.bend(actor);
       if (flat) {
         const lay = new Matrix4()
           .makeTranslation(hip.x, 6, 130)
@@ -202,7 +204,36 @@ export class FighterBody {
     mesh.renderOrder = Math.max(4, order);
     mesh.scale.set(half * 2, half * 2, 1);
     mesh.rotation.x = flat ? TIP : 0;
+    // drawings have no sides, so one that spins never gets thinner than this
+    const { turn, wide, tall } = view.warp,
+      side = Math.cos(turn);
+    mesh.scale.x *= wide * Math.sign(side || 1) * Math.max(0.25, Math.abs(side));
+    mesh.scale.y *= tall;
     if (flat) mesh.position.set(x, -y * Math.cos(TIP) + 6, 130 + y * -Math.sin(TIP));
-    else mesh.position.set(x + view.jolt, -y, 0);
+    else mesh.position.set(x + view.jolt, -y * tall, 0);
+  }
+
+  /** Turn and stretch a modelled fighter about their own middle, and swell or shrink their head. */
+  private bend({ object, head }: Actor) {
+    const { warp, j } = this.view,
+      { bones } = (object as SkinnedMesh).skeleton;
+    if (warp.head !== 1) {
+      const s = Math.max(0.001, warp.head),
+        [x, y, z] = head.neck;
+      bones[head.bone].matrixWorld.multiply(
+        new Matrix4()
+          .makeTranslation(x, y, z)
+          .scale(new Vector3(s, s, s))
+          .multiply(new Matrix4().makeTranslation(-x, -y, -z)),
+      );
+    }
+    if (warp.turn || warp.wide !== 1 || warp.tall !== 1) {
+      const by = new Matrix4()
+        .makeTranslation(j.hip.x, 0, 0)
+        .multiply(new Matrix4().makeRotationY(warp.turn))
+        .scale(new Vector3(warp.wide, warp.tall, warp.wide))
+        .multiply(new Matrix4().makeTranslation(-j.hip.x, 0, 0));
+      for (const b of bones) b.matrixWorld.premultiply(by);
+    }
   }
 }

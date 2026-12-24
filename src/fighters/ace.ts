@@ -1,3 +1,4 @@
+import { endings } from '../finishers/gozan.ts';
 import { ultra } from '../ultimates/ace.ts';
 import type { CharDef } from '../moves.ts';
 import { brawler } from './brawler.ts';
@@ -114,6 +115,7 @@ export const ace: CharDef = {
     },
   },
   ultra,
+  endings,
   finisher: {
     name: 'STRIKE THREE',
     zoom: 1.14,

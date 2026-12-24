@@ -1,3 +1,4 @@
+import { endings } from '../finishers/gozan.ts';
 import { ultra } from '../ultimates/stache.ts';
 import type { CharDef } from '../moves.ts';
 import { brawler } from './brawler.ts';
@@ -118,6 +119,7 @@ export const stache: CharDef = {
     },
   },
   ultra,
+  endings,
   finisher: {
     name: 'SPLIT DECISION',
     zoom: 1.02,

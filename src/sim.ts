@@ -9,14 +9,16 @@ import {
   type Beat,
   type Blow,
   type CharId,
-  type DiceStyle,
+  type Encore,
+  type Ending,
+  type Fatality,
   type Finisher,
+  type KillStyle,
   type Kind,
   type Move,
   type MoveId,
   type Scene,
   type Spot,
-  type Ultra,
 } from './moves.ts';
 import { STAGES, type StageDef } from './stages.ts';
 
@@ -206,7 +208,7 @@ export type Ev =
   | { e: 'crush'; vic: 0 | 1; x: number }
   | { e: 'cut'; vic: 0 | 1; x: number; y: number }
   | { e: 'blink'; x0: number; x1: number; y: number }
-  | { e: 'dice'; vic: 0 | 1; style: DiceStyle }
+  | { e: 'dice'; vic: 0 | 1; style: Exclude<KillStyle, 'flat'> }
   | { e: 'strain'; x: number; y: number }
   | { e: 'win'; who: 0 | 1; perfect: boolean; gore: boolean };
 
@@ -283,6 +285,8 @@ export const ROLL = { speed: 9.5, free: 21, end: 27 };
 const RISE = { lie: 26, up: 20 };
 /** How close the winner has to be to start a finisher. */
 const FINISH_RANGE = 230;
+/** Ticks that the second button of a pair may come after the first. */
+const CHORD = 5;
 /** Feet stay this far off the floor while stuck to a wall. */
 const SPLAT_LOW = 34;
 const HOLDING: State[] = ['lift', 'carry', 'hurl', 'smash'];
@@ -322,6 +326,8 @@ export class Sim {
   winner: 0 | 1 = 0;
   /** The finisher under way is the arena's, not the winner's own. */
   fed = false;
+  /** Or it is one of the winner's other two. It is remembered until the next match, for what is left lying about. */
+  ending: Encore | null = null;
   /** An ultimate has just killed, and is having its own ending. The phase is 'finisher'. */
   fatal = false;
   /** Where the current ultimate happens, which way it faces, and where both fighters were when it began. */
@@ -405,6 +411,7 @@ export class Sim {
       if (this.sudden) f.hp = f.lag = SUDDEN.hp;
     }
     this.drawn = this.fatal = this.fed = false;
+    this.ending = null;
     this.arena.reset();
     this.proj = [];
     this.phase = 'intro';
@@ -458,8 +465,10 @@ export class Sim {
   }
 
   /** The finisher that is under way. */
-  get finale(): Finisher {
-    return (this.fed && this.arena.def.finisher) || CHARS[this.f[this.winner].ch].finisher;
+  get finale(): Finisher | Fatality {
+    const { finisher, endings } = CHARS[this.f[this.winner].ch];
+    if (this.ending) return endings[this.ending];
+    return (this.fed && this.arena.def.finisher) || finisher;
   }
 
   /** Hold on to presses the fighter can't act on yet. */
@@ -571,11 +580,14 @@ export class Sim {
   }
 
   private finish(gore: boolean) {
-    const w = this.f[this.winner];
+    const w = this.f[this.winner],
+      v = this.f[other(this.winner)],
+      stay = this.ending && CHARS[w.ch].endings[this.ending].stay;
     this.phase = 'end';
     this.pt = 0;
     this.fatal = false;
-    if (w.y >= 0) this.set(w, 'win');
+    if (w.y >= 0 && !stay) this.set(w, 'win');
+    if (v.st === 'held' && !stay) this.set(v, 'dead');
     this.ev.push({ e: 'win', who: this.winner, perfect: w.hp >= HP, gore });
   }
 
@@ -903,10 +915,14 @@ export class Sim {
   /** Start the first remembered attack that is stronger than `over` and possible, forgetting those before it. */
   private tryAttack(f: Fighter, over = -1): boolean {
     for (;;) {
-      const n = f.buf.findIndex((p) => this.chains(f, p.b, over));
+      const n = f.buf.findIndex((p) => this.chains(f, p.b, over) && !this.torn(f, p));
       if (n < 0) return false;
       if (this.start(f, f.buf.splice(0, n + 1)[n])) return true;
     }
+  }
+  /** A kick that would finish someone waits a moment, in case it is half of the arena's light + kick. */
+  private torn(f: Fighter, p: Press) {
+    return p.b === 'lk' && p.t > BUFFER - CHORD && this.feedable(f);
   }
   private chains(f: Fighter, b: Btn, over: number) {
     return POWER[b] > over || (over === 0 && b === 'lp' && f.lights < LIGHTS);
@@ -949,7 +965,7 @@ export class Sim {
         return true;
       }
       if (this.feedable(f)) {
-        this.execute(f, true);
+        this.execute(f, 'arena');
         return true;
       }
       b = 'lk';
@@ -965,8 +981,8 @@ export class Sim {
     else m = b;
     // finisher input
     const o = this.f[other(f.id)];
-    if ((b === 'hp' || b === 'sp') && this.doomed(f)) {
-      this.execute(f, false);
+    if ((b === 'hp' || b === 'sp' || b === 'lk') && this.doomed(f)) {
+      this.execute(f, b !== 'lk' ? 'first' : p.d ? 'secret' : 'second');
       return true;
     }
     // out of shots, or the last one is still flying
@@ -1005,10 +1021,11 @@ export class Sim {
   private feedable(f: Fighter) {
     return this.doomed(f) && !!this.arena.def.finisher;
   }
-  /** Begin f's own finisher, or the arena's. */
-  private execute(f: Fighter, fed: boolean) {
+  /** Begin one of f's own finishers, or the arena's. */
+  private execute(f: Fighter, which: Encore | 'first' | 'arena') {
     const o = this.f[other(f.id)];
-    this.fed = fed;
+    this.fed = which === 'arena';
+    this.ending = which === 'second' || which === 'secret' ? which : null;
     this.phase = 'finisher';
     this.pt = 0;
     f.face = o.x >= f.x ? 1 : -1;
@@ -1016,7 +1033,15 @@ export class Sim {
     this.set(o, 'held');
     o.vx = f.vx = 0;
     o.face = f.face === 1 ? -1 : 1;
+    if (this.ending) this.stake(f, o, CHARS[f.ch].endings[this.ending].room);
     this.ev.push({ e: 'finisherStart', who: f.id });
+  }
+
+  /** Mark where a scene takes place, moved over if a wall is in the way. */
+  private stake(f: Fighter, v: Fighter, [behind, ahead]: [number, number]) {
+    const half = this.arena.def.half - 60,
+      [l, r] = f.face === 1 ? [behind, ahead] : [ahead, behind];
+    this.mark = { x: Math.max(l - half, Math.min(half - r, v.x)), dir: f.face, from: [f.x, v.x, v.y] };
   }
 
   /** Power up the special that is starting, for meter or because a full temper pays for it. */
@@ -1568,14 +1593,7 @@ export class Sim {
       f.lock = 1;
       f.cut = v.reel ? Math.max(0.6, this.scale(f)) : 1;
       this.set(v, 'held');
-      const [behind, ahead] = CHARS[f.ch].ultra.room,
-        half = this.arena.def.half - 60,
-        [l, r] = f.face === 1 ? [behind, ahead] : [ahead, behind];
-      this.mark = {
-        x: Math.max(l - half, Math.min(half - r, v.x)),
-        dir: f.face,
-        from: [f.x, v.x, v.y],
-      };
+      this.stake(f, v, CHARS[f.ch].ultra.room);
       v.vy = 0;
       v.face = f.face === 1 ? -1 : 1;
       this.ev.push({
@@ -1895,16 +1913,18 @@ export class Sim {
       t = this.pt;
     w.t++;
     v.t++;
-    if (this.fatal) {
-      const { fatal } = CHARS[w.ch].ultra;
-      this.act(fatal, t, w, v);
-      if (t === fatal.kill.at) this.unmake(v, fatal.kill);
-      if (t < fatal.end) return;
+    const { finale } = this,
+      scene = this.fatal ? CHARS[w.ch].ultra.fatal : 'own' in finale ? finale : null;
+    if (scene) {
+      this.act(scene, t, w, v);
+      if (t === scene.kill.at) this.unmake(v, scene.kill);
+      if (t < scene.end) return;
       if (w.wins >= 2) this.finish(true);
       else this.next();
       return;
     }
-    const { beats, kill, end } = this.finale;
+    if ('own' in finale) return;
+    const { beats, kill, end } = finale;
     for (const b of beats) this.beat(b, t, w, v);
     if (t === kill.at) {
       this.ev.push({ e: 'dice', vic: v.id, style: kill.style });
@@ -1914,8 +1934,8 @@ export class Sim {
     if (t === end) this.finish(true);
   }
 
-  /** The end of whoever an ultimate killed. */
-  private unmake(v: Fighter, { style, stop }: Ultra['fatal']['kill']) {
+  /** The end of whoever a scene killed. */
+  private unmake(v: Fighter, { style, stop }: Ending['kill']) {
     if (style === 'flat') {
       this.set(v, 'dead');
       v.flat = true;
@@ -1923,7 +1943,7 @@ export class Sim {
       this.ev.push({ e: 'crush', vic: v.id, x: v.x });
     } else {
       this.ev.push({ e: 'dice', vic: v.id, style });
-      v.hidden = true;
+      v.hidden = style !== 'stays';
     }
     this.hitstop = stop;
   }

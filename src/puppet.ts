@@ -225,6 +225,8 @@ export interface Actor {
   object: Object3D;
   /** Vertices end up in world units: x right, y up, the ground at 0, z towards the viewer, the fight at z = 0. */
   pose(o: Shot3): void;
+  /** The bone that carries the head, and where the neck is on the model. */
+  head: { bone: number; neck: [number, number, number] };
 }
 /** Every few vertices of the body, to find where on it a blow landed. */
 interface Skin {
@@ -518,6 +520,7 @@ export class Puppet {
     object.add(outline);
     return {
       object,
+      head: { bone: this.index.head, neck: this.rest.head.toArray() },
       pose: (o) => {
         this.solve(o);
         bones.forEach((b, i) => b.matrixWorld.copy(this.mats[i]));
