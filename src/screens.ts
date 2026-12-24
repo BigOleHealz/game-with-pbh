@@ -5,7 +5,7 @@ import { fightKeys, hints, keyCap, line, menuKeys, padCap, type FightKeys } from
 import { drip, text } from './hud.ts';
 import type { Game } from './main.ts';
 import { ACTION_NAMES, arenaCells, bindable, grid, items, type Pick } from './menus.ts';
-import { CHARS, type CharId, type MoveId } from './moves.ts';
+import { CHARS, type CharId } from './moves.ts';
 import { settings, type Attack } from './settings.ts';
 import { STAGES } from './stages.ts';
 
@@ -384,15 +384,13 @@ function moves(game: Game, h: C2) {
     /** The same move on each half of the keyboard. */
     on = (f: (m: FightKeys) => string) => sets.map(f).join('  or  '),
     feast = game.sim.arena.def.finisher,
-    /** A basic attack, with its own name if this fighter has one for it. */
-    basic = (label: string, mv: MoveId) => (C.moves[mv].name ? `${label}: ${C.moves[mv].name}` : label),
     rows = [
-      [basic('LIGHT', 'lp'), on((m) => m.lp)],
-      [basic('HEAVY', 'hp'), on((m) => m.hp)],
-      [basic('KICK', 'lk'), on((m) => m.lk)],
-      [basic('LOW LIGHT', 'cl'), on((m) => `${m.d} + ${m.lp}`)],
-      [basic('LAUNCHER', 'chp'), on((m) => `${m.d} + ${m.hp}`)],
-      [basic('SWEEP', 'clk'), on((m) => `${m.d} + ${m.lk}`)],
+      [`LIGHT: ${C.moves.lp.name}`, on((m) => m.lp)],
+      [`HEAVY: ${C.moves.hp.name}`, on((m) => m.hp)],
+      [`KICK: ${C.moves.lk.name}`, on((m) => m.lk)],
+      [`LOW LIGHT: ${C.moves.cl.name}`, on((m) => `${m.d} + ${m.lp}`)],
+      [`LAUNCHER: ${C.moves.chp.name}`, on((m) => `${m.d} + ${m.hp}`)],
+      [`SWEEP: ${C.moves.clk.name}`, on((m) => `${m.d} + ${m.lk}`)],
       ['AIR LIGHT, KICK, HEAVY', on((m) => `${m.u}, THEN ${m.lp}  ${m.lk}  ${m.hp}`)],
       ['THROW, OR ESCAPE ONE', on((m) => `${m.lp} + ${m.lk}`)],
       ['BACK THROW', on((m) => `BACK + ${m.lp} + ${m.lk}`)],

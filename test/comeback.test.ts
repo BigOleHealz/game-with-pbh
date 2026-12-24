@@ -261,8 +261,10 @@ test('a parry is worth less than a powered-up special', () => assert.ok(PARRY.me
 test('the CPU uses all three, and good players more than weak ones', () => {
   const seen = (skill: number) => {
     const n = { breaker: 0, deflect: 0, roll: 0, block: 0 };
-    for (let seed = 1; seed <= 12; seed++) {
-      const s = new Sim('dusty', 'stache', seed), ais = [new AI(0, skill), new AI(1, skill)] as const;
+    // everyone fights: a single pairing has too few parries to tell luck from skill
+    const pairs = [['dusty', 'stache'], ['vesna', 'gozan'], ['ace', 'snooze'], ['stache', 'ace'], ['gozan', 'dusty'], ['snooze', 'vesna']] as const;
+    for (let seed = 1; seed <= 36; seed++) {
+      const [a, b] = pairs[seed % pairs.length], s = new Sim(a, b, seed), ais = [new AI(0, skill), new AI(1, skill)] as const;
       for (let i = 0; i < 40000 && s.phase !== 'end'; i++) {
         s.step([ais[0].think(s), ais[1].think(s)]);
         for (const e of s.ev.splice(0)) if (e.e in n) n[e.e as keyof typeof n]++;

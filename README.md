@@ -59,18 +59,23 @@ Your browser opens on the title screen. Chrome is the best bet for frame rate.
 
 ### Combos
 
-The first two work for everyone. ↓ is down, ↑ is up, → is towards the opponent.
+↓ is down, ↑ is up, → is towards the opponent.
 
 | | |
 |---|---|
-| Easy | light, kick, heavy |
-| Medium | ↓ heavy, ↑, light, kick, heavy |
-| Hard: Vesna | light, kick, ↓ heavy, ↑, light, kick, heavy, land, ↓ heavy, ← special |
-| Hard: Gozan | kick, ↓ heavy, ↑, kick, heavy, land, ↓ heavy, ↑, heavy |
-| Hard: Dusty | light, kick, ↓ heavy, ↑, kick, heavy, land, ↓ heavy, special |
-| Hard: Ace | light, kick, ↓ heavy, ↑, light, kick, heavy, land, ↓ heavy, special |
-| Hard: Stache | light, ↓ heavy, ↑, kick, heavy, land, ↓ heavy, ↑, kick, heavy |
-| Hard: Snooze | light, kick, ↓ heavy, ↑, kick, heavy, land, kick, → special |
+| Everyone | light, kick, heavy |
+| Everyone | light, kick, ↓ heavy, ↑, light, kick, heavy |
+
+Those two are all you need to know to pick up anyone. Each fighter also has three of their own:
+
+| | Easy | Medium | Hard |
+|---|---|---|---|
+| Vesna | light, kick, heavy | ↓ heavy, ↑, light, kick, heavy | light, kick, ↓ heavy, ↑, light, kick, heavy, land, ↓ heavy, ← special |
+| Gozan | light, kick, heavy | ↓ heavy, ↑, light, kick, heavy | kick, ↓ heavy, ↑, kick, heavy, land, ↓ heavy, ↑, heavy |
+| Dusty | light, kick, special | ↓ heavy, ↑, kick, heavy | light, kick, ↓ heavy, ↑, light, kick, heavy, land, ↓ heavy, ← special |
+| Ace | ↓ light, kick, ↓ special | ↓ heavy, ↑, light, kick, heavy | ↓ light, kick, ↓ heavy, ↑, light, kick, heavy, land, ↓ heavy, special |
+| Stache | ↓ light, heavy, ↓ special | ↓ heavy, ↑, kick, heavy, land, ↓ special | ↓ light, kick, ↓ heavy, ↑, kick, heavy, land, ↓ heavy, ↑, heavy |
+| Snooze | light, heavy, ← special | ↓ heavy, ↑, light, kick, heavy | light, kick, ↓ heavy, ↑, kick, heavy, land, ↓ heavy, ← special |
 
 Each hit does less than the one before. A combo ends after 12 hits or 40% of a health bar, not counting an ultra.
 
@@ -100,6 +105,15 @@ The pause menu sets:
 - **Vesna Kuroi**, the Pale Guillotine. Fast, long reach. Finisher: *Thousand Petals*.
 - **Gozan**, Ash Oni of the Ninth Pit. Slow, hits like a truck. Finisher: *Wishbone*.
 - **Dusty**, **Ace**, **Stache** and **Snooze** are 3D fighters whose models are not on GitHub.
+
+Everyone uses the same buttons, but no two fighters share a punch or a kick. Vesna cuts with a sword, Gozan hits with his claws, and the other four are bare-knuckle:
+
+| | How they fight up close | Only they have |
+|---|---|---|
+| Dusty | A stiff arm, a boot and both spurs, to keep people away | A haymaker that puts them on the floor |
+| Ace | The quickest hands, always stepping in, and a level two-handed swing | A light tag on the ground that has to be blocked low |
+| Stache | Short elbows, knees and hooks that hurt | A standing kick to the thigh that has to be blocked low |
+| Snooze | Long, lazy slaps and kicks, and a belly flop | Nods off and falls on them head first, under high attacks. His stretch also hits behind him |
 
 | | Special | → Special | ↓ Special | ← Special |
 |---|---|---|---|---|

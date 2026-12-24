@@ -7,6 +7,7 @@ import { show as dusty } from '../ultimates/dusty.ts';
 import { show as snooze } from '../ultimates/snooze.ts';
 import { show as stache } from '../ultimates/stache.ts';
 import * as acts from './acts.ts';
+import * as basics from './basics.ts';
 import { brawler, strikes, type ModelLook } from './model.ts';
 
 const { hp, lp, chp, lk, sp } = strikes;
@@ -88,6 +89,7 @@ export const MODELS = {
       chin: 0.637,
       mouth: [0.002, 0.693, 0.033, 0],
     },
+    basics: basics.dusty,
     acting: acts.dusty.acting,
     faces: acts.dusty.faces,
     sleeve: 0.25,
@@ -184,6 +186,7 @@ export const MODELS = {
       chin: 0.671,
       mouth: [0.001, 0.7185, 0.027, 0],
     },
+    basics: basics.ace,
     acting: acts.ace.acting,
     faces: acts.ace.faces,
     poses: { idle: acts.ace.idle },
@@ -275,6 +278,7 @@ export const MODELS = {
       chin: 0.66,
       mouth: [0, 0.7375, 0.027, 6],
     },
+    basics: basics.stache,
     acting: acts.stache.acting,
     faces: acts.stache.faces,
     poses: { idle: acts.stache.idle },
@@ -365,6 +369,7 @@ export const MODELS = {
       chin: 0.668,
       mouth: [0, 0.7265, 0.0265, 0],
     },
+    basics: basics.snooze,
     acting: acts.snooze.acting,
     faces: acts.snooze.faces,
     sleeve: 0.03,

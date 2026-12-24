@@ -44,7 +44,9 @@ const PLAIN: Record<Exclude<MoveId, 'super' | 'sp' | 'fsp' | 'dsp' | 'bsp'>, str
 };
 function called(ch: CharId, mv: MoveId) {
   if (mv === 'super') return CHARS[ch].ultra.name;
-  return isSpecial(mv) ? CHARS[ch].moves[mv].name! : PLAIN[mv];
+  if (isSpecial(mv)) return CHARS[ch].moves[mv].name!;
+  // air attacks have no name of their own
+  return CHARS[ch].moves[mv].name ?? PLAIN[mv];
 }
 
 function outline(game: Game, h: C2, [x, y, w, t]: Box, colour: string, fill?: string) {

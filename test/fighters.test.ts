@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { AI } from '../src/ai.ts';
-import { CHARS, ROSTER, type CharDef, type CharId } from '../src/moves.ts';
+import { CHARS, ROSTER, type Basic, type CharDef, type CharId } from '../src/moves.ts';
 import { noInput, Sim, type Ev, type Input } from '../src/sim.ts';
 
 // Made up for these tests. Uses the data in ways neither Vesna nor Gozan does.
@@ -69,6 +69,56 @@ for (const id of ROSTER)
     for (const b of finisher.beats) assert.ok(('at' in b ? b.at : b.to) < finisher.kill.at, `${b.do} is over before the kill`);
     assert.ok(finisher.end > finisher.kill.at);
   });
+
+const BASICS: Basic[] = ['lp', 'hp', 'lk', 'cl', 'chp', 'clk', 'alp', 'alk', 'ahp'];
+test('no two fighters share a punch or a kick', () => {
+  for (const k of BASICS) {
+    const seen = ROSTER.map((id) => { const { s, a, r, dmg, box } = CHARS[id].moves[k]; return [s, a, r, dmg, ...box].join(); });
+    assert.equal(new Set(seen).size, ROSTER.length, k);
+  }
+});
+
+test('some punches and kicks do what nobody else\'s can', () => {
+  const only = (k: Basic, has: (id: CharId) => unknown) => ROSTER.filter((id) => CHARS[id].moves[k] && has(id));
+  assert.deepEqual(only('hp', (id) => CHARS[id].moves.hp.kd), ['dusty']);
+  assert.deepEqual(only('cl', (id) => CHARS[id].moves.cl.lvl === 'low'), ['ace']);
+  assert.deepEqual(only('lk', (id) => CHARS[id].moves.lk.lvl === 'low'), ['stache']);
+  assert.deepEqual(only('hp', (id) => CHARS[id].moves.hp.duck), ['snooze']);
+  assert.deepEqual(only('chp', (id) => CHARS[id].moves.chp.box[0] < -50), ['snooze']);
+});
+
+/** Start a's attack from a crouch or standing, with b holding `theirs`, and see what comes of it. */
+const attack = (a: CharId, first: Partial<Input>, theirs: Partial<Input>, gap = 140) => {
+  const s = setup(a, 'vesna');
+  s.f[0].x = -gap / 2; s.f[1].x = gap / 2;
+  for (let i = 0; i < 12; i++) s.step([noInput(), { ...noInput(), ...theirs }]);
+  s.f[0].x = s.f[1].x - gap; s.ev.length = 0;
+  s.step([{ ...noInput(), ...first }, { ...noInput(), ...theirs }]);
+  for (let i = 0; i < 40 && !only(s, 'hit').length && !only(s, 'block').length; i++) s.step([noInput(), { ...noInput(), ...theirs }]);
+  return s;
+};
+test('a tag on the floor and a kick to the thigh have to be blocked low', () => {
+  for (const [id, first] of [['ace', { press: 'lp', d: true }], ['stache', { press: 'lk' }]] as const) {
+    assert.equal(only(attack(id, first, { r: true }, 110), 'hit').length, 1, `${id}, blocked standing`);
+    assert.equal(only(attack(id, first, { r: true, d: true }, 110), 'block').length, 1, `${id}, blocked crouching`);
+  }
+});
+
+test('nodding off goes under a jab, and a stretch reaches whoever is behind', () => {
+  const s = setup('snooze', 'vesna');
+  s.f[0].x = -60; s.f[1].x = 60;
+  s.step([{ ...noInput(), press: 'hp' }, noInput()]);
+  for (let i = 0; i < 4; i++) s.step([noInput(), noInput()]);
+  s.step([noInput(), { ...noInput(), press: 'lp' }]);
+  for (let i = 0; i < 30 && !only(s, 'hit').length; i++) s.step([noInput(), noInput()]);
+  assert.equal(only(s, 'hit')[0].vic, 1);
+  const g = setup('snooze', 'vesna');
+  g.f[0].x = -50; g.f[1].x = 50;
+  g.step([{ ...noInput(), press: 'hp', d: true }, noInput()]);
+  g.f[1].x = g.f[0].x - 100; // jumped over
+  for (let i = 0; i < 20 && !only(g, 'hit').length; i++) g.step([noInput(), noInput()]);
+  assert.equal(only(g, 'hit').length, 1);
+});
 
 test('any move can fire a projectile, with its own height, speed and hitbox', () => {
   const s = setup(ID, 'gozan');
