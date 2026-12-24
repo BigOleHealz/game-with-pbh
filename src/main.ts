@@ -844,7 +844,8 @@ export class Game {
           const s = STUFF[stuff],
             duck = duckFor(force),
             [strong, weak] = s.rumble;
-          this.snd.play(layers);
+          // the small ones hold back, so that cries can be heard over them and the last one towers above
+          this.snd.play(layers, 0.5 + force / 2);
           if (duck) this.snd.dip(duck[0], duck[2], duck[1]);
           s.show(this.fx, at, q.dir, force);
           q.shake(s.shake * force);

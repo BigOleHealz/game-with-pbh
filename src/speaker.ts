@@ -19,6 +19,9 @@ import {
   type Pain,
 } from './voices.ts';
 
+/** Cries with little breath behind them, which would drown in the noise around them. */
+const FAINT = new Set<Cry>(['choke', 'gurgle', 'whimper', 'muffled', 'gasp', 'plea']);
+
 /** Something being said, and when it is over. */
 interface Said {
   src: AudioBufferSourceNode;
@@ -187,7 +190,7 @@ export class Speaker {
     const line: Line = this.pick(`${who}${c}`, { ...CRIES, ...THROES }[c]),
       throat = c === 'moo' ? STEER : VOICES[ch].throat;
     this.stop(who);
-    if (this.play(who, throat, line, PAIN.length, 0.85))
+    if (this.play(who, throat, line, PAIN.length, FAINT.has(c) ? 1 : 0.85))
       this.snd.dip(0.45, 0.5, this.now[who]!.src.buffer!.duration * 0.7);
   }
   /** A fighter says their own line: the signature first, then the other, in turn. */

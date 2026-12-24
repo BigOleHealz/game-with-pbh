@@ -106,7 +106,7 @@ export class Take {
   /** Something held back by its own grip: it sticks, slips and sticks again, from `f0` to `f1` in pitch.
    *  `rate` is slips a second at the start and the end. */
   creak(at: number, len: number, f0: number, f1: number, [r0, r1]: [number, number], q: number, v: number) {
-    for (let k = 0; k < 1; ) {
+    for (let k = 0; k < 1;) {
       const f = f0 * (f1 / f0) ** k * this.in(0.94, 1.06);
       this.noise(at + k * len, 0.035, 'band', f, f * 0.9, q, v * this.in(0.5, 1) * (0.4 + 0.6 * k));
       k += this.in(0.6, 1.4) / (r0 + (r1 - r0) * k) / len;
@@ -407,9 +407,7 @@ const RECIPES = {
     t.drum(0, 0.09, 260, 140, 0.7);
   }),
   /** A rope with somebody's weight on it. */
-  rope: recipe(0.58, 3, 1.8, (t) =>
-    t.creak(0, 0.53, t.in(640, 760), t.in(760, 940), [16, 30], 9, 1.6),
-  ),
+  rope: recipe(0.58, 3, 1.8, (t) => t.creak(0, 0.53, t.in(640, 760), t.in(760, 940), [16, 30], 9, 1.6)),
   /** The end of a rope, faster than sound. */
   lash: recipe(0.24, 4, 2.2, (t) => {
     t.noise(0, 0.014, 'high', 4600, 4600, 0.7, 1.7);
@@ -475,7 +473,7 @@ const RECIPES = {
   /** Air leaving something with lips. */
   balloon: recipe(1.35, 3, 2, (t) => {
     const wob = t.in(9, 13);
-    for (let at = 0; at < 1.3; ) {
+    for (let at = 0; at < 1.3;) {
       const k = at / 1.3,
         f = (1250 - 650 * k) * (1 + 0.2 * Math.sin(at * wob));
       t.noise(at, 0.012, 'band', f, f * 0.8, 3, 1.4 * (1 - k * 0.6));

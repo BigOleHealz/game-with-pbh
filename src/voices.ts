@@ -234,15 +234,9 @@ export const THROES = {
     cry('hh eh1 hh ah1 hh ah1', [1.4, 1.6, 1.3, 1], 0.1),
     cry('hh ah hh ah1 hh ao1', [1.3, 1.6, 1.4, 0.9], 0.1),
   ],
-  burp: [
-    cry('b uh2 ao2 r uh1', [1.1, 1.2, 0.9, 0.7], 0.9),
-    cry('b ao2 uh2 r ax1', [1, 1.3, 1, 0.6], 0.9),
-  ],
+  burp: [cry('b uh2 ao2 r uh1', [1.1, 1.2, 0.9, 0.7], 0.9), cry('b ao2 uh2 r ax1', [1, 1.3, 1, 0.6], 0.9)],
   /** Not a person. */
-  moo: [
-    cry('m1 uw2 uw2', [0.9, 1.25, 1.1, 0.7], 0.45),
-    cry('m1 ao2 uw2', [1, 1.3, 1.05, 0.65], 0.45),
-  ],
+  moo: [cry('m1 uw2 uw2', [0.9, 1.25, 1.1, 0.7], 0.45), cry('m1 ao2 uw2', [1, 1.3, 1.05, 0.65], 0.45)],
 } satisfies Record<string, Line[]>;
 /** The throat of a steer that has been dead for a while. */
 export const STEER: Throat = { pitch: 88, size: 0.62, growl: 0.5, breath: 0.5, speed: 0.72, drive: 2 };

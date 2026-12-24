@@ -372,7 +372,7 @@ const sleepingBag: Cut = {
           at,
         );
         if (i === 1) q.cry('foe', 'scream');
-        if (i === 5) q.cry('foe', 'gurgle');
+        if (i === 4) q.cry('foe', 'gurgle');
       }),
       [
         ZIP[1],

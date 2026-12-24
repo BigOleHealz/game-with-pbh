@@ -58,7 +58,8 @@ export const STUFF = {
   steel: {
     shake: 18,
     rumble: [0.5, 1],
-    show: (fx, { x, y }, _, k) => both((s) => fx.sparks(x, y, s, some(22, k), ['#fff', '#9ff3ff', '#ffe14a'])),
+    show: (fx, { x, y }, _, k) =>
+      both((s) => fx.sparks(x, y, s, some(22, k), ['#fff', '#9ff3ff', '#ffe14a'])),
   },
   wood: {
     shake: 22,
