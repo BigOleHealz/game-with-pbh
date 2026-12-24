@@ -106,7 +106,7 @@ export class Fx {
   fit(stage: StageDef) {
     this.reach = stage.half + 200;
     this.floor.width = this.reach * 2;
-    this.splashes = stage.floor.splash;
+    this.splashes = stage.splash;
   }
 
   /** Between rounds, the blood and guts on the floor stay. `all` wipes those too. */
@@ -219,6 +219,17 @@ export class Fx {
         s: R(0.5, 1.7),
         bleed: 0,
       });
+  }
+  /** A carcass or a drum of guts bursts: all of its insides, `coils` of them still joined up. */
+  butcher(x: number, y: number, coils: number) {
+    for (const s of [1, -1]) {
+      this.gutHit(x, y - 40, s, 6);
+      this.gutSpill(x, y - 40, s, coils);
+      this.blood(x, y - 40, s, 34, 0.9, 1.6);
+      this.burst(x, y - 40, s, 220);
+    }
+    this.gore.add('ribs', x, y - 40, R(-6, 6), -R(9, 15), { s: 1.3 });
+    this.mist(x, y - 50, 6, 1.2);
   }
   /** Someone has been squashed flat at x: eyes pop out, blood goes everywhere. */
   crush(x: number) {

@@ -10,6 +10,7 @@ import {
   type Blow,
   type CharId,
   type DiceStyle,
+  type Finisher,
   type Kind,
   type Move,
   type MoveId,
@@ -252,6 +253,8 @@ export const GRAB = { from: 7, to: 10, reach: 52, end: 34 };
 export const ESCAPE = 14;
 /** Ticks without being thrown after blocking, being hit or getting up. Enough to jump. */
 const SAFE = 6;
+/** How close the winner has to be to start a finisher. */
+const FINISH_RANGE = 230;
 /** Feet stay this far off the floor while stuck to a wall. */
 const SPLAT_LOW = 34;
 const HOLDING: State[] = ['lift', 'carry', 'hurl', 'smash'];
@@ -272,6 +275,8 @@ export class Sim {
   hitstop = 0;
   freeze = 0;
   winner: 0 | 1 = 0;
+  /** The finisher under way is the arena's, not the winner's own. */
+  fed = false;
   seed: number;
   arena: Arena;
 
@@ -398,6 +403,11 @@ export class Sim {
     this.contact(live);
     if (this.phase === 'fight') this.tickStage();
     this.flow();
+  }
+
+  /** The finisher that is under way. */
+  get finale(): Finisher {
+    return (this.fed && this.arena.def.finisher) || CHARS[this.f[this.winner].ch].finisher;
   }
 
   /** Hold on to presses the fighter can't act on yet. */
@@ -865,6 +875,10 @@ export class Sim {
         this.ev.push({ e: 'whoosh', ch: f.ch, heavy: false });
         return true;
       }
+      if (this.feedable(f)) {
+        this.execute(f, true);
+        return true;
+      }
       b = 'lk';
     }
     const ex = b === 'ex';
@@ -878,20 +892,8 @@ export class Sim {
     else m = b;
     // finisher input
     const o = this.f[other(f.id)];
-    if (
-      this.phase === 'dizzy' &&
-      f.id === this.winner &&
-      (b === 'hp' || b === 'sp') &&
-      Math.abs(o.x - f.x) < 230
-    ) {
-      this.phase = 'finisher';
-      this.pt = 0;
-      f.face = o.x >= f.x ? 1 : -1;
-      this.set(f, 'finish');
-      this.set(o, 'held');
-      o.vx = f.vx = 0;
-      o.face = f.face === 1 ? -1 : 1;
-      this.ev.push({ e: 'finisherStart', who: f.id });
+    if ((b === 'hp' || b === 'sp') && this.doomed(f)) {
+      this.execute(f, false);
       return true;
     }
     // out of shots, or the last one is still flying
@@ -919,6 +921,29 @@ export class Sim {
       this.ev.push({ e: 'superStart', who: f.id });
     } else this.ev.push({ e: 'whoosh', ch: f.ch, heavy: m !== 'lp' && m !== 'cl' });
     return true;
+  }
+
+  /** f has won, and stands close enough to finish the other. */
+  private doomed(f: Fighter) {
+    return (
+      this.phase === 'dizzy' && f.id === this.winner && Math.abs(this.f[other(f.id)].x - f.x) < FINISH_RANGE
+    );
+  }
+  private feedable(f: Fighter) {
+    return this.doomed(f) && !!this.arena.def.finisher;
+  }
+  /** Begin f's own finisher, or the arena's. */
+  private execute(f: Fighter, fed: boolean) {
+    const o = this.f[other(f.id)];
+    this.fed = fed;
+    this.phase = 'finisher';
+    this.pt = 0;
+    f.face = o.x >= f.x ? 1 : -1;
+    this.set(f, 'finish');
+    this.set(o, 'held');
+    o.vx = f.vx = 0;
+    o.face = f.face === 1 ? -1 : 1;
+    this.ev.push({ e: 'finisherStart', who: f.id });
   }
 
   /** Power up the special that is starting, for meter or because a full temper pays for it. */
@@ -989,7 +1014,7 @@ export class Sim {
       return;
     }
     const grab = f.buf.find((p) => p.b === 'th');
-    if (live && grab && f.t < m.s && RANK[f.mv!] < 2 && this.throwable(f, v, 40)) {
+    if (live && grab && f.t < m.s && RANK[f.mv!] < 2 && (this.throwable(f, v, 40) || this.feedable(f))) {
       f.buf = [];
       this.start(f, grab);
       return;
@@ -1705,7 +1730,7 @@ export class Sim {
       if (t > 1170) this.finish(true);
       return;
     }
-    const { beats, kill, end } = CHARS[w.ch].finisher;
+    const { beats, kill, end } = this.finale;
     for (const b of beats) this.beat(b, t, w, v);
     if (t === kill.at) {
       this.ev.push({ e: 'dice', vic: v.id, style: kill.style });
@@ -1754,8 +1779,20 @@ export class Sim {
         break;
       }
       case 'strain':
-        this.ev.push({ e: 'strain', x: w.x, y: b.y });
+        this.ev.push({ e: 'strain', x: this.fed ? v.x : w.x, y: b.y });
         break;
+      case 'act':
+        w.st = b.st;
+        w.t = 0;
+        break;
+      case 'fly': {
+        // an equal part of what is left on each tick, so it arrives on time from anywhere
+        const k = 1 / (b.to - t + 1);
+        v.x += (this.arena.clamp(w.x + w.face * b.x, 130) - v.x) * k;
+        v.lift += (-b.height - v.lift) * k;
+        v.rot += (b.turn - v.rot) * k;
+        break;
+      }
     }
   }
 }

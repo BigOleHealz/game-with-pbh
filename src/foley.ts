@@ -253,6 +253,20 @@ const RECIPES = {
     t.noise(0, 0.36, 'band', t.in(260, 340), t.in(1100, 1500), 1.2, 1, swell(0.5));
     t.noise(0, 0.3, 'low', 120, 260, 1, 0.8, swell(0.5));
   }),
+  // New sounds go at the end: the place in this list seeds the random numbers of every sound.
+  /** Steel teeth at full speed, coming and then going away. */
+  saw: recipe(2.1, 2, 1.6, (t) => {
+    t.noise(0, 2.1, 'band', 1500, 3300, 7, 0.9, swell(0.5));
+    t.noise(0, 2.1, 'band', 3900, 6100, 9, 0.5, swell(0.5));
+    for (let at = 0; at < 2; at += 0.021) t.noise(at, 0.012, 'band', t.in(2300, 3000), 2100, 3, 0.5);
+    t.noise(0, 2, 'low', 190, 260, 1, 0.7, swell(0.5));
+  }),
+  chains: recipe(1.1, 2, 1.6, (t) => {
+    t.many(17, 0, 1, (at, v) => {
+      const f = t.in(1500, 2900);
+      t.ring(at, 0.07, [f, f * 1.52, f * 2.3], v * 0.4);
+    });
+  }),
 } satisfies Record<string, Recipe>;
 export type Foley = keyof typeof RECIPES;
 export const FOLEY = Object.keys(RECIPES) as Foley[];

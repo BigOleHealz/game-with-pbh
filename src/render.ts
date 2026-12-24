@@ -92,7 +92,7 @@ export function render(game: Game) {
   const { cam, world, fx, sim: s } = game,
     sh = cam.shake * { full: 1, reduced: 0.4, off: 0 }[settings.shake];
   cam.place((Math.random() - 0.5) * sh * 2, (Math.random() - 0.5) * sh * 2);
-  game.stage.update(s.arena, game.t, game.p);
+  game.stage.update(s, game.t, game.p);
   const active: State[] = ['attack', 'finish', 'grab', 'throw'];
   const order = (active.includes(s.f[0].st) && s.f[1].st !== 'throw') || s.f[1].hidden ? [1, 0] : [0, 1],
     seen = order.filter((i) => !s.f[i].hidden),

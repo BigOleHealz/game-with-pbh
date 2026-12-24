@@ -1,5 +1,4 @@
 import { PerspectiveCamera, Vector3 } from 'three';
-import { CHARS } from './moves.ts';
 import type { Pt } from './rig.ts';
 import type { Sim } from './sim.ts';
 
@@ -101,7 +100,7 @@ export class Camera {
     const tz =
       s.phase === 'finisher'
         ? s.pt < 1000
-          ? CHARS[wf.ch].finisher.zoom
+          ? s.finale.zoom
           : 1.24
         : sup || fin
           ? 1.3

@@ -31,6 +31,8 @@ export class Game {
   hud = new Hud();
   stageId: StageId = 'lake';
   stage!: Stage;
+  /** Every arena that has been shown, since they take a moment to build. */
+  private stages = new Map<StageDef, Stage>();
   snd = new Sound();
   sim!: Sim;
   views!: [FighterView, FighterView];
@@ -181,7 +183,8 @@ export class Game {
   }
   private setStage(def: StageDef) {
     if (this.stage?.def === def) return;
-    this.stage = new Stage(def, this.world.shared);
+    this.stage = this.stages.get(def) ?? new Stage(def, this.world.shared);
+    this.stages.set(def, this.stage);
     this.fx.fit(def);
     this.world.setStage(this.stage, this.fx.floor);
     this.snd.track = def.music;
@@ -428,7 +431,7 @@ export class Game {
         this.tripKick = 1;
         this.kalT = Math.max(this.kalT, 160);
         this.views[e.vic ? 0 : 1].bloody = 1;
-        hud.say(sim.pt < 1000 ? CHARS[w.ch].finisher.name : 'OBLITERATED');
+        hud.say(sim.pt < 1000 ? sim.finale.name : 'OBLITERATED');
         if (e.style === 'petals') fx.petals(v.j.hip.x, -200, 120);
         break;
       }
@@ -512,8 +515,15 @@ export class Game {
           break;
         }
         if (e.st === 'break') {
-          if (e.kind !== 'gate') fx.rubble(e.x, e.y, 14);
-          snd.crash();
+          // meat is full of meat, rock of rock
+          if (e.kind === 'hog' || e.kind === 'barrel') {
+            fx.butcher(e.x, e.y, e.kind === 'barrel' ? 3 : 1);
+            snd.gore();
+            snd.chop();
+          } else {
+            if (e.kind !== 'gate') fx.rubble(e.x, e.y, 14);
+            snd.crash();
+          }
           this.shock(e.x, 0.8);
         }
         if (e.st === 'return') {
@@ -544,6 +554,27 @@ export class Game {
           snd.crash();
           break;
         }
+        if (e.kind === 'saw') {
+          if (e.st === 'on') snd.saw();
+          else snd.scrape();
+          fx.sparks(e.x, -10, e.x < 0 ? 1 : -1, 14, ['#fff', '#ffe14a', '#ff8a1f']);
+          break;
+        }
+        if (e.kind === 'cleaver') {
+          if (e.st === 'warn') {
+            snd.chains();
+            break;
+          }
+          for (const s of [1, -1]) fx.sparks(e.x, -14, s, 44, ['#fff', '#9ff3ff', '#ffe14a']);
+          fx.ring(e.x, -10, 230, '#9ff3ff');
+          fx.gore.jolt(e.x, 300, 18);
+          this.cam.shake = Math.max(this.cam.shake, 18);
+          this.wave(e.x, -30, 1.4);
+          this.shock(e.x, 0.7);
+          snd.chop();
+          snd.boom();
+          break;
+        }
         fx.gore.jolt(e.x, 240, e.st === 'on' ? 16 : 5);
         fx.splash(e.x, e.st === 'on' ? 40 : 16, 1.5);
         this.cam.shake = Math.max(this.cam.shake, e.st === 'on' ? 12 : 5);
@@ -557,7 +588,10 @@ export class Game {
         fx.gutSpill(x, e.y + 40, -e.dir, 1);
         fx.burst(x, e.y, -e.dir, 230);
         fx.blood(x, e.y, -e.dir, 34, 0.8, 1.8);
-        fx.rubble(x, e.y, 7);
+        if (this.stage.def.wall === 'steel') {
+          fx.sparks(x, e.y, -e.dir, 46, ['#fff', '#9ff3ff', '#ffe14a']);
+          snd.chop();
+        } else fx.rubble(x, e.y, 7);
         fx.mist(x, e.y, 5, 1, 30);
         if (sim.f[e.vic].hp > 0) this.gut(e.vic);
         v.bloody = Math.min(1, v.bloody + 0.25);

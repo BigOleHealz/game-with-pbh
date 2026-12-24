@@ -171,7 +171,9 @@ export type Beat =
   | { do: 'hit'; at: number; y: number; gore: number; kind: Kind }
   | { do: 'cut'; from: number; to: number; every: number } // slashes all over the victim
   | { do: 'lift'; from: number; to: number; over: number; height: number; turn: number } // hoist overhead
-  | { do: 'strain'; from: number; to: number; every: number; y: number }; // blood squeezed out at height y
+  | { do: 'strain'; from: number; to: number; every: number; y: number } // blood squeezed out at height y
+  | { do: 'act'; at: number; st: 'lift' | 'hurl' | 'win' } // strike a pose that every fighter has
+  | { do: 'fly'; from: number; to: number; x: number; height: number; turn: number }; // the victim goes to x in front of the killer
 
 export interface Finisher {
   name: string;
