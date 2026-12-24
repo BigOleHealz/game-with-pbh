@@ -1,5 +1,5 @@
 // What each arena is, as plain data: no DOM, no rendering. Its art is in backdrops.ts, its rules in arena.ts.
-import type { Kind } from './moves.ts';
+import type { Finisher, Kind } from './moves.ts';
 import type { TrackId } from './music.ts';
 
 /** Something that stands in the arena. Sizes are world units, times are ticks (60 a second). */
@@ -31,6 +31,8 @@ export interface HazardSpec {
   kind: string;
   /** Leave out if it strikes midway between the fighters, wherever they are when it starts to warn. */
   x?: number;
+  /** It moves from `x` to here while it strikes. Send two past each other to be fair to both players. */
+  to?: number;
   half: number;
   height: number;
   /** Ticks into the round before the first warning. */
@@ -46,26 +48,24 @@ export interface HazardSpec {
   kb: number;
 }
 
-export type BackdropId = 'lake';
+export type BackdropId = 'lake' | 'abattoir';
 
 export interface StageDef {
   name: string;
   backdrop: BackdropId;
   /** Half the width of the arena. Its middle is x = 0. */
   half: number;
-  floor: {
-    /** How strongly the floor mirrors the fighters, 0 to 1. */
-    mirror: number;
-    /** Colour of the rings around standing fighters. */
-    ripple: string;
-    splash: string[];
-  };
-  /** Tint over the fighters, from head height down to the floor. */
-  light: { sky: string; mid: string; floor: string };
+  /** Colours of what feet and falling bodies kick up. */
+  splash: string[];
+  /** What flies off the walls when someone hits them. */
+  wall: 'stone' | 'steel';
   /** Its track in music.ts. */
   music: TrackId;
   objects: ObjectSpec[];
   hazards: HazardSpec[];
+  /** A way to feed the loser to the scenery: light + kick up close, during END THEM. It has to work for every
+   *  winner, so its beats use the poses that all fighters share. Its machinery is in the backdrop. */
+  finisher?: Finisher;
 }
 
 export const STAGES = {
@@ -73,8 +73,8 @@ export const STAGES = {
     name: 'THE BLOOD LAKE',
     backdrop: 'lake',
     half: 1000,
-    floor: { mirror: 0.34, ripple: '#ff8fb4', splash: ['#ff9fc4', '#d42a5c', '#8a0f3c'] },
-    light: { sky: 'rgba(255,190,240,.10)', mid: 'rgba(60,0,60,.06)', floor: 'rgba(120,0,45,.42)' },
+    splash: ['#ff9fc4', '#d42a5c', '#8a0f3c'],
+    wall: 'stone',
     music: 'lake',
     // one of each behind each player, the same distance away
     objects: [
@@ -122,6 +122,89 @@ export const STAGES = {
         kb: 7,
       },
     ],
+  },
+  abattoir: {
+    name: 'HOG HEAVEN',
+    backdrop: 'abattoir',
+    // a tighter place than the lake, so the walls are never far away
+    half: 860,
+    splash: ['#7df9ff', '#ff4fc3', '#b0103a'],
+    wall: 'steel',
+    music: 'abattoir',
+    objects: [
+      // light and quick
+      ...[-400, 400].map((x) => ({
+        kind: 'hog',
+        x,
+        half: 72,
+        height: 88,
+        hp: 2,
+        back: 600,
+        lift: { dmg: 19, slam: 23, speed: 25, kb: 19 },
+      })),
+      // slow, and it hurts
+      ...[-665, 665].map((x) => ({
+        kind: 'barrel',
+        x,
+        half: 50,
+        height: 122,
+        hp: 1,
+        back: 1000,
+        lift: { dmg: 26, slam: 30, speed: 16, kb: 15 },
+      })),
+    ],
+    hazards: [
+      // a saw from each end, to be jumped. They pass each other in the middle
+      ...[-790, 790].map((x) => ({
+        kind: 'saw',
+        x,
+        to: -x,
+        half: 40,
+        height: 60,
+        first: 620,
+        warn: 84,
+        on: 122,
+        rest: 794,
+        dmg: 11,
+        gore: 7,
+        hit: 'slash' as const,
+        up: 17,
+        kb: 6,
+      })),
+      {
+        kind: 'cleaver',
+        half: 98,
+        height: 900,
+        first: 1120,
+        warn: 88,
+        on: 16,
+        rest: 896,
+        dmg: 14,
+        gore: 9,
+        hit: 'slash',
+        up: 15,
+        kb: 9,
+      },
+    ],
+    // up over the head, onto the hook, and under the cleaver
+    finisher: {
+      name: 'PRIME CUTS',
+      zoom: 0.84,
+      beats: [
+        { do: 'close', to: 20, gap: 95 },
+        { do: 'act', at: 14, st: 'lift' },
+        { do: 'hit', at: 22, y: -190, gore: 3, kind: 'blunt' },
+        { do: 'lift', from: 22, to: 62, over: 26, height: 305, turn: -90 },
+        { do: 'act', at: 54, st: 'hurl' },
+        { do: 'fly', from: 63, to: 74, x: 190, height: 130, turn: 0 },
+        { do: 'hit', at: 75, y: -340, gore: 8, kind: 'slash' },
+        { do: 'act', at: 92, st: 'win' },
+        { do: 'fly', from: 76, to: 130, x: 200, height: 175, turn: 0 },
+        { do: 'strain', from: 84, to: 158, every: 7, y: -370 },
+      ],
+      kill: { at: 166, style: 'tear', stop: 18 },
+      end: 345,
+    },
   },
 } satisfies Record<string, StageDef>;
 export type StageId = keyof typeof STAGES;

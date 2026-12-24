@@ -1,8 +1,9 @@
 // Builds whichever stage it is given, and keeps its objects and hazards where the fight rules say they are.
 import { Group } from 'three';
-import type { Arena, Wall } from './arena.ts';
+import type { Wall } from './arena.ts';
 import { BACKDROPS, type Backdrop, type Prop, type Scenery } from './backdrops.ts';
 import type { PostState } from './post.ts';
+import type { Sim } from './sim.ts';
 import type { StageDef } from './stages.ts';
 import type { Shared } from './world/materials.ts';
 
@@ -13,6 +14,7 @@ export class Stage {
   scenery: Scenery;
   private props: Prop<unknown>[];
   private walls: Prop<Wall>[];
+  private finisher?: Prop<Sim>;
 
   constructor(def: StageDef, shared: Shared) {
     this.def = def;
@@ -30,10 +32,13 @@ export class Stage {
       w.object.scale.x = side;
       return w;
     });
+    this.finisher = this.art.finisher?.(shared);
+    if (this.finisher) this.root.add(this.finisher.object);
     this.root.add(this.scenery.object, ...[...this.props, ...this.walls].map((p) => p.object));
   }
 
-  update(arena: Arena, t: number, p: PostState) {
+  update(sim: Sim, t: number, p: PostState) {
+    const { arena } = sim;
     this.scenery.update(t, p);
     const n = arena.objects.length;
     arena.objects.forEach((o, i) => {
@@ -44,6 +49,10 @@ export class Stage {
       q.object.position.set(o.x, -o.y, z + (q.object.position.z - z) * 0.75);
       q.update(o, t);
     });
+    if (this.finisher) {
+      this.finisher.object.visible = sim.fed;
+      if (sim.fed) this.finisher.update(sim, t);
+    }
     this.walls.forEach((w, i) => w.update(arena.walls[i], t));
     this.def.hazards.forEach((_, i) => {
       const q = this.props[n + i],
