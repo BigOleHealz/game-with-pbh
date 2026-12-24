@@ -176,10 +176,10 @@ const CORDS = 6,
 /** Drawn after the sheet in front of the fighters. */
 const HELD = 32;
 /** Screen pixels to a world unit from which loose organs need all of their triangles. In a fight there are 1.6 to
- *  2.5, in an ultimate up to 3.6, and only a finisher comes closer. */
+ *  2.5, and in an ultimate mostly up to 3.6. Only close-ups go beyond that. */
 const CLOSE = 3.8;
 /** And from which the parts of 3D bodies do, as for the fighters themselves. */
-const NEAR = 3.4;
+const NEAR = 3.7;
 /** How much smaller a drop is drawn than the stain it makes. */
 const DROP = 0.62;
 

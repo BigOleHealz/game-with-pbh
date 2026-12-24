@@ -110,8 +110,9 @@ const HALF = 330;
 /** A drawing pressed flat against the floor, tipped up a little so that it can be seen. */
 const TIP = -1.4;
 
-/** Screen pixels per world unit from which a modelled fighter gets all their triangles. */
-const CLOSE = 3.4;
+/** Screen pixels per world unit from which a modelled fighter gets all their triangles. Up to 3.6
+ *  there is no difference to see yet, but it costs 2 ms at the bloodiest moment. Only close-ups go beyond that. */
+const CLOSE = 3.7;
 
 export class FighterBody {
   readonly object = new Group();
