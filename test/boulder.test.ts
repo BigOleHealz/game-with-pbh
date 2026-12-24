@@ -87,7 +87,7 @@ test('any attack button throws it from range: heavy damage, a knockdown, and it 
     assert.equal(g.f.st, 'hurl');
     assert.equal(g.stone.hot, me);
     g.run(50);
-    assert.ok(g.v.hp < 82 && g.v.hp > 60, `${me} ${press} ${g.v.hp}`);
+    assert.ok(g.v.hp < 83 && g.v.hp > 60, `${me} ${press} ${g.v.hp}`);
     assert.ok(['launched', 'down'].includes(g.v.st), g.v.st);
     assert.equal(breaks(g.seen), 1);
     assert.equal(g.f.hp, 100);

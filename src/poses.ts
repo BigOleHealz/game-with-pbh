@@ -8,6 +8,8 @@ export type Atk = {
   follow?: Pose;
   /** No streak behind the hands: kicks, and anything that isn't a swing. */
   still?: boolean;
+  /** 1 is a clenched fist, 0 an open hand. Only 3D fighters have a use for it. */
+  fist?: number;
 };
 
 /** Both legs folded, for crouching poses. */

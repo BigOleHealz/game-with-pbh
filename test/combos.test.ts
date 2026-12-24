@@ -43,6 +43,14 @@ for (const a of ROSTER)
       }
   });
 
+test('what a beginner learns with one fighter works with every other', () => {
+  const chain: Combo = ['lp', 'lk', 'hp'], launch: Combo = ['lp', 'lk', 'chp', 'jump', 'alp', 'alk', 'ahp'];
+  for (const a of ROSTER)
+    for (const b of ROSTER)
+      for (const x of [-700, 0, 700])
+        for (const c of [chain, launch]) assert.equal(perform(a, b, c, x).hits, blows(c), `${a} on ${b} at ${x}: ${c}`);
+});
+
 test('no string of attacks loops or takes more than 40% without an ultimate', () => {
   let seed = 7, longest = 0, most = 0;
   const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647;

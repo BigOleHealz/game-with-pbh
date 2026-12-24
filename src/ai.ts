@@ -306,7 +306,10 @@ export class AI {
         i.press = 'lp';
         this.combo = new ComboPlayer(['lk', 'hp']);
         const c = this.pick(f, r);
-        if (c[0] === 'lp') this.combo = new ComboPlayer(c.slice(1));
+        if (c[0] === 'lp' || c[0] === 'cl') {
+          i.d = c[0] === 'cl';
+          this.combo = new ComboPlayer(c.slice(1));
+        }
       } else if (k < 0.52) i.press = 'hp';
       else if (k < 0.64) i.press = 'lk';
       else if (k < 0.75) {

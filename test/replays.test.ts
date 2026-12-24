@@ -6,10 +6,12 @@ import { AI } from '../src/ai.ts';
 import type { CharId } from '../src/moves.ts';
 import { Sim } from '../src/sim.ts';
 
-// Whole CPU fights, recorded frame by frame. If one of these changes, Vesna or Gozan plays differently.
+// Whole CPU fights, recorded frame by frame. If one of these changes, a fighter in it plays differently.
 // When that is on purpose (new balance numbers, a new rule), run `npm run test:record` and commit the file.
 const FILE = new URL('./replays.json', import.meta.url);
-const PAIRS: [CharId, CharId][] = [['vesna', 'gozan'], ['gozan', 'vesna'], ['vesna', 'vesna'], ['gozan', 'gozan']];
+const PAIRS: [CharId, CharId][] = [
+  ['vesna', 'gozan'], ['gozan', 'vesna'], ['vesna', 'vesna'], ['gozan', 'gozan'],
+  ['dusty', 'ace'], ['ace', 'stache'], ['stache', 'snooze'], ['snooze', 'dusty']];
 const SEEDS = 5;
 
 function replay(a: CharId, b: CharId, seed: number) {
