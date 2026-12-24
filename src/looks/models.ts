@@ -5,10 +5,10 @@ import type { C2, Palette } from '../rig.ts';
 import { brawler, strikes, type ModelLook } from './model.ts';
 
 const { hp, lp, chp, lk, sp } = strikes;
-const grab: Pose = [26, -8, 96, 96, 84, 90, 50, -6, -36, -54, 0, 0];
-const lift: Pose = [-6, -30, 164, 184, -164, -184, 26, -8, -26, -36, 0, 0];
-const tear: Pose = [-12, -36, 124, 116, -124, -116, 34, -2, -34, -30, 0, 0];
-const slump: Pose = [6, 26, -6, 4, 8, 14, 14, -4, -12, -22, 0, 0];
+const grab: Pose = [26, -8, 96, 96, 84, 90, -36, -54, 50, -6, 0, 0];
+const lift: Pose = [-6, -30, 164, 184, -164, -184, -26, -36, 26, -8, 0, 0];
+const tear: Pose = [-12, -36, 124, 116, -124, -116, -34, -30, 34, -2, 0, 0];
+const slump: Pose = [6, 26, -6, 4, 8, 14, -12, -22, 14, -4, 0, 0];
 
 /** A streak behind something thrown. */
 function streak(c: C2, p: Palette, t: number, len: number, w: number) {
@@ -46,7 +46,7 @@ export const MODELS = {
       { a: '#7a5a3c', rim: '#ffc27a', glow: '#ffb43a', glow2: '#ff4a1f' },
       { a: '#7d2f8c', rim: '#c8a0ff', glow: '#c07aff', glow2: '#5a2aff' },
     ],
-    poses: { win: [-6, -14, -30, 64, 100, 196, 16, 2, -16, -14, 0, 0] }, // a hand to the hat
+    poses: { win: [-6, -14, -30, 64, 100, 196, -16, -14, 16, 2, 0, 0] }, // a hand to the hat
     finisher: (t) =>
       t < 24
         ? [grab, 0.2]
@@ -92,8 +92,8 @@ export const MODELS = {
     attacks: {
       // a pitcher's throw
       sp: {
-        wind: [-22, 0, -110, -170, 80, 110, 88, -30, -8, -14, 0, 0],
-        hit: [46, -16, 84, 60, -50, 20, 68, -4, -50, -70, 0, 0],
+        wind: [-22, 0, -110, -170, 80, 110, -8, -14, 88, -30, 0, 0],
+        hit: [46, -16, 84, 60, -50, 20, -50, -70, 68, -4, 0, 0],
       },
     },
     finisher: (t) =>
@@ -134,8 +134,8 @@ export const MODELS = {
     attacks: {
       // both fists into the ground
       sp: {
-        wind: [-18, -12, 172, 200, 160, 192, 24, -15, -30, -46, 0, 0],
-        hit: [64, 0, 40, 16, 52, 26, 86, -20, 0, -76, 0, 0],
+        wind: [-18, -12, 172, 200, 160, 192, -30, -46, 24, -15, 0, 0],
+        hit: [64, 0, 40, 16, 52, 26, 0, -76, 86, -20, 0, 0],
       },
     },
     finisher: (t) =>
@@ -172,8 +172,8 @@ export const MODELS = {
       { a: '#c04a5a', rim: '#ffe0a0', glow: '#ffb45a', glow2: '#ff3a7a' },
     ],
     poses: {
-      idle: [6, 6, 24, 96, 34, 104, 24, -8, -18, -36, 0, 0],
-      win: [-10, -22, 150, 226, 146, 222, 12, 2, -12, -10, 0, 0], // a good stretch
+      idle: [6, 6, 8, 106, 34, 104, -12, -30, 20, -6, 0, 0],
+      win: [-10, -22, 150, 226, 146, 222, -12, -10, 12, 2, 0, 0], // a good stretch
     },
     finisher: (t) =>
       t < 60
