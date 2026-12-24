@@ -1,5 +1,8 @@
 // Gore, sparks, manga lettering and dismemberment.
-import type { FighterView, Pt } from './fighterView.ts';
+import type { FighterView } from './fighterView.ts';
+import type { DiceStyle } from './moves.ts';
+import type { Pt } from './rig.ts';
+import type { StageDef } from './stages.ts';
 type C2 = CanvasRenderingContext2D;
 const R = (a: number, b: number) => a + Math.random() * (b - a);
 const pick = <T>(a: readonly T[]) => a[Math.floor(Math.random() * a.length)];
@@ -98,11 +101,12 @@ export class Fx {
   fountains: { x: number; y: number; t: number; dir: number }[] = [];
   floor: HTMLCanvasElement;
   fc: C2;
+  private reach = 0;
+  private splashes: string[] = [];
   private sprite: HTMLCanvasElement;
 
   constructor() {
     this.floor = document.createElement('canvas');
-    this.floor.width = 2400;
     this.floor.height = 130;
     this.fc = this.floor.getContext('2d')!;
     this.sprite = document.createElement('canvas');
@@ -116,6 +120,14 @@ export class Fx {
     c.fillRect(0, 0, 128, 128);
   }
 
+  /** Fit the blood on the floor to a stage. */
+  fit(stage: StageDef) {
+    this.reach = stage.half + 200;
+    this.floor.width = this.reach * 2;
+    this.splashes = stage.floor.splash;
+  }
+
+  /** Between rounds, blood stains on the floor stay. `all` wipes those too. */
   clear(all = false) {
     this.gibs = [];
     this.guts = [];
@@ -126,7 +138,7 @@ export class Fx {
       this.drops = [];
       this.bits = [];
       this.lens = [];
-      this.fc.clearRect(0, 0, 2400, 130);
+      this.fc.clearRect(0, 0, this.floor.width, 130);
     }
   }
 
@@ -198,7 +210,7 @@ export class Fx {
         t: 0,
         life: 40,
         r: R(2, 5),
-        c: pick(['#ff9fc4', '#d42a5c', '#8a0f3c']),
+        c: pick(this.splashes),
         k: 'splash',
         a: 0,
       });
@@ -244,7 +256,7 @@ export class Fx {
 
   private splat(x: number, fl: number, r: number) {
     const c = this.fc,
-      q = x + 1200;
+      q = x + this.reach;
     c.globalAlpha = R(0.65, 0.95);
     c.fillStyle = pick(['#a30022', '#c00028', '#7a001c']);
     c.beginPath();
@@ -257,7 +269,7 @@ export class Fx {
   }
 
   /** Render the fighter once, then cut that picture into real pieces. */
-  dismember(v: FighterView, style: 'petals' | 'tear' | 'burst', dir: number) {
+  dismember(v: FighterView, style: DiceStyle, dir: number) {
     const S = 1.5,
       W = 1200,
       H = 1200,
@@ -553,7 +565,7 @@ export class Fx {
 
   drawFloor(c: C2) {
     c.globalAlpha = 0.85;
-    c.drawImage(this.floor, -1200, -6);
+    c.drawImage(this.floor, -this.reach, -6);
     c.globalAlpha = 1;
   }
 

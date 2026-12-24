@@ -1,5 +1,5 @@
 /**
- * Balance check: plays every pairing many times, CPU against CPU, and reports who wins.
+ * Balance check: plays every pairing on every stage many times, CPU against CPU, and reports who wins.
  *
  *   npm run balance                      (4000 matches a pairing)
  *   npm run balance -- --matches 500     quicker, noisier
@@ -13,6 +13,7 @@ import { isMainThread, parentPort, Worker, workerData } from 'node:worker_thread
 import { AI } from '../src/ai.ts';
 import { CHARS, type CharId } from '../src/moves.ts';
 import { Sim } from '../src/sim.ts';
+import { STAGES, type StageId } from '../src/stages.ts';
 
 /** A mirror match measures the two sides: player 1 should win this share of them. */
 const MIRROR_LIMITS = [47, 53];
@@ -26,6 +27,7 @@ interface Job {
   b: CharId;
   seeds: number[];
   skill: number;
+  stage: StageId;
 }
 interface Tally {
   matches: number;
@@ -50,10 +52,10 @@ const empty = (): Tally => ({
   moves: [{}, {}],
 });
 
-function play({ a, b, seeds, skill }: Job): Tally {
+function play({ a, b, seeds, skill, stage }: Job): Tally {
   const out = empty();
   for (const seed of seeds) {
-    const s = new Sim(a, b, seed);
+    const s = new Sim(a, b, seed, STAGES[stage]);
     const ais = [new AI(0, skill), new AI(1, skill)];
     let fought = 0;
     let n = 0;
@@ -61,15 +63,16 @@ function play({ a, b, seeds, skill }: Job): Tally {
     // the match is decided at the second round win, so the finisher is skipped
     while (s.f[0].wins < 2 && s.f[1].wins < 2 && n++ < MAX_FRAMES) {
       const frozen = s.hitstop > 0 || s.freeze > 0;
-      const before = s.phase;
+      const before = s.phase,
+        lastTick = s.clock <= 1;
       s.step([ais[0].think(s), ais[1].think(s)]);
       if (before === 'fight') {
         fought++;
-        // a round ends on a knockout, on time, or as a drawn clock that restarts it
+        // a round ends on a knockout, on time, or as a draw that restarts it
         if (s.phase !== 'fight') {
           out.rounds++;
           out.frames += fought;
-          if (s.clock <= 0 || s.phase === 'intro') out.timeouts++;
+          if (lastTick) out.timeouts++;
           fought = 0;
         }
       }
@@ -149,14 +152,19 @@ async function main() {
   console.log(`${matches} matches a pairing, CPU skill ${skill}, seed ${first}`);
   console.log(`Win rates are good to about ±${(98 / Math.sqrt(matches)).toFixed(1)} points.`);
 
-  for (const [i, a] of ids.entries())
-    for (const b of ids.slice(i)) {
+  // every stage counts: a hazard can favor one side or one fighter
+  const stages = Object.keys(STAGES) as StageId[];
+  const pairs = ids.flatMap((a, i) => ids.slice(i).map((b) => [a, b] as const));
+  for (const stage of stages)
+    for (const [a, b] of pairs) {
       const mirror = a === b;
       const seeds = Array.from({ length: matches }, (_, k) => first + k);
       // different fighters swap sides halfway, so a side advantage does not pass for a fighter one
       const half = mirror ? matches : Math.ceil(matches / 2);
-      const straight = await run({ a, b, seeds: seeds.slice(0, half), skill }, threads);
-      const swapped = mirror ? empty() : await run({ a: b, b: a, seeds: seeds.slice(half), skill }, threads);
+      const straight = await run({ a, b, seeds: seeds.slice(0, half), skill, stage }, threads);
+      const swapped = mirror
+        ? empty()
+        : await run({ a: b, b: a, seeds: seeds.slice(half), skill, stage }, threads);
 
       const all = empty();
       add(all, straight);
@@ -164,7 +172,8 @@ async function main() {
       const decided = all.matches - all.stuck;
       const aWins = straight.wins[0] + swapped.wins[1];
       const rate = pct(aWins, decided);
-      const name = `${CHARS[a].name} vs ${CHARS[b].name}`;
+      const where = stages.length > 1 ? ` on ${STAGES[stage].name}` : '';
+      const name = `${CHARS[a].name} vs ${CHARS[b].name}${where}`;
 
       let verdict: string;
       if (mirror) {

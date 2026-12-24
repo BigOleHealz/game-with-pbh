@@ -4,28 +4,18 @@ import { Camera, H, W } from './camera.ts';
 import { FighterView } from './fighterView.ts';
 import { Fx } from './fx.ts';
 import { Hud } from './hud.ts';
-import {
-  clearQueue,
-  held,
-  LEFT,
-  listen,
-  pressed,
-  readPads,
-  readPlayer,
-  RIGHT,
-  rumble,
-  SOLO,
-  type Pad,
-} from './input.ts';
-import { key } from './menus.ts';
-import { CHARS, type CharId } from './moves.ts';
+import { clearQueue, held, listen, pressed, readPads, readPlayer, rumble, type Pad } from './input.ts';
+import { LOOKS } from './looks/index.ts';
+import { key, padPress, rival } from './menus.ts';
+import { CHARS, ROSTER, type CharId } from './moves.ts';
 import { Post, type PostState } from './post.ts';
 import { $, mk, render } from './render.ts';
+import { Seats, type Mode } from './seats.ts';
 import { noInput, Sim, type Ev, type Input } from './sim.ts';
 import { Stage } from './stage.ts';
+import { STAGES, type StageDef, type StageId } from './stages.ts';
 
 const params = new URLSearchParams(location.search);
-type Mode = '1p' | '2p' | 'demo';
 type Screen = 'title' | 'select' | 'fight';
 
 export class Game {
@@ -37,7 +27,8 @@ export class Game {
   cc = this.chars.getContext('2d')!;
   fx = new Fx();
   hud = new Hud();
-  stage = new Stage();
+  stageId: StageId = 'lake';
+  stage!: Stage;
   snd = new Sound();
   sim!: Sim;
   views!: [FighterView, FighterView];
@@ -45,10 +36,15 @@ export class Game {
   screen: Screen = 'title';
   mode: Mode = 'demo';
   menu = 0;
-  pick: [CharId, CharId] = ['vesna', 'gozan'];
+  pick: [CharId, CharId] = [ROSTER[0], ROSTER[1]];
   locked = [false, false];
+  seats = new Seats();
+  /** Counts down after each player's last press, to light up their name on the select screen. */
+  lit = [0, 0];
   calm = params.has('calm') || matchMedia('(prefers-reduced-motion: reduce)').matches;
   paused = false;
+  /** Milliseconds since the pause began. */
+  pausedFor = 0;
   t = 0;
   cam = new Camera();
   scale = 2;
@@ -81,23 +77,36 @@ export class Game {
   hot = 0;
 
   constructor() {
-    this.start('vesna', 'gozan', 'demo');
+    this.start(ROSTER[0], ROSTER[1], 'demo');
     this.screen = 'title';
     this.resize();
   }
 
   start(a: CharId, b: CharId, mode: Mode) {
     this.mode = mode;
+    this.setStage(STAGES[this.stageId]);
     this.fx.clear(true);
     this.hud.banners = [];
     this.hud.cut = null;
     this.p.gore = 0;
     this.imp = [];
     this.p.waves = [];
-    this.sim = new Sim(a, b, params.has('seed') ? Number(params.get('seed')) : (Math.random() * 1e9) | 0);
+    this.sim = new Sim(
+      a,
+      b,
+      params.has('seed') ? Number(params.get('seed')) : (Math.random() * 1e9) | 0,
+      this.stage.def,
+    );
     this.views = [new FighterView(a, false), new FighterView(b, a === b)];
     this.ais = [new AI(0, 0.6), new AI(1, mode === '1p' ? 0.42 : 0.5)];
     this.snap();
+  }
+  private setStage(def: StageDef) {
+    if (this.stage?.def === def) return;
+    this.stage = new Stage(def);
+    this.post.setSky(this.stage.art.sky);
+    this.fx.fit(def);
+    this.snd.track = def.music;
   }
   snap() {
     this.sim.f.forEach((f, i) => {
@@ -174,7 +183,7 @@ export class Game {
       case 'shoot':
         snd.whoosh(true);
         snd.squelch(0.4);
-        fx.ring(e.x, e.y, 90, e.ch === 'vesna' ? '#36f0ff' : '#ff8a1f');
+        fx.ring(e.x, e.y, 90, LOOKS[e.ch].pal[0].glow);
         break;
       case 'block':
         fx.sparks(e.x, e.y, -e.dir, 22, ['#8ff4ff', '#fff', '#ffe14a']);
@@ -201,8 +210,8 @@ export class Game {
         this.views[e.vic ? 0 : 1].bloody = Math.min(1, this.views[e.vic ? 0 : 1].bloody + g * 0.03);
         this.p.gore = Math.min(1, this.p.gore + g * 0.009);
         if (this.mode !== 'demo') {
-          rumble(e.vic, 0.35 + g * 0.12, 90 + g * 35);
-          rumble(e.vic ? 0 : 1, 0.15 + g * 0.05, 60);
+          this.rumble(e.vic as 0 | 1, 0.35 + g * 0.12, 90 + g * 35);
+          this.rumble(e.vic ? 0 : 1, 0.15 + g * 0.05, 60);
         }
         snd.hit(e.kind === 'slash', e.heavy);
         if (e.heavy || Math.random() < 0.3) fx.word(e.kind, e.x, e.y, e.heavy ? 84 : 48);
@@ -291,11 +300,7 @@ export class Game {
         this.kalT = Math.max(this.kalT, 160);
         this.views[e.vic ? 0 : 1].bloody = 1;
         hud.say(
-          e.style === 'burst'
-            ? 'OBLITERATED'
-            : e.style === 'tear'
-              ? CHARS.gozan.finisher
-              : CHARS.vesna.finisher,
+          sim.pt < 1000 ? CHARS[w.ch].finisher.name : 'OBLITERATED',
           200,
           92,
           'blood',
@@ -309,13 +314,36 @@ export class Game {
       case 'win':
         snd.gong();
         break;
+      case 'object':
+        if (e.st === 'return') {
+          fx.splash(e.x, 14);
+          break;
+        }
+        fx.sparks(e.x, e.y - 60, 1, e.st === 'break' ? 40 : 16, ['#fff', '#ffd0a0', '#8a5a4a']);
+        fx.ring(e.x, e.y, e.st === 'break' ? 160 : 80, '#ffd0a0');
+        this.cam.shake = Math.max(this.cam.shake, e.st === 'break' ? 14 : 6);
+        snd.hit(false, e.st === 'break');
+        break;
+      case 'hazard':
+        if (e.st === 'off') break;
+        fx.ring(e.x, 0, e.st === 'on' ? 200 : 110, '#ffec3d');
+        if (e.st === 'on') {
+          fx.splash(e.x, 30, 1.5);
+          this.cam.shake = Math.max(this.cam.shake, 10);
+          snd.boom();
+        } else snd.gong();
+        break;
     }
+  }
+
+  rumble(player: 0 | 1, strong: number, ms: number) {
+    rumble(this.seats.padOf(this.mode, player), strong, ms);
   }
 
   inputs(): [Input, Input] {
     if (this.mode === 'demo') return [this.ais[0].think(this.sim), this.ais[1].think(this.sim)];
-    if (this.mode === '1p') return [readPlayer(SOLO, 0, this.pads), this.ais[1].think(this.sim)];
-    return [readPlayer(LEFT, 0, this.pads), readPlayer(RIGHT, 1, this.pads)];
+    if (this.mode === '1p') return [readPlayer(this.seats, '1p', 0, this.pads), this.ais[1].think(this.sim)];
+    return [readPlayer(this.seats, '2p', 0, this.pads), readPlayer(this.seats, '2p', 1, this.pads)];
   }
   pads: Pad[] = [];
 
@@ -332,8 +360,8 @@ export class Game {
     if (!frozen || this.t % 4 === 0) this.fx.update();
     this.hud.update();
     if (this.screen !== 'fight' && s.phase === 'end' && s.pt > 150) {
-      const a = Math.random() < 0.5;
-      this.start(a ? 'vesna' : 'gozan', a ? 'gozan' : 'vesna', 'demo');
+      const a = ROSTER[Math.floor(Math.random() * ROSTER.length)];
+      this.start(a, rival(a), 'demo');
     }
     const [a, b] = s.f,
       fin = s.phase === 'finisher' || s.phase === 'dizzy',
@@ -384,20 +412,30 @@ export class Game {
   home() {
     this.paused = false;
     this.screen = 'title';
-    this.start('vesna', 'gozan', 'demo');
+    this.start(ROSTER[0], ROSTER[1], 'demo');
     this.sim.ev.length = 0;
   }
 
+  /** Players whose controller is gone. */
+  missing() {
+    return this.seats.missing(this.mode);
+  }
+  /** Stop the fight when a controller drops out. */
+  checkLost() {
+    const gone = this.missing();
+    if (this.screen === 'select' && this.mode === '2p') for (const i of gone) this.locked[i] = false;
+    if (!gone.length || this.paused || this.screen !== 'fight' || this.sim.phase === 'end') return;
+    this.paused = true;
+    clearQueue();
+    this.snd.ui();
+  }
+
   frame(dt: number) {
-    this.pads = readPads(
-      this.paused
-        ? 'paused'
-        : this.screen !== 'fight'
-          ? this.screen
-          : this.sim.phase === 'end'
-            ? 'end'
-            : null,
-    );
+    this.pausedFor = this.paused ? this.pausedFor + dt : 0;
+    this.pads = readPads();
+    this.seats.sync(this.pads.map((p) => p.index));
+    this.checkLost();
+    for (const p of this.pads) for (const n of p.hits) padPress(this, p, n);
     for (const k of pressed.splice(0)) key(this, k);
     if (!this.paused) {
       this.acc = Math.min(this.acc + dt * (this.slow > 0 ? 0.38 : 1), 100);
@@ -414,7 +452,10 @@ export class Game {
 }
 
 const g = new Game();
-listen(() => g.snd.start());
+listen(
+  () => g.snd.start(),
+  (pad) => g.seats.drop(pad),
+);
 addEventListener('resize', () => g.resize());
 
 // Drop internal resolution only if that really speeds things up. A browser capped at 30fps

@@ -31,12 +31,18 @@ Your browser opens on the title screen. Chrome is the best bet for frame rate.
 - **Finisher:** when END THEM appears, get close and press heavy.
 - `P` or `Esc` pauses, `M` mutes.
 
-**Xbox controllers** (one or two, plug in and press a button): stick or d-pad moves, `X` light, `Y` heavy, `A` kick, `B` special, `RB`/`RT` ultra, `Menu` pauses. In menus, `A` confirms and `B` goes back.
+**Xbox controllers** (one or two): stick or d-pad moves, `X` light, `Y` heavy, `A` kick, `B` special, `RB`/`RT` ultra, `Menu` pauses. In menus, `A` confirms and `B` goes back.
+
+- **Two players:** each player presses `A` on a controller (or `F` / `J` on the keyboard) to join. The screen shows who is P1 and P2, and your controller shakes when it joins. Any mix of controllers and keyboard works. Facing a controller, the keyboard player can use either half.
+- A controller stays with its player until they press `B` on the character screen to leave.
+- If a controller drops out, the fight pauses and names the player. Reconnect and press any button, or press `Enter` to move that player to the keyboard.
 
 ## Fighters
 
 - **Vesna Kuroi**, the Pale Guillotine. Fast, long reach. Finisher: *Thousand Petals*.
 - **Gozan**, Ash Oni of the Ninth Pit. Slow, hits like a truck. Finisher: *Wishbone*.
+
+[How to add a fighter](docs/adding-a-fighter.md).
 
 ## How it is built
 
@@ -45,14 +51,25 @@ TypeScript and Vite, with no runtime dependencies and no asset files. All art, a
 | File | What it does |
 |---|---|
 | `src/main.ts` | The game itself: rounds, reactions to hits, the main loop |
-| `src/input.ts` | Keyboard and controllers |
+| `src/input.ts`, `src/seats.ts` | Keyboard and controllers, and which player holds which |
 | `src/menus.ts` | Title, character select, pause and results screens, and their keys |
 | `src/camera.ts`, `src/render.ts` | Camera movement, and drawing each frame |
 | `src/sim.ts`, `src/moves.ts`, `src/ai.ts` | Fight rules, frame data and CPU player. No rendering, so it can be tested in Node |
-| `src/fighterView.ts`, `src/poses.ts` | Skeleton, poses, cel shading, hair and cloth physics |
+| `src/stages.ts`, `src/arena.ts` | Each arena as data, and the rules for its objects and hazards. No rendering here either |
+| `src/fighters/` | Each fighter's moves, projectile, ultimate and finisher, as data |
+| `src/looks/` | Each fighter's colours, poses and drawing |
+| `src/fighterView.ts`, `src/rig.ts`, `src/poses.ts` | What all fighters share: skeleton, cel shading, hair and cloth physics |
 | `src/fx.ts` | Blood, dismemberment, sparks, manga lettering |
-| `src/post.ts` | WebGL2 shaders: sky, lake, feedback trails, kaleidoscope, bloom, impact frames |
-| `src/stage.ts`, `src/hud.ts`, `src/audio.ts` | Background, interface, synthesised sound |
+| `src/post.ts` | WebGL2 shaders: feedback trails, kaleidoscope, bloom, impact frames |
+| `src/stage.ts`, `src/backdrops.ts`, `src/lake.ts` | Draws the current arena, the list of arena art, and the art for the blood lake |
+| `src/hud.ts`, `src/audio.ts` | Interface, synthesised sound |
+
+### Adding an arena
+
+1. Describe it in `src/stages.ts`: size, floor, light, music, objects and hazards.
+2. Draw it in a file of its own, like `src/lake.ts`, and list that in `src/backdrops.ts`. It needs a sky shader, some scenery layers, and one drawing for each kind of object and hazard it uses.
+
+Objects break when fighters are thrown into them, and return on a timer. Hazards warn, hurt anyone standing in them, then rest. Every round starts with the arena whole again, but the blood on the floor stays.
 
 `npm test` runs the fight logic tests. `npm run build` type-checks and builds to `dist/`. Adding `?debug` to the URL exposes `g` (the game) and `sheet(frames, every)` in the console.
 
@@ -60,4 +77,6 @@ TypeScript and Vite, with no runtime dependencies and no asset files. All art, a
 
 `npm run ci` runs everything GitHub Actions runs on each push and pull request: type checks, tests, the build and a browser smoke test that starts a fight (first time only: `npx playwright install chromium`, or set `PW_CHANNEL=chrome` to use your own Chrome).
 
-New or changed fight rules come with their own tests in `test/`. `npm test` fails if line or function coverage of `sim.ts`, `moves.ts` and `ai.ts` drops below 90%.
+New or changed fight rules come with their own tests in `test/`. `test/replays.json` holds whole CPU fights, and `npm test` fails if any of them plays out differently. If you changed the balance or a rule on purpose, run `npm run test:record` and commit the new recording.
+
+`npm test` also fails if line or function coverage of `sim.ts`, `arena.ts`, `moves.ts`, `ai.ts`, `seats.ts` and `fighters/` drops below 90%.

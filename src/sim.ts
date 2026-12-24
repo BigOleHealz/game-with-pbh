@@ -1,5 +1,7 @@
 // Pure game simulation: no DOM, no rendering. It emits events that fx/audio react to.
-import { CHARS, type CharId, type Kind, type Move, type MoveId } from './moves.ts';
+import { Arena, type Body, type StageEv } from './arena.ts';
+import { CHARS, type Beat, type CharId, type DiceStyle, type Kind, type Move, type MoveId } from './moves.ts';
+import { STAGES, type HazardSpec, type StageDef } from './stages.ts';
 
 export type Btn = 'lp' | 'hp' | 'lk' | 'sp' | 'su';
 export interface Input {
@@ -71,10 +73,12 @@ export interface Proj {
   t: number;
   dead: boolean;
   ch: CharId;
+  mv: MoveId;
 }
 export type Phase = 'intro' | 'fight' | 'ko' | 'dizzy' | 'finisher' | 'end';
 
 export type Ev =
+  | StageEv
   | {
       e: 'hit';
       x: number;
@@ -97,11 +101,10 @@ export type Ev =
   | { e: 'finisherStart'; who: 0 | 1 }
   | { e: 'cut'; vic: 0 | 1; x: number; y: number }
   | { e: 'blink'; x0: number; x1: number; y: number }
-  | { e: 'dice'; vic: 0 | 1; style: 'petals' | 'tear' | 'burst' }
+  | { e: 'dice'; vic: 0 | 1; style: DiceStyle }
   | { e: 'strain'; x: number; y: number }
   | { e: 'win'; who: 0 | 1; perfect: boolean; gore: boolean };
 
-export const STAGE = 1000; // half width
 const HP = 100;
 const other = (i: 0 | 1): 0 | 1 => (i === 0 ? 1 : 0);
 
@@ -117,9 +120,11 @@ export class Sim {
   freeze = 0;
   winner: 0 | 1 = 0;
   seed: number;
+  arena: Arena;
 
-  constructor(a: CharId, b: CharId, seed = 1) {
+  constructor(a: CharId, b: CharId, seed = 1, stage: StageDef = STAGES.lake) {
     this.seed = seed;
+    this.arena = new Arena(stage);
     this.f = [this.mk(0, a), this.mk(1, b)];
     this.startRound();
   }
@@ -174,6 +179,7 @@ export class Sim {
       f.x = f.id ? 210 : -210;
       f.face = f.id ? -1 : 1;
     }
+    this.arena.reset();
     this.proj = [];
     this.phase = 'intro';
     this.pt = 0;
@@ -216,6 +222,7 @@ export class Sim {
     for (const f of this.f) this.tick(f, live ? inp[f.id] : noInput(), live);
     this.push();
     this.contact(live);
+    if (this.phase === 'fight') this.tickStage();
     this.flow();
   }
 
@@ -453,7 +460,7 @@ export class Sim {
         }
       }
     } else if (f.st === 'launched' && f.y >= 0) this.set(f, f.hp <= 0 ? 'dead' : 'down');
-    f.x = Math.max(-STAGE + 60, Math.min(STAGE - 60, f.x + f.vx));
+    f.x = this.arena.clamp(f.x + f.vx);
   }
 
   private tryAttack(f: Fighter, i: Input, fwd: boolean): boolean {
@@ -486,7 +493,8 @@ export class Sim {
       this.ev.push({ e: 'finisherStart', who: f.id });
       return true;
     }
-    if (m === 'sp' && this.proj.some((p) => p.owner === f.id && !p.dead)) m = 'fsp';
+    if (m === 'sp' && CHARS[f.ch].moves.sp.proj && this.proj.some((p) => p.owner === f.id && !p.dead))
+      m = 'fsp';
     f.st = 'attack';
     f.mv = m;
     f.t = 0;
@@ -516,17 +524,18 @@ export class Sim {
       this.proj.push({
         owner: f.id,
         x: f.x + f.face * 90,
-        y: f.ch === 'vesna' ? -170 : 0,
-        vx: f.face * (f.ch === 'vesna' ? 14 : 10),
+        y: m.proj.y,
+        vx: f.face * m.proj.speed,
         t: 0,
         dead: false,
         ch: f.ch,
+        mv: f.mv!,
       });
       this.ev.push({
         e: 'shoot',
         ch: f.ch,
         x: f.x + f.face * 90,
-        y: f.ch === 'vesna' ? -170 : 0,
+        y: m.proj.y,
         dir: f.face,
       });
     }
@@ -545,20 +554,21 @@ export class Sim {
 
   /** Locked multi-hit part of a super. */
   private superLock(f: Fighter) {
-    const v = this.f[other(f.id)];
+    const v = this.f[other(f.id)],
+      u = CHARS[f.ch].ultra;
     f.lock++;
     f.vx = 0;
     v.x += (f.x + f.face * 105 - v.x) * 0.3;
     const n = f.lock;
-    if (n < 74 && n % 7 === 0) {
-      if (f.ch === 'vesna' && n % 14 === 0) {
-        const nx = Math.max(-STAGE + 60, Math.min(STAGE - 60, v.x + f.face * 105));
+    if (n <= u.hits * u.every && n % u.every === 0) {
+      if (u.swap && n % (u.every * u.swap) === 0) {
+        const nx = this.arena.clamp(v.x + f.face * 105);
         this.ev.push({ e: 'blink', x0: f.x, x1: nx, y: -160 });
         f.x = nx;
         f.face = f.face === 1 ? -1 : 1;
         v.face = f.face === 1 ? -1 : 1;
       }
-      this.damage(f, v, 2.6, false);
+      this.damage(f, v, u.dmg, false);
       this.ev.push({
         e: 'hit',
         x: v.x,
@@ -567,17 +577,17 @@ export class Sim {
         gore: 3,
         kind: CHARS[f.ch].moves.super.kind,
         vic: v.id,
-        dmg: 3,
+        dmg: Math.round(u.dmg),
         heavy: false,
       });
       this.hitstop = 2;
     }
-    if (n === 90) {
+    if (n === u.end) {
       f.lock = 0;
       f.landed = true;
       const m = this.move(f)!;
       f.t = m.s + m.a;
-      this.damage(f, v, 14, true);
+      this.damage(f, v, u.endDmg, true);
       this.ev.push({
         e: 'hit',
         x: v.x,
@@ -586,7 +596,7 @@ export class Sim {
         gore: 7,
         kind: m.kind,
         vic: v.id,
-        dmg: 14,
+        dmg: u.endDmg,
         heavy: true,
       });
       this.ev.push({ e: 'superEnd', x: v.x, y: -170 });
@@ -714,19 +724,16 @@ export class Sim {
     for (const p of this.proj) {
       p.t++;
       p.x += p.vx;
-      if (Math.abs(p.x) > STAGE + 150 || p.t > 110) p.dead = true;
+      if (Math.abs(p.x) > this.arena.def.half + 150 || p.t > 110) p.dead = true;
       if (p.dead || !live) continue;
       const f = this.f[p.owner],
         v = this.f[other(p.owner)],
-        m = CHARS[p.ch].moves.sp;
-      const hit =
-        p.ch === 'vesna'
-          ? this.overlap(p.x - 25, p.y - 80, 50, 150, v)
-          : this.overlap(p.x - 40, -90, 80, 90, v);
-      if (hit) {
+        m = CHARS[p.ch].moves[p.mv],
+        [bx, by, bw, bh] = m.proj!.box;
+      if (this.overlap(p.vx > 0 ? p.x + bx : p.x - bx - bw, p.y + by, bw, bh, v)) {
         const was = f.landed;
-        if (this.connect(f, v, m, p.x, p.ch === 'vesna' ? p.y : -80, Math.sign(p.vx))) p.dead = true;
-        f.landed = was || f.mv === 'sp';
+        if (this.connect(f, v, m, p.x, p.y + (m.proj!.hitY ?? 0), Math.sign(p.vx))) p.dead = true;
+        f.landed = was || f.mv === p.mv;
       }
     }
     const [a, b] = [
@@ -738,6 +745,51 @@ export class Sim {
       this.ev.push({ e: 'block', x: a.x, y: -150, dir: 1 });
     }
     this.proj = this.proj.filter((p) => !p.dead);
+  }
+
+  private tickStage() {
+    const body = (v: Fighter): Body => ({
+      box: this.hurtbox(v),
+      open: !['down', 'getup', 'held'].includes(v.st) && !v.lock && !(v.st === 'launched' && v.juggle >= 4),
+      flying: v.st === 'launched' && Math.abs(v.vx) > 4,
+    });
+    const [a, b] = this.f,
+      hits = this.arena.step([body(a), body(b)], this.ev);
+    const hurt = this.f.flatMap((v) => {
+      const h = hits[v.id];
+      return h ? [{ v, h, dmg: h.dmg * CHARS[v.ch].dmgTaken }] : [];
+    });
+    // One burst can catch both. Whoever had less health falls first, and a dead heat replays the round.
+    if (hurt.length === 2 && a.hp === b.hp && hurt.every((q) => q.dmg >= q.v.hp)) {
+      this.startRound();
+      return;
+    }
+    hurt.sort((p, q) => p.v.hp - q.v.hp);
+    for (const { v, h, dmg } of hurt) if (this.phase === 'fight') this.burn(v, h, dmg);
+  }
+
+  /** A stage hazard hurts a fighter. Nobody gets combo or meter credit for it. */
+  private burn(v: Fighter, h: HazardSpec, dmg: number) {
+    const dir = v.x >= h.x ? 1 : -1;
+    this.ev.push({
+      e: 'hit',
+      x: v.x,
+      y: Math.max(v.y - 110, -h.height),
+      dir,
+      gore: h.gore,
+      kind: h.hit,
+      vic: v.id,
+      dmg: h.dmg,
+      heavy: true,
+    });
+    this.hitstop = 12;
+    v.juggle = v.st === 'launched' ? v.juggle + 1 : 1;
+    this.set(v, 'launched');
+    v.vy = -h.up;
+    v.vx = dir * h.kb;
+    v.y = Math.min(v.y, -2);
+    v.hp = Math.max(0, v.hp - dmg);
+    if (v.hp <= 0) this.kill(v, false);
   }
 
   private push() {
@@ -752,7 +804,7 @@ export class Sim {
         p = (min - Math.abs(d)) / 2;
       a.x -= s * p;
       b.x += s * p;
-      const lim = STAGE - 60;
+      const lim = this.arena.def.half - 60;
       for (const [f, g, k] of [
         [a, b, -s],
         [b, a, s],
@@ -776,52 +828,57 @@ export class Sim {
       if (t > 1170) this.finish(true);
       return;
     }
-    if (w.ch === 'vesna') {
-      if (t === 46) {
-        const x1 = v.x + w.face * 210;
+    const { beats, kill, end } = CHARS[w.ch].finisher;
+    for (const b of beats) this.beat(b, t, w, v);
+    if (t === kill.at) {
+      this.ev.push({ e: 'dice', vic: v.id, style: kill.style });
+      v.hidden = true;
+      this.hitstop = kill.stop;
+    }
+    if (t === end) this.finish(true);
+  }
+
+  private beat(b: Beat, t: number, w: Fighter, v: Fighter) {
+    if (t < ('at' in b ? b.at : 'from' in b ? b.from : 0) || t > ('at' in b ? b.at : b.to)) return;
+    if ('every' in b && (t - b.from) % b.every) return;
+    switch (b.do) {
+      case 'close':
+        w.x += (v.x - w.face * b.gap - w.x) * 0.2;
+        break;
+      case 'blink': {
+        const x1 = v.x + w.face * b.past;
         this.ev.push({ e: 'blink', x0: w.x, x1, y: -150 });
         w.x = x1;
         this.hitstop = 5;
+        break;
       }
-      if (t > 54 && t < 112 && t % 4 === 0)
-        this.ev.push({ e: 'cut', vic: v.id, x: v.x, y: -40 - this.rnd() * 240 });
-      if (t === 132) {
-        this.ev.push({ e: 'dice', vic: v.id, style: 'petals' });
-        v.hidden = true;
-        this.hitstop = 10;
-      }
-      if (t === 290) this.finish(true);
-    } else {
-      if (t < 24) {
-        const tx = v.x - w.face * 95;
-        w.x += (tx - w.x) * 0.2;
-      }
-      if (t === 24)
+      case 'hit':
         this.ev.push({
           e: 'hit',
           x: v.x,
-          y: -200,
+          y: b.y,
           dir: w.face,
-          gore: 3,
-          kind: 'blunt',
+          gore: b.gore,
+          kind: b.kind,
           vic: v.id,
           dmg: 5,
           heavy: true,
         });
-      if (t >= 24 && t < 140) {
-        const k = Math.min(1, (t - 24) / 34),
+        break;
+      case 'cut':
+        this.ev.push({ e: 'cut', vic: v.id, x: v.x, y: -40 - this.rnd() * 240 });
+        break;
+      case 'lift': {
+        const k = Math.min(1, (t - b.from) / b.over),
           e = k * k * (3 - 2 * k);
         v.x += (w.x - v.x) * 0.2;
-        v.lift = -e * 305;
-        v.rot = -90 * e;
-        if (t > 72 && t % 6 === 0) this.ev.push({ e: 'strain', x: w.x, y: -330 });
+        v.lift = -e * b.height;
+        v.rot = b.turn * e;
+        break;
       }
-      if (t === 140) {
-        this.ev.push({ e: 'dice', vic: v.id, style: 'tear' });
-        v.hidden = true;
-        this.hitstop = 14;
-      }
-      if (t === 300) this.finish(true);
+      case 'strain':
+        this.ev.push({ e: 'strain', x: w.x, y: b.y });
+        break;
     }
   }
 }

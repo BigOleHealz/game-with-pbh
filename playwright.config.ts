@@ -1,12 +1,12 @@
 import { defineConfig } from '@playwright/test';
 
-const PORT = 4236;
+const PORT = Number(process.env.PW_PORT) || 4236; // set PW_PORT when another worktree is testing too
 
 export default defineConfig({
   testDir: 'e2e',
-  // Frames can take seconds each when drawn without a graphics card, so waits are generous.
-  timeout: 180_000,
-  expect: { timeout: 60_000 },
+  // Frames are slow to draw without a graphics card, so waits are generous.
+  timeout: 120_000,
+  expect: { timeout: 30_000 },
   forbidOnly: !!process.env.CI,
   reporter: process.env.CI ? [['github'], ['list']] : 'list',
   use: {
