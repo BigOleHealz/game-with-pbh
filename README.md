@@ -103,7 +103,9 @@ TypeScript, Vite and three.js, with no asset files. All art, animation, sound an
 | `src/gore.ts`, `src/goreArt.ts` | Organs, bones, severed parts and intestines: how they move (no drawing), and how they look |
 | `src/post.ts` | Full-screen shaders: the sky, feedback trails, kaleidoscope, bloom, impact frames |
 | `src/stage.ts`, `src/backdrops.ts`, `src/lake.ts` | Builds the current arena, the list of arena scenery, and the scenery of the blood lake |
-| `src/hud.ts`, `src/audio.ts` | Interface, synthesised sound |
+| `src/hud.ts` | Interface |
+| `src/foley.ts` | The raw sounds: bones, wet meat, steel, stone. Each is built from noise and sine waves, in several takes |
+| `src/audio.ts` | Which of those sounds each hit is made of, plus the music and volumes |
 
 ### Adding an arena
 
