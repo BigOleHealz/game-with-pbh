@@ -20,7 +20,7 @@ import {
   CanvasTexture,
   type Texture,
 } from 'three';
-import { Camera } from '../camera.ts';
+import { Camera, DIST, REST } from '../camera.ts';
 import type { FighterView } from '../fighterView.ts';
 import { LOOKS } from '../looks/index.ts';
 import type { CharId } from '../moves.ts';
@@ -89,9 +89,7 @@ export class World {
     scene.add(this.dome, eye, eye.target, key, key.target, new HemisphereLight('#8a62d8', '#5a0c24', 0.75));
     scene.add(this.hit, this.back.mesh, this.front.mesh);
     this.environment();
-    // where the camera stands at rest: height above the floor, distance from the fight line
-    const still = new Camera().eye.position;
-    shared.stand.value.set(still.y, still.z);
+    shared.stand.value.set(REST, DIST);
   }
 
   /** Soft light and glints from all around, so that nothing looks like it is in a void. */
