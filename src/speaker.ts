@@ -1,0 +1,234 @@
+// Decides who speaks up when, and plays it. voices.ts has the lines, and voice.ts turns them into sound.
+import type { Sound } from './audio.ts';
+import { ROSTER, type CharId } from './moves.ts';
+import { settings } from './settings.ts';
+import type { Ev, Sim } from './sim.ts';
+import { speak, VOICE_RATE, type Line, type Throat } from './voice.ts';
+import { ANNOUNCER, CALLS, CRIES, PAIN, VOICES, wins, type Call, type Cry } from './voices.ts';
+
+/** Something being said, and when it is over. */
+interface Said {
+  src: AudioBufferSourceNode;
+  gain: GainNode;
+  end: number;
+  rank: number;
+}
+/** How often each kind of hit gets a noise out of whoever took it, and which. */
+const OUCH = {
+  light: ['grunt', 0.25],
+  heavy: ['yell', 0.75],
+  special: ['scream', 0.8],
+  kill: ['scream', 1],
+} as const;
+/** Combos of this many hits get a comment. */
+const COMBOS: Record<number, Call> = { 5: 'combo5', 8: 'combo8' };
+
+/** Goes through a list in a random order, and starts over without ever saying the same thing twice in a row. */
+export class Deck {
+  private left: number[] = [];
+  private last = -1;
+  private size: number;
+  private rnd: () => number;
+  constructor(size: number, rnd = Math.random) {
+    this.size = size;
+    this.rnd = rnd;
+  }
+  next() {
+    if (!this.left.length) this.left = Array.from({ length: this.size }, (_, i) => i);
+    const ok = this.left.filter((i) => i !== this.last || this.size === 1),
+      pick = ok[Math.floor(this.rnd() * ok.length)];
+    this.left = this.left.filter((i) => i !== pick);
+    return (this.last = pick);
+  }
+}
+
+export class Speaker {
+  private made = new Map<string, AudioBuffer>();
+  private decks = new Map<string, Deck>();
+  /** How many of their own lines each fighter has said, since those go in order. */
+  private turns = new Map<CharId, number>();
+  /** What the announcer and each player's fighter are saying. */
+  private now: { boss: Said | null; 0: Said | null; 1: Said | null } = { boss: null, 0: null, 1: null };
+  private hall: GainNode | null = null;
+  private snd: Sound;
+  constructor(snd: Sound) {
+    this.snd = snd;
+  }
+
+  /** Whether the announcer can be heard. If not, the screen has to say it. */
+  get heard() {
+    const { master, voices } = settings.volume;
+    return this.snd.on && !settings.muted && master > 0 && voices > 0;
+  }
+  /** Make everything ahead of time, one every few milliseconds so that nothing stutters. */
+  warm() {
+    const todo: [Throat, Line][] = [
+      ...Object.values(CALLS).flat(),
+      ...ROSTER.flatMap((c) => [wins(c), VOICES[c].finisher]),
+    ].map((l) => [ANNOUNCER, l]);
+    for (const c of ROSTER)
+      for (const l of [...VOICES[c].lines, ...Object.values(CRIES).flat()]) todo.push([VOICES[c].throat, l]);
+    const next = () => {
+      const one = todo.shift();
+      if (!one) return;
+      this.make(...one);
+      setTimeout(next, 12);
+    };
+    setTimeout(next, 500);
+  }
+  private make(who: Throat, l: Line) {
+    const id = `${who.pitch} ${l.say}`;
+    let b = this.made.get(id);
+    if (!b) {
+      const d = speak(who, l);
+      b = new AudioBuffer({ length: d.length, sampleRate: VOICE_RATE });
+      b.copyToChannel(d, 0);
+      this.made.set(id, b);
+    }
+    return b;
+  }
+  /** The announcer stands in a very large, very empty hall. */
+  private boss(c: AudioContext) {
+    if (this.hall) return this.hall;
+    const into = c.createGain(),
+      low = c.createBiquadFilter(),
+      echo = c.createConvolver(),
+      wet = c.createGain(),
+      tail = c.createBuffer(2, Math.floor(c.sampleRate * 1.3), c.sampleRate);
+    for (const ch of [0, 1]) {
+      const d = tail.getChannelData(ch);
+      for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 4;
+    }
+    low.type = 'lowshelf';
+    low.frequency.value = 180;
+    low.gain.value = 3;
+    echo.buffer = tail;
+    wet.gain.value = 0.3;
+    into.connect(low).connect(this.snd.voice);
+    low.connect(echo).connect(wet).connect(this.snd.voice);
+    return (this.hall = into);
+  }
+  /** One voice each: something new cuts off what the same one was saying, unless that matters more. */
+  private play(slot: 'boss' | 0 | 1, who: Throat, l: Line, rank: number, vol: number, after = 0) {
+    const c = this.snd.ctx;
+    if (!c || !this.heard) return false;
+    const t = c.currentTime,
+      was = this.now[slot];
+    if (was && was.end > t && was.rank > rank) return false;
+    this.stop(slot);
+    const src = c.createBufferSource(),
+      gain = c.createGain();
+    src.buffer = this.make(who, l);
+    // the announcer always sounds the same; cries never quite do
+    if (slot !== 'boss' && !l.text) src.playbackRate.value = 0.94 + Math.random() * 0.12;
+    gain.gain.value = vol;
+    src.connect(gain).connect(slot === 'boss' ? this.boss(c) : this.snd.voice);
+    src.start(t + after);
+    this.now[slot] = { src, gain, rank, end: t + after + src.buffer.duration / src.playbackRate.value };
+    return true;
+  }
+  private stop(slot: 'boss' | 0 | 1) {
+    const was = this.now[slot],
+      t = this.snd.ctx?.currentTime ?? 0;
+    this.now[slot] = null;
+    if (!was || was.end <= t) return;
+    was.gain.gain.setTargetAtTime(0, t, 0.012); // a sudden stop would click
+    was.src.stop(t + 0.08);
+  }
+  /** Everybody stops talking, because the fight they were in is over. */
+  hush() {
+    for (const slot of ['boss', 0, 1] as const) this.stop(slot);
+  }
+  private pick<T>(key: string, from: readonly T[]): T {
+    let d = this.decks.get(key);
+    if (!d) this.decks.set(key, (d = new Deck(from.length)));
+    return from[d.next()];
+  }
+  private say(l: Line, rank = 1, after = 0) {
+    const ok = this.play('boss', ANNOUNCER, l, rank, 0.85, after);
+    if (ok) this.snd.dip(0.45, after + 1.4);
+    return ok;
+  }
+  /** The announcer. Returns whether anybody could hear it. */
+  call(c: Call, rank = 1, after = 0) {
+    return this.say(this.pick(c, CALLS[c]), rank, after);
+  }
+  cry(who: 0 | 1, ch: CharId, c: Cry) {
+    this.play(who, VOICES[ch].throat, this.pick(`${who}${c}`, CRIES[c]), PAIN.indexOf(c), 0.75);
+  }
+  /** A fighter says their own line: the signature first, then the other, in turn. */
+  boast(who: 0 | 1, ch: CharId, after = 0) {
+    const n = this.turns.get(ch) ?? 0,
+      { throat, lines } = VOICES[ch];
+    if (this.play(who, throat, lines[n % lines.length], PAIN.length, 1, after)) this.turns.set(ch, n + 1);
+  }
+
+  /** Something happened in the fight. Returns whether the announcer called it out loud, which means that
+   *  there is no need to put it on the screen as well. */
+  on(e: Ev, sim: Sim): boolean {
+    const ch = (who: 0 | 1) => sim.f[who].ch,
+      foe = (who: 0 | 1) => (who ? 0 : 1);
+    switch (e.e) {
+      case 'round':
+        return this.call(
+          sim.sudden
+            ? 'sudden'
+            : sim.f[0].wins + sim.f[1].wins === 2
+              ? 'final'
+              : e.n === 1
+                ? 'round1'
+                : 'round2',
+        );
+      case 'fight':
+        return this.call('fight');
+      case 'whoosh': {
+        // the event says which fighter, not which player
+        const who = sim.f[0].ch === e.ch && sim.f[0].st === 'attack' && sim.f[0].t < 3 ? 0 : 1;
+        if (Math.random() < (e.heavy ? 0.35 : 0.1)) this.cry(who, e.ch, 'effort');
+        return false;
+      }
+      case 'hit': {
+        const by = sim.f[foe(e.vic)],
+          [c, often] = OUCH[e.power],
+          combo = by.mv === 'super' ? undefined : COMBOS[by.combo];
+        // dying is left to the events that end the round
+        if ((sim.f[e.vic].hp > 0 || sim.phase === 'dizzy' || sim.fatal) && Math.random() < often)
+          this.cry(e.vic, ch(e.vic), c);
+        if (combo && sim.phase === 'fight') this.call(combo, 0);
+        return false;
+      }
+      case 'splat':
+        this.cry(e.vic, ch(e.vic), 'scream');
+        return false;
+      case 'cut':
+        this.cry(e.vic, ch(e.vic), 'yell');
+        return false;
+      case 'superStart':
+        this.boast(e.who, ch(e.who));
+        return false;
+      case 'finishThem':
+        return this.call('finish', 1, 0.25);
+      case 'finisherStart':
+        this.cry(foe(e.who), ch(foe(e.who)), 'scream');
+        return false;
+      case 'draw':
+        return this.call('draw', 1, 0.4);
+      case 'ko':
+        for (const f of sim.f) if (f.hp <= 0) this.cry(f.id, f.ch, 'death');
+        return sim.drawn ? this.heard : this.call('ko', 1, 0.5);
+      case 'crush':
+        if (sim.fatal) this.cry(e.vic, ch(e.vic), 'death');
+        return sim.drawn ? this.heard : this.call('crush', 1, 0.4);
+      case 'dice':
+        // nobody screams without a head
+        if (e.style === 'head' || e.style === 'pop') this.stop(e.vic);
+        else this.cry(e.vic, ch(e.vic), 'death');
+        return sim.fatal ? this.call('burst', 1, 0.6) : this.say(VOICES[ch(foe(e.vic))].finisher, 1, 0.6);
+      case 'win':
+        this.boast(e.who, ch(e.who), e.perfect ? 2.6 : 1.7);
+        return e.perfect ? this.call('perfect', 1, 0.2) : this.say(wins(ch(e.who)), 1, 0.2);
+      default:
+        return false;
+    }
+  }
+}

@@ -61,6 +61,7 @@ test('during a fight, the only words are the clock and one short callout at the 
   await setup(page);
   const r = await run(page, (w) => {
     const g = w.g, ctx = g.hudC, seen: { s: string; y: number }[] = [], fill = ctx.fillText.bind(ctx);
+    w.settings.volume.voices = 0; // a call the announcer makes out loud isn't written at all
     w.key('Enter'); w.key('Space');
     ctx.fillText = (s: string, x: number, y: number) => {
       const m = ctx.getTransform();
