@@ -1,9 +1,12 @@
 // Plays the sounds of foley.ts in layers, and the music. Everything is synthesised; there are no audio files.
+import { Band } from './band.ts';
 import { FOLEY, RATE, render, takesOf, type Foley } from './foley.ts';
-import { MAX_VOLUME, save, settings, type Channel } from './settings.ts';
 import type { Power } from './impact.ts';
-import { STAGES, type Music } from './stages.ts';
+import type { TrackId } from './music.ts';
+import { MAX_VOLUME, save, settings, type Channel } from './settings.ts';
 
+/** Above everything there is to hear in the music, in Hz. */
+const OPEN = 18000;
 type Note = [number, number];
 /** A sound, how loud, and how many seconds after the hit. */
 export type Layer = [sound: Foley, volume: number, after?: number];
@@ -80,8 +83,15 @@ export class Sound {
   voice!: GainNode;
   /** The music goes through here, so that big hits can push it down for a moment. */
   private duck!: GainNode;
+  /** Takes the pitches of speech out of the music while someone is talking. */
+  private talk!: BiquadFilterNode;
+  /** From when to when that is. */
+  private talked = { from: 0, end: 0 };
+  /** Muffles the music while the game is paused. */
+  private lid!: BiquadFilterNode;
+  private shut = false;
+  private band!: Band;
   private noise!: AudioBuffer;
-  private dist!: WaveShaperNode;
   private takes = new Map<string, AudioBuffer>();
   /** The take of each sound that played last, when it started and how loud. */
   private last = new Map<Foley, { take: number; at: number; v: number }>();
@@ -89,10 +99,6 @@ export class Sound {
   private ducked = { to: 1, at: 0, end: 0 };
   /** When sound was first asked for. */
   private asked = 0;
-  private next = 0;
-  private step = 0;
-  heat = 0;
-  track: Music = STAGES.lake.music;
   /** Make the sounds ahead of time, one every few milliseconds so that nothing stutters. */
   warm() {
     const todo = FOLEY.flatMap((s) => Array.from({ length: takesOf(s) }, (_, n) => [s, n] as const)),
@@ -145,18 +151,20 @@ export class Sound {
     this.sfx = c.createGain();
     this.voice = c.createGain();
     this.duck = c.createGain();
-    this.mus.connect(this.duck).connect(this.out);
+    this.talk = c.createBiquadFilter();
+    this.talk.type = 'peaking';
+    this.talk.frequency.value = 1100;
+    this.talk.Q.value = 0.4;
+    this.lid = c.createBiquadFilter();
+    this.lid.frequency.value = OPEN;
+    this.shut = false;
+    this.mus.connect(this.talk).connect(this.lid).connect(this.duck).connect(this.out);
+    this.band = new Band(c, this.mus);
     for (const bus of [this.sfx, this.voice]) bus.connect(this.out);
     this.level();
     this.noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate);
     const d = this.noise.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    this.dist = c.createWaveShaper();
-    const k = new Float32Array(257);
-    for (let i = 0; i < 257; i++) k[i] = Math.tanh((i / 128 - 1) * 5);
-    this.dist.curve = k;
-    this.dist.connect(this.mus);
-    this.next = c.currentTime + 0.1;
   }
   get on() {
     return this.ctx?.state === 'running';
@@ -513,32 +521,27 @@ export class Sound {
   ui() {
     this.tone('square', [500, 900], 0.08, 0.08);
   }
-  /** Schedules a doom-taiko loop a little ahead of time, in the stage's tempo and key. */
-  music() {
-    const c = this.ctx,
-      { bpm, roots, scale } = this.track;
-    if (!c || !this.on) return;
-    if (this.next < c.currentTime - 0.5) this.next = c.currentTime + 0.05;
-    while (this.next < c.currentTime + 0.12) {
-      const s = this.step++ % 64,
-        t = this.next,
-        sp = 60 / bpm / 4,
-        bar = Math.floor(s / 16),
-        root = roots[bar];
-      if (s % 8 === 0 || s % 16 === 11) this.tone('sine', [150, 40], 1.5, 0.24, t, this.mus);
-      if (s % 16 === 4 || s % 16 === 12) {
-        this.hiss('bandpass', 1900, 900, 0.8, 1, 0.15, t, this.mus);
-        this.tone('triangle', [260, 130], 0.6, 0.12, t, this.mus);
-      }
-      if (s % 2) this.hiss('highpass', 8000, 9000, 1, 0.2, 0.035, t, this.mus);
-      if ([0, 3, 6, 8, 11, 14].includes(s % 16))
-        this.tone('sawtooth', [root * (s % 16 === 14 ? 1.5 : 1), root], 0.5, 0.17, t, this.dist);
-      const m = scale[(s * 5 + bar * 3) % scale.length];
-      if (s % 2 === 0 || this.heat > 0.5)
-        this.tone('square', [root * 8 * m, root * 8 * m * 1.004], 0.05 + this.heat * 0.07, 0.13, t, this.mus);
-      if (s === 0 || s === 40)
-        this.tone('triangle', [root * 16 * 1.498, root * 16 * 1.335], 0.26, 0.9, t, this.mus);
-      this.next += sp;
+  /** Make room in the music for someone who talks from `after` seconds from now, for `seconds`. The drums and
+   *  bass carry on. */
+  makeRoom(after: number, seconds: number) {
+    if (!this.ctx || !this.on) return;
+    const t = this.ctx.currentTime,
+      { gain } = this.talk,
+      was = this.talked,
+      from = was.end > t ? Math.min(was.from, t + after) : t + after,
+      end = Math.max(was.end, t + after + seconds);
+    this.talked = { from, end };
+    gain.cancelScheduledValues(t);
+    gain.setTargetAtTime(-18, Math.max(t, from), 0.03);
+    gain.setTargetAtTime(0, end, 0.15);
+  }
+  /** Keep the music going, as hard as `tension` (0 to 1) says. Called on every frame. */
+  music(track: TrackId, tension: number, paused = false) {
+    if (!this.ctx || !this.on) return;
+    if (paused !== this.shut) {
+      this.shut = paused;
+      this.lid.frequency.setTargetAtTime(paused ? 420 : OPEN, this.ctx.currentTime, 0.06);
     }
+    this.band.play(track, tension);
   }
 }

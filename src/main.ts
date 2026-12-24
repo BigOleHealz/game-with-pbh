@@ -9,6 +9,7 @@ import { clearQueue, held, listen, pressed, readPads, readPlayer, rumble, type P
 import { LOOKS } from './looks/index.ts';
 import { closeAll, key, padPress, rival, type ArenaPick, type Page, type Pick } from './menus.ts';
 import { CHARS, ROSTER, type CharId } from './moves.ts';
+import { tension } from './music.ts';
 import type { PostState } from './post.ts';
 import { $, mk, render } from './render.ts';
 import { Seats, type Mode } from './seats.ts';
@@ -25,6 +26,8 @@ const STEP = 1000 / 60,
   /** How fast the game runs in slow motion. */
   SLOW = 0.38;
 type Screen = 'title' | 'select' | 'arena' | 'fight';
+/** The menu music builds up towards the fight. */
+const MENU = { title: 0.26, select: 0.4, arena: 0.6 };
 
 export class Game {
   world = new World($('gl'));
@@ -193,7 +196,6 @@ export class Game {
     this.stages.set(def, this.stage);
     this.fx.fit(def);
     this.world.setStage(this.stage, this.fx.floor);
-    this.snd.track = def.music;
   }
   snap() {
     this.sim.f.forEach((f, i) => {
@@ -894,8 +896,6 @@ export class Game {
       p.look[0] + (Math.max(-1, Math.min(1, lk)) - p.look[0]) * keen,
       p.look[1] + (down - p.look[1]) * keen,
     ];
-    this.snd.heat = p.trip;
-    this.snd.music();
   }
 
   render() {
@@ -977,6 +977,9 @@ export class Game {
       }
       this.mode = m;
     }
+    if (this.screen === 'fight')
+      this.snd.music(this.stage.def.music, tension(this.sim, this.spilt, !!this.ultimate()), this.paused);
+    else this.snd.music('menu', MENU[this.screen]);
     this.render();
   }
 }

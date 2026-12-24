@@ -29,7 +29,7 @@ const swell =
     (k < peak ? k / peak : (1 - k) / (1 - peak)) ** 2;
 
 /** A stretch of sound being built. Times are seconds, pitches Hz. */
-class Take {
+export class Take {
   d: Float32Array<ArrayBuffer>;
   rnd: () => number;
   constructor(seconds: number, seed: number) {
