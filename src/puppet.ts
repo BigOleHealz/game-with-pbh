@@ -394,7 +394,11 @@ export class Puppet {
       n = new Vector3().fromArray(normal, best * 3),
       // slashes run any way across the skin
       cut = b.slash
-        ? new Vector3().randomDirection().cross(n).normalize().multiplyScalar(0.035 + b.force * 0.045)
+        ? new Vector3()
+            .randomDirection()
+            .cross(n)
+            .normalize()
+            .multiplyScalar(0.035 + b.force * 0.045)
         : new Vector3();
     return {
       at: new Vector3().fromArray(at, best * 3).toArray(),

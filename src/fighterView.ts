@@ -186,8 +186,8 @@ export class FighterView {
     this.pose = mix(this.pose, t, k);
     if (f.rot) this.pose[10] = f.rot;
     this.face = f.face;
-    // health is handed back, or cut to almost nothing, between rounds. Neither is an injury
-    if (s.phase !== 'intro') this.wounds.lost += clamp(this.hp - f.hp, 0, 40);
+    // health handed back or cut between rounds, or taken when time runs out, is not an injury
+    if (s.phase !== 'intro' && s.clock > 0) this.wounds.lost += clamp(this.hp - f.hp, 0, 100);
     this.hp = f.hp;
     this.dmg = this.wounds.level;
     this.bloody = Math.max(0, this.bloody - 0.0004);
