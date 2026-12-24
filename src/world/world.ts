@@ -172,7 +172,10 @@ export class World {
       { eye: lens } = cam,
       stage = this.stage!;
     shared.time.value = p.time;
-    shared.gore.value = p.gore;
+    shared.spill.value = p.spill;
+    shared.skyMid.value
+      .copy(lens.position)
+      .add(new Vector3(0, stage.art.skyHeight / 1.539, -1).multiplyScalar(6000));
     this.stains!.needsUpdate = true;
     for (const { body } of this.cast) body.object.visible = false;
     order.forEach(({ i, flat }, n) => {

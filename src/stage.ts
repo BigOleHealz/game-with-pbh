@@ -50,7 +50,7 @@ export class Stage {
         h = arena.hazards[i];
       q.object.visible = !!h; // not there when hazards are switched off
       if (!h) return;
-      q.object.position.x = h.spec.x;
+      q.object.position.x = h.x;
       q.update(h, t);
     });
   }

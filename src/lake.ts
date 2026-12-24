@@ -26,6 +26,7 @@ import {
   Shape,
   SphereGeometry,
   TorusGeometry,
+  TubeGeometry,
   Vector2,
   Vector3,
 } from 'three';
@@ -49,8 +50,9 @@ import {
 } from './world/materials.ts';
 
 const FOG = '#4c0826';
-/** Top of the water, below the causeway. */
-const WATER = -46;
+/** Top of the water, below the causeway, and how far spilled blood raises it. */
+const WATER = -46,
+  RISE = 38;
 
 const at = (g: BufferGeometry, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0) =>
   g.rotateX(rx).rotateY(ry).rotateZ(rz).translate(x, y, z);
@@ -446,7 +448,9 @@ function build(s: Shared): Scenery {
   return {
     object: root,
     unreflected: [floor, water, ember],
-    update(t) {
+    update(t, p) {
+      const high = WATER + RISE * p.spill;
+      water.position.y = high;
       lamps.forEach(
         (l, i) => (l.intensity = 620 + 130 * Math.sin(t * 0.31 + i * 2) + 90 * Math.sin(t * 0.83 + i)),
       );
@@ -455,7 +459,7 @@ function build(s: Shared): Scenery {
           z = -620 - r(i * 7 + 1) * 1900;
         M.makeRotationZ(Math.sin(t * 0.02 + i) * 0.1).setPosition(
           x,
-          WATER + 20 + Math.sin(t * 0.03 + i * 2) * 5,
+          high + 20 + Math.sin(t * 0.03 + i * 2) * 5,
           z,
         );
         lantern.setMatrixAt(i, M);
@@ -475,6 +479,23 @@ function build(s: Shared): Scenery {
       }
       ember.instanceMatrix.needsUpdate = true;
     },
+  };
+}
+
+/** Make a material show glowing cracks as `hot` goes from 0 to 1. `fine` is how close together they are. */
+function cracks(m: MeshStandardMaterial, hot: { value: number }, fine: number) {
+  m.onBeforeCompile = (q) => {
+    Object.assign(q.uniforms, { hot, fine: { value: fine } });
+    q.vertexShader = q.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vRock;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRock = position;');
+    q.fragmentShader = q.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vRock; uniform float hot, fine;')
+      .replace(
+        '#include <emissivemap_fragment>',
+        `vec3 c = vRock * fine; float f = abs(sin(c.x * 1.3 + sin(c.y * 2.1) * 1.4) + sin(c.y * 1.7 + c.z * 1.9 + sin(c.x * 3.) * .8));
+        totalEmissiveRadiance += hot * vec3(1.6, .08, .1) * smoothstep(.13, .0, f);`,
+      );
   };
 }
 
@@ -505,19 +526,7 @@ function boulder(s: Shared): Prop<StageObject> {
     return q;
   });
   const m = new MeshStandardMaterial({ ...stone, color: '#a58cc0', roughness: 0.85 });
-  m.onBeforeCompile = (q) => {
-    q.uniforms.hot = hot;
-    q.vertexShader = q.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vRock;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRock = position;');
-    q.fragmentShader = q.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vRock; uniform float hot;')
-      .replace(
-        '#include <emissivemap_fragment>',
-        `vec3 c = vRock * .05; float f = abs(sin(c.x * 1.3 + sin(c.y * 2.1) * 1.4) + sin(c.y * 1.7 + c.z * 1.9 + sin(c.x * 3.) * .8));
-        totalEmissiveRadiance += hot * vec3(1.6, .08, .1) * smoothstep(.13, .0, f);`,
-      );
-  };
+  cracks(m, hot, 0.05);
   const ball = new Mesh(g, m),
     cord = new Mesh(
       s.once('cord', () => {
@@ -683,6 +692,247 @@ function maw(s: Shared): Prop<Hazard> {
   };
 }
 
+/** A gate standing on the causeway. A hard throw cracks it, the next one brings it down in pieces. */
+function gate(s: Shared): Prop<StageObject> {
+  const object = new Group(),
+    whole = new Group(),
+    ruin = new Group(),
+    stone = s.once('rock', rock),
+    hot = { value: 0 },
+    red = new MeshStandardMaterial({ color: '#a3121f', roughness: 0.55, normalMap: stone.normalMap }),
+    black = s.once('gateBlack', () =>
+      solid({ color: '#241a2e', roughness: 0.5, normalMap: stone.normalMap }),
+    ),
+    POST = 104,
+    LOW = 14; // how high the middle of a piece lies on the floor
+  cracks(red, hot, 0.045);
+  /** Part of a curved beam, from x = a to b. */
+  const beam = (a: number, b: number, y: number, h: number, deep: number) => {
+    const top = (x: number) => y + 24 * (x / 170) ** 2,
+      q = new Shape(),
+      n = 6,
+      xs = Array.from({ length: n + 1 }, (_, i) => a + ((b - a) * i) / n);
+    q.moveTo(a, top(a));
+    for (const x of xs) q.lineTo(x, top(x));
+    for (const x of xs.reverse()) q.lineTo(x, top(x) - h);
+    return new ExtrudeGeometry(q, { depth: deep, bevelEnabled: false }).translate(0, 0, -deep / 2);
+  };
+  /** Splinters, hidden inside the next piece until the two part. */
+  const torn = (x: number, y: number) =>
+    [-1, 0, 1].map((i) =>
+      new CylinderGeometry(0, 6, 34 + i * 9, 5).translate(x + i * 7, y + 12 + i * 4, i * i * 5 - 3),
+    );
+  // where each piece is when the gate is whole, and whether it falls as a post, which has to lie down
+  const parts: { g: BufferGeometry; m: MeshStandardMaterial; x: number; y: number; post?: boolean }[] = [
+    ...[-1, 1].flatMap((q) => {
+      const x = q * POST;
+      return [
+        {
+          g: merge([new CylinderGeometry(15, 16, 120, 12).translate(x, 100, 0), ...torn(x, 160)]),
+          m: red,
+          x,
+          y: 100,
+          post: true,
+        },
+        { g: new CylinderGeometry(14, 15, 164, 12).translate(x, 242, 0), m: red, x, y: 242, post: true },
+        {
+          g: box(q * 128, 24, 18)
+            .scale(q, 1, 1)
+            .translate(q * 64, 262, 0),
+          m: red,
+          x: q * 64,
+          y: 262,
+        },
+        { g: beam(q < 0 ? -156 : 45, q < 0 ? -45 : 156, 330, 20, 34), m: red, x: q * 100, y: 330 },
+        { g: beam(q < 0 ? -172 : 60, q < 0 ? -60 : 172, 352, 24, 48), m: black, x: q * 116, y: 350 },
+      ];
+    }),
+    { g: beam(-45, 45, 330, 20, 34), m: red, x: 0, y: 320 },
+    { g: beam(-60, 60, 352, 24, 48), m: black, x: 0, y: 340 },
+    { g: box(40, 58, 12).translate(0, 290, 6), m: black, x: 0, y: 290 },
+  ];
+  const mesh = (g: BufferGeometry, m: MeshStandardMaterial, to: Group) => {
+    const q = new Mesh(g, m);
+    q.castShadow = q.receiveShadow = true;
+    to.add(q);
+    return q;
+  };
+  for (const m of [red, black])
+    mesh(
+      s.once(m === red ? 'gateRed' : 'gateTop', () => merge(parts.filter((p) => p.m === m).map((p) => p.g))),
+      m,
+      whole,
+    );
+  // a straw rope with charms, sagging between the posts
+  const sag = (x: number) => 205 + 26 * (x / POST) ** 2,
+    cord = new CatmullRomCurve3([-1, -0.5, 0, 0.5, 1].map((k) => v3(k * POST, sag(k * POST), 16)));
+  mesh(
+    new TubeGeometry(cord, 20, 8, 7),
+    s.once('gateRope', () => solid({ map: straw(s), roughness: 0.95 })),
+    whole,
+  );
+  mesh(
+    merge([-66, -24, 20, 64].map((x) => charm().translate(x, sag(x) - 6, 20))),
+    s.once('gateCharm', () => solid({ color: '#fff4e4', roughness: 0.9, side: DoubleSide })),
+    whole,
+  );
+  // the feet stay where they are
+  const feet = mesh(
+    merge(
+      [-1, 1].flatMap((q) => [
+        new CylinderGeometry(25, 29, 34, 12).translate(q * POST, 17, 0),
+        new CylinderGeometry(15, 16, 30, 12).translate(q * POST, 42, 0),
+        ...torn(q * POST, 50),
+      ]),
+    ),
+    black,
+    object,
+  );
+  const falling = parts.map((p, i) => {
+    const q = mesh(p.g.clone().translate(-p.x, -p.y, 0), p.m, ruin),
+      up = 5 + r(i + 3) * 9,
+      side = r(i * 3 + 1) < 0.5 ? -1 : 1;
+    return {
+      q,
+      p,
+      up,
+      vx: (r(i + 20) - 0.5) * 7 + p.x * 0.018,
+      vz: (r(i + 31) - 0.6) * 3,
+      /** Ticks until it is on the floor. */
+      down: (up + Math.sqrt(up * up + 2 * 0.7 * (p.y - LOW))) / 0.7,
+      turn: v3(
+        (r(i + 5) - 0.5) * 0.2,
+        (r(i + 6) - 0.5) * 1.6,
+        side * (p.post ? Math.PI / 2 : Math.PI) + (r(i + 7) - 0.5) * 0.12,
+      ),
+    };
+  });
+  // behind the fighters, so that it never hides them
+  for (const q of [whole, ruin, feet]) q.position.z = -80;
+  object.add(whole, ruin);
+  let broke = -1,
+    last = 0,
+    shake = 0;
+  return {
+    object,
+    update(o, t) {
+      const max = o.spec.hp!,
+        rise = o.age / GROW;
+      object.visible = true; // the pieces are still there when the gate is gone
+      if (o.hp < last && !o.gone) shake = 1;
+      last = o.hp;
+      shake *= 0.93;
+      hot.value = o.hp < max && !o.gone ? 0.6 + 0.3 * Math.sin(t * 0.2) : 0;
+      whole.visible = !o.gone;
+      whole.position.y = (rise - 1) * 400;
+      const hurt = o.hp < max ? 0.035 : 0;
+      whole.rotation.z = hurt + shake * 0.05 * Math.sin(t * 0.9);
+      ruin.visible = o.gone > 0;
+      if (!o.gone) {
+        broke = -1;
+        return;
+      }
+      if (broke < 0) broke = t;
+      const age = t - broke,
+        sink = Math.max(0, 60 - o.gone) * 0.8;
+      for (const { q, p, up, vx, vz, down, turn } of falling) {
+        const k = Math.min(age, down),
+          hop = Math.min(1, Math.max(0, age - down) / 16);
+        q.position.set(
+          p.x + vx * k,
+          (age < down ? p.y + up * k - 0.35 * k * k : LOW + 60 * hop * (1 - hop)) - sink,
+          vz * k,
+        );
+        q.rotation.set((turn.x * k) / down, (turn.y * k) / down, (turn.z * k) / down);
+      }
+    },
+  };
+}
+
+/** The giant eye stares at a spot on the causeway until it burns. */
+function glare(s: Shared): Prop<Hazard> {
+  const object = new Group(),
+    /** 0 at rest, up to 1 as it takes aim. */
+    aim = { value: 0 },
+    burn = { value: 0 },
+    HALF = 112,
+    look = { time: s.time, aim, burn };
+  const mark = new Mesh(
+    new CircleGeometry(1, 48).rotateX(-Math.PI / 2).scale(HALF * 1.15, 1, HALF * 0.8),
+    new ShaderMaterial({
+      ...see(true),
+      uniforms: look,
+      vertexShader: `varying vec2 q; void main(){ q = uv * 2. - 1.; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
+      // an iris on the floor, closing in
+      fragmentShader: /* glsl */ `
+        uniform float time, aim, burn; varying vec2 q; ${NOISE}
+        void main() {
+          float r = length(q), a = atan(q.y, q.x), ring = mix(.95, .3, aim);
+          float fib = n2(vec2(a * 9., r * 4. - time * 3.));
+          float d = smoothstep(.09, .0, abs(r - .9)) + smoothstep(.07, .0, abs(r - ring)) + smoothstep(.0, .9, r) * fib * .35;
+          d += smoothstep(.55, .95, sin(a * 12. + time * 3.)) * smoothstep(.12, .0, abs(r - .74)) * .8;
+          vec3 c = mix(vec3(2.4, .35, .1), vec3(2.2, 1., .3), burn) * d * smoothstep(.0, .25, aim);
+          c += vec3(2.4, 1.2, .5) * burn * (1.2 - r) * (.6 + .6 * n2(q * 6. - time * 4.));
+          gl_FragColor = vec4(c * smoothstep(1., .93, r), 1.);
+        }`,
+    }),
+  );
+  mark.position.y = 2;
+  mark.renderOrder = 2; // over the mouth, which is in the same place when the fighters meet in the middle
+  // from the eye to the spot, always facing the viewer
+  const ray = new Mesh(
+    new PlaneGeometry(1, 1, 1, 30),
+    new ShaderMaterial({
+      ...see(true),
+      side: DoubleSide,
+      uniforms: { ...look, from: s.skyMid },
+      vertexShader: /* glsl */ `
+        uniform vec3 from; uniform float burn; varying vec2 vUv;
+        void main() {
+          vUv = uv; vec3 to = (modelMatrix * vec4(0., 0., 0., 1.)).xyz, p = mix(from, to, uv.y);
+          vec3 side = normalize(cross(to - from, cameraPosition - p));
+          p += side * position.x * mix(150., ${(HALF * 2).toFixed(1)}, uv.y) * mix(.3, 1.15, burn);
+          gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.);
+        }`,
+      fragmentShader: /* glsl */ `
+        uniform float time, aim, burn; varying vec2 vUv; ${NOISE}
+        void main() {
+          float x = abs(vUv.x * 2. - 1.), n = n2(vec2(vUv.x * 9., vUv.y * 60. - time * 26.));
+          vec3 c = vec3(2., .3, .1) * aim * smoothstep(1., .2, x) * (.25 + .3 * n);
+          c = mix(c, vec3(1.9, .5, .12) * smoothstep(1., .3, x) * (.5 + .7 * n) + vec3(2.2, 1.9, 1.3) * smoothstep(.42, .1, x), burn);
+          gl_FragColor = vec4(c * smoothstep(0., .04, vUv.y), 1.);
+        }`,
+    }),
+  );
+  ray.frustumCulled = false;
+  ray.renderOrder = 2;
+  const fire = new InstancedMesh(new PlaneGeometry(1, 1).translate(0, 0.42, 0), fireMaterial(s), 9);
+  for (let i = 0; i < 9; i++) {
+    const a = (i / 9) * Math.PI * 2;
+    fire.setMatrixAt(
+      i,
+      new Matrix4()
+        .makeScale(95, 210 + r(i) * 110, 95)
+        .setPosition(Math.cos(a) * HALF * 0.8, 0, Math.sin(a) * HALF * 0.55),
+    );
+  }
+  fire.frustumCulled = false;
+  fire.renderOrder = 2;
+  object.add(mark, ray, fire);
+  return {
+    object,
+    update(h) {
+      const warn = h.st === 'warn',
+        on = h.st === 'on';
+      aim.value = warn ? 1 - h.t / h.spec.warn : on ? 1 : aim.value * 0.9;
+      burn.value += ((on ? 1 : 0) - burn.value) * (on ? 0.6 : 0.07);
+      object.visible = aim.value > 0.01 || burn.value > 0.01;
+      fire.visible = burn.value > 0.05;
+      fire.position.y = (burn.value - 1) * 260;
+    },
+  };
+}
+
 /** A broken shrine wall with the dead built into it, and horns to land on. */
 function wall(s: Shared): Prop<Wall> {
   const object = new Group(),
@@ -822,18 +1072,20 @@ vec3 sky(vec2 q){ // q: centred on the eye, y up
   float ray=smoothstep(.3,.95,sin(a*18.+w.x*5.-t*1.2)); c+=vec3(.55,.03,.2)*ray*.2*smoothstep(1.5,.2,r);
   c=mix(c,vec3(dot(c,vec3(.45)))*vec3(1.7,.12,.24)+c*.35,gore*.65);
   // the eye
-  vec2 e=q/.27; float lid=mix(1.,.04,blink), sh=abs(e.y)-lid*(1.-pow(abs(e.x)/1.55,2.))*.98;
+  vec2 e=q/.27; float lid=mix(1.+.3*shock+.15*glare,.04,blink), sh=abs(e.y)-lid*(1.-pow(abs(e.x)/1.55,2.))*.98;
   float in_=smoothstep(.03,-.03,sh)*step(abs(e.x),1.55);
   vec2 ip=e-look*vec2(.42,.2); float ir=length(ip), ia=atan(ip.y,ip.x);
   float vein=smoothstep(.55,.62,n(vec2(ia*6.,ir*2.6)+fbm(e*3.)*2.));
-  vec3 ec=mix(vec3(1.,.86,.8),vec3(.8,.04,.13),clamp(vein*.75+pow(abs(e.x)/1.5,3.)+gore*.25,0.,1.));
+  vec3 ec=mix(vec3(1.,.86,.8),vec3(.8,.04,.13),clamp(vein*.75+pow(abs(e.x)/1.5,3.)+gore*.25+shock*.45+glare*.3,0.,1.));
   float fib=n(vec2(ia*14.,ir*3.-time*.9))*.6+n(vec2(ia*34.,ir*7.))*.4;
   vec3 irc=mix(vec3(1.,.13,.05),pal(ir*1.3-time*.22+fib*.35),.35+.55*trip)*(.35+fib*1.15);
+  irc=mix(irc,vec3(1.7,.75,.25)*(.6+fib),smoothstep(.1,.9,glare));
   ec=mix(ec,irc,smoothstep(.72,.68,ir)); ec*=1.-.75*smoothstep(.07,0.,abs(ir-.7));
-  float pup=length(ip*vec2(3.1+1.8*sin(time*.7),1.)); ec=mix(ec,vec3(.02,0.,.03),smoothstep(.56,.48,pup));
+  float pup=length(ip*vec2(mix(3.1+1.8*sin(time*.7),6.5,max(shock,min(1.,glare*2.))),1.)); ec=mix(ec,vec3(.02,0.,.03),smoothstep(.56,.48,pup));
+  ec+=vec3(1.6,1.1,.6)*smoothstep(.5,1.,glare)*smoothstep(.8,.1,ir);
   ec+=smoothstep(.13,.07,length(ip-vec2(-.24,.27)))*.9; ec*=smoothstep(0.,-.5,sh)*.5+.5;
   c=mix(c,ec*.92,in_); c*=1.-.9*smoothstep(.09,0.,abs(sh))*step(abs(e.x),1.62);
-  c+=vec3(1.,.12,.3)*.09/(abs(sh)+.16)*(1.-in_);
+  c+=vec3(1.,.12+.4*glare,.3)*(.09+.1*glare+.05*shock)/(abs(sh)+.16)*(1.-in_);
   return c;
 }
 `;
@@ -843,7 +1095,7 @@ export const lake: Backdrop = {
   skyHeight: 0.235,
   fog: { color: FOG, density: 0.00021 },
   build,
-  objects: { boulder },
-  hazards: { maw },
+  objects: { boulder, gate },
+  hazards: { maw, glare },
   wall,
 };

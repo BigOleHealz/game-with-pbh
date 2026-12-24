@@ -26,7 +26,7 @@ const VS = `in vec3 position; out vec2 uv; void main(){ uv=position.xy*.5+.5; gl
 /** Each stage's GLSL goes in at `@@SKY` and defines `vec3 sky(vec2 q)`. It can use everything above it. */
 const SKY = `
 precision highp float; in vec2 uv; out vec4 o;
-uniform float time, trip, gore, blink, up; uniform vec2 look; uniform mat4 ray;
+uniform float time, trip, gore, blink, up, shock, glare; uniform vec2 look; uniform mat4 ray;
 float h(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
 float n(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
 float fbm(vec2 p){ float s=0.,a=.5; for(int i=0;i<4;i++){ s+=a*n(p); p=mat2(1.6,1.2,-1.2,1.6)*p; a*=.5; } return s; }
@@ -86,6 +86,11 @@ export interface PostState {
   time: number;
   trip: number;
   gore: number;
+  /** How much blood has been spilled this match, 0 to 1. Stages may show it. */
+  spill: number;
+  /** Something violent has just happened, and a hazard from the sky is aiming (up to 0.5) or striking (1). */
+  shock: number;
+  glare: number;
   kal: number;
   cine: number;
   blink: number;

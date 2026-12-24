@@ -40,9 +40,9 @@ function prompts(game: Game, h: CanvasRenderingContext2D) {
 
 /** Mark a hazard that is about to strike. */
 function dangers(game: Game, h: CanvasRenderingContext2D) {
-  for (const { st, t, spec } of game.sim.arena.hazards) {
+  for (const { st, t, spec, x: mid } of game.sim.arena.hazards) {
     if (st !== 'warn') continue;
-    const [x, y] = game.cam.toScreen(spec.x, -spec.height - 190),
+    const [x, y] = game.cam.toScreen(mid, -spec.height - 190),
       at = Math.max(110, Math.min(W - 110, x * W)),
       up = Math.max(165, (1 - y) * H),
       big = game.calm ? 1 : 1 + 0.08 * Math.sin(t * 0.45);
