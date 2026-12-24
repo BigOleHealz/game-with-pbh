@@ -13,6 +13,7 @@ import { $, mk, render } from './render.ts';
 import { Seats, type Mode } from './seats.ts';
 import { noInput, Sim, type Ev, type Input } from './sim.ts';
 import { Stage } from './stage.ts';
+import { STAGES, type StageDef, type StageId } from './stages.ts';
 
 const params = new URLSearchParams(location.search);
 type Screen = 'title' | 'select' | 'fight';
@@ -26,7 +27,8 @@ export class Game {
   cc = this.chars.getContext('2d')!;
   fx = new Fx();
   hud = new Hud();
-  stage = new Stage();
+  stageId: StageId = 'lake';
+  stage!: Stage;
   snd = new Sound();
   sim!: Sim;
   views!: [FighterView, FighterView];
@@ -82,16 +84,29 @@ export class Game {
 
   start(a: CharId, b: CharId, mode: Mode) {
     this.mode = mode;
+    this.setStage(STAGES[this.stageId]);
     this.fx.clear(true);
     this.hud.banners = [];
     this.hud.cut = null;
     this.p.gore = 0;
     this.imp = [];
     this.p.waves = [];
-    this.sim = new Sim(a, b, params.has('seed') ? Number(params.get('seed')) : (Math.random() * 1e9) | 0);
+    this.sim = new Sim(
+      a,
+      b,
+      params.has('seed') ? Number(params.get('seed')) : (Math.random() * 1e9) | 0,
+      this.stage.def,
+    );
     this.views = [new FighterView(a, false), new FighterView(b, a === b)];
     this.ais = [new AI(0, 0.6), new AI(1, mode === '1p' ? 0.42 : 0.5)];
     this.snap();
+  }
+  private setStage(def: StageDef) {
+    if (this.stage?.def === def) return;
+    this.stage = new Stage(def);
+    this.post.setSky(this.stage.art.sky);
+    this.fx.fit(def);
+    this.snd.track = def.music;
   }
   snap() {
     this.sim.f.forEach((f, i) => {
@@ -298,6 +313,25 @@ export class Game {
       }
       case 'win':
         snd.gong();
+        break;
+      case 'object':
+        if (e.st === 'return') {
+          fx.splash(e.x, 14);
+          break;
+        }
+        fx.sparks(e.x, e.y - 60, 1, e.st === 'break' ? 40 : 16, ['#fff', '#ffd0a0', '#8a5a4a']);
+        fx.ring(e.x, e.y, e.st === 'break' ? 160 : 80, '#ffd0a0');
+        this.cam.shake = Math.max(this.cam.shake, e.st === 'break' ? 14 : 6);
+        snd.hit(false, e.st === 'break');
+        break;
+      case 'hazard':
+        if (e.st === 'off') break;
+        fx.ring(e.x, 0, e.st === 'on' ? 200 : 110, '#ffec3d');
+        if (e.st === 'on') {
+          fx.splash(e.x, 30, 1.5);
+          this.cam.shake = Math.max(this.cam.shake, 10);
+          snd.boom();
+        } else snd.gong();
         break;
     }
   }

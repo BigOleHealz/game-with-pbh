@@ -1,4 +1,6 @@
 // Everything is synthesised; there are no audio files.
+import { STAGES, type Music } from './stages.ts';
+
 type Note = [number, number];
 export class Sound {
   ctx: AudioContext | null = null;
@@ -10,6 +12,7 @@ export class Sound {
   private next = 0;
   private step = 0;
   heat = 0;
+  track: Music = STAGES.lake.music;
   start() {
     if (this.ctx) {
       void this.ctx.resume();
@@ -145,17 +148,18 @@ export class Sound {
   ui() {
     this.tone('square', [500, 900], 0.08, 0.08);
   }
-  /** Schedules a doom-taiko loop a little ahead of time. */
+  /** Schedules a doom-taiko loop a little ahead of time, in the stage's tempo and key. */
   music() {
-    const c = this.ctx;
+    const c = this.ctx,
+      { bpm, roots, scale } = this.track;
     if (!c || !this.on) return;
     if (this.next < c.currentTime - 0.5) this.next = c.currentTime + 0.05;
     while (this.next < c.currentTime + 0.12) {
       const s = this.step++ % 64,
         t = this.next,
-        sp = 60 / 148 / 4,
+        sp = 60 / bpm / 4,
         bar = Math.floor(s / 16),
-        root = [41.2, 41.2, 49, 38.9][bar];
+        root = roots[bar];
       if (s % 8 === 0 || s % 16 === 11) this.tone('sine', [150, 40], 1.5, 0.24, t, this.mus);
       if (s % 16 === 4 || s % 16 === 12) {
         this.hiss('bandpass', 1900, 900, 0.8, 1, 0.15, t, this.mus);
@@ -164,8 +168,7 @@ export class Sound {
       if (s % 2) this.hiss('highpass', 8000, 9000, 1, 0.2, 0.035, t, this.mus);
       if ([0, 3, 6, 8, 11, 14].includes(s % 16))
         this.tone('sawtooth', [root * (s % 16 === 14 ? 1.5 : 1), root], 0.5, 0.17, t, this.dist);
-      const scale = [1, 1.0595, 1.335, 1.498, 1.587, 2, 2.119],
-        m = scale[(s * 5 + bar * 3) % 7];
+      const m = scale[(s * 5 + bar * 3) % scale.length];
       if (s % 2 === 0 || this.heat > 0.5)
         this.tone('square', [root * 8 * m, root * 8 * m * 1.004], 0.05 + this.heat * 0.07, 0.13, t, this.mus);
       if (s === 0 || s === 40)
