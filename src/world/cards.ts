@@ -125,7 +125,7 @@ export class FighterBody {
   /** Free what this body holds on the graphics card. The mesh and textures of a model are shared, so they stay. */
   dispose() {
     this.card?.tex.dispose();
-    (this.actor?.object as SkinnedMesh | undefined)?.skeleton.dispose();
+    this.actor?.dispose();
   }
   /** The outline is left out of reflections. */
   outline(on: boolean) {

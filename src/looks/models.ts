@@ -6,6 +6,7 @@ import { show as ace } from '../ultimates/ace.ts';
 import { show as dusty } from '../ultimates/dusty.ts';
 import { show as snooze } from '../ultimates/snooze.ts';
 import { show as stache } from '../ultimates/stache.ts';
+import * as acts from './acts.ts';
 import { brawler, strikes, type ModelLook } from './model.ts';
 
 const { hp, lp, chp, lk, sp } = strikes;
@@ -78,12 +79,23 @@ const inked = (c: C2, p: Path2D, fill: string, w = 5) => {
 export const MODELS = {
   dusty: {
     height: 374,
+    features: {
+      eyes: [
+        [-0.037, 0.756],
+        [0.036, 0.757],
+      ],
+      brow: 0.771,
+      chin: 0.637,
+      mouth: [0.002, 0.693, 0.033, 0],
+    },
+    acting: acts.dusty.acting,
+    faces: acts.dusty.faces,
     sleeve: 0.25,
     pal: [
       { a: '#7a5a3c', rim: '#ffc27a', glow: '#ffb43a', glow2: '#ff4a1f' },
       { a: '#7d2f8c', rim: '#c8a0ff', glow: '#c07aff', glow2: '#5a2aff' },
     ],
-    poses: { win: [-6, -14, -30, 64, 100, 196, -16, -14, 16, 2, 0, 0] }, // a hand to the hat
+    poses: { idle: acts.dusty.idle, win: [-6, -14, -30, 64, 100, 196, -16, -14, 16, 2, 0, 0] }, // a hand to the hat
     attacks: {
       // slides a trap along the floor
       dsp: {
@@ -163,6 +175,18 @@ export const MODELS = {
   ace: {
     height: 362,
     sleeve: 0.03,
+    features: {
+      eyes: [
+        [-0.034, 0.793],
+        [0.034, 0.794],
+      ],
+      brow: 0.81,
+      chin: 0.671,
+      mouth: [0.001, 0.7185, 0.027, 0],
+    },
+    acting: acts.ace.acting,
+    faces: acts.ace.faces,
+    poses: { idle: acts.ace.idle },
     pal: [
       { a: '#d8c6a8', rim: '#9fe8ff', glow: '#5ad0ff', glow2: '#2a5aff' },
       { a: '#2f63b8', rim: '#ffd27a', glow: '#ffd23a', glow2: '#ff5a1f' },
@@ -242,6 +266,18 @@ export const MODELS = {
   stache: {
     height: 362,
     sleeve: 0.36,
+    features: {
+      eyes: [
+        [-0.037, 0.8125],
+        [0.036, 0.8135],
+      ],
+      brow: 0.829,
+      chin: 0.66,
+      mouth: [0, 0.7375, 0.027, 6],
+    },
+    acting: acts.stache.acting,
+    faces: acts.stache.faces,
+    poses: { idle: acts.stache.idle },
     pal: [
       { a: '#55506a', rim: '#ff9a9a', glow: '#ff5a3a', glow2: '#d8002b' },
       { a: '#1f8a5a', rim: '#a0ffcf', glow: '#4affa0', glow2: '#00a080' },
@@ -320,13 +356,24 @@ export const MODELS = {
   },
   snooze: {
     height: 360,
+    features: {
+      eyes: [
+        [-0.037, 0.799],
+        [0.035, 0.799],
+      ],
+      brow: 0.8165,
+      chin: 0.668,
+      mouth: [0, 0.7265, 0.0265, 0],
+    },
+    acting: acts.snooze.acting,
+    faces: acts.snooze.faces,
     sleeve: 0.03,
     pal: [
       { a: '#8d8478', rim: '#d8b8ff', glow: '#b48aff', glow2: '#5a3aff' },
       { a: '#c04a5a', rim: '#ffe0a0', glow: '#ffb45a', glow2: '#ff3a7a' },
     ],
     poses: {
-      idle: [6, 6, 8, 106, 34, 104, -12, -30, 20, -6, 0, 0],
+      idle: acts.snooze.idle,
       win: [-10, -22, 150, 226, 146, 222, -12, -10, 12, 2, 0, 0], // a good stretch
     },
     attacks: {

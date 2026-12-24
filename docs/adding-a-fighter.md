@@ -141,6 +141,9 @@ This is the drawing: proportions, colours, poses, and a function for each body p
 - **`drawShot`** draws every projectile. It is given the shot, so a fighter with several can tell them apart by `shot.mv`.
 - **`throws`** has the thrower's poses, and what their hands hold (`neck`, `waist` or `foot`) on which frames. While they hold something the arms bend to reach it by themselves, on drawn and 3D fighters alike.
 - **`finisher(t)`** gives the pose for each frame, so its times should match the beats in step 1.
+- **`acting`** is who they are when nothing is being hit, as `src/acting.ts` describes: how they breathe, what they do before a round or when left alone (`fidget`), how they win and lose, and how they stand waiting for a finisher (`beg`). Each step can set a face, open the hands, or put a hand to their own head (`touch`). Wind-ups, follow-through, weight and reactions to blows come by themselves from the moves' poses.
+- **Faces** follow the fight: `feeling` in `src/acting.ts` picks pain, rage, smugness, terror and so on. A drawn head reads `v.expr` and `v.mood`. `faces` changes an expression for one fighter, if the shared one doesn't suit them.
+- **`smear`** gives the colours of the streak behind a drawn fighter's fastest frame. The 3D ones stretch their own limbs a little instead, and turn from the hips through the shoulders to the head.
 - **`ultra`** is how the ultimate looks and sounds, a `Show` from `src/ultimates/show.ts`. Write it next to the rules in `src/ultimates/nova.ts`, so that the frames can be read side by side. It has the colour the world turns (`dye`), the pose held while the name is up (`omen`), and for `scene` and `fatal` the poses, the camera's `shots`, and `cues` for sound and gore. `draw` is for props. Call `q.wound` when something hurts that isn't one of the `hits`. Impact frames, flashes, camera cuts and rolls are held back by themselves when flashing is reduced.
 - **`drawHead`** is also the portrait on fighter select.
 
@@ -169,5 +172,7 @@ To add one, export a textured GLB from Meshy in the A-pose (no rigging needed), 
 ```bash
 /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P tools/rig-model.py -- character.glb models/nova.glb
 ```
+
+A model's face moves by its `features`: where the eyes, brow, mouth and chin are on the model at rest, in the model's own units. Measure them on a front view, then look at every expression close up. The eyes and mouth are pushed about from there, so a landmark that is off shows at once, and a resting face is never touched.
 
 Then add `nova` to `src/fighters` and the roster as above, and to `MODELS` in `src/looks/models.ts`. The shared poses cover everything but the down and back specials, so give it `dsp` and `bsp` in `attacks`.
