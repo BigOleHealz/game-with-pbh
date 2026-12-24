@@ -1,0 +1,355 @@
+// DOWN THE MIDDLE: one fastball, straight through. It takes them a while to notice.
+// BALLPARK FRANK: a bun, some mustard, and a guest.
+import type { Encore, Fatality } from '../moves.ts';
+import type { Pose } from '../poses.ts';
+import { between, FLOORED, LIMP, type Cut, type Prop } from '../ultimates/show.ts';
+import type { Placed } from '../world/props.ts';
+import type { Cuts } from './index.ts';
+import { erupt, guts, ramp, thump, times, type Attacks } from './kit.ts';
+
+const MOUND = -430,
+  PITCH = 76,
+  STRIKE = 108,
+  FLICK = 216,
+  DROP = 236;
+const TOSS = 14,
+  CLAP = 56,
+  MUSTARD = 72,
+  SERVED = 142,
+  BITES = [172, 204];
+
+export const endings: Record<Encore, Fatality> = {
+  second: {
+    name: 'DOWN THE MIDDLE',
+    room: [470, 220],
+    own: [
+      { at: 0, x: -110 },
+      { at: 8, x: -110 },
+      { at: 34, x: MOUND },
+    ],
+    foe: [
+      { at: 0, x: 0 },
+      { at: STRIKE, x: 0 },
+      { at: STRIKE + 8, x: 16, rot: 3 },
+      { at: 130, x: 10 },
+      { at: FLICK, x: 10, rot: 2 },
+      { at: DROP, x: 26, rot: 90, slam: true },
+    ],
+    hits: [],
+    kill: { at: STRIKE, style: 'stays', stop: 18 },
+    end: 316,
+  },
+  secret: {
+    name: 'BALLPARK FRANK',
+    room: [260, 300],
+    own: [
+      { at: 0, x: -112 },
+      { at: 24, x: -112 },
+      { at: 48, x: -230 },
+    ],
+    foe: [
+      { at: 0, x: 0 },
+      { at: TOSS, x: 0 },
+      { at: 34, x: 180, y: -230, rot: -90 },
+      { at: CLAP, x: 180, y: -160, rot: -90 },
+    ],
+    hits: [{ at: TOSS, dmg: 5, y: -270, gore: 3, kind: 'blunt', stop: 6 }],
+    kill: { at: CLAP, style: 'gone', stop: 10 },
+    end: 318,
+  },
+};
+
+const set: Pose = [2, -6, 60, 150, 70, 150, -10, -14, 14, 0, 0, 0],
+  kick: Pose = [-22, 0, -110, -170, 80, 110, -8, -14, 98, -10, 0, 0],
+  hurl: Pose = [46, -16, 84, 60, -50, 20, -50, -70, 68, -4, 0, 0],
+  gaze: Pose = [-6, -14, -20, 4, 100, 196, -16, -14, 18, 0, 0, 0],
+  called: Pose = [-14, -34, 150, 158, 20, 90, -16, -14, 18, 0, 0, 0],
+  puff: Pose = [16, -12, 50, 148, -20, 20, -24, -30, 30, -6, 0, 0],
+  // whoever is at the plate
+  hollow: Pose = [22, -4, 30, 60, 40, 70, 8, -10, -12, -26, 0, 0],
+  lookDown: Pose = [14, 48, 34, 64, 26, 60, 6, -8, -10, -20, 0, 0],
+  reach: Pose = [10, 52, 34, 104, 16, 40, 6, -8, -10, -20, 0, 0],
+  oh: Pose = [-8, -20, 60, 110, 50, 100, 8, -6, -10, -18, 0, 0],
+  // lunch
+  shake: Pose = [-4, -10, 120, 128, 60, 80, -16, -14, 18, 0, 0, 0],
+  hold: Pose = [0, -6, 62, 118, 58, 112, -16, -14, 18, 0, 0, 0],
+  munch: Pose = [8, 0, 58, 142, 54, 136, -16, -14, 18, 0, 0, 0];
+
+const belly = ({ hip, chest }: Prop['foe']['j']) => between(hip, chest, 0.5);
+
+const middle: Cut = {
+  dye: [0.45, 0.62, 0.95],
+  wash: 0.6,
+  kal: 0,
+  act: {
+    poses: [
+      [12, called, 0.3],
+      [34, [30, -14, -40, 40, 60, 110, -40, -60, 50, -30, 0, 0], 0.3],
+      [54, set, 0.2],
+      [PITCH - 6, kick, 0.18],
+      [PITCH + 40, hurl, 0.85],
+      [190, gaze, 0.12],
+      [FLICK - 4, set, 0.14],
+      [DROP + 4, puff, 0.35],
+      [330, called, 0.14],
+    ],
+    foe: [
+      [STRIKE, LIMP, 0.2],
+      [STRIKE + 18, hollow, 0.7],
+      [146, oh, 0.12],
+      [172, lookDown, 0.12],
+      [204, reach, 0.14],
+      [FLICK, oh, 0.14],
+      [330, FLOORED, 0.3],
+    ],
+    shots: [
+      { at: 0, zoom: 1.2, orbit: -0.3, on: 0.4, h: 210, to: { zoom: 1.05, orbit: 0 } },
+      { at: 36, zoom: 1.9, orbit: 0.45, on: 0, look: 'head', h: -20, cut: true, ease: 0.3, to: { zoom: 2.4, orbit: 0.25 } },
+      { at: 58, zoom: 1.35, orbit: 0.4, on: 0, h: 210, rise: -160, cut: true, to: { orbit: 0.15, zoom: 1.5 } },
+      // along with the ball
+      { at: PITCH, zoom: 1.85, orbit: -0.35, on: 0.12, h: 235, cut: true, ease: 0.6, to: { on: 0.93, orbit: 0.3, zoom: 2.1 } },
+      { at: STRIKE, zoom: 1.2, orbit: 0.2, on: 0.95, h: 215, cut: true, ease: 0.3 },
+      { at: 134, zoom: 2.4, orbit: 0.3, on: 1, look: 'head', cut: true, ease: 0.3, to: { zoom: 2.7, orbit: 0.1 } },
+      { at: 158, zoom: 2.1, orbit: -0.15, on: 1, look: 'belly', h: 40, cut: true, ease: 0.3, to: { zoom: 2.6, orbit: 0.1 } },
+      { at: FLICK - 10, zoom: 1.02, orbit: 0, on: 0.5, h: 210, cut: true },
+      { at: DROP + 18, zoom: 1.4, orbit: 0.35, on: 0, h: 220, rise: -130, cut: true, to: { orbit: 0.05, zoom: 1.65 } },
+    ],
+    cues: [
+      [20, (q) => q.snd.cheer()],
+      [44, (q) => q.snd.hush(0.9)],
+      ...times([50, 62, 72], (q) => q.snd.beat()),
+      [PITCH, (q) => (q.snd.hurl(), q.snd.whoosh(true), q.slow(24))],
+      [PITCH + 6, (q) => q.cry('foe', 'yell')],
+      [
+        STRIKE,
+        (q) => {
+          const { x, y } = q.gut;
+          q.cry('foe', null);
+          q.snd.boom();
+          q.snd.dismember();
+          // all of it out of the back
+          erupt(q, { x: x + q.dir * 30, y }, 0.7);
+          q.fx.burst(x + q.dir * 40, y, q.dir, 460);
+          q.fx.blood(x + q.dir * 40, y, q.dir, 90, 1.7, 0.8);
+          q.fx.gore.spill(x + q.dir * 40, y, q.dir, 11, 1.8, ['spine', 'liver', 'stomach', 'kidney', 'meat', 'strip', 'kidney', 'ribs']);
+          q.fx.sparks(x, y, q.dir, 40, ['#ff8a1f', '#ffe14a', '#fff']);
+        },
+      ],
+      [STRIKE + 20, (q) => (q.snd.crash(0.5), q.shake(8))],
+      [138, (q) => q.snd.hush(0.9)],
+      [150, (q) => q.snd.beat()],
+      [176, (q) => q.snd.squelch(0.8)],
+      ...times([184, 196], (q) => q.snd.squelch(0.5)),
+      [200, (q) => q.cry('foe', 'grunt')],
+      [FLICK, (q) => q.snd.whoosh(false)],
+      [DROP, (q) => (q.snd.fall(), q.snd.squelch(1), thump(q, q.gut.x, 0.6))],
+      [DROP + 12, (q) => q.snd.cheer()],
+    ],
+  },
+  each(q, n) {
+    if (n > STRIKE && n < DROP && n % 5 === 0) q.fx.blood(q.gut.x, q.gut.y + 30, n % 2 ? 1 : -1, 5, 0.35, 0.8);
+  },
+  draw(c, { own, foe, n, t, dir }) {
+    const gut = belly(foe.j);
+    if (n >= STRIKE) {
+      // a hole that you could see daylight through
+      const lean = Math.atan2(foe.j.chest.y - foe.j.hip.y, foe.j.chest.x - foe.j.hip.x) + Math.PI / 2;
+      c.save();
+      c.translate(gut.x, gut.y);
+      c.rotate(lean);
+      const ragged = (r: number, bite: number, seed: number) => {
+        const p = new Path2D();
+        for (let i = 0; i < 18; i++) {
+          const a = (i / 18) * Math.PI * 2,
+            q = r + (i % 2 ? bite : -bite) + Math.sin(i * seed) * bite;
+          p.lineTo(Math.cos(a) * q, Math.sin(a) * q * 1.08);
+        }
+        p.closePath();
+        return p;
+      };
+      for (const [col, r, bite] of [
+        ['#1a0008', 47, 4],
+        ['#a80f2a', 42, 3.5],
+        ['#ff5f74', 36, 2],
+        ['#5e0a1e', 32, 2],
+        ['#12030c', 26, 1],
+      ] as const) {
+        c.fillStyle = col;
+        c.fill(ragged(r, bite, 2.3));
+      }
+      // the ends of a few ribs, and of the spine
+      c.fillStyle = '#f3e2c4';
+      for (const [x, y, a] of [
+        [-33, -18, 0.3],
+        [33, -16, Math.PI - 0.3],
+        [-35, 6, 0],
+        [34, 8, Math.PI],
+        [0, -34, Math.PI / 2],
+        [2, 35, -Math.PI / 2],
+      ]) {
+        c.save();
+        c.translate(x, y);
+        c.rotate(a);
+        c.fill(new Path2D('M-4,-5 L12,-5 L16,-1 L11,1 L15,5 L-4,5 Z'));
+        c.restore();
+      }
+      c.restore();
+      for (const [x, l] of [
+        [-16, 46],
+        [12, 70],
+      ])
+        guts(c, Array.from({ length: 8 }, (_, i) => ({ x: gut.x + x + Math.sin(i * 0.9 + t * 0.08) * 5, y: gut.y + 26 + (i / 7) * l })), 11);
+    }
+    // the ball: smoking in his hand, then on its way, then somewhere over the fence
+    if (n < 40 || n > STRIKE + 20) return;
+    const { h1 } = own.j,
+      k = (n - PITCH) / (STRIKE - PITCH),
+      at = n < PITCH ? h1 : k < 1 ? between({ x: h1.x + (gut.x - h1.x) * 0.02, y: h1.y }, gut, Math.min(1, k)) : { x: gut.x + dir * (n - STRIKE) * 60, y: gut.y - (n - STRIKE) * 4 };
+    c.translate(at.x, at.y);
+    c.scale(own.face * 1.25, 1.25);
+    if (n < PITCH) {
+      c.beginPath();
+      c.arc(0, 0, 13, 0, 7);
+      c.lineWidth = 8;
+      c.strokeStyle = '#07020f';
+      c.stroke();
+      c.fillStyle = '#fff8ec';
+      c.fill();
+      c.strokeStyle = '#e0203a';
+      c.lineWidth = 2.5;
+      c.stroke(new Path2D('M-7,-10 Q-1,0 -7,10 M7,-10 Q1,0 7,10'));
+    } else own.look.drawShot(c, own.pal, t, { mv: 'sp', t: n });
+  },
+};
+
+const frank = (A: Attacks): Cut => ({
+  dye: [1.05, 0.9, 0.62],
+  wash: 0.35,
+  kal: 0.2,
+  act: {
+    poses: [
+      [TOSS - 2, A.chp.wind, 0.5],
+      [TOSS + 16, A.chp.hit, 0.85],
+      [CLAP + 6, gaze, 0.2],
+      [MUSTARD + 44, shake, 0.25],
+      [SERVED + 4, hold, 0.14],
+      ...BITES.flatMap((at): [number, Pose, number][] => [
+        [at - 8, hold, 0.2],
+        [at + 6, munch, 0.4],
+      ]),
+      [250, hold, 0.14],
+      [330, called, 0.12],
+    ],
+    foe: [
+      [TOSS, LIMP, 0.3],
+      [CLAP, [-10, -30, 150, 170, -40, -60, 30, 10, -10, -40, 0, 0], 0.3],
+    ],
+    shots: [
+      { at: 0, zoom: 1.25, orbit: -0.3, on: 0.5, h: 220, to: { orbit: -0.1, h: 260 } },
+      { at: 26, zoom: 1.05, orbit: 0.35, on: 0.8, h: 190, rise: 120, cut: true, to: { orbit: 0.1, zoom: 1.2 } },
+      { at: CLAP + 10, zoom: 1.5, orbit: -0.35, on: 1, ahead: -10, h: 170, rise: 190, cut: true, to: { orbit: 0.3, zoom: 1.7 } },
+      { at: MUSTARD + 40, zoom: 1.1, orbit: 0.2, on: 0.4, h: 210, cut: true, to: { on: 0, zoom: 1.5 } },
+      { at: SERVED + 10, zoom: 2.3, orbit: 0.35, on: 0, look: 'head', h: -20, cut: true, ease: 0.3, to: { zoom: 2.7, orbit: 0.2 } },
+      { at: BITES[1] - 8, zoom: 2.2, orbit: -0.15, on: 0, look: 'hand', cut: true, ease: 0.3, to: { zoom: 2.5, orbit: 0.2 } },
+      { at: 236, zoom: 1.3, orbit: 0.3, on: 0, h: 220, rise: -130, cut: true, to: { orbit: 0, zoom: 1.5 } },
+    ],
+    cues: [
+      [TOSS, (q) => (q.snd.bat(), q.cry('foe', 'yell'))],
+      [32, (q) => q.snd.hush(0.4)],
+      [44, (q) => (q.snd.whoosh(true), q.cry('foe', 'scream'))],
+      [
+        CLAP,
+        (q) => {
+          // squeezed out at both ends
+          q.snd.crush();
+          q.snd.squelch(1);
+          for (const s of [1, -1]) {
+            const x = q.gut.x + s * 230;
+            q.fx.burst(x, q.gut.y, s, 300);
+            q.fx.blood(x, q.gut.y, s, 60, 1.3, 1);
+            q.fx.gore.spill(x, q.gut.y, s, 6, 1.4, ['eye', 'strip', 'meat', 'kidney', 'tooth', 'liver']);
+          }
+          q.fx.splatLens(6, 1.1);
+          q.wave(q.gut, 1.6);
+          q.shake(28);
+        },
+      ],
+      // it is not quite dead
+      [CLAP + 24, (q) => q.cry('foe', 'grunt')],
+      ...times([MUSTARD, MUSTARD + 12, MUSTARD + 24], (q) => q.snd.squelch(0.6)),
+      [MUSTARD + 34, (q) => q.cry('foe', 'yell')],
+      [SERVED, (q) => (q.snd.grab(), q.snd.ching())],
+      [SERVED + 14, (q) => q.cry('foe', 'scream')],
+      ...times(BITES, (q, i) => {
+        const { head } = q.own.j,
+          at = { x: head.x + q.dir * 34, y: head.y + 14 };
+        if (!i) q.cry('foe', null);
+        q.snd.bite();
+        q.snd.strain();
+        for (const s of [1, -1]) q.fx.blood(at.x, at.y, s, 26 + i * 14, 0.8, 1.8);
+        q.fx.gore.spill(at.x, at.y, q.dir, 3 + i, 0.7, ['meat', 'strip', 'tooth']);
+        q.shake(9);
+      }),
+      ...times([BITES[0] + 12, BITES[1] + 12, BITES[1] + 20], (q) => q.snd.strain()),
+      [252, (q) => q.snd.cheer()],
+    ],
+  },
+  set({ own, foe, n, t, dir }): Placed[] {
+    if (n < 28) return [];
+    const { h1, h2 } = own.j,
+      x0 = foe.j.hip.x + (n < CLAP ? -(foe.j.hip.x - (foe.j.hip.x + foe.j.chest.x) / 2) : 0),
+      shut = ramp(n, 30, CLAP),
+      served = ramp(n, MUSTARD + 40, SERVED),
+      wriggle = n > CLAP && n < BITES[0] ? Math.sin(t * 0.9) * 0.05 * (Math.sin(t * 0.13) > 0 ? 1 : 0.2) : 0,
+      s = 1 - served * 0.76,
+      hand = { x: (h1.x + h2.x) / 2 + dir * 40, y: (h1.y + h2.y) / 2 - 14 },
+      x = x0 + (hand.x - x0) * served,
+      y = -165 + (hand.y + 165) * served - Math.sin(served * Math.PI) * 130,
+      apart = 46 + (1 - shut) * 560,
+      turn = served * Math.PI * 2 * dir,
+      z = served * 26,
+      all: Placed[] = [
+        { id: 'bun', x: x - Math.sin(turn) * apart * s, y, z: z - Math.cos(turn) * apart * s, ry: turn, rx: (1 - shut) * -1.2, rz: wriggle, s },
+        { id: 'bun', x: x + Math.sin(turn) * apart * s, y, z: z + Math.cos(turn) * apart * s, ry: turn + Math.PI, rx: (1 - shut) * -1.2, rz: -wriggle, s },
+      ];
+    if (n < CLAP) return all;
+    const eaten = n >= BITES[0];
+    all.push({ id: eaten ? 'stump' : 'frank', x, y: y - 26 * s, z, ry: eaten ? (dir > 0 ? Math.PI : 0) : turn, rz: wriggle, s: s * (eaten ? 1.05 : 1.2) });
+    const squeezed = ramp(n, MUSTARD, MUSTARD + 36);
+    if (squeezed > 0 && !eaten)
+      all.push({ id: 'mustard', x: x - dir * (1 - squeezed) * 176 * s, y: y - 78 * s, z, ry: turn, rz: wriggle, s: [Math.max(0.02, squeezed) * s, s, s] });
+    return all;
+  },
+});
+
+export const cuts: Cuts = (A) => ({
+  first: {
+    dye: [0.7, 0.85, 1.15],
+    wash: 0.4,
+    kal: 0.4,
+    act: {
+      poses: [],
+      shots: [
+        { at: 0, zoom: 1.25, orbit: -0.3, on: 0.5, h: 220, to: { zoom: 1.45, orbit: -0.1 } },
+        { at: 31, zoom: 1.9, orbit: 0.4, on: 0.9, h: 170, cut: true, to: { zoom: 2.1, orbit: 0.25 } },
+        { at: 59, zoom: 1.8, orbit: -0.38, on: 0.9, h: 220, cut: true, to: { zoom: 2, orbit: -0.2 } },
+        { at: 83, zoom: 1.35, orbit: 0.35, on: 0.6, h: 250, rise: -210, cut: true, to: { orbit: 0.2, h: 290 } },
+        { at: 106, zoom: 2.4, orbit: 0.2, on: 1, look: 'head', cut: true, ease: 0.3, to: { zoom: 2.8, roll: 0.08 } },
+        { at: 125, zoom: 1, orbit: 0, on: 0.6, h: 260, cut: true, ease: 0.3 },
+        { at: 212, zoom: 1.5, orbit: 0.35, on: 0, h: 230, rise: -140, cut: true, to: { orbit: 0, zoom: 1.7 } },
+      ],
+      cues: [
+        ...times([34, 62, 96], (q, i) => {
+          q.snd.bat();
+          q.cry('foe', i ? 'scream' : 'grunt');
+          if (i) q.hang();
+          q.fx.gore.spill(q.gut.x, q.gut.y - 40 * i, q.dir, 2 + i, 1.1, ['tooth', 'meat', 'eye']);
+        }),
+        [106, (q) => q.snd.hush(0.6)],
+        [130, (q) => (q.snd.bat(), q.snd.cheer())],
+      ],
+    },
+  },
+  second: middle,
+  secret: frank(A),
+});

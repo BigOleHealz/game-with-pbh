@@ -1,4 +1,4 @@
-import { endings } from '../finishers/gozan.ts';
+import { endings } from '../finishers/snooze.ts';
 import { ultra } from '../ultimates/snooze.ts';
 import type { CharDef } from '../moves.ts';
 import { brawler } from './brawler.ts';

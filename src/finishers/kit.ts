@@ -56,6 +56,15 @@ export function organ(c: C2, k: Exclude<PieceKind, 'body'>, at: Pt, s = 1, rot =
   c.drawImage(picture(k), -48, -48, 96, 96);
   c.restore();
 }
+/** An inked shape, wet inside. */
+export function wound(c: C2, p: Path2D, fill: string) {
+  c.lineJoin = 'round';
+  c.strokeStyle = '#1a0008';
+  c.lineWidth = 9;
+  c.stroke(p);
+  c.fillStyle = fill;
+  c.fill(p);
+}
 /** A thick inked line with a highlight. */
 export function gutLine(c: C2, p: Path2D, w: number, colour = '#d8566c', shine = '#ffc2c8') {
   c.lineCap = c.lineJoin = 'round';

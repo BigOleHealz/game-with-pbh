@@ -24,7 +24,8 @@ const BOOT = 16,
   ],
   TRAMPLES = [96, 107, 113, 121, 133],
   GORE = 148,
-  TORN = 166;
+  /** Out of sight, something is in the way. */
+  CRASH = 184;
 const HOIST = 30,
   MISS = 60,
   WHACKS = [84, 104, 122],
@@ -33,7 +34,7 @@ const HOIST = 30,
 export const endings: Record<Encore, Fatality> = {
   second: {
     name: 'CATTLE DRIVE',
-    room: [330, 380],
+    room: [330, 660],
     own: [
       { at: 0, x: -112 },
       { at: 20, x: -104 },
@@ -54,14 +55,14 @@ export const endings: Record<Encore, Fatality> = {
       ]),
       { at: GORE - 1, x: 96, y: 0, rot: -90 },
       { at: GORE + 4, x: 170, y: -200, rot: -130 },
-      { at: TORN, x: 330, y: -290, rot: -200 },
+      { at: CRASH, x: 640, y: -230, rot: -118 },
     ],
     hits: [
       { at: BOOT, dmg: 5, y: -190, gore: 3, kind: 'blunt', stop: 7 },
       ...TRAMPLES.map((at) => ({ at, dmg: 4, y: -50, gore: 4, kind: 'blunt' as const, stop: 2 })),
       { at: GORE, dmg: 6, y: -90, gore: 7, kind: 'slash', stop: 5 },
     ],
-    kill: { at: TORN, style: 'waist', stop: 14 },
+    kill: { at: CRASH, style: 'gone', stop: 12 },
     end: 330,
   },
   secret: {
@@ -133,7 +134,7 @@ const cattle = (A: Attacks): Cut => ({
       [TRAMPLES[0], sitting, 0.18],
       ...TRAMPLES.map((at, i): [number, Pose, number] => [at + 8, i % 2 ? hauled : mangled, 0.5]),
       [GORE, mangled, 0.4],
-      [TORN, hauled, 0.4],
+      [CRASH, hauled, 0.4],
     ],
     shots: [
       { at: 0, zoom: 1.25, orbit: -0.3, on: 0.5, h: 210, to: { zoom: 1.4, orbit: -0.1 } },
@@ -144,6 +145,7 @@ const cattle = (A: Attacks): Cut => ({
       { at: TRAMPLES[0] - 1, zoom: 1.3, orbit: -0.35, on: 1, h: 110, rise: -70, cut: true, to: { orbit: 0.1, zoom: 1.45 } },
       { at: 128, zoom: 1.55, orbit: 0.5, on: 1, h: 90, rise: 170, cut: true, to: { orbit: 0.3 } },
       { at: GORE - 2, zoom: 1.05, orbit: 0.2, on: 1, h: 240, rise: -150, cut: true, ease: 0.35 },
+      { at: CRASH - 14, zoom: 1, orbit: -0.1, on: 0, ahead: 130, h: 230, cut: true, ease: 0.3 },
       { at: 232, zoom: 1.35, orbit: 0.3, on: 0, ahead: 80, h: 190, rise: -70, cut: true, to: { orbit: 0.1, zoom: 1.55 } },
     ],
     cues: [
@@ -174,19 +176,36 @@ const cattle = (A: Attacks): Cut => ({
           q.shake(20);
         },
       ],
-      [TORN, (q) => q.snd.hurl()],
+      [GORE + 14, (q) => q.cry('foe', 'scream')],
+      [
+        CRASH,
+        (q) => {
+          // it comes back in pieces
+          const at = { x: q.gut.x, y: q.gut.y };
+          q.cry('foe', null);
+          q.snd.crash(1);
+          q.snd.dismember();
+          erupt(q, at, 0.8);
+          for (const pow of [1.1, 1.6, 2.1])
+            q.fx.gore.spill(at.x, at.y, -q.dir, 6, pow, ['ribs', 'spine', 'bone', 'eye', 'meat', 'liver']);
+          q.fx.fountain(at.x, at.y, 60, -q.dir);
+        },
+      ],
       [236, (q) => q.snd.hush(0.8)],
       ...times([262, 284, 306], (q) => q.snd.strain()),
     ],
   },
-  set({ own, n, t, dir }) {
+  set({ own, foe, n, t, dir }) {
     const all: Placed[] = [],
       here = own.j.hip.x + dir * 345;
     if (n > 44 && n < 230)
       HERD.forEach(([when, lane, seed], i) => {
         // the one with the victim on its horns runs on the fight line
         const lead = i === 7,
-          x = here + dir * ((n - when) * RUN - 130);
+          x =
+            lead && n > GORE + 3 && n < CRASH
+              ? foe.j.hip.x - dir * 165
+              : here + dir * ((n - when) * RUN - 130);
         if (Math.abs(x - here) > 1500) return;
         const step = t * 0.62 + seed * 2;
         all.push({
