@@ -66,9 +66,10 @@ test('losing keeps your place and wears the opponent down a little, until you wi
   assert.deepEqual([r.falls, r.deaths, grade(r)], [0, 21, GRADES.hard[2]]);
 });
 
-test('the boss is at home', () => {
-  const r = climb('vesna', ROSTER, 'easy');
-  while (!atTop(r)) won(r);
+test('the way up goes through every arena, and the boss is at home', () => {
+  const r = climb('vesna', ROSTER, 'easy'), seen = new Set<string>();
+  while (!atTop(r)) { seen.add(arenaOf(r)); won(r); }
+  assert.deepEqual([...seen].sort(), Object.keys(STAGES).sort());
   assert.equal(arenaOf(r), 'abattoir');
 });
 

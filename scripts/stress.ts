@@ -37,7 +37,7 @@ const { values: o } = parseArgs({
     against: { type: 'string', multiple: true, default: [] },
     try: { type: 'string', multiple: true, default: [] },
     scenes: { type: 'string', default: 'calm,everything,finisher,secret,arena,aftermath' },
-    stages: { type: 'string', default: 'lake,abattoir' },
+    stages: { type: 'string', default: 'lake,abattoir,carnival' },
     fighters: { type: 'string', default: '' },
     rounds: { type: 'string', default: '3' },
     matches: { type: 'string', default: '10' },

@@ -40,7 +40,7 @@ test('each arena plays its own finisher, with its machinery on show from END THE
   await setup(page);
   const r = await run(page, (w) => {
     const g = w.g, seen: unknown[] = [];
-    for (const arena of ['lake', 'abattoir']) {
+    for (const arena of ['lake', 'abattoir', 'carnival']) {
       g.begin('vesna', 'gozan', '2p', arena);
       let press: string | null = null;
       g.inputs = () => { const i = { ...w.noInput(), press }; press = null; return [i, w.noInput()]; };
@@ -62,7 +62,7 @@ test('each arena plays its own finisher, with its machinery on show from END THE
     }
     return seen;
   });
-  expect(r).toEqual([[false, true, true, 'end'], [false, true, true, 'end']]);
+  expect(r).toEqual(Array(3).fill([false, true, true, 'end']));
   expect(errors).toEqual([]);
 });
 

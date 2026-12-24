@@ -210,6 +210,57 @@ export function tiles(): Rock {
   return { map: texture(d, S, true), normalMap: bumps(h, S, 6) };
 }
 
+/** Fairground boards that run towards the viewer, with what is left of their paint. Alpha says where water collects. */
+export function boards(): Rock {
+  const S = 1024,
+    N = 12,
+    fine = clouds(S, 8, 6, 25),
+    big = clouds(S, 3, 4, 241),
+    grain = clouds(S, 64, 3, 293),
+    h = new Float32Array(S * S),
+    d = new Uint8Array(S * S * 4),
+    w = S / N,
+    bare = [150, 104, 76],
+    coats = [
+      [226, 206, 164],
+      [104, 178, 162],
+      [232, 168, 92],
+      [214, 196, 160],
+    ];
+  for (let y = 0, i = 0; y < S; y++)
+    for (let x = 0; x < S; x++, i++) {
+      const n = Math.floor(x / w),
+        fx = x - n * w,
+        // each board is cut in two somewhere
+        at = (((y - rand(n + 3) * S) % S) + S) % S,
+        half = at < S * (0.4 + rand(n + 8) * 0.2) ? 0 : 1,
+        end = Math.min(at, S - at, Math.abs(at - S * (0.4 + rand(n + 8) * 0.2))),
+        edge = Math.min(1, Math.max(0, Math.min(fx, w - fx, end) - 1.5) / 4),
+        nail = Math.hypot(Math.min(Math.abs(fx - w * 0.22), Math.abs(fx - w * 0.78)), end - 12) < 3.4 ? 1 : 0,
+        // grain is noise pulled out along the board
+        g = grain[(y >> 4) * S + ((x + n * 37) % S)],
+        id = n * 2 + half,
+        coat = coats[Math.floor(rand(id + 21) * coats.length)],
+        left = Math.max(
+          0,
+          Math.min(1, (0.62 + rand(id) * 0.12 - big[i] * 0.5 - fine[i] * 0.42 - g * 0.12) * 9),
+        ),
+        l =
+          (0.62 + fine[i] * 0.5 + (g - 0.45) * 0.5) *
+          (0.14 + 0.86 * edge) *
+          (1 - nail * 0.75) *
+          (0.82 + rand(id + 5) * 0.3),
+        wet = Math.max(0, Math.min(1, (0.5 - big[i]) * 4.2 + (1 - edge) * 0.35));
+      h[i] = edge * 0.5 + g * 0.16 + left * 0.05 + rand(id + 9) * 0.06 - nail * 0.1;
+      d.set(
+        [0, 1, 2].map((k) => Math.min(255, (bare[k] + (coat[k] - bare[k]) * left) * l)),
+        i * 4,
+      );
+      d[i * 4 + 3] = wet * 255;
+    }
+  return { map: texture(d, S, true), normalMap: bumps(h, S, 6) };
+}
+
 export function painted(w: number, h: number, draw: (c: CanvasRenderingContext2D) => void) {
   const c = document.createElement('canvas');
   c.width = w;

@@ -1953,6 +1953,7 @@ export class Sim {
     switch (b.do) {
       case 'close':
         w.x += (v.x - w.face * b.gap - w.x) * 0.2;
+        if (b.room) w.x = this.arena.clamp(w.x, b.room);
         break;
       case 'blink': {
         const x1 = v.x + w.face * b.past;
@@ -1995,7 +1996,7 @@ export class Sim {
       case 'fly': {
         // an equal part of what is left on each tick, so it arrives on time from anywhere
         const k = 1 / (b.to - t + 1);
-        v.x += (this.arena.clamp(w.x + w.face * b.x, 130) - v.x) * k;
+        v.x += (this.arena.clamp(w.x + w.face * b.x, b.room ?? 130) - v.x) * k;
         v.lift += (-b.height - v.lift) * k;
         v.rot += (b.turn - v.rot) * k;
         break;

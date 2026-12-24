@@ -387,6 +387,38 @@ export class Sound {
   saw() {
     this.play([['saw', 0.5]]);
   }
+  /** A jack-in-the-box is wound up, and pops. */
+  windUp() {
+    this.play([['weasel', 0.75]]);
+  }
+  pop() {
+    this.play([
+      ['springs', 1],
+      ['pop', 0.8],
+      ['honk', 0.5, 0.06],
+      ['smack', 0.6],
+    ]);
+  }
+  /** A mallet the size of a barrel, on boards. */
+  whack() {
+    this.play([
+      ['wood', 1],
+      ['knock', 0.9],
+      ['splat', 0.4, 0.04],
+      ['springs', 0.3, 0.05],
+    ]);
+  }
+  honk() {
+    this.play([
+      ['honk', 0.9],
+      ['wood', 0.8],
+      ['springs', 0.5, 0.05],
+    ]);
+  }
+  /** The stands like that. */
+  crowd() {
+    this.play([['crowd', 0.35]]);
+  }
   /** Something heavy let down on chains. */
   chains() {
     this.play([

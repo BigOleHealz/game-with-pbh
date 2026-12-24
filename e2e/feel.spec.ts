@@ -188,3 +188,48 @@ test('the slaughterhouse draws its saws, cleaver, carcasses and finisher without
   expect([r.fed, r.end]).toEqual(['finisher', 'end']);
   expect(errors).toEqual([]);
 });
+
+test('the carnival springs its clowns, swings its mallet, and gives out a grand prize without a hitch', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('pageerror', (e) => errors.push(e.message));
+  await setup(page);
+  const r = await run(page, (w) => {
+    const g = w.g;
+    g.begin('vesna', 'gozan', '2p', 'carnival');
+    let press: string | null = null;
+    g.inputs = () => { const i = { ...w.noInput(), press }; press = null; return [i, w.noInput()]; };
+    w.step(200);
+    g.draw();
+    const { arena } = g.sim, [a, b] = g.sim.f, seen: string[] = [];
+    for (const h of [arena.hazards[0], arena.hazards[2]]) {
+      a.x = -640; b.x = 640;
+      h.st = 'warn'; h.t = 12;
+      w.step(18); g.draw();
+      seen.push(`${h.spec.kind} ${h.st}`);
+      h.st = 'rest'; h.t = 9000;
+      w.step(4);
+    }
+    // a horse and the popcorn burst into gore, and so does the crowd
+    const before = g.fx.gore.pieces.length;
+    arena.shatter(arena.objects[0], g.sim.ev);
+    arena.shatter(arena.objects[2], g.sim.ev);
+    g.on({ e: 'splat', x: 800, y: -150, dir: 1, vic: 1 });
+    g.shock(0, 1);
+    w.step(3); g.draw();
+    const gore = g.fx.gore.pieces.length - before;
+    a.wins = 1;
+    for (let i = 0; i < 900 && g.sim.phase !== 'dizzy'; i++) {
+      if (g.sim.phase === 'fight') { b.hp = 1; a.x = b.x - 100; if (i % 30 === 0) press = 'lp'; }
+      w.step();
+    }
+    for (let i = 0; i < 300 && g.sim.phase === 'dizzy'; i++) { a.x = b.x - 120; if (i % 20 === 0) press = 'th'; w.step(); }
+    const fed = g.sim.fed && g.sim.phase;
+    for (let i = 0; i < 1500 && g.sim.phase !== 'end'; i++) { w.step(); if (i % 90 === 0) g.draw(); }
+    return { seen, gore, fed, end: g.sim.phase };
+  });
+  expect(r.seen).toEqual(['jack on', 'mallet on']);
+  expect(r.gore).toBeGreaterThan(10);
+  expect([r.fed, r.end]).toEqual(['finisher', 'end']);
+  expect(errors).toEqual([]);
+});

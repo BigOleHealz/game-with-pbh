@@ -487,6 +487,63 @@ const RECIPES = {
     t.noise(0, 0.9, 'band', 900, 1700, 0.8, 0.4, swell(0.2));
     t.many(12, 0.05, 0.85, (at, v) => t.noise(at, 0.008, 'high', 2500, 2500, 0.8, v * 0.7));
   }),
+  /** The last bars of an old tune about a weasel, on a music box whose crank is turned faster and faster. */
+  weasel: recipe(1.56, 2, 1.5, (t) => {
+    const tune = [523, 523, 587, 587, 659, 784, 659, 523, 392],
+      hold = [2, 1, 2, 1, 1, 1, 1, 2, 1];
+    let at = 0.02;
+    tune.forEach((f, i) => {
+      t.ring(at, 0.34, [f * 2, f * 4.02, f * 6.3], 0.8);
+      t.noise(at, 0.008, 'high', 3600, 3600, 0.8, 0.3);
+      at += hold[i] * (0.155 - i * 0.006);
+    });
+    for (let c = 0; c < 1.5; c += 0.085 - c * 0.022) t.noise(c, 0.007, 'band', 2300, 1700, 3, 0.6);
+  }),
+  /** A clown's nose, sat on. */
+  honk: recipe(0.5, 3, 2.4, (t) => {
+    const f = t.in(230, 270);
+    for (const [at, k] of [
+      [0, 1],
+      [0.21, 0.84],
+    ]) {
+      for (let c = 0; c < 0.17; c += 1 / (f * k)) t.noise(at + c, 0.004, 'band', 1150 * k, 900 * k, 3, 1.3);
+      t.noise(at, 0.16, 'high', 2600, 2000, 0.8, 0.12);
+    }
+  }),
+  /** An electric motor with something heavy on it. */
+  winch: recipe(0.95, 3, 1.8, (t) => {
+    for (let i = 0; i < 80; i++) {
+      const k = i / 80;
+      t.ring(k * 0.86, 0.022, [t.in(310, 330) + k * 90, 640 + k * 180], 0.5);
+    }
+    t.noise(0, 0.9, 'band', 900, 1300, 3, 0.5, swell(0.3));
+    t.ring(0.88, 0.05, [900, 1460], 0.8);
+  }),
+  /** Better luck next time. */
+  sad: recipe(1.1, 2, 1.7, (t) => {
+    [311, 294, 277].forEach((f, i) => {
+      const len = i === 2 ? 0.55 : 0.2;
+      for (let c = 0; c < len; c += 1 / f)
+        t.noise(i * 0.23 + c, 0.005, 'band', f * 3.2 * (1 - (i === 2 ? c * 0.18 : 0)), f * 2.4, 2, 1);
+    });
+  }),
+  /** Lights, bells and a very small brass band. */
+  fanfare: recipe(1.5, 2, 1.6, (t) => {
+    [523, 659, 784, 1047, 784, 1047].forEach((f, i) => {
+      const at = [0, 0.1, 0.2, 0.3, 0.46, 0.56][i];
+      t.ring(at, i === 5 ? 0.8 : 0.3, [f, f * 2, f * 3.01], 0.7);
+      t.noise(at, i === 5 ? 0.4 : 0.09, 'band', f * 2, f * 2, 9, 0.8);
+    });
+    for (let at = 0.5; at < 1.4; at += 0.045) t.ring(at, 0.06, [2093, 3140], 0.35);
+  }),
+  /** Everybody in the stands at once. They have no lungs. */
+  crowd: recipe(1.3, 3, 1.6, (t) => {
+    t.many(26, 0, 1.05, (at, v) => {
+      const f = t.in(480, 1100);
+      t.noise(at, t.in(0.08, 0.2), 'band', f, f * t.in(1.1, 1.5), 7, v * 1.4, swell(0.3));
+    });
+    t.many(18, 0.05, 1.15, (at, v) => t.noise(at, 0.012, 'band', 1500, 1100, 1.4, v));
+  }),
 } satisfies Record<string, Recipe>;
 export type Foley = keyof typeof RECIPES;
 export const FOLEY = Object.keys(RECIPES) as Foley[];

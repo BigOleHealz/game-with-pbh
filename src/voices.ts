@@ -163,6 +163,7 @@ export const VOICES: Record<CharId, Voice> = {
 export const FEASTS: Record<BackdropId, Line> = {
   lake: line('Feed the eye!', 'f iy1 d dh iy ay2'),
   abattoir: line('Prime cuts!', 'p r ay1 m k ah2 t s'),
+  carnival: line('Grand prize!', 'g r ae2 n d p r ay1 z'),
 };
 export const wins = (ch: CharId): Line =>
   line(`${ch} wins!`, `${VOICES[ch].name} w ih2 n z`, [1.05, 1.1, 1.15, 0.8]);
