@@ -362,6 +362,11 @@ export class Fx {
       beheaded = style === 'head' || style === 'pop';
     if (style === 'tear') cuts.push([{ x: (hip.x - ctr.x) * S + W / 2, y: H / 2 }, Math.PI / 2 + 0.12]);
     else if (style === 'waist') cuts.push(across(at(hip, chest, 0.35), hip, chest));
+    else if (style === 'thirds')
+      cuts.push(across(at(hip, chest, 0.3), hip, chest), across(neck, chest, head));
+    // from the top of the head to between the legs
+    else if (style === 'split')
+      cuts.push([{ x: W / 2, y: H / 2 }, Math.atan2(head.y - hip.y, head.x - hip.x) + R(-0.05, 0.05)]);
     else if (beheaded) cuts.push(across(neck, chest, head));
     else if (style === 'cubes') {
       for (let i = 0; i < 7; i++) cuts.push([{ x: W / 2, y: H / 2 - 215 + i * 74 }, R(-0.07, 0.07)]);
@@ -471,6 +476,21 @@ export class Fx {
         G.vy = top ? -9 : 0;
         G.vr = dir * (top ? 0.075 : -0.07);
         G.bleed = 190;
+      } else if (style === 'thirds') {
+        // three strikes, and each part goes its own way
+        const part = Math.hypot(wx - head.x, wy - head.y) < 60 ? 2 : wy < (hip.y + chest.y) / 2 + 20 ? 1 : 0;
+        G.vx = dir * [-3, 9, 5][part];
+        G.vy = [-6, -15, -25][part];
+        G.vr = dir * [-0.05, 0.11, 0.42][part];
+        G.bleed = 190;
+      } else if (style === 'split') {
+        // it stands there for a moment, and then the halves peel apart
+        const s = Math.sign(wx - ctr.x) || 1;
+        G.wait = 26;
+        G.vx = s * R(3, 4);
+        G.vy = -R(2, 3);
+        G.vr = s * 0.035;
+        G.bleed = 190;
       } else if (beheaded) {
         const lying = Math.abs(chest.y - hip.y) < 50;
         if (Math.hypot(wx - head.x, wy - head.y) < 60) {
@@ -496,9 +516,9 @@ export class Fx {
       made.push(G);
     }
     const { gore } = this,
-      late = style === 'petals' ? 20 : style === 'cubes' ? 16 : 0,
+      late = style === 'petals' ? 20 : style === 'cubes' ? 16 : style === 'split' ? 26 : 0,
       [a, b] = made;
-    if ((style === 'tear' || style === 'waist') && b)
+    if ((style === 'tear' || style === 'waist' || style === 'split') && b)
       // the halves stay tied together by the guts until those snap
       for (let k = 0; k < 4; k++)
         gore.rope(ctr.x, ctr.y, 22 + k * 3, 0, 0, { a: () => a, b: () => b, fl: 24 + k * 16 });
@@ -536,6 +556,10 @@ export class Fx {
     });
   }
 
+  /** Blood keeps coming out of here for t ticks, straight up or towards `dir`. */
+  fountain(x: number, y: number, t: number, dir = 0) {
+    this.fountains.push({ x, y, t, dir });
+  }
   /** What comes out of a neck, and out of a head that has burst. */
   private behead({ x, y }: Pt, burst: boolean, dir: number) {
     const { gore } = this;

@@ -1,3 +1,4 @@
+import { endings } from '../finishers/dusty.ts';
 import { ultra } from '../ultimates/dusty.ts';
 import type { CharDef } from '../moves.ts';
 import { brawler } from './brawler.ts';
@@ -246,6 +247,7 @@ export const dusty: CharDef = {
     },
   },
   ultra,
+  endings,
   finisher: {
     name: 'BURIED AT DAWN',
     zoom: 1.12,

@@ -49,7 +49,7 @@ Your browser opens on the title screen. Chrome is the best bet for frame rate.
 - Light, heavy and kick are different attacks in the air. The harder the attack, the longer you are open if it misses.
 - **Counter hits:** hit someone while they wind up or swing and it does 20% more damage and stuns for longer. You will see a blue flash and hear a rising note.
 - **Rounds:** best of three, 60 seconds each, and the last ten count down aloud. If time runs out, more health wins. A double knockout or a dead heat goes to sudden death: one point of health each and 15 seconds, so the first clean hit takes it.
-- **Finisher:** when END THEM appears, get close and press heavy. In the slaughterhouse, light + kick hangs the loser on a hook under the cleaver instead. Every control is in the pause menu's move list.
+- **Finishers:** when END THEM appears, get close and press heavy, kick or down + kick. Each fighter has three: two gory ones, and a ridiculous secret whose name the pause menu hides until you have seen it. In the slaughterhouse, light + kick hangs the loser on a hook under the cleaver instead. Any other attack still ends in a messy knockout. Every control is in the pause menu's move list.
 - **Voices:** the announcer calls rounds, kills, finishers, perfect wins and combos of five hits or more. While you can hear it, those words stay off the screen. With sound or voices off, they flash up as text instead.
 - **Music:** the menus and each arena have a track of their own. It starts with drums and bass. Guitars, a melody and double-time drums come in, and it speeds up a little, as the fight gets bloodier: low health, the last ten seconds, the final round, ultimates and finishers.
 - **Settings** also has volume for master, music, effects and voices, graphics quality (automatic or fixed), and new keys and controller buttons for each player. Choices are saved in the browser, and **Reset to defaults** clears them.
@@ -102,8 +102,8 @@ The pause menu sets:
 
 ## Fighters
 
-- **Vesna Kuroi**, the Pale Guillotine. Fast, long reach. Finisher: *Thousand Petals*.
-- **Gozan**, Ash Oni of the Ninth Pit. Slow, hits like a truck. Finisher: *Wishbone*.
+- **Vesna Kuroi**, the Pale Guillotine. Fast, long reach. Finishers: *Thousand Petals* and *Unravelled*.
+- **Gozan**, Ash Oni of the Ninth Pit. Slow, hits like a truck. Finishers: *Wishbone* and *Backbone*.
 - **Dusty**, **Ace**, **Stache** and **Snooze** are 3D fighters whose models are not on GitHub.
 
 Everyone uses the same buttons, but no two fighters share a punch or a kick. Vesna cuts with a sword, Gozan hits with his claws, and the other four are bare-knuckle:
@@ -154,6 +154,8 @@ TypeScript, Vite and three.js, with no asset files. All art, animation, sound, s
 | `src/stages.ts`, `src/arena.ts` | Each arena as data, and the rules for its objects and hazards. No rendering here either |
 | `src/fighters/` | Each fighter's moves, projectile and finisher, as data |
 | `src/ultimates/` | Each fighter's ultimate from start to finish: what it does, and its poses, camera, sound, gore and props |
+| `src/finishers/` | Each fighter's finishers, written the same way as the ultimates. `kit.ts` has the parts they share |
+| `src/cinema.ts` | The camera during a killing: which shot is on, how it moves, and what is left on show afterwards |
 | `src/looks/` | Each fighter's colours, poses and drawing |
 | `src/fighterView.ts`, `src/rig.ts`, `src/poses.ts` | What all fighters share: skeleton, cel shading, hair and cloth physics |
 | `src/impact.ts` | How hard each kind of hit lands: pause, shake, gore, sparks and rumble, in one table |
@@ -177,7 +179,7 @@ TypeScript, Vite and three.js, with no asset files. All art, animation, sound, s
 
 Objects break when fighters are thrown into them, and return on a timer. Ones that can't be lifted are also knocked down by a thrown object. Give one `lift` numbers and fighters can pick it up and hit each other with it. Hazards warn, hurt anyone standing in them, then rest. Keep them as far from one player as from the other, or leave out `x` to have one strike midway between the fighters. Give one a `to` and it runs from `x` to there while it strikes; send a pair past each other to be fair. If there are several kinds, give them the same total time so that they never strike together (tests check this). Every round starts with the arena whole again, but the blood on the floor stays.
 
-An arena's `finisher` is started with light + kick during END THEM. It has to work for every fighter, so its beats use the poses that all of them share (`lift`, `hurl`, `win`), and `fly` moves the loser. The machinery that kills them is the backdrop's `finisher`.
+An arena's `finisher` is started with light + kick during END THEM. It has to work for every fighter, so its beats use the poses that all of them share (`lift`, `hurl`, `win`), and `fly` moves the loser. The machinery that kills them is the backdrop's `finisher`. `shots` directs the camera, as in an ultimate. Leave it out and shots are worked out from the beats.
 
 `npm test` runs the fight logic tests. `npm run build` type-checks and builds to `dist/`. Adding `?debug` to the URL exposes `g` (the game) and `sheet(frames, every)` in the console.
 

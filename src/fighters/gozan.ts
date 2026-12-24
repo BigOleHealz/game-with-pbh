@@ -1,3 +1,4 @@
+import { endings } from '../finishers/gozan.ts';
 import { ultra } from '../ultimates/gozan.ts';
 import type { CharDef } from '../moves.ts';
 
@@ -263,6 +264,7 @@ export const gozan: CharDef = {
     },
   },
   ultra,
+  endings,
   finisher: {
     name: 'WISHBONE',
     zoom: 1.02,

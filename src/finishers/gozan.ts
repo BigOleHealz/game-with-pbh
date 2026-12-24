@@ -1,0 +1,508 @@
+// BACKBONE: he takes the head, and everything it is attached to. The rest of them goes looking for it.
+// SECOND HELPING: he swallows them whole. It repeats on him.
+import type { Encore, Fatality } from '../moves.ts';
+import { CROUCH, wrestle, type Pose } from '../poses.ts';
+import { FLOORED, LIMP, type Cut } from '../ultimates/show.ts';
+import { backbone, erupt, give, neck, organ, ramp, severed, stump, thump, times, type Cues } from './kit.ts';
+import type { Placed } from '../world/props.ts';
+import type { Cuts } from './index.ts';
+
+const PULLS = [46, 56, 65, 72, 78],
+  RIP = 88,
+  CRACK = 176,
+  DROP = 238;
+const HEAVES = [52, 66, 78, 88],
+  GULP = 100,
+  RUMBLES = [142, 160, 174, 186],
+  BURP = 206;
+
+export const endings: Record<Encore, Fatality> = {
+  second: {
+    name: 'BACKBONE',
+    room: [200, 200],
+    own: [
+      { at: 0, x: -92 },
+      { at: RIP, x: -92 },
+      { at: RIP + 10, x: -122 },
+      { at: 150, x: -170 },
+    ],
+    foe: [
+      { at: 0, x: 0 },
+      { at: 22, x: 0 },
+      { at: 40, x: -4, y: -62 },
+      ...PULLS.flatMap((at, i) => [
+        { at, x: -4, y: -66 - i * 5 },
+        { at: at + 3, x: -4, y: -52 - i * 5 },
+      ]),
+      { at: RIP - 2, x: -4, y: -84 },
+      { at: RIP + 8, x: 4, y: 0, slam: true },
+      { at: 128, x: 0 },
+      { at: 150, x: 22 },
+      { at: 178, x: -6 },
+      { at: 214, x: 12 },
+      { at: DROP, x: 44, rot: -90, slam: true },
+    ],
+    hits: [{ at: 26, dmg: 5, y: -170, gore: 3, kind: 'blunt', stop: 6 }],
+    kill: { at: RIP, style: 'stays', stop: 16 },
+    end: 312,
+  },
+  secret: {
+    name: 'SECOND HELPING',
+    room: [220, 260],
+    own: [{ at: 0, x: -92 }],
+    foe: [
+      { at: 0, x: 0 },
+      { at: 14, x: 0 },
+      { at: 40, x: -70, y: -330, rot: 168 },
+      { at: HEAVES[0] - 2, x: -76, y: -330, rot: 180 },
+      ...HEAVES.flatMap((at, i) => [
+        { at, x: -76, y: -322 + i * 6, rot: 180 },
+        { at: at + 5, x: -76, y: -300 + i * 10, rot: 180, slam: true },
+      ]),
+      { at: GULP, x: -76, y: -250, rot: 180, slam: true },
+    ],
+    hits: [],
+    kill: { at: GULP, style: 'gone', stop: 8 },
+    end: 318,
+  },
+};
+
+const legs: Pose = [40, -8, -34, -48],
+  { clinch } = wrestle(legs),
+  /** Both hands round a head, and up. */
+  prise: Pose = [-6, -16, 112, 136, 116, 142, ...legs, 0, 0],
+  prised: Pose = [-22, -30, 138, 160, 124, 160, ...legs, 0, 0],
+  prize: Pose = [-16, -34, 150, 166, -48, -20, 34, -4, -30, -36, 0, 0],
+  study: Pose = [-2, 2, 72, 148, -30, 40, 28, -4, -24, -34, 0, 0],
+  wind: Pose = [-26, -14, 190, 236, -60, -20, 36, -6, -34, -44, 0, 0],
+  lash: Pose = [38, -14, 88, 76, -70, -40, 58, -4, -42, -58, 0, 0],
+  roar: Pose = [-24, -40, 118, 196, -112, -190, 40, 2, -40, -30, 0, 0],
+  // the victim, before and after
+  hung: Pose = [4, -26, 150, 200, -140, -190, 20, -34, -8, -44, 0, 0],
+  kicking: Pose = [-4, -30, 128, 190, -120, -176, -24, -70, 46, -10, 0, 0],
+  still: Pose = [-2, 0, 14, 8, -12, 6, 10, -6, -10, -16, 0, 0],
+  pat: Pose = [8, 0, 130, 196, 20, 70, 14, -10, -12, -24, 0, 0],
+  patpat: Pose = [-6, 0, 60, 110, 140, 200, 10, -10, -10, -20, 0, 0],
+  grope: Pose = [22, 0, 96, 84, 70, 96, 26, -8, -22, -34, 0, 0],
+  buckle: Pose = [26, 0, 20, 30, -10, 10, 60, -48, 22, -70, 0, 0],
+  // dinner
+  open: Pose = [-26, -46, 158, 184, 146, 176, ...legs, 0, 0],
+  stuff: Pose = [-16, -42, 132, 176, 122, 168, ...legs, 0, 0],
+  full: Pose = [-18, -6, 34, 78, -20, 60, 24, 0, -24, -14, 0, 0],
+  queasy: Pose = [22, 10, 40, 96, 26, 88, 30, -12, -20, -36, 0, 0],
+  burp: Pose = [30, -34, -60, -30, -80, -50, 52, -6, -40, -56, 0, 0];
+
+const backboneCut = (P: Record<string, Pose>): Cut => {
+  const strains: Cues = times(PULLS, (q, i) => {
+    give(q, neck(q.foe), 0.25 + i * 0.17);
+    q.foe.warp.tall = 1.02 + i * 0.025;
+    if (i === 0) q.cry('foe', 'scream');
+    if (i === 3) q.cry('foe', 'death');
+  });
+  return {
+    dye: [0.62, 0.5, 0.78],
+    wash: 0.55,
+    kal: 0,
+    act: {
+      poses: [
+        [20, clinch, 0.3],
+        [30, [30, -10, 30, 100, 96, 110, ...CROUCH, 0, 0], 0.7],
+        [44, prise, 0.4],
+        ...PULLS.flatMap((at, i): [number, Pose, number][] => [
+          [at, prise, 0.3],
+          [(PULLS[i + 1] ?? RIP) - 4, prised, 0.75],
+        ]),
+        [RIP - 1, prise, 0.5],
+        [116, prize, 0.75],
+        [158, study, 0.12],
+        [CRACK - 5, wind, 0.3],
+        [CRACK + 16, lash, 0.85],
+        [246, prize, 0.14],
+        [330, roar, 0.12],
+      ],
+      foe: [
+        [32, [20, 20, 20, 60, 10, 50, 14, -10, -14, -34, 0, 0], 0.5],
+        ...Array.from({ length: 9 }, (_, i): [number, Pose, number] => [
+          38 + i * 6,
+          i % 2 ? hung : kicking,
+          0.4,
+        ]),
+        [118, still, 0.5],
+        [136, pat, 0.2],
+        [148, patpat, 0.3],
+        [160, pat, 0.35],
+        [200, grope, 0.14],
+        [218, buckle, 0.2],
+        [330, FLOORED, 0.3],
+      ],
+      grips: [[0, RIP, 'neck', 'both']],
+      shots: [
+        { at: 0, zoom: 1.2, orbit: -0.35, on: 0.5, h: 220, to: { zoom: 1.45, orbit: -0.1 } },
+        // up with them, from the floor
+        {
+          at: 24,
+          zoom: 1.25,
+          orbit: 0.45,
+          on: 0.6,
+          h: 260,
+          rise: -230,
+          cut: true,
+          to: { orbit: 0.2, h: 300 },
+        },
+        // the face, as it dawns on them
+        {
+          at: 48,
+          zoom: 2.7,
+          orbit: 0.42,
+          on: 0.8,
+          look: 'head',
+          cut: true,
+          ease: 0.3,
+          to: { zoom: 3.1, orbit: 0.2, roll: 0.1 },
+        },
+        {
+          at: 68,
+          zoom: 2.2,
+          orbit: -0.4,
+          on: 1,
+          look: 'head',
+          h: -40,
+          cut: true,
+          ease: 0.4,
+          to: { zoom: 2.5, orbit: -0.25 },
+        },
+        { at: RIP - 3, zoom: 1.05, orbit: 0.1, on: 0.4, h: 290, rise: -120, cut: true, ease: 0.4 },
+        // face to face with what he took
+        {
+          at: 116,
+          zoom: 2.1,
+          orbit: 0.3,
+          on: 0,
+          look: 'hand',
+          cut: true,
+          ease: 0.25,
+          to: { zoom: 2.5, orbit: 0.05 },
+        },
+        // and the rest of them, looking for it
+        { at: 138, zoom: 1.55, orbit: -0.3, on: 1, h: 210, cut: true, to: { orbit: 0.25, zoom: 1.75 } },
+        { at: CRACK - 8, zoom: 1.2, orbit: 0.25, on: 0.5, h: 230, cut: true, ease: 0.3 },
+        { at: 206, zoom: 1.3, orbit: -0.15, on: 0.9, h: 150, rise: -110, ease: 0.12 },
+        {
+          at: DROP + 22,
+          zoom: 1.5,
+          orbit: 0.35,
+          on: 0.1,
+          h: 260,
+          rise: -170,
+          cut: true,
+          to: { orbit: 0, zoom: 1.7 },
+        },
+      ],
+      cues: [
+        [10, (q) => q.snd.grab()],
+        [26, (q) => (q.hang(), q.cry('foe', 'grunt'))],
+        [44, (q) => q.snd.hush(0.8)],
+        ...strains,
+        [
+          RIP,
+          (q) => {
+            const at = neck(q.foe);
+            q.foe.warp.head = 0;
+            q.foe.warp.tall = 1;
+            q.cry('foe', null);
+            q.snd.dismember();
+            erupt(q, at);
+            q.fx.gore.spill(at.x, at.y, q.dir, 5, 1.1, ['meat', 'strip', 'tooth', 'bone', 'meat']);
+          },
+        ],
+        [RIP + 9, (q) => thump(q, q.gut.x, 0.3)],
+        [122, (q) => q.snd.beat()],
+        ...times([136, 148, 160], (q) => q.snd.squelch(0.7)),
+        [140, (q) => q.snd.beat()],
+        [
+          CRACK,
+          (q) => {
+            // with their own spine
+            q.snd.whip();
+            q.snd.hit(true, 'special');
+            q.fx.slash(q.gut.x, q.gut.y, 0.5, 330, '#ff1f4b', 20);
+            q.fx.gutSpill(q.gut.x, q.gut.y, q.dir, 3);
+            q.wound(q.gut, 1, true);
+            q.wave(q.gut, 1);
+            q.shake(18);
+          },
+        ],
+        [DROP, (q) => (q.snd.fall(), q.snd.squelch(1), thump(q, q.gut.x, 0.6))],
+        [252, (q) => q.cry('own', 'yell')],
+      ],
+    },
+    each(q, n) {
+      // a neck goes on pumping for as long as there is anything to pump
+      if (n < RIP || n > DROP + 40) return;
+      const at = neck(q.foe),
+        beat = Math.max(0, Math.sin((n - RIP) * 0.21)) * (1 - ramp(n, 200, DROP + 40) * 0.8);
+      if (beat > 0.3)
+        q.fx.blood(at.x, at.y, n % 4 < 2 ? 1 : -1, Math.round(beat * 9), 0.55 + beat * 0.5, 0.7);
+    },
+    draw(c, { own, foe, n, t }) {
+      if (n < RIP) return;
+      stump(c, foe);
+      const { h1, e1 } = own.j,
+        whip = n > CRACK - 6 && n < CRACK + 18,
+        out = Math.atan2(h1.x - e1.x, h1.y - e1.y),
+        swing = Math.sin(t * 0.11) * (0.05 + 0.12 * (1 - ramp(n, RIP, 150))),
+        hand = { x: h1.x, y: h1.y - 4 };
+      if (whip) backbone(c, hand, out, 21, own.face * 0.05 * Math.sin((n - CRACK) * 0.5), 1.05);
+      else backbone(c, { x: hand.x, y: hand.y + 34 }, swing * 2, 15, swing);
+      severed(c, foe, { x: hand.x, y: hand.y + (whip ? 0 : 12) }, whip ? 0.4 : swing * 1.5, 1.02, -own.face);
+    },
+  };
+  void P;
+};
+
+const helping = (P: Record<string, Pose>): Cut => ({
+  dye: [0.62, 0.5, 0.78],
+  wash: 0.55,
+  kal: 0,
+  act: {
+    poses: [
+      [18, clinch, 0.3],
+      [HEAVES[0] - 3, open, 0.25],
+      ...HEAVES.flatMap((at): [number, Pose, number][] => [
+        [at, open, 0.35],
+        [at + 7, stuff, 0.6],
+      ]),
+      [GULP + 10, stuff, 0.5],
+      [RUMBLES[0] - 6, full, 0.12],
+      ...RUMBLES.flatMap((at): [number, Pose, number][] => [
+        [at, full, 0.2],
+        [at + 7, queasy, 0.4],
+      ]),
+      [BURP - 2, [-30, -30, 10, 60, -10, 50, 34, -4, -34, -30, 0, 0], 0.3],
+      [BURP + 26, burp, 0.7],
+      [330, P.win, 0.1],
+    ],
+    foe: [
+      [20, LIMP, 0.3],
+      ...Array.from({ length: 14 }, (_, i): [number, Pose, number] => [
+        26 + i * 6,
+        i % 2 ? hung : kicking,
+        0.45,
+      ]),
+    ],
+    grips: [[0, HEAVES[0], 'waist', 'both']],
+    shots: [
+      { at: 0, zoom: 1.2, orbit: 0.35, on: 0.5, h: 220, to: { orbit: 0.1, zoom: 1.05, h: 280 } },
+      { at: 34, zoom: 1, orbit: -0.35, on: 0.3, h: 360, rise: -260, cut: true, to: { h: 400, orbit: -0.15 } },
+      // the last thing they see
+      {
+        at: HEAVES[0] - 2,
+        zoom: 2.1,
+        orbit: 0.4,
+        on: 0,
+        look: 'head',
+        h: 50,
+        cut: true,
+        ease: 0.3,
+        to: { zoom: 2.4, orbit: 0.15 },
+      },
+      {
+        at: HEAVES[2] - 2,
+        zoom: 1.5,
+        orbit: -0.4,
+        on: 0,
+        look: 'head',
+        h: 70,
+        rise: 90,
+        cut: true,
+        ease: 0.3,
+        to: { zoom: 1.8 },
+      },
+      {
+        at: GULP + 14,
+        zoom: 1.9,
+        orbit: 0.3,
+        on: 0,
+        look: 'belly',
+        cut: true,
+        ease: 0.2,
+        to: { zoom: 2.2, orbit: -0.2 },
+      },
+      {
+        at: 158,
+        zoom: 2.4,
+        orbit: -0.35,
+        on: 0,
+        look: 'head',
+        cut: true,
+        ease: 0.3,
+        to: { zoom: 2.7, roll: 0.08 },
+      },
+      { at: BURP - 8, zoom: 1.05, orbit: 0.2, on: 0, ahead: 190, h: 200, rise: -60, cut: true, ease: 0.3 },
+      { at: 262, zoom: 1.2, orbit: 0.3, on: 0, ahead: 130, h: 200, rise: -130, cut: true, to: { orbit: 0 } },
+    ],
+    cues: [
+      [10, (q) => q.snd.grab()],
+      [22, (q) => (q.snd.hurl(), q.cry('foe', 'scream'))],
+      ...times(HEAVES, (q, i) => {
+        const at = q.own.j.head;
+        q.snd.strain();
+        q.snd.bite();
+        if (i === 1) q.cry('foe', 'death');
+        for (const s of [1, -1]) q.fx.blood(at.x, at.y - 20, s, 16 + i * 5, 0.7, 2);
+        q.fx.gore.spill(at.x, at.y - 20, q.dir, 1 + i, 0.9, ['strip', 'meat', 'bone']);
+        q.shake(10 + i * 2);
+      }),
+      [
+        GULP,
+        (q) => {
+          q.cry('foe', null);
+          q.snd.squelch(1);
+          q.snd.crush();
+          erupt(q, q.own.j.head, 0.6);
+        },
+      ],
+      [GULP + 18, (q) => q.snd.hush(1.6)],
+      [124, (q) => q.snd.beat()],
+      ...times(RUMBLES, (q, i) => {
+        // somebody is not going quietly
+        q.snd.strain();
+        q.snd.knock();
+        q.fx.ring(q.own.j.hip.x, q.own.j.hip.y - 40, 90 + i * 20, '#ff8a1f');
+        q.shake(5 + i * 2);
+      }),
+      [RUMBLES[3], (q) => q.cry('own', 'grunt')],
+      [
+        BURP,
+        (q) => {
+          const { x, y } = q.own.j.head,
+            at = { x: x + q.dir * 30, y };
+          q.cry('own', 'yell');
+          q.snd.boom();
+          q.snd.gore();
+          q.fx.burst(at.x, at.y, q.dir, 420);
+          q.fx.blood(at.x, at.y, q.dir, 80, 1.5, 1.2);
+          q.fx.gore.spill(at.x, at.y, q.dir, 12, 1.7, [
+            'bone',
+            'ribs',
+            'spine',
+            'jaw',
+            'bone',
+            'eye',
+            'tooth',
+            'meat',
+            'bone',
+            'eye',
+            'tooth',
+            'strip',
+          ]);
+          q.fx.splatLens(9, 1.2);
+          q.wave(at, 1.8);
+          q.shake(26);
+        },
+      ],
+      ...times(
+        [BURP + 34, BURP + 42],
+        (q, i) => (q.snd.knock(), thump(q, q.own.j.hip.x + q.dir * (240 + i * 60), 0.1)),
+      ),
+      [276, (q) => q.snd.beat()],
+    ],
+  },
+  each(q, n) {
+    const { own, foe } = q,
+      kick = RUMBLES.reduce(
+        (k, at) => k + (n >= at && n < at + 12 ? Math.sin(((n - at) / 12) * Math.PI) : 0),
+        0,
+      ),
+      full = ramp(n, GULP, GULP + 16) * (1 - ramp(n, BURP, BURP + 10) * 0.9);
+    // each heave has less of them left to swallow
+    foe.warp.tall = 1 - ramp(n, HEAVES[0], GULP) * 0.72;
+    foe.warp.wide = 1 - ramp(n, HEAVES[0], GULP) * 0.5;
+    own.warp.wide = 1 + full * 0.42 + kick * 0.16;
+    own.warp.tall = 1 - full * 0.05 + kick * 0.03;
+  },
+  // their skull, still looking surprised
+  set({ own, n, dir }): Placed[] {
+    if (n < BURP) return [];
+    const x0 = own.j.hip.x + dir * 60,
+      k = n - BURP;
+    return (
+      [
+        ['skull', 300, 34, 60, 1.25, 26],
+        ['bone', 380, 42, 10, 1.1, 8],
+        ['bone', 210, 37, 100, 1, 8],
+        ['bone', 455, 48, 70, 1.2, 8],
+        ['bone', 260, 30, -50, 1, 8],
+      ] as const
+    ).map(([id, far, fly, z, s, low], i) => {
+      const q = Math.min(1, k / fly);
+      return {
+        id,
+        x: x0 + dir * far * q,
+        y: -(300 * (1 - q) + 520 * q * (1 - q)) - low * q,
+        z: z * q,
+        s,
+        rz: i ? 1.5 * i + q * 9 : -0.25 - (1 - q) * 9,
+        // it ends up looking at whoever is watching
+        ry: i ? i : -Math.PI / 2 - dir * 0.45,
+      };
+    });
+  },
+});
+
+export const cuts: Cuts = (_, P) => ({
+  first: {
+    dye: [1.25, 0.4, 0.2],
+    wash: 0.35,
+    kal: 0.5,
+    act: {
+      poses: [],
+      shots: [
+        { at: 0, zoom: 1.2, orbit: -0.35, on: 0.5, h: 220, to: { zoom: 1.4, orbit: -0.15 } },
+        {
+          at: 24,
+          zoom: 1.05,
+          orbit: 0.35,
+          on: 0.3,
+          h: 330,
+          rise: -260,
+          cut: true,
+          to: { h: 390, orbit: 0.1 },
+        },
+        {
+          at: 78,
+          zoom: 2.3,
+          orbit: 0.4,
+          on: 1,
+          look: 'belly',
+          cut: true,
+          ease: 0.3,
+          to: { zoom: 2.8, orbit: 0.2, roll: 0.08 },
+        },
+        { at: 104, zoom: 2, orbit: -0.3, on: 0, look: 'head', cut: true, ease: 0.3, to: { zoom: 2.4 } },
+        { at: 134, zoom: 0.98, orbit: 0, on: 0.5, h: 320, rise: -80, cut: true, ease: 0.3 },
+        {
+          at: 214,
+          zoom: 1.5,
+          orbit: 0.35,
+          on: 0,
+          h: 240,
+          rise: -170,
+          cut: true,
+          to: { orbit: 0, zoom: 1.7 },
+        },
+      ],
+      cues: [
+        [24, (q) => (q.snd.grab(), q.cry('foe', 'grunt'))],
+        [58, (q) => q.snd.hush(0.4)],
+        [80, (q) => q.cry('foe', 'scream')],
+        [110, (q) => q.hang()],
+        [140, (q) => q.snd.crash(0.8)],
+        [230, (q) => q.cry('own', 'yell')],
+      ],
+    },
+  },
+  second: backboneCut(P),
+  secret: helping(P),
+});
+void organ;

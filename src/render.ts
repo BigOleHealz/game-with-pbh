@@ -5,7 +5,8 @@ import { overlay } from './overlay.ts';
 import type { Game } from './main.ts';
 import { settings } from './settings.ts';
 import type { State } from './sim.ts';
-import { between, rope, snore } from './ultimates/show.ts';
+import { reel, type Reel } from './cinema.ts';
+import { between, rope, snore, type Prop } from './ultimates/show.ts';
 import { arena, pauseMenu, results, select, title } from './screens.ts';
 import { practice } from './trainingView.ts';
 
@@ -55,21 +56,29 @@ function snores(game: Game, c: CanvasRenderingContext2D) {
   }
 }
 
-/** What an ultimate brings along: fire, a bat, an alarm clock. */
-function props(game: Game, c: CanvasRenderingContext2D) {
+/** The killing under way, as its props need to know it. */
+function scene({ sim: s, views, t }: Game, { who, part, n }: Reel): Prop {
+  return { own: views[who], foe: views[who ? 0 : 1], f: s.f[who], part, n, t, dir: s.mark.dir };
+}
+/** What an ultimate or finisher brings along: fire, a bat, an alarm clock. */
+function props(game: Game, c: CanvasRenderingContext2D, r: Reel | null) {
   const { sim: s, views, t } = game;
+  if (r?.cut.draw) {
+    c.save();
+    r.cut.draw(c, scene(game, r));
+    c.restore();
+  }
   for (const f of s.f) {
     const own = views[f.id],
-      fatal = s.fatal && f.id === s.winner,
       { draw } = own.look.ultra;
-    if (!draw || !(fatal || (f.st === 'attack' && f.mv === 'super' && (f.lock || !f.landed)))) continue;
+    if (!draw || r || !(f.st === 'attack' && f.mv === 'super' && (f.lock || !f.landed))) continue;
     c.save();
     draw(c, {
       own,
       foe: views[f.id ? 0 : 1],
       f,
-      part: fatal ? 'fatal' : f.lock ? 'scene' : 'move',
-      n: fatal ? s.pt : f.lock || f.t,
+      part: f.lock ? 'scene' : 'move',
+      n: f.lock || f.t,
       t,
       dir: s.mark.dir,
     });
@@ -85,7 +94,8 @@ export function render(game: Game) {
   game.stage.update(s, game.t, game.p);
   const active: State[] = ['attack', 'finish', 'grab', 'throw'];
   const order = (active.includes(s.f[0].st) && s.f[1].st !== 'throw') || s.f[1].hidden ? [1, 0] : [0, 1],
-    star = game.ultimate()?.who,
+    r = reel(s),
+    star = s.ending ? undefined : game.ultimate()?.who,
     seen = order.filter((i) => !s.f[i].hidden),
     aura = seen.some((i) => game.views[i].aura > 0.02 && !game.views[i].look.actor);
   world.back.paint(
@@ -102,10 +112,11 @@ export function render(game: Game) {
     projectiles(game, c);
     lasso(game, c);
     snores(game, c);
-    props(game, c);
+    props(game, c, r);
     fx.drawBlood(c, cam.lay);
     fx.drawBits(c);
   });
+  world.set(r?.cut.set?.(scene(game, r)) ?? []);
   world.render(
     cam,
     game.p,

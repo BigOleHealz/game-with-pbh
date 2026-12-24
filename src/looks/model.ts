@@ -221,6 +221,7 @@ export function modelLook(m: Puppet, d: ModelLook): Look {
     ],
     poses,
     attacks,
+    staged: plain,
     throws: d.throws,
     acting: d.acting,
     faces: d.faces,

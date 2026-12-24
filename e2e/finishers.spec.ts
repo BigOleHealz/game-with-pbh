@@ -1,0 +1,34 @@
+import { expect, test } from '@playwright/test';
+import { run, setup } from './drive.ts';
+
+for (const [who, foe] of [['vesna', 'gozan'], ['gozan', 'vesna']])
+  test(`${who}'s new finishers play as cutscenes, and the secret is remembered`, async ({ page }) => {
+    const errors: string[] = [];
+    page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+    page.on('pageerror', (e) => errors.push(e.message));
+    await setup(page);
+    await page.evaluate((names) => { (window as any).names = names; }, [who, foe]);
+    const r = await run(page, (w) => {
+      const g = w.g, seen: unknown[] = [];
+      for (const down of [false, true]) {
+        g.begin(...w.names, '2p', 'lake');
+        let press: string | null = null;
+        g.inputs = () => { const i = { ...w.noInput(), press, d: down && !!press }; press = null; return [i, w.noInput()]; };
+        const [a, b] = g.sim.f;
+        for (let i = 0; i < 1200 && g.sim.phase !== 'dizzy'; i++) {
+          if (g.sim.phase === 'fight') { a.wins = 1; b.hp = 1; a.x = b.x - 100; if (i % 30 === 0) { press = 'lp'; } }
+          w.step();
+        }
+        for (let i = 0; i < 300 && g.sim.phase === 'dizzy'; i++) { a.x = b.x - 120; if (i % 20 === 0) press = 'lk'; w.step(); }
+        const { ending } = g.sim;
+        for (let i = 0; i < 1500 && g.sim.phase !== 'end'; i++) { w.step(); if (i % 45 === 0) g.draw(); }
+        w.step(30);
+        g.draw();
+        seen.push([ending, g.sim.phase]);
+      }
+      return { seen, found: Object.values({ ...localStorage }).join().includes(`"found":["${w.names[0]}"]`) };
+    });
+    expect(r.seen).toEqual([['second', 'end'], ['secret', 'end']]);
+    expect(r.found).toBe(true);
+    expect(errors).toEqual([]);
+  });

@@ -1,3 +1,4 @@
+import { endings } from '../finishers/ace.ts';
 import { ultra } from '../ultimates/ace.ts';
 import type { CharDef } from '../moves.ts';
 import { brawler } from './brawler.ts';
@@ -237,6 +238,7 @@ export const ace: CharDef = {
     },
   },
   ultra,
+  endings,
   finisher: {
     name: 'STRIKE THREE',
     zoom: 1.14,
@@ -247,7 +249,7 @@ export const ace: CharDef = {
       { do: 'blink', at: 84, past: 130 },
       { do: 'hit', at: 96, y: -250, gore: 4, kind: 'blunt' },
     ],
-    kill: { at: 128, style: 'petals', stop: 12 },
+    kill: { at: 128, style: 'thirds', stop: 14 },
     end: 290,
   },
 };

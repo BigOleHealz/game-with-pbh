@@ -1,6 +1,6 @@
 // Who sounds like what, and everything they say. All lines were written for this game, and none of the voices
 // is meant to sound like a real person. `say` spells a line in the sounds listed in voice.ts.
-import type { CharId } from './moves.ts';
+import type { CharId, Encore } from './moves.ts';
 import type { Line, Throat } from './voice.ts';
 
 const line = (text: string, say: string, tune?: number[]): Line => ({ text, say, tune });
@@ -60,6 +60,8 @@ export interface Voice {
   name: string;
   /** The finisher's name, which the announcer calls out over the pieces. */
   finisher: Line;
+  /** And those of the other two. */
+  endings: Record<Encore, Line>;
   /** The signature line comes first. Said on the ultimate and after winning the match, in turn. */
   lines: Line[];
 }
@@ -68,6 +70,10 @@ export const VOICES: Record<CharId, Voice> = {
     throat: { pitch: 205, size: 1.14, growl: 0.02, breath: 0.4, speed: 0.95, drive: 1.6 },
     name: 'v eh1 s n ax',
     finisher: line('Thousand Petals!', 'th aw1 z ax n d p eh2 t ax l z'),
+    endings: {
+      second: line('Unravelled!', 'ah n r ae2 v ax l d'),
+      secret: line('Omakase!', 'ow m ax k aa2 s ey'),
+    },
     lines: [
       line('Hold still, and bloom.', 'hh ow1 l d s t ih1 l _ ae n d b l uw1 m'),
       line('You cut so easily.', 'y uw k ah1 t s ow iy1 z ih l iy'),
@@ -77,6 +83,10 @@ export const VOICES: Record<CharId, Voice> = {
     throat: { pitch: 58, size: 0.76, growl: 0.75, breath: 0.2, speed: 0.88, drive: 3 },
     name: 'g ow1 z aa n',
     finisher: line('Wishbone!', 'w ih1 sh b ow2 n'),
+    endings: {
+      second: line('Backbone!', 'b ae1 k b ow2 n'),
+      secret: line('Second helping!', 's eh1 k ax n d hh eh2 l p ih ng'),
+    },
     lines: [
       line('The pit is hungry!', 'dh ax p ih1 t ih z hh ah1 ng g r iy'),
       line('I will wear your bones.', 'ay1 w ih l w eh1 r y ao r b ow1 n z'),
@@ -86,6 +96,10 @@ export const VOICES: Record<CharId, Voice> = {
     throat: { pitch: 104, size: 0.95, growl: 0.12, breath: 0.15, speed: 0.86, drive: 1.8 },
     name: 'd ah1 s t iy',
     finisher: line('Buried at dawn!', 'b eh1 r iy d ae t d ao2 n'),
+    endings: {
+      second: line('Cattle drive!', 'k ae1 t ax l d r ay2 v'),
+      secret: line('Pinata!', 'p ih n y aa2 t ax'),
+    },
     lines: [
       line('Nothing personal, partner.', 'n ah1 th ih ng p er1 s ax n ax l _ p aa1 r t n er'),
       line('Mind the boots.', 'm ay1 n d dh ax b uw1 t s'),
@@ -95,6 +109,10 @@ export const VOICES: Record<CharId, Voice> = {
     throat: { pitch: 142, size: 1.02, growl: 0.06, breath: 0.12, speed: 1.12, drive: 1.8 },
     name: 'ey1 s',
     finisher: line('Strike three!', 's t r ay1 k th r iy2'),
+    endings: {
+      second: line('Down the middle!', 'd aw1 n dh ax m ih2 d ax l'),
+      secret: line('Ballpark frank!', 'b ao1 l p aa r k f r ae2 ng k'),
+    },
     lines: [
       line('Batter up!', 'b ae1 t er ah2 p', [1, 1.1, 1.4, 1]),
       line('And the crowd goes wild!', 'ae n d dh ax k r aw1 d g ow z w ay2 l d'),
@@ -104,6 +122,10 @@ export const VOICES: Record<CharId, Voice> = {
     throat: { pitch: 90, size: 0.9, growl: 0.4, breath: 0.12, speed: 1, drive: 2.3 },
     name: 's t ae1 sh',
     finisher: line('Split decision!', 's p l ih1 t d ih s ih2 zh ax n'),
+    endings: {
+      second: line('Inside out!', 'ih1 n s ay d aw2 t'),
+      secret: line('Speed bag!', 's p iy1 d b ae2 g'),
+    },
     lines: [
       line('Ding ding, sunshine!', 'd ih1 ng d ih1 ng _ s ah1 n sh ay1 n'),
       line('Who is next?', 'hh uw1 ih z n eh1 k s t'),
@@ -113,12 +135,18 @@ export const VOICES: Record<CharId, Voice> = {
     throat: { pitch: 112, size: 0.98, growl: 0.05, breath: 0.45, speed: 0.76, drive: 1.5 },
     name: 's n uw1 z',
     finisher: line('Lights out!', 'l ay1 t s aw2 t'),
+    endings: {
+      second: line('Bedtime!', 'b eh1 d t ay2 m'),
+      secret: line('Sleeping bag!', 's l iy1 p ih ng b ae2 g'),
+    },
     lines: [
       line('Five more minutes.', 'f ay1 v m ao1 r m ih1 n ax t s', [1, 0.95, 0.9, 0.7]),
       line('Wake me when it is over.', 'w ey1 k m iy w eh n ih t s ow1 v er', [1, 0.95, 0.9, 0.7]),
     ],
   },
 };
+/** An arena's own finisher. */
+export const PRIME_CUTS = line('Prime cuts!', 'p r ay1 m k ah2 t s');
 export const wins = (ch: CharId): Line =>
   line(`${ch} wins!`, `${VOICES[ch].name} w ih2 n z`, [1.05, 1.1, 1.15, 0.8]);
 

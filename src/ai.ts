@@ -214,7 +214,12 @@ export class AI {
       this.t = 6;
       if (s.pt < 70) return (this.plan = i);
       if (d > 190) i[fwd] = true;
-      else i.press = s.arena.def.finisher && r() < 0.5 ? 'th' : 'hp';
+      else {
+        // any of the finishers there are
+        const n = Math.floor(r() * (s.arena.def.finisher ? 4 : 3));
+        i.press = (['hp', 'lk', 'lk', 'th'] as const)[n];
+        i.d = n === 2;
+      }
       this.plan = { ...i, press: null };
       return i;
     }

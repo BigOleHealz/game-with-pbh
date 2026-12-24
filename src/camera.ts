@@ -126,8 +126,7 @@ export class Camera {
     const vh = s.f.find((f) => f.hidden),
       wf = s.f[s.winner],
       cx = s.phase === 'end' || vh ? wf.x * 0.7 + (vh?.x ?? wf.x) * 0.3 : (a.x + b.x) / 2;
-    const tz =
-      s.phase === 'finisher' ? s.finale.zoom : fin ? 1.3 : Math.max(0.82, Math.min(1.24, 760 / (d + 330)));
+    const tz = fin ? 1.3 : Math.max(0.82, Math.min(1.24, 760 / (d + 330)));
     // the scenery goes on past the ends of the arena, so the big moments can always be centred
     const lim = s.arena.def.half - W / 2 / this.z + (fin || s.phase === 'end' ? 420 : 160),
       was = this.x;

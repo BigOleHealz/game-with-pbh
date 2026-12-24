@@ -1,3 +1,4 @@
+import { endings } from '../finishers/snooze.ts';
 import { ultra } from '../ultimates/snooze.ts';
 import type { CharDef } from '../moves.ts';
 import { brawler } from './brawler.ts';
@@ -228,6 +229,7 @@ export const snooze: CharDef = {
     },
   },
   ultra,
+  endings,
   finisher: {
     name: 'LIGHTS OUT',
     zoom: 1.1,
@@ -238,7 +240,7 @@ export const snooze: CharDef = {
       { do: 'hit', at: 94, y: -260, gore: 4, kind: 'blunt' },
       { do: 'strain', from: 98, to: 122, every: 5, y: -250 },
     ],
-    kill: { at: 130, style: 'burst', stop: 14 },
+    kill: { at: 130, style: 'head', stop: 16 },
     end: 290,
   },
 };

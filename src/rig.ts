@@ -192,6 +192,8 @@ export interface Look {
   /** One per state in sim.ts. idle and walk are needed, and any other that is missing uses idle. */
   poses: Record<string, Pose>;
   attacks: Record<MoveId, Atk>;
+  /** What scenes are staged with instead, for a fighter whose own attacks came later. */
+  staged?: Record<MoveId, Atk>;
   throws: Record<'fwd' | 'back', Grapple>;
   /** How they breathe, fidget, gloat and lose. */
   acting: Acting;

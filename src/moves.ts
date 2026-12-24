@@ -5,6 +5,7 @@ import { snooze } from './fighters/snooze.ts';
 import { stache } from './fighters/stache.ts';
 import { vesna } from './fighters/vesna.ts';
 import type { Power } from './impact.ts';
+import type { Angle } from './ultimates/show.ts';
 
 /** The roster, in fighter select order. docs/adding-a-fighter.md explains how to add to it. */
 const roster = { vesna, gozan, dusty, ace, stache, snooze };
@@ -191,8 +192,24 @@ export interface Ultra extends Scene {
   /** The last blow, which lets go. vx is away from the attacker. */
   end: Blow & { vx: number; vy: number };
   /** If that blow kills, this follows, and the victim does not stay in one piece. */
-  fatal: Scene & { kill: { at: number; style: DiceStyle | 'flat'; stop: number }; end: number };
+  fatal: Ending;
 }
+/** A scene that nobody survives. */
+export interface Ending extends Scene {
+  /** The victim dies, and the action stops for `stop` frames. */
+  kill: { at: number; style: KillStyle; stop: number };
+  end: number;
+}
+/** A finisher told as a scene. How it looks is next to it, in src/finishers. */
+export interface Fatality extends Ending {
+  name: string;
+  /** As for an Ultra. */
+  room: [behind: number, ahead: number];
+  /** The winner stays as they are at the end, instead of celebrating. */
+  stay?: boolean;
+}
+/** The finishers each fighter has besides their first. */
+export type Encore = 'second' | 'secret';
 
 /** One thing that happens during a finisher. Frames count from its start, and `to` is included. */
 export type Beat =
@@ -213,10 +230,14 @@ export interface Finisher {
   /** The victim comes apart, and the action stops for `stop` frames. */
   kill: { at: number; style: DiceStyle; stop: number };
   end: number;
+  /** Camera work, for an arena's finisher. Without any, it is worked out from the beats. */
+  shots?: Angle[];
 }
-/** How a body comes apart: sliced, pulled in half, blown up, cut into cubes, parted at the waist, or with
- *  the head knocked off or burst. */
-export type DiceStyle = 'petals' | 'tear' | 'burst' | 'cubes' | 'waist' | 'head' | 'pop';
+/** How a body comes apart: sliced, pulled in half, blown up, cut into cubes, parted at the waist, with the
+ *  head knocked off or burst, into head, body and legs, or split from top to bottom. */
+export type DiceStyle = 'petals' | 'tear' | 'burst' | 'cubes' | 'waist' | 'head' | 'pop' | 'thirds' | 'split';
+/** Or it is squashed, vanishes because the scene draws what is left of it, or stays where it is. */
+export type KillStyle = DiceStyle | 'flat' | 'gone' | 'stays';
 
 /** Everything the fight rules need to know about a fighter. How it looks lives in src/looks. */
 export interface CharDef {
@@ -238,7 +259,10 @@ export interface CharDef {
   /** Light + kick up close, and the same while holding back. */
   throws: Record<'fwd' | 'back', Throw>;
   ultra: Ultra;
+  /** Heavy or special in END THEM. */
   finisher: Finisher;
+  /** Kick, and down + kick. */
+  endings: Record<Encore, Fatality>;
 }
 
 /** A move as it is right now, powered up or not. */

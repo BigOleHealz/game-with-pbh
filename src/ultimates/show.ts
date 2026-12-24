@@ -1,11 +1,14 @@
 // How an ultimate looks and sounds. What it does to the fighters is its Ultra, in the same file, so that the
 // frames of the two can be read side by side. Nothing here affects the rules of a fight.
+import type { Expr } from '../acting.ts';
 import type { Sound } from '../audio.ts';
 import type { FighterView } from '../fighterView.ts';
 import type { Fx } from '../fx.ts';
 import type { Atk, Pose } from '../poses.ts';
 import type { C2, Grapple, Pt } from '../rig.ts';
 import type { Fighter } from '../sim.ts';
+import type { Cry } from '../voices.ts';
+import type { Placed } from '../world/props.ts';
 
 /** What the camera does from one frame until the next of these. */
 export interface Angle {
@@ -23,6 +26,12 @@ export interface Angle {
   cut?: boolean;
   /** How much of the way it glides in one frame. */
   ease?: number;
+  /** Follow this part of whoever it is on, instead of a height. `h` is then how far above it to look. */
+  look?: 'head' | 'belly' | 'hand';
+  /** Look this far past them, the way the attacker faces. */
+  ahead?: number;
+  /** A moving shot: where it has got to by the time the next one begins. */
+  to?: Partial<Record<'zoom' | 'orbit' | 'on' | 'h' | 'rise' | 'roll' | 'ahead', number>>;
 }
 
 /** What a cue has to work with. */
@@ -44,14 +53,20 @@ export interface Cue {
   hang(): void;
   /** Leave a mark on the victim that lasts for the match. Hits do so by themselves. */
   wound(at: Pt, force: number, slash?: boolean): void;
+  /** Slow motion for this many ticks. */
+  slow(ticks: number): void;
+  /** Someone makes a noise, or goes quiet for good. */
+  cry(who: 'own' | 'foe', c: Cry | null): void;
 }
 
-type Poses = [until: number, pose: Pose, rate: number][];
+export type Poses = [until: number, pose: Pose, rate: number][];
 export interface Act {
   poses: Poses;
   /** The victim's, if being held isn't enough. */
   foe?: Poses;
   grips?: Grapple['grips'];
+  /** What the attacker's face shows, instead of the usual glee. */
+  faces?: [until: number, face: Expr][];
   shots: Angle[];
   cues: [at: number, go: (q: Cue) => void][];
 }
@@ -69,11 +84,19 @@ export interface Show {
    *  from the start of the scene. */
   draw?(c: C2, p: Prop): void;
 }
+/** How a finisher looks and sounds. The first of each fighter leaves the poses to their Look. */
+export interface Cut extends Pick<Show, 'dye' | 'wash' | 'kal' | 'draw'> {
+  act: Act;
+  /** Solid props, for frame p.n. */
+  set?(p: Prop): Placed[];
+  /** Called on every frame, for whatever goes on for longer than a cue. */
+  each?(q: Cue, n: number): void;
+}
 export interface Prop {
   own: FighterView;
   foe: FighterView;
   f: Fighter;
-  part: 'move' | 'scene' | 'fatal';
+  part: 'move' | 'scene' | 'fatal' | 'finale';
   n: number;
   /** Frames since the game began, for things that wobble. */
   t: number;

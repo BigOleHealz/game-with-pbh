@@ -4,7 +4,7 @@ import { ROSTER, type CharId } from './moves.ts';
 import { settings } from './settings.ts';
 import type { Ev, Sim } from './sim.ts';
 import { speak, VOICE_RATE, type Line, type Throat } from './voice.ts';
-import { ANNOUNCER, CALLS, CRIES, PAIN, VOICES, wins, type Call, type Cry } from './voices.ts';
+import { ANNOUNCER, CALLS, CRIES, PAIN, PRIME_CUTS, VOICES, wins, type Call, type Cry } from './voices.ts';
 
 /** Something being said, and when it is over. */
 interface Said {
@@ -64,7 +64,7 @@ export class Speaker {
   warm() {
     const todo: [Throat, Line][] = [
       ...Object.values(CALLS).flat(),
-      ...ROSTER.flatMap((c) => [wins(c), VOICES[c].finisher]),
+      ...ROSTER.flatMap((c) => [wins(c), VOICES[c].finisher, ...Object.values(VOICES[c].endings)]),
     ].map((l) => [ANNOUNCER, l]);
     for (const c of ROSTER)
       for (const l of [...VOICES[c].lines, ...Object.values(CRIES).flat()]) todo.push([VOICES[c].throat, l]);
@@ -142,6 +142,10 @@ export class Speaker {
   hush() {
     for (const slot of ['boss', 0, 1] as const) this.stop(slot);
   }
+  /** A fighter makes no more noise. */
+  silence(who: 0 | 1) {
+    this.stop(who);
+  }
   private pick<T>(key: string, from: readonly T[]): T {
     let d = this.decks.get(key);
     if (!d) this.decks.set(key, (d = new Deck(from.length)));
@@ -162,6 +166,12 @@ export class Speaker {
     const n = this.turns.get(ch) ?? 0,
       { throat, lines } = VOICES[ch];
     if (this.play(who, throat, lines[n % lines.length], PAIN.length, 1, after)) this.turns.set(ch, n + 1);
+  }
+
+  /** Call out the finisher that has just killed someone. */
+  private name(sim: Sim) {
+    const { finisher, endings } = VOICES[sim.f[sim.winner].ch];
+    return this.say(sim.ending ? endings[sim.ending] : sim.fed ? PRIME_CUTS : finisher, 1, 0.6);
   }
 
   /** Something happened in the fight. Returns whether the announcer called it out loud, which means that
@@ -193,7 +203,10 @@ export class Speaker {
           [c, often] = OUCH[e.power],
           combo = by.mv === 'super' ? undefined : COMBOS[by.combo];
         // dying is left to the events that end the round
-        if ((sim.f[e.vic].hp > 0 || sim.phase === 'dizzy' || sim.fatal) && Math.random() < often)
+        if (
+          (sim.f[e.vic].hp > 0 || sim.phase === 'dizzy' || sim.phase === 'finisher') &&
+          Math.random() < often
+        )
           this.cry(e.vic, ch(e.vic), c);
         if (combo && sim.phase === 'fight') this.call(combo, 0);
         return false;
@@ -218,13 +231,15 @@ export class Speaker {
         for (const f of sim.f) if (f.hp <= 0) this.cry(f.id, f.ch, 'death');
         return sim.drawn ? this.heard : this.call('ko', 1, 0.5);
       case 'crush':
-        if (sim.fatal) this.cry(e.vic, ch(e.vic), 'death');
+        if (sim.phase === 'finisher') this.cry(e.vic, ch(e.vic), 'death');
+        if (sim.ending) return this.name(sim);
         return sim.drawn ? this.heard : this.call('crush', 1, 0.4);
       case 'dice':
         // nobody screams without a head
-        if (e.style === 'head' || e.style === 'pop') this.stop(e.vic);
-        else this.cry(e.vic, ch(e.vic), 'death');
-        return sim.fatal ? this.call('burst', 1, 0.6) : this.say(VOICES[ch(foe(e.vic))].finisher, 1, 0.6);
+        if (e.style === 'head' || e.style === 'pop' || e.style === 'thirds') this.stop(e.vic);
+        // a scene of its own says when they scream
+        else if (!sim.ending) this.cry(e.vic, ch(e.vic), 'death');
+        return sim.fatal ? this.call('burst', 1, 0.6) : this.name(sim);
       case 'win':
         this.boast(e.who, ch(e.who), e.perfect ? 2.6 : 1.7);
         return e.perfect ? this.call('perfect', 1, 0.2) : this.say(wins(ch(e.who)), 1, 0.2);
