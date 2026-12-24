@@ -109,6 +109,7 @@ export function render(game: Game) {
   );
   world.front.paint(cam, (c) => {
     shown.begin(c);
+    if (game.xray) return;
     for (const i of seen) game.views[i].drawTrail(c);
     projectiles(game, c);
     lasso(game, c);
@@ -117,7 +118,7 @@ export function render(game: Game) {
     fx.drawBits(c);
   });
   world.set([...(r?.cut.set?.(scene(game, r)) ?? []), ...game.antics.placed]);
-  world.bleed(fx, game.scale * cam.z);
+  world.bleed(fx, game.scale * cam.z, !game.xray);
   world.render(
     cam,
     game.p,

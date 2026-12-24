@@ -381,7 +381,7 @@ export class Gore {
     const { limp } = part;
     if (p.wait > 0) {
       p.wait--;
-      if (p.wait < 14) limp.shift(V.set(Math.sign(p.vx) * 0.9, -0.3, 0));
+      if (p.wait < 14) limp.shift(Math.sign(p.vx) * 0.9);
       if (p.wait === 0) this.on.smack(p);
       if (!p.dry) this.gush(p, part);
       if (p.wait > 0) {

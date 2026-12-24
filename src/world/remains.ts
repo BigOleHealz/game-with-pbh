@@ -13,10 +13,12 @@ import {
   type TypedArray,
 } from 'three';
 import { backOf, bonesOf, type BodyBone, type Rest } from './anatomy.ts';
-import type { Done, Order } from './carver.ts';
+import type { BonesOrder, Done, Order } from './carver.ts';
 import { carve, weld, type Carved, type Chunk, type Flesh } from './cutting.ts';
+import { bonesGeometry } from './inside.ts';
 import { planOf, type PlanId } from './plans.ts';
 import { rawMaterial } from './raw.ts';
+import { splinters, type Frame } from './skeleton.ts';
 
 /** The limbs that a loose part can bend between. */
 export const LIMBS = [
@@ -66,14 +68,14 @@ interface Cutup {
 }
 
 let thread: Worker | null | undefined;
-const waiting = new Map<number, (c: Carved) => void>();
+const waiting = new Map<number, (d: Done) => void>();
 /** The other thread. Null where there is none. */
 function helper() {
   if (thread !== undefined) return thread;
   try {
     thread = new Worker(new URL('./carver.ts', import.meta.url), { type: 'module' });
     thread.onmessage = ({ data }: MessageEvent<Done>) => {
-      waiting.get(data.id)?.(data.carved);
+      waiting.get(data.id)?.(data);
       waiting.delete(data.id);
     };
     thread.onerror = () => {
@@ -97,6 +99,8 @@ export class Butcher {
   private body: Flesh;
   private same?: Uint32Array;
   private sent = false;
+  private frameSent = false;
+  private inner?: BufferGeometry;
   private done = new Map<PlanId, Cutup>();
   private asked = new Set<PlanId>();
 
@@ -133,6 +137,24 @@ export class Butcher {
     });
   }
 
+  private frame(): Frame {
+    const { near, rest, joints, brow, chin } = this.it;
+    return { rest, joints, position: near.attributes.position.array, brow, chin };
+  }
+  /** Have the skeleton ready for later. */
+  bone() {
+    const worker = helper();
+    if (!worker || this.frameSent) return;
+    this.frameSent = true;
+    const order: BonesOrder = { id: ++orders, frame: this.frame() };
+    waiting.set(order.id, ({ bones }) => (this.inner ??= bonesGeometry(bones!)));
+    worker.postMessage(order);
+  }
+  /** The skeleton, broken into splinters that are all still in place. */
+  skeleton() {
+    return (this.inner ??= bonesGeometry(splinters(this.frame())));
+  }
+
   private cuts(id: PlanId) {
     return planOf(id, this.it.rest, this.it.joints, (n) => this.it.joints.indexOf(n));
   }
@@ -148,9 +170,9 @@ export class Butcher {
         order: Order = { id: n, who: name, bones: this.bones, joints, cuts: this.cuts(id) };
       if (!this.sent) order.body = this.body;
       this.sent = true;
-      waiting.set(n, (c) => {
+      waiting.set(n, ({ carved }) => {
         // it may have been needed so soon that the game did it itself
-        if (this.asked.delete(id) && !this.done.has(id)) this.done.set(id, this.pack(c));
+        if (this.asked.delete(id) && !this.done.has(id)) this.done.set(id, this.pack(carved!));
       });
       worker.postMessage(order);
     }

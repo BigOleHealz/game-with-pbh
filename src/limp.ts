@@ -42,6 +42,8 @@ interface Solid extends Bulk {
   ii: Vector3;
   /** Places on it, from its middle. */
   out: Vector3[];
+  /** How far under the floor each of those began. Shoes stand a little deep, and come up slowly. */
+  sunk: number[];
   was: Vector3;
   wasTurn: Quaternion;
 }
@@ -103,6 +105,7 @@ export class Limp {
         im: 1 / b.weight,
         ii: new Vector3(k / (y * y + z * z), k / (x * x + z * z), k / (x * x + y * y)),
         out,
+        sunk: b.tips.map((t) => Math.min(0, t.y)),
         was: V(),
         wasTurn: new Quaternion(),
       };
@@ -155,8 +158,8 @@ export class Limp {
     this.calm = 0;
   }
   /** Shift everything, without a throw. */
-  shift(by: Vector3) {
-    for (const s of this.solids) s.at.add(by);
+  shift(x: number) {
+    for (const s of this.solids) s.at.x += x;
   }
   /** How limb i has moved since the cut. */
   moved(i: number, to: Matrix4) {
@@ -172,6 +175,7 @@ export class Limp {
     this.wall = 0;
     if (this.rest) return;
     this.tone = Math.max(0, this.tone - 0.045);
+    for (const { sunk } of this.solids) sunk.forEach((d, i) => (sunk[i] = Math.min(0, d + 0.25)));
     for (let i = 0; i < STEPS; i++) this.sub(room);
     let most = 0;
     for (const s of this.solids) most = Math.max(most, s.v.length(), s.w.length() * 22);
@@ -191,9 +195,10 @@ export class Limp {
     for (const h of this.holds) this.bend(h);
     for (const h of this.holds) pin(h);
     for (const s of this.solids) {
-      for (const o of s.out) {
+      for (let i = 0; i < s.out.length; i++) {
+        const o = s.out[i];
         r1.copy(o).applyQuaternion(s.turn);
-        const y = s.at.y + r1.y;
+        const y = s.at.y + r1.y - s.sunk[i];
         if (y < 0) {
           const fall = s.v.y + t1.copy(s.w).cross(r1).y;
           if (fall < -1.2) drops.push([s, fall]);
@@ -201,8 +206,7 @@ export class Limp {
             this.hit.force = -fall;
             this.hit.at.copy(s.at).add(r1);
           }
-          // out of the floor as fast as it went in. Shoes that began a little under it are let up slowly
-          push(s, r1, n1.set(0, 1, 0), Math.min(-y, Math.max(0, -fall) * H * 1.3 + 0.1));
+          push(s, r1, n1.set(0, 1, 0), -y);
           // what touches the floor sticks to it a little
           r1.copy(o).applyQuaternion(s.turn);
           t2.copy(o).applyQuaternion(s.wasTurn);

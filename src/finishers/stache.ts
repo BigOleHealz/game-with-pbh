@@ -4,7 +4,17 @@ import type { Encore, Fatality } from '../moves.ts';
 import { wrestle, type Atk, type Pose } from '../poses.ts';
 import type { C2 } from '../rig.ts';
 import type { Layer } from '../audio.ts';
-import { between, build, FLOORED, flurry, LIMP, STANCE, type Cut, type Prop } from '../ultimates/show.ts';
+import {
+  between,
+  build,
+  FLOORED,
+  flurry,
+  LIMP,
+  STANCE,
+  type Cut,
+  type Prop,
+  snaps,
+} from '../ultimates/show.ts';
 import type { Cuts } from './index.ts';
 import {
   erupt,
@@ -448,6 +458,7 @@ const speedBag = (P: Poses): Cut => ({
         q.fx.gore.spill(head.x, head.y, i % 2 ? 1 : -1, i % 3 === 0 ? 1 : 0, 1.1, ['tooth']);
         if (i % 2) q.fx.blood(head.x, head.y, i % 4 < 2 ? 1 : -1, 4, 0.7, 1.4);
       }),
+      snaps(88, 'skull', { force: 0.6 }),
       [115, (q) => q.snd.bell(3)],
       build(116, PLUG),
       ...times([120, 128, 135], (q, i) => {
@@ -565,6 +576,8 @@ export const cuts: Cuts = (_, P) => ({
       ],
       cues: [
         [20, (q) => q.snd.bell(1)],
+        snaps(50, 'ribs'),
+        snaps(66, 'jaw'),
         // the liver, the ribs, the jaw
         ...times([36, 50, 66], (q, i) => {
           q.blow(

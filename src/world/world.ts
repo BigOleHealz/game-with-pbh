@@ -235,8 +235,10 @@ export class World {
   }
 
   /** Put all blood and guts where they are now. */
-  bleed(fx: Fx, density: number) {
+  /** `loose` is whether what has come off them shows. Close to an open body it would only be in the way. */
+  bleed(fx: Fx, density: number, loose = true) {
     this.gore.update(fx, density);
+    this.gore.object.visible = loose;
     this.pools.update(this.gl, fx.stains, fx.wiped);
     if (fx.wiped) this.splashes.wipe();
     fx.wiped = false;
@@ -274,6 +276,9 @@ export class World {
     });
     for (const i of [0, 1])
       if (!order.some((o) => o.i === i)) {
+        // there may still be a head
+        const { body } = this.cast[i];
+        body.object.visible = body.served(px * cam.z);
         shared.feet.value[i].y = 0;
         shared.soles.value[i * 2].y = shared.soles.value[i * 2 + 1].y = 0;
       }

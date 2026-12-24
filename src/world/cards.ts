@@ -19,6 +19,7 @@ import {
 } from 'three';
 import type { Camera } from '../camera.ts';
 import type { FighterView } from '../fighterView.ts';
+import { Undone } from './undone.ts';
 import type { Actor } from '../puppet.ts';
 import type { C2 } from '../rig.ts';
 import type { Shared } from './materials.ts';
@@ -106,9 +107,8 @@ export class Sheet {
 
 /** World units from the middle of a drawn fighter to the edge of their picture. */
 const HALF = 330;
-/** A body pressed flat against the floor, tipped up a little so that it can be seen. */
-const TIP = -1.4,
-  FLAT = new Matrix4().makeRotationX(TIP).multiply(new Matrix4().makeScale(1.25, 1.1, 0.1));
+/** A drawing pressed flat against the floor, tipped up a little so that it can be seen. */
+const TIP = -1.4;
 
 /** Screen pixels per world unit from which a modelled fighter gets all their triangles. */
 const CLOSE = 3.4;
@@ -117,10 +117,13 @@ export class FighterBody {
   readonly object = new Group();
   private view: FighterView;
   private actor?: Actor;
+  private undone = new Undone();
   /** Whether the camera is close enough to show the difference between the full and the lighter model. */
   private near = false;
   /** Whether they have been anywhere yet. */
   private stood = false;
+  /** Whether their bones showed before those were left out. */
+  private open = false;
   /** Whether there was an outline before it was left out. */
   private inked = false;
   private card?: { c: C2; tex: CanvasTexture; mesh: Mesh; u: Record<string, { value: unknown }> };
@@ -130,7 +133,7 @@ export class FighterBody {
     this.actor = view.look.actor?.();
     if (this.actor) {
       const { object, carve } = this.actor;
-      this.object.add(object);
+      this.object.add(object, this.undone.object);
       view.carve = (plan) => (this.stood ? carve(plan) : null);
     } else this.card = this.makeCard(shared);
   }
@@ -139,6 +142,7 @@ export class FighterBody {
   dispose() {
     this.card?.tex.dispose();
     this.view.carve = undefined;
+    this.undone.mend();
     this.actor?.dispose();
   }
   /** Paint the blood that has landed on them since the last frame. */
@@ -148,6 +152,12 @@ export class FighterBody {
   /** For the reflection, which also draws the shadows: no outline, and always the lighter model. */
   outline(on: boolean) {
     this.actor?.detail(on && this.near);
+    if (this.actor) {
+      const { object } = this.actor.inside;
+      if (!on) this.open = object.visible;
+      object.visible = on && this.open;
+    }
+    this.undone.detail(on && this.near);
     const ink = this.actor?.object.getObjectByName('ink');
     if (!ink) return;
     if (!on) this.inked = ink.visible;
@@ -202,13 +212,14 @@ export class FighterBody {
         for (const b of (actor.object as SkinnedMesh).skeleton.bones) b.matrixWorld.premultiply(by);
       }
       this.bend(actor);
-      if (flat) {
-        const lay = new Matrix4()
-          .makeTranslation(hip.x, 6, 130)
-          .multiply(FLAT)
-          .multiply(new Matrix4().makeTranslation(-hip.x, 0, 0));
-        for (const b of (actor.object as SkinnedMesh).skeleton.bones) b.matrixWorld.premultiply(lay);
-      }
+      const { bones } = (actor.object as SkinnedMesh).skeleton,
+        lost = view.warp.head === 0;
+      actor.object.visible = !flat && !lost;
+      if (flat) this.undone.crushed(actor, bones, hip.x);
+      else if (lost) this.undone.headless(actor, bones, view.headAt, view.headFace, true);
+      else this.undone.mend();
+      view.headAt = null;
+      actor.inside.update(flat ? null : view.peek);
       return;
     }
     if (!card) return;
@@ -236,11 +247,29 @@ export class FighterBody {
     else mesh.position.set(x + view.jolt, -y * tall, 0);
   }
 
+  /** Show no more of them than the head, where a scene has put that. Returns whether there is anything to show. */
+  served(density: number) {
+    const { view, actor } = this;
+    if (!actor || !view.headAt || !this.stood) return false;
+    this.near = density > CLOSE;
+    actor.object.visible = false;
+    this.undone.headless(
+      actor,
+      (actor.object as SkinnedMesh).skeleton.bones,
+      view.headAt,
+      view.headFace,
+      false,
+    );
+    view.headAt = null;
+    return true;
+  }
+
   /** Turn and stretch a modelled fighter about their own middle, and swell or shrink their head. */
   private bend({ object, head }: Actor) {
     const { warp, j } = this.view,
       { bones } = (object as SkinnedMesh).skeleton;
-    if (warp.head !== 1) {
+    // a head that is off is cut off for real
+    if (warp.head !== 1 && warp.head !== 0) {
       const s = Math.max(0.001, warp.head),
         [x, y, z] = head.neck;
       const at = bones[head.bone].matrixWorld,

@@ -2,7 +2,7 @@
 // SECOND HELPING: he swallows them whole. It repeats on him.
 import type { Encore, Fatality } from '../moves.ts';
 import { CROUCH, wrestle, type Pose } from '../poses.ts';
-import { build, FLOORED, LIMP, type Cut } from '../ultimates/show.ts';
+import { build, FLOORED, LIMP, type Cut, snaps } from '../ultimates/show.ts';
 import { backbone, erupt, give, neck, organ, ramp, severed, stump, thump, times, type Cues } from './kit.ts';
 import type { Layer } from '../audio.ts';
 import type { Placed } from '../world/props.ts';
@@ -215,6 +215,7 @@ const backboneCut = (P: Record<string, Pose>): Cut => {
         ],
         [26, (q) => (q.hang(), q.snd.play([['heave', 0.5]]), q.cry('foe', 'choke'))],
         ...strains,
+        snaps(68, 'spine', { way: { x: 0, y: -1 } }),
         build(48, RIP),
         [
           RIP,
@@ -306,6 +307,20 @@ const backboneCut = (P: Record<string, Pose>): Cut => {
         out = Math.atan2(h1.x - e1.x, h1.y - e1.y),
         swing = Math.sin(t * 0.11) * (0.05 + 0.12 * (1 - ramp(n, RIP, 150))),
         hand = { x: h1.x, y: h1.y - 4 };
+      if (foe.look.actor) {
+        // held up by the hair, with all of it hanging from there
+        const a = whip ? out : swing * 1.5,
+          down = (d: number) => ({ x: hand.x + Math.sin(a) * d, y: hand.y + Math.cos(a) * d, z: 58 });
+        backbone(
+          c,
+          down(74),
+          a,
+          whip ? 19 : 14,
+          whip ? own.face * 0.05 * Math.sin((n - CRACK) * 0.5) : swing,
+        );
+        severed(c, foe, down(34), -a, 1.02, -own.face);
+        return;
+      }
       if (whip) backbone(c, hand, out, 21, own.face * 0.05 * Math.sin((n - CRACK) * 0.5), 1.05);
       else backbone(c, { x: hand.x, y: hand.y + 34 }, swing * 2, 15, swing);
       severed(c, foe, { x: hand.x, y: hand.y + (whip ? 0 : 12) }, whip ? 0.4 : swing * 1.5, 1.02, -own.face);
@@ -632,6 +647,7 @@ export const cuts: Cuts = (_, P) => ({
             if (i === 5) q.cry('foe', 'shriek');
           },
         ),
+        snaps(90, 'spine'),
         [110, (q) => q.hang()],
         build(96, 140),
         [

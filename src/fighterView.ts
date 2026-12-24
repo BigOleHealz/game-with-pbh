@@ -42,7 +42,9 @@ import type { Act } from './ultimates/show.ts';
 import { reel } from './cinema.ts';
 import type { Lips } from './voice.ts';
 import { within, Wounds, type Blow } from './wounds.ts';
+import type { Matrix4 } from 'three';
 import type { Drop } from './fx.ts';
+import type { Peek } from './world/inside.ts';
 import type { PlanId } from './world/plans.ts';
 import type { Remains } from './world/remains.ts';
 
@@ -132,6 +134,11 @@ export class FighterView {
   ];
   /** Bent out of shape by a finisher: turned round like a top, in radians, stretched, and the size of the head. */
   warp: Warp = { ...STRAIGHT };
+  /** Where a scene has put the head of a 3D fighter, for this frame, and which way that looks. See shown.ts. */
+  headAt: Matrix4 | null = null;
+  headFace = 1;
+  /** A look at the bones in a 3D fighter, while a scene shows them. */
+  peek: Peek | null = null;
   /** Past feeling anything, though they may still be on their feet. */
   spent = false;
   /** The face a scene has asked for. */

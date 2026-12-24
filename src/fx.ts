@@ -110,6 +110,8 @@ export class Fx {
     slap: (p, side) =>
       this.drops.push({ x: p.x, y: p.y, z: p.z, vx: side * 9, vy: 0, vz: 0, r: R(9, 13), in: 0 }),
   });
+  /** What happens in a moment. */
+  private due: { t: number; go: () => void }[] = [];
   fountains: { x: number; y: number; t: number; dir: number }[] = [];
   private splashes: string[] = [];
 
@@ -123,6 +125,7 @@ export class Fx {
   clear(all = false) {
     this.gore.clear(all);
     this.fountains = [];
+    this.due = [];
     this.strands = [];
     if (all) {
       this.drops = [];
@@ -386,20 +389,26 @@ export class Fx {
     const { hip, chest, head } = v.j,
       ctr = { x: (hip.x + chest.x) / 2, y: (hip.y + chest.y) / 2 },
       beheaded = style === 'head' || style === 'pop',
-      { gore } = this,
       made = this.sever(v, style, dir, how) ?? this.slice(v, style, dir),
       late = style === 'petals' ? 20 : style === 'cubes' ? 16 : style === 'split' ? 26 : 0,
       [a, b] = made;
-    if ((style === 'tear' || style === 'waist' || style === 'split') && b)
-      // the halves stay tied together by the guts until those snap
-      for (let k = 0; k < 4; k++) gore.rope(ctr.x, ctr.y, 22 + k * 3, 0, 0, { a: end(a, b), b: end(b, a) });
-    else if (!beheaded)
-      for (let k = 0; k < 4; k++)
-        gore.rope(ctr.x, ctr.y + R(-20, 20), 18 + k * 2, (k % 2 ? 1 : -1) * R(3, 12), -R(6, 15));
     if (beheaded) {
       this.behead(between(chest, head, 0.3), style === 'pop', dir, !!a?.part);
       return;
     }
+    // a clean cut shows for a moment before anything comes out of it
+    if (late) this.due.push({ t: late, go: () => this.empty(ctr, style, dir, a, b) });
+    else this.empty(ctr, style, dir, a, b);
+  }
+  /** Everything that was in a body, around its middle. a and b are its first two pieces. */
+  private empty(ctr: Pt, style: DiceStyle, dir: number, a?: Piece, b?: Piece) {
+    const { gore } = this;
+    if ((style === 'tear' || style === 'waist' || style === 'split') && a && b)
+      // the halves stay tied together by the guts until those snap
+      for (let k = 0; k < 4; k++) gore.rope(ctr.x, ctr.y, 22 + k * 3, 0, 0, { a: end(a, b), b: end(b, a) });
+    else
+      for (let k = 0; k < 4; k++)
+        gore.rope(ctr.x, ctr.y + R(-20, 20), 18 + k * 2, (k % 2 ? 1 : -1) * R(3, 12), -R(6, 15));
     const kinds = [...INNARDS, 'brain', 'eye', 'eye', 'jaw'] as const,
       n = style === 'burst' ? 30 : 22;
     for (let i = 0; i < n; i++)
@@ -409,12 +418,10 @@ export class Fx {
         ctr.y + R(-60, 60),
         R(-10, 10) + (style === 'burst' ? dir * 5 : 0),
         -R(5, 20),
-        { wait: late },
       );
     const boom = style === 'petals' || style === 'cubes' ? 110 : 200;
     this.blood(ctr.x, ctr.y, 1, boom / 2, 1.25, 2.4);
     this.blood(ctr.x, ctr.y, -1, boom / 2, 1.25, 2.4);
-    // a clean cut shows for a moment before the blood does
     if (style !== 'cubes')
       for (const s of [1, -1, 1, -1]) this.burst(ctr.x, ctr.y + R(-60, 60), s, R(260, 420));
     this.mist(ctr.x, ctr.y, 16, 2);
@@ -661,6 +668,8 @@ export class Fx {
   }
 
   update() {
+    for (const d of this.due) if (--d.t < 0) d.go();
+    if (this.due.length) this.due = this.due.filter((d) => d.t >= 0);
     for (const f of this.fountains) {
       f.t--;
       const k = 0.55 + 0.45 * Math.sin(f.t * 0.7);

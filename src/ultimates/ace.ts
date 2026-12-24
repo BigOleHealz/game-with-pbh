@@ -2,7 +2,7 @@
 import type { MoveId, Ultra } from '../moves.ts';
 import type { Atk, Pose } from '../poses.ts';
 import type { Layer } from '../audio.ts';
-import { between, build, shape, STANCE, type Cue, type Show } from './show.ts';
+import { between, build, shape, STANCE, type Cue, type Show, snaps } from './show.ts';
 
 const MOUND = -430,
   /** When each ball leaves his hand, and when it arrives. */
@@ -154,6 +154,7 @@ export const show = (A: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
           q.wave(q.gut, 0.5);
         },
       ]),
+      snaps(PITCHES[1][1], 'ribs'),
       build(74, SWING),
       [
         SWING,

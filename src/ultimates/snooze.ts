@@ -2,7 +2,7 @@
 import type { MoveId, Ultra } from '../moves.ts';
 import { CROUCH, wrestle, type Atk, type Pose } from '../poses.ts';
 import type { Layer } from '../audio.ts';
-import { build, FLOORED, flurry, shape, snore, STANCE, type Cue, type Show } from './show.ts';
+import { build, FLOORED, flurry, shape, snore, STANCE, type Cue, type Show, snaps } from './show.ts';
 
 const FLOP = 25,
   TOSSES = [40, 53],
@@ -151,6 +151,7 @@ export const show = (_: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
           q.wave(face(q), 0.6);
         },
       ]),
+      snaps(SLAPS[1], 'skull', { way: { x: 0, y: 1 } }),
       build(102, STOMP),
       [
         STOMP,

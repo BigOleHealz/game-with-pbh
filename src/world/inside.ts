@@ -1,0 +1,281 @@
+// The view inside a 3D fighter: for a moment there is a hole in the skin that always faces the camera, with their real
+// bones in it, which break where they are hit. Scenes ask for it with Cue.inside().
+import {
+  BackSide,
+  BufferAttribute,
+  BufferGeometry,
+  Group,
+  Matrix4,
+  MeshStandardMaterial,
+  SkinnedMesh,
+  Sphere,
+  Vector3,
+  Vector4,
+  type Skeleton,
+} from 'three';
+import { REAL } from '../post.ts';
+import type { Rest } from './anatomy.ts';
+import { NOISE3 } from './raw.ts';
+import type { Splinters } from './skeleton.ts';
+
+/** Where the hole can be. Arms and legs are whichever is nearer to the camera. */
+export type Spot = 'skull' | 'jaw' | 'neck' | 'ribs' | 'spine' | 'hips' | 'arm' | 'leg';
+export interface Peek {
+  spot: Spot;
+  /** Ticks since it opened, until the bones break, and until it closes. */
+  t: number;
+  breaks: number;
+  shuts: number;
+  /** The way the blow goes, with y up. */
+  way: Vector3;
+  /** How badly they break, from 0 to 1. */
+  force: number;
+  /** How large the hole is, where 1 is the usual. */
+  size: number;
+  /** Where it is in the world, and how wide, as soon as it has been drawn once. */
+  at?: Vector3;
+  wide?: number;
+}
+/** Ticks that it takes to close. */
+export const SHUT = 9;
+/** What each spot is on, and how wide the hole is, in world units. */
+const SPOTS: Record<Spot, [joint: string, wide: number]> = {
+  skull: ['head', 30],
+  jaw: ['jaw', 26],
+  neck: ['neck', 27],
+  ribs: ['chest', 47],
+  spine: ['spine', 44],
+  hips: ['pelvis', 44],
+  arm: ['farm', 30],
+  leg: ['shin', 36],
+};
+function spotAt(spot: Spot, rest: Rest, brow: number, chin: number, joint: string): Vector3 {
+  if (spot === 'skull') return new Vector3(0, brow + (brow - chin) * 0.02, rest.head.z + 0.05);
+  if (spot === 'jaw') return new Vector3(0, chin + 0.03, rest.head.z + 0.06);
+  const at = rest[joint].clone();
+  if (spot === 'ribs') at.y += 0.09;
+  if (spot === 'spine') at.y += 0.05;
+  return at;
+}
+
+/** For the skin: the world place of the hole, and how wide it is. 0 is shut. */
+export const peekPars = /* glsl */ `
+  uniform vec4 peek;
+  /** How far a place, as the camera sees it, is from the edge of the hole. Below 0 is in it. */
+  float toHole(vec3 at, vec3 felt) {
+    vec3 c = (viewMatrix * vec4(peek.xyz, 1.)).xyz;
+    // only what is in front of the bones is in the way
+    if (at.z < c.z - 26.) return 99.;
+    float rag = sin(felt.x * 90. + sin(felt.y * 60.) * 2.) * sin(felt.y * 80. + felt.z * 70.) + .3 * sin(felt.y * 210. + felt.x * 170.);
+    return length(cross(at, normalize(c))) - peek.w * (1. + rag * .09);
+  }`;
+export const peekIn = /* glsl */ `
+  float lip = 99.;
+  if (peek.w > 0.) {
+    lip = toHole(-vViewPosition, vFelt);
+    if (lip < 0.) discard;
+    diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.55, .05, .04), vec3(.75, .42, .22), smoothstep(1.4, 2.6, lip)), smoothstep(5., 3.6, lip));
+  }`;
+
+/** The far wall of the hole: the inside of the skin, lined with muscle. */
+function lining(peek: Vector4) {
+  const m = new MeshStandardMaterial({ side: BackSide, roughness: 0.4, envMapIntensity: 0.3 });
+  m.customProgramCacheKey = () => 'lining';
+  m.onBeforeCompile = (s) => {
+    s.uniforms.peek = { value: peek };
+    s.vertexShader = s.vertexShader
+      .replace(
+        '#include <common>',
+        '#include <common>\nattribute vec3 _part; varying vec3 vRest; varying float vWhat;',
+      )
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = position; vWhat = _part.x;');
+    s.fragmentShader = s.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>\nvarying vec3 vRest; varying float vWhat;\n${NOISE3}${peekPars}`,
+      )
+      .replace(
+        '#include <color_fragment>',
+        `// eyes, teeth and the mouth are in the way of the skull
+        if (vWhat > .5) discard;
+        // an arm in front of the hole has one of its own
+        if (-vViewPosition.z > (viewMatrix * vec4(peek.xyz, 1.)).z + 9. && toHole(-vViewPosition, vRest) < 0.) discard;
+        float strand = n3(vRest * vec3(190., 26., 190.)), clump = n3(vRest * 34.);
+        diffuseColor.rgb = mix(vec3(.035, .001, .002), vec3(.20, .012, .014), strand * .7 + clump * .3);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.36, .16, .11), smoothstep(.76, .88, strand) * .4);`,
+      )
+      .replace(
+        '#include <lights_fragment_end>',
+        '#include <lights_fragment_end>\nreflectedLight.indirectDiffuse += diffuseColor.rgb * .22;',
+      )
+      .replace(
+        '#include <dithering_fragment>',
+        `#include <dithering_fragment>\ngl_FragColor.a = ${REAL.toFixed(2)};`,
+      );
+  };
+  return m;
+}
+
+/** Bones, each splinter of which can fly off by itself. */
+function boneMaterial() {
+  const u = {
+      hitAt: { value: new Vector3() },
+      hitWay: { value: new Vector3(1, 0, 0) },
+      /** How far around it bones break, how badly, for how many ticks they have been flying, and how large they are. */
+      hit: { value: new Vector4(40, 0, 0, 1) },
+    },
+    m = new MeshStandardMaterial({ roughness: 0.5, envMapIntensity: 0.55 });
+  m.customProgramCacheKey = () => 'splinters';
+  m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, u);
+    s.vertexShader = s.vertexShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        attribute vec4 hub; uniform vec3 hitAt, hitWay; uniform vec4 hit; varying vec3 vRest; varying float vSnapped, vLoose;
+        vec3 dice3(vec3 p) { p = fract(p * vec3(71.31, 83.17, 97.73)); p += dot(p, p.yzx + 19.19); return fract((p.xxy + p.yzz) * p.zyx) - .5; }
+        vec3 roll(vec3 v, vec3 axis, float a) { return v * cos(a) + cross(axis, v) * sin(a) + axis * dot(axis, v) * (1. - cos(a)); }`,
+      )
+      .replace(
+        '#include <skinnormal_vertex>',
+        `#include <skinnormal_vertex>
+        vec3 core = (boneMatX * vec4(hub.xyz, 1.)).xyz, luck = dice3(hub.xyz * 3.7 + 1.), spinOn = normalize(luck.yzx + .01);
+        // the closer to the blow, the further they go
+        float near1 = smoothstep(hit.x, hit.x * .12, distance(core, hitAt)) * step(.0001, hit.z);
+        float go = near1 * hit.y * (1. - exp(-hit.z * .16)), angle = go * (luck.x + luck.y) * 9.;
+        objectNormal = roll(objectNormal, spinOn, angle);
+        vRest = position; vSnapped = hub.w; vLoose = near1 * hit.y;`,
+      )
+      .replace(
+        '#include <skinning_vertex>',
+        `#include <skinning_vertex>
+        vec3 out1 = normalize(core - hitAt + luck * 14. + hitWay * hit.x * .35);
+        transformed = core + roll(transformed - core, spinOn, angle) * hit.w
+          + (out1 * (22. + 46. * (luck.z + .5)) + hitWay * 26.) * go - vec3(0., near1 * hit.z * hit.z * .012, 0.);`,
+      );
+    s.fragmentShader = s.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>\nvarying vec3 vRest; varying float vSnapped, vLoose; uniform vec3 hitAt;\n${NOISE3}`,
+      )
+      .replace(
+        '#include <color_fragment>',
+        `float n1 = n3(vRest * 60.), n2 = n3(vRest * 260.), grain = n3(vRest * vec3(300., 60., 300.));
+        diffuseColor.rgb = mix(vec3(.40, .29, .16), vec3(.66, .54, .37), n1 * .6 + grain * .4) * (.78 + .3 * n2);
+        // it gets darker towards the back of the hole
+        vec3 seen = -vViewPosition;
+        diffuseColor.rgb *= mix(.30, 1., smoothstep(-34., 16., seen.z - (viewMatrix * vec4(hitAt, 1.)).z));
+        // sinew and blood cling to it, more of it where it broke
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.26, .012, .012), smoothstep(.58 - vLoose * .1, .72, n3(vRest * 38. + 7.) * .7 + n2 * .3) * .85);
+        diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.20, .008, .008), vec3(.52, .15, .09), n2), smoothstep(.2, .7, vSnapped));`,
+      )
+      .replace(
+        '#include <lights_fragment_end>',
+        `#include <lights_fragment_end>
+        float turned = 1. - clamp(dot(normal, geometryViewDir), 0., 1.);
+        reflectedLight.indirectDiffuse += diffuseColor.rgb * .12;
+        reflectedLight.indirectSpecular += vec3(.30, .05, .03) * pow(turned, 3.);`,
+      )
+      .replace(
+        '#include <dithering_fragment>',
+        `#include <dithering_fragment>\ngl_FragColor.a = ${REAL.toFixed(2)};`,
+      );
+  };
+  return { m, u };
+}
+
+export function bonesGeometry(s: Splinters) {
+  const g = new BufferGeometry(),
+    n = s.on.length,
+    on = new Uint16Array(n * 4),
+    weight = new Float32Array(n * 4);
+  for (let i = 0; i < n; i++) {
+    on[i * 4] = s.on[i];
+    weight[i * 4] = 1;
+  }
+  g.setAttribute('position', new BufferAttribute(s.position, 3));
+  g.setAttribute('normal', new BufferAttribute(s.normal, 3));
+  g.setAttribute('hub', new BufferAttribute(s.hub, 4));
+  g.setAttribute('skinIndex', new BufferAttribute(on, 4));
+  g.setAttribute('skinWeight', new BufferAttribute(weight, 4));
+  g.setIndex(new BufferAttribute(s.index, 1));
+  return g;
+}
+
+/** What Inside has to know about a fighter. */
+export interface Insider {
+  skin: BufferGeometry;
+  /** Their skeleton. Making it takes a while the first time. */
+  bones(): BufferGeometry;
+  rest: Rest;
+  joints: readonly string[];
+  brow: number;
+  chin: number;
+}
+
+export class Inside {
+  readonly object = new Group();
+  private it: Insider;
+  private rig: Skeleton;
+  private look = boneMaterial();
+  private wall: MeshStandardMaterial;
+  private made = false;
+  /** Shared with the skin. */
+  readonly peek: Vector4;
+
+  constructor(it: Insider, rig: Skeleton, peek: Vector4) {
+    this.it = it;
+    this.rig = rig;
+    this.peek = peek;
+    this.wall = lining(peek);
+    this.object.visible = false;
+  }
+  private add(g: BufferGeometry, m: MeshStandardMaterial) {
+    const o = new SkinnedMesh(g, m);
+    o.bind(this.rig, new Matrix4());
+    o.frustumCulled = false;
+    // there is no light in there, but there has to be something to see
+    o.castShadow = o.receiveShadow = false;
+    o.boundingSphere = new Sphere(new Vector3(), 1e6);
+    this.object.add(o);
+  }
+  /** Get everything ready, so that the first time doesn't take longer. */
+  make() {
+    if (this.made) return;
+    this.made = true;
+    this.add(this.it.skin, this.wall);
+    this.add(this.it.bones(), this.look.m);
+  }
+
+  /** Call this once the joints are where they belong. */
+  update(p: Peek | null) {
+    this.object.visible = !!p;
+    this.peek.w = 0;
+    if (!p) return;
+    this.make();
+    const { it, look, rig } = this,
+      [name, wide] = SPOTS[p.spot],
+      limb = p.spot === 'arm' || p.spot === 'leg',
+      place = (joint: string) =>
+        spotAt(p.spot, it.rest, it.brow, it.chin, joint).applyMatrix4(
+          rig.bones[it.joints.indexOf(joint)].matrixWorld,
+        ),
+      at = limb ? [place(name + 'L'), place(name + 'R')].sort((a, b) => b.z - a.z)[0] : place(name),
+      open = 1 - Math.exp(-p.t * 0.42),
+      // it jumps open further as they break
+      jump = p.t >= p.breaks ? 0.24 * p.force * Math.exp(-(p.t - p.breaks) * 0.12) : 0,
+      shut = Math.max(0, Math.min(1, (p.shuts + SHUT - p.t) / SHUT)),
+      r = wide * p.size * (open + jump) * shut;
+    this.peek.set(at.x, at.y, at.z, r);
+    p.at = at;
+    p.wide = wide * p.size;
+    const { hitAt, hitWay, hit } = look.u;
+    hitAt.value.copy(at).addScaledVector(p.way, -wide * 0.25);
+    hitWay.value.copy(p.way);
+    hit.value.set(wide * (0.85 + 0.5 * p.force), p.force, Math.max(0, p.t - p.breaks), shut);
+  }
+  dispose() {
+    this.look.m.dispose();
+    this.wall.dispose();
+  }
+}
