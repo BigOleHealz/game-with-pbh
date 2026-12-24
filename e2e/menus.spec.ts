@@ -14,6 +14,16 @@ test('two presses start a solo fight, on keyboard or controller', async ({ page 
   expect(await run(page, (w) => w.g.seats.padOf('1p', 0))).toBe(0);
 });
 
+test('left and right on the solo line set how hard the CPU is, and it is remembered', async ({ page }) => {
+  await setup(page);
+  const level = () => run(page, (w) => JSON.parse(localStorage.getItem('hemotrip.settings') ?? '{}').cpu);
+  await run(page, (w) => { w.key('ArrowRight'); w.key('ArrowRight'); w.key('ArrowRight'); w.g.draw(); });
+  expect(await level()).toBe('nightmare');
+  await run(page, (w) => { w.plug(0); w.step(); w.tap(0, 14); w.g.draw(); });
+  expect(await level()).toBe('hard');
+  expect(await run(page, (w) => { w.key('Enter'); w.key('Space'); return [w.g.screen, w.g.mode, w.g.ais[1].skill]; })).toEqual(['fight', '1p', 0.7]);
+});
+
 test('a player picks the CPU fighter, and a mirror match gets the second colours', async ({ page }) => {
   await setup(page);
   await run(page, (w) => { w.key('Enter'); w.key('Enter'); });
