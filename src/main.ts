@@ -3,7 +3,7 @@ import { Sound } from './audio.ts';
 import { Camera, H, W, type Aim } from './camera.ts';
 import { FighterView } from './fighterView.ts';
 import { frame, reel, type Reel } from './cinema.ts';
-import { Fx } from './fx.ts';
+import { Fx, type Drop } from './fx.ts';
 import { Hud } from './hud.ts';
 import { blockFeel, hitFeel, impactFrames, type Feel } from './impact.ts';
 import { clearQueue, held, listen, pressed, readPads, readPlayer, rumble, type Pad } from './input.ts';
@@ -210,6 +210,13 @@ export class Game {
     );
     this.views = [new FighterView(a, false), new FighterView(b, a === b)];
     this.world.setCast(this.views);
+    this.fx.solids = [
+      ...this.views.map((v, i) => ({
+        holds: (x: number, y: number, z: number) => !this.sim.f[i].hidden && v.holds(x, y, z),
+        take: (d: Drop) => v.take(d),
+      })),
+      ...this.stage.solids(this.sim, this.world.splashes),
+    ];
     this.ais = [new AI(0, 0.6), this.opponent(mode)];
     this.snap();
   }
@@ -237,7 +244,7 @@ export class Game {
     this.stage = this.stages.get(def) ?? new Stage(def, this.world.shared);
     this.stages.set(def, this.stage);
     this.fx.fit(def);
-    this.world.setStage(this.stage, this.fx.floor);
+    this.world.setStage(this.stage);
   }
   snap() {
     this.sim.f.forEach((f, i) => {
@@ -875,9 +882,13 @@ export class Game {
     const f = this.sim.f[who],
       v = this.views[who];
     v.wounds.belly = Math.min(1, Math.max(0.7, v.wounds.belly + 0.1));
-    this.fx.hang(who, () =>
-      f.hidden ? null : { x: v.j.hip.x * 0.7 + v.j.chest.x * 0.3, y: v.j.hip.y * 0.7 + v.j.chest.y * 0.3 },
-    );
+    // out of the hole in the front of them, which is further forward on a drawing
+    const [z, out] = v.look.actor ? [26, 17] : [48, 5];
+    this.fx.hang(who, () => {
+      const { hip, chest } = v.j,
+        at = (a: number, b: number) => a + (b - a) * 0.42;
+      return f.hidden ? null : { x: at(hip.x, chest.x) + v.face * out, y: at(hip.y, chest.y), z };
+    });
   }
 
   /** What the fighters and players feel of a hit on `vic`: the rattle, and both controllers. */

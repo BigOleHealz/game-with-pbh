@@ -6,6 +6,7 @@ import {
   HemisphereLight,
   Mesh,
   PCFShadowMap,
+  Matrix4,
   PerspectiveCamera,
   Plane,
   PointLight,
@@ -17,19 +18,23 @@ import {
   Vector4,
   WebGLRenderer,
   WebGLRenderTarget,
-  CanvasTexture,
+  type Object3D,
   type Texture,
 } from 'three';
 import type { Backdrop, Lighting } from '../backdrops.ts';
-import { Camera, DIST, REST } from '../camera.ts';
+import { Camera } from '../camera.ts';
 import type { FighterView } from '../fighterView.ts';
+import type { Fx } from '../fx.ts';
 import { LOOKS } from '../looks/index.ts';
 import type { CharId } from '../moves.ts';
 import { Post, type PostState } from '../post.ts';
 import type { Stage } from '../stage.ts';
+import { Pools, Splashes } from './blood.ts';
 import { FighterBody, Sheet } from './cards.ts';
+import { GoreView } from './gore3d.ts';
 import { domeMaterial, Shared } from './materials.ts';
 import { Props, type Placed } from './props.ts';
+import { slab } from './slab.ts';
 
 /** Where the lights are, relative to what the camera looks at. */
 const KEY = new Vector3(-520, 760, 900),
@@ -50,6 +55,7 @@ export class World {
   /** Light from behind the fighters, which throws the shadows. */
   private eye = new DirectionalLight();
   private ambient = new HemisphereLight();
+  private kept: Object3D[] = [];
   /** What shiny things reflect in each arena. */
   private around = new Map<Backdrop, Texture>();
   /** Lights up whoever is near a hit. */
@@ -58,7 +64,10 @@ export class World {
   private mirror = new WebGLRenderTarget(1, 1, { colorSpace: 'srgb' });
   private under = new PerspectiveCamera();
   private cast: { view: FighterView; body: FighterBody }[] = [];
-  private stains?: CanvasTexture;
+  private gore = new GoreView(this.shared);
+  private pools = new Pools(this.shared);
+  /** Blood on walls and objects. */
+  readonly splashes = new Splashes(this.shared);
 
   constructor(canvas: HTMLCanvasElement) {
     this.gl = new WebGLRenderer({
@@ -107,8 +116,7 @@ export class World {
     this.dome.frustumCulled = false;
     this.dome.renderOrder = -10;
     scene.add(this.dome, eye, eye.target, key, key.target, this.ambient);
-    scene.add(this.hit, this.back.mesh, this.front.mesh, this.props.root);
-    shared.stand.value.set(REST, DIST);
+    scene.add(this.hit, this.back.mesh, this.front.mesh, this.props.root, this.gore.object);
   }
 
   /** Soft light and glints from all around, so that nothing looks like it is in a void. */
@@ -135,7 +143,7 @@ export class World {
     return texture;
   }
 
-  setStage(stage: Stage, floor: HTMLCanvasElement) {
+  setStage(stage: Stage) {
     if (this.stage) this.scene.remove(this.stage.root);
     this.stage = stage;
     this.scene.add(stage.root);
@@ -144,11 +152,8 @@ export class World {
     this.scene.fog = new FogExp2(color, density);
     shared.fogColor.value = new Color(color);
     shared.fogDensity.value = density;
-    shared.reach.value = floor.width / 2;
-    this.stains?.dispose();
-    this.stains = new CanvasTexture(floor);
-    this.stains.anisotropy = 4;
-    shared.stains.value = this.stains;
+    shared.reach.value = stage.def.half + 200;
+    this.pools.resize();
     this.post.setSky(stage.art);
     this.relight(stage.art);
   }
@@ -181,9 +186,17 @@ export class World {
   /** Load every modelled fighter onto the graphics card now, so that the first fight doesn't stutter. */
   warm(ids: CharId[]) {
     const all = ids.flatMap((id) => LOOKS[id].actor?.().object ?? []);
-    if (!all.length) return;
+    this.gore.show({ organs: [{ kind: 'tooth', at: new Matrix4() }], cords: [] });
     this.props.set([{ id: 'bone', x: 0, y: -100, z: 0 }]);
-    for (const o of all) this.scene.add(o);
+    // gore and splashes too, which are kept so that the graphics card doesn't forget them
+    const px = document.createElement('canvas');
+    px.width = px.height = 20;
+    this.kept = [
+      slab(px, new Uint8ClampedArray(1600).fill(255), { x: 10, y: 10 }, 1, () => 9),
+      this.splashes.sample(),
+    ];
+    all.push(...this.kept);
+    this.scene.add(...all);
     this.gl.shadowMap.needsUpdate = true;
     this.gl.setRenderTarget(this.pic);
     this.gl.render(this.scene, new Camera().eye);
@@ -210,6 +223,15 @@ export class World {
     for (const s of [this.back, this.front]) s.resize(w, h);
   }
 
+  /** Put all blood and guts where they are now. */
+  bleed(fx: Fx) {
+    this.gore.update(fx);
+    this.pools.update(this.gl, fx.stains, fx.wiped);
+    if (fx.wiped) this.splashes.wipe();
+    fx.wiped = false;
+    for (const { body } of this.cast) body.soak(this.gl);
+  }
+
   /** `order` lists the fighters from back to front. `front` ones have their arms around the other,
    *  and `behind` ones are being beaten by someone whose whole body should show. `flat` fighters have been squashed onto the floor. */
   render(
@@ -226,7 +248,6 @@ export class World {
     shared.skyMid.value
       .copy(lens.position)
       .add(new Vector3(0, stage.art.skyHeight / 1.539, -1).multiplyScalar(6000));
-    this.stains!.needsUpdate = true;
     for (const { body } of this.cast) body.object.visible = false;
     order.forEach(({ i, flat, front, behind }, n) => {
       const { view, body } = this.cast[i];

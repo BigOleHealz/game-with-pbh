@@ -15,6 +15,7 @@ import {
   ShaderMaterial,
   SkinnedMesh,
   Vector3,
+  type WebGLRenderer,
 } from 'three';
 import type { Camera } from '../camera.ts';
 import type { FighterView } from '../fighterView.ts';
@@ -128,6 +129,10 @@ export class FighterBody {
   dispose() {
     this.card?.tex.dispose();
     this.actor?.dispose();
+  }
+  /** Paint the blood that has landed on them since the last frame. */
+  soak(gl: WebGLRenderer) {
+    this.actor?.blood.update(gl);
   }
   /** The outline is left out of reflections. */
   outline(on: boolean) {
