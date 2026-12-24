@@ -234,6 +234,17 @@ export class Game {
         });
         hud.say(sim.f[0].wins + sim.f[1].wins === 2 ? 'FINAL ROUND' : `ROUND ${e.n}`);
         snd.gong();
+        // a sudden death says so in sound and color
+        if (sim.sudden) {
+          snd.boom();
+          this.flash(0.6, [1, 0.05, 0.1]);
+        }
+        break;
+      case 'tick':
+        snd.tick(e.n);
+        break;
+      case 'draw':
+        snd.gong();
         break;
       case 'fight':
         hud.say('BLEED!', 38);
