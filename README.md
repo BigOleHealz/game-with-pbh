@@ -64,6 +64,7 @@ TypeScript and Vite, with no runtime dependencies and no asset files. All art, a
 | `src/looks/` | Each fighter's colours, poses and drawing |
 | `src/fighterView.ts`, `src/rig.ts`, `src/poses.ts` | What all fighters share: skeleton, cel shading, hair and cloth physics |
 | `src/fx.ts` | Blood, dismemberment, sparks, manga lettering |
+| `src/gore.ts`, `src/goreArt.ts` | Organs, bones, severed parts and intestines: how they move (no drawing), and how they look |
 | `src/post.ts` | WebGL2 shaders: feedback trails, kaleidoscope, bloom, impact frames |
 | `src/stage.ts`, `src/backdrops.ts`, `src/lake.ts` | Draws the current arena, the list of arena art, and the art for the blood lake |
 | `src/hud.ts`, `src/audio.ts` | Interface, synthesised sound |
