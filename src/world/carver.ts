@@ -1,5 +1,6 @@
-// Cuts up bodies next to the game, on another thread, so that the picture never waits for it.
+// Cuts up bodies and sculpts props next to the game, on another thread, so that the picture never waits for it.
 import { Vector3 } from 'three';
+import { memory, PARTS, plain, type PartId, type Plain } from './ahead.ts';
 import { splinters, type Frame, type Splinters } from './skeleton.ts';
 import { carve, weld, type Carved, type Cut, type Flesh, type Inside } from './cutting.ts';
 
@@ -17,8 +18,14 @@ export interface BonesOrder {
   id: number;
   frame: Frame;
 }
+/** For a prop of an arena. */
+export interface PartOrder {
+  id: number;
+  part: PartId;
+}
 export interface Done {
   id: number;
+  part?: Plain;
   carved?: Carved;
   bones?: Splinters;
 }
@@ -26,7 +33,12 @@ const bodies = new Map<string, { body: Flesh; same: Uint32Array }>();
 
 const reply = postMessage as (m: Done, t: Transferable[]) => void;
 
-addEventListener('message', ({ data }: MessageEvent<Order | BonesOrder>) => {
+addEventListener('message', ({ data }: MessageEvent<Order | BonesOrder | PartOrder>) => {
+  if ('part' in data) {
+    const part = plain(PARTS[data.part]());
+    reply({ id: data.id, part }, memory(part));
+    return;
+  }
   if ('frame' in data) {
     // on the way here these became plain objects
     const rest = Object.fromEntries(
