@@ -3,6 +3,7 @@ import { H, W } from './camera.ts';
 import { text } from './hud.ts';
 import { keysFor, type Attack } from './input.ts';
 import type { Game } from './main.ts';
+import { settings } from './settings.ts';
 
 type C2 = CanvasRenderingContext2D;
 const FACE: Record<string, string> = { a: '#3fae2a', b: '#e0322b', x: '#1f77e0', y: '#f0b400' };
@@ -12,7 +13,7 @@ const FONT = 'Impact,"Haettenschweiler","Arial Narrow Bold","Anton",sans-serif';
 const SPLIT = /(\{[a-z]+\}|\[[^\]]+\])/;
 
 function width(c: C2, s: string, size: number) {
-  if (/^\{/.test(s)) return size * (/^\{(rb|rt)\}$/.test(s) ? 1.7 : 1.25);
+  if (/^\{/.test(s)) return size * (/^\{(lb|lt|rb|rt|ls|rs)\}$/.test(s) ? 1.7 : 1.25);
   c.font = `400 ${size * (s[0] === '[' ? 0.78 : 1)}px ${FONT}`;
   return s[0] === '['
     ? Math.max(size * 1.2, c.measureText(s.slice(1, -1)).width + size * 0.55)
@@ -65,7 +66,7 @@ function keycap(c: C2, s: string, x: number, y: number, w: number, size: number)
     al: 'center',
     skew: 0,
     ink: '#14001f',
-    w: size * 0.05,
+    w: size * 0.01,
   });
 }
 
@@ -74,7 +75,7 @@ function button(c: C2, s: string, x: number, y: number, size: number) {
   c.strokeStyle = '#0a0014';
   c.lineWidth = size * 0.12;
   c.beginPath();
-  if (s === 'rb' || s === 'rt') {
+  if (['lb', 'lt', 'rb', 'rt', 'ls', 'rs'].includes(s)) {
     c.roundRect(x - size * 0.75, y - r * 0.85, size * 1.5, r * 1.7, [
       size * 0.2,
       size * 0.5,
@@ -128,16 +129,61 @@ export function menuKeys(game: Game) {
     : { ok: '[ENTER]', back: '[ESC]', go: '[SPACE]', move: '[↑] [↓]', side: '[←] [→]' };
 }
 
-const PAD_BTN: Record<Attack, string> = { lp: '{x}', hp: '{y}', lk: '{a}', sp: '{b}', su: '{rb}' };
-const ARROW: Record<string, string> = { ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→' };
+/** What each controller button is drawn as, by its number. */
+const PAD_GLYPH: Record<number, string> = {
+  0: '{a}',
+  1: '{b}',
+  2: '{x}',
+  3: '{y}',
+  4: '{lb}',
+  5: '{rb}',
+  6: '{lt}',
+  7: '{rt}',
+  10: '{ls}',
+  11: '{rs}',
+};
+export const padCap = (player: 0 | 1, a: Attack) => PAD_GLYPH[settings.pads[player][a][0]];
+
+const NAMES: Record<string, string> = {
+  ArrowUp: '↑',
+  ArrowDown: '↓',
+  ArrowLeft: '←',
+  ArrowRight: '→',
+  Semicolon: ';',
+  Quote: "'",
+  Comma: ',',
+  Period: '.',
+  Slash: '/',
+  Backslash: '\\',
+  Minus: '-',
+  Equal: '=',
+  BracketLeft: 'L BRACKET',
+  BracketRight: 'R BRACKET',
+  ShiftLeft: 'L SHIFT',
+  ShiftRight: 'R SHIFT',
+  Backspace: 'BKSP',
+};
+/** A key as it is drawn in a line of text. */
+export const keyCap = (code: string) =>
+  `[${
+    NAMES[code] ??
+    code
+      .replace(/^(Key|Digit)/, '')
+      .replace('Numpad', 'NUM ')
+      .toUpperCase()
+  }]`;
+
 export type FightKeys = Record<Attack | 'u' | 'd', string>;
 /** Buttons player i fights with. Someone with the whole keyboard can use either half, so they get two sets. */
 export function fightKeys(game: Game, i: 0 | 1): FightKeys[] {
   // the CPU holds nothing, so show it with player 1's buttons
   if (game.mode !== '2p') i = 0;
-  if (game.seats.padOf(game.mode, i) >= 0) return [{ ...PAD_BTN, u: '{up}', d: '{down}' }];
+  if (game.seats.padOf(game.mode, i) >= 0) {
+    const b = (a: Attack) => padCap(i, a);
+    return [{ lp: b('lp'), hp: b('hp'), lk: b('lk'), sp: b('sp'), su: b('su'), u: '{up}', d: '{down}' }];
+  }
   const m = keysFor(game.seats, game.mode, i),
-    cap = (codes: string[], n: number) => `[${ARROW[codes[n]] ?? codes[n].replace('Key', '')}]`;
+    cap = (codes: string[], n: number) => keyCap(codes[n]);
   return m.d.map((_, n) => ({
     lp: cap(m.b.lp, n),
     hp: cap(m.b.hp, n),

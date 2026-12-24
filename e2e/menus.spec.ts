@@ -94,3 +94,51 @@ test('results offer a rematch, other fighters and the main menu', async ({ page 
   await end();
   expect(await run(page, (w) => { w.key('ArrowUp'); w.key('Enter'); return w.g.screen; })).toBe('title');
 });
+
+test('controls can be moved, work in a fight, and are still there after a reload', async ({ page }) => {
+  await setup(page);
+  // title > settings > controls > player 1 keyboard > light
+  await run(page, (w) => {
+    for (const k of ['ArrowUp', 'Enter']) w.key(k);
+    for (let n = 0; n < 5; n++) w.key('ArrowDown');
+    w.key('Enter'); w.key('Enter');
+    for (let n = 0; n < 4; n++) w.key('ArrowDown');
+    w.key('Enter'); w.g.draw(); w.key('KeyV'); w.g.draw();
+  });
+  // then player 1's controller: light goes on Y, so heavy takes X
+  await run(page, (w) => {
+    w.key('Escape'); w.key('ArrowDown'); w.plug(0); w.step();
+    w.tap(0, 0); w.tap(0, 0); w.g.draw(); w.tap(0, 3); w.g.draw();
+  });
+  await page.reload();
+  await page.waitForFunction(() => 'g' in window);
+  const r = await run(page, (w) => {
+    const saved = JSON.parse(localStorage.getItem('hemotrip.settings')!);
+    w.g.render = () => {};
+    w.key('Enter'); w.key('Space');
+    while (w.g.sim.phase === 'intro') w.g.tick();
+    w.key('KeyV'); w.step(3);
+    return [saved.keys[0].lp, saved.pads[0].lp, saved.pads[0].hp, w.g.sim.f[0].st];
+  });
+  expect(r).toEqual([['KeyV'], [3], [2], 'attack']);
+});
+
+test('volume, shake and graphics are saved, and reset puts them back', async ({ page }) => {
+  await setup(page);
+  const saved = () => run(page, () => JSON.parse(localStorage.getItem('hemotrip.settings') ?? 'null'));
+  await run(page, (w) => {
+    w.key('ArrowUp'); w.key('Enter');
+    w.key('ArrowDown'); w.key('ArrowRight'); // shake: reduced
+    w.key('ArrowDown'); w.key('ArrowDown'); w.key('Enter'); w.key('Enter'); w.key('Enter'); // graphics: low
+    w.key('ArrowDown'); w.key('Enter'); w.key('ArrowLeft'); w.key('ArrowLeft'); w.g.draw(); // master volume
+    w.key('Escape');
+  });
+  expect(await saved()).toMatchObject({ shake: 'reduced', quality: 'low', volume: { master: 8 } });
+  expect(await run(page, (w) => [w.g.scale, w.g.page, w.g.menu])).toEqual([1, 'settings', 4]);
+  // reset asks twice
+  await run(page, (w) => { w.key('ArrowDown'); w.key('ArrowDown'); w.key('Enter'); w.g.draw(); });
+  expect(await saved()).not.toBeNull();
+  await run(page, (w) => w.key('Enter'));
+  expect(await saved()).toBeNull();
+  expect(await run(page, (w) => w.g.scale)).toBe(2);
+});

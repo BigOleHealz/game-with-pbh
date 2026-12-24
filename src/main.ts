@@ -7,11 +7,12 @@ import { Hud } from './hud.ts';
 import { blockFeel, hitFeel, impactFrames, type Feel } from './impact.ts';
 import { clearQueue, held, listen, pressed, readPads, readPlayer, rumble, type Pad } from './input.ts';
 import { LOOKS } from './looks/index.ts';
-import { key, padPress, rival, type ArenaPick, type Page, type Pick } from './menus.ts';
+import { closeAll, key, padPress, rival, type ArenaPick, type Page, type Pick } from './menus.ts';
 import { CHARS, ROSTER, type CharId } from './moves.ts';
 import type { PostState } from './post.ts';
 import { $, mk, render } from './render.ts';
 import { Seats, type Mode } from './seats.ts';
+import { save, settings, type Action } from './settings.ts';
 import { noInput, Sim, type Ev, type Input } from './sim.ts';
 import { Stage } from './stage.ts';
 import { STAGES, type StageDef, type StageId } from './stages.ts';
@@ -36,8 +37,13 @@ export class Game {
   mode: Mode = 'demo';
   /** Which line of the current list is lit, and where to return to when a page on top of it closes. */
   menu = 0;
-  under = 0;
+  under: number[] = [];
   page: Page = null;
+  /** Whose controls are being changed, and the action waiting for its new key or button. */
+  binds: { player: 0 | 1; pad: boolean } = { player: 0, pad: false };
+  binding: Action | null = null;
+  /** Reset has been chosen once, and needs choosing again. */
+  sure = false;
   /** Whose moves the move list shows. */
   moveList: 0 | 1 = 0;
   /** What was used last, so that hints show the right buttons. */
@@ -51,7 +57,14 @@ export class Game {
   seats = new Seats();
   /** Counts down after each player's last press, to light up their name on the select screen. */
   lit = [0, 0];
-  calm = params.has('calm') || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  /** Reduced flashing. */
+  get calm() {
+    return settings.calm;
+  }
+  set calm(on: boolean) {
+    settings.calm = on;
+    save();
+  }
   paused = false;
   /** Input overlay, toggled with the ` key. */
   showInput = false;
@@ -86,14 +99,53 @@ export class Game {
   kalT = 0;
   cineT = 0;
   hot = 0;
+  /** Watching frame times, to lower the resolution if that helps. */
+  private adapt = {
+    on: true,
+    last: 16,
+    slow: 0,
+    trial: null as { from: number; n: number; avg: number } | null,
+  };
   /** Who rattles in the current hit pause, how far, and how many ticks of it there were. */
   private struck: { who: 0 | 1; by: number; of: number }[] = [];
 
   constructor() {
     this.start(ROSTER[0], ROSTER[1], 'demo');
     this.screen = 'title';
-    this.resize();
+    this.setQuality();
     this.world.warm(ROSTER);
+  }
+
+  /** Apply the chosen graphics quality: a fixed resolution, or one that follows the frame rate. */
+  setQuality() {
+    const q = settings.quality;
+    this.scale = { auto: 2, high: 2, medium: 1.5, low: 1 }[q];
+    this.adapt = { on: q === 'auto', last: 16, slow: 0, trial: null };
+    this.resize();
+  }
+  /** Drop internal resolution only if that really speeds things up. A browser capped at 30fps
+   *  (low power mode, hidden window) looks slow too, but fewer pixels won't help it. */
+  quality(dt: number) {
+    const a = this.adapt;
+    if (document.hidden || !a.on || dt >= 100) return;
+    a.last += (dt - a.last) * 0.05;
+    if (a.trial) {
+      if (++a.trial.n < 90) return;
+      if (a.last > a.trial.avg * 0.85) {
+        this.scale = a.trial.from;
+        this.resize();
+        a.on = false;
+      }
+      a.trial = null;
+      a.slow = 0;
+      return;
+    }
+    a.slow = dt > 24 ? a.slow + 1 : Math.max(0, a.slow - 0.5);
+    if (a.slow > 70 && this.scale > 1) {
+      a.trial = { from: this.scale, avg: a.last, n: 0 };
+      this.scale = this.scale > 1.5 ? 1.5 : 1;
+      this.resize();
+    }
   }
 
   start(a: CharId, b: CharId, mode: Mode) {
@@ -563,8 +615,7 @@ export class Game {
     this.start(a, b, mode);
     this.screen = 'fight';
     this.paused = false;
-    this.page = null;
-    this.menu = 0;
+    closeAll(this);
     this.moveList = 0;
     for (const e of this.sim.ev.splice(0)) this.on(e);
   }
@@ -575,8 +626,7 @@ export class Game {
   }
   home() {
     this.paused = false;
-    this.page = null;
-    this.menu = 0;
+    closeAll(this);
     this.screen = 'title';
     this.start(ROSTER[0], ROSTER[1], 'demo');
     this.sim.ev.length = 0;
@@ -600,12 +650,12 @@ export class Game {
   /** Stop the fight when a controller drops out. */
   checkLost() {
     const gone = this.missing();
+    if (gone.length) this.binding = null;
     if (this.screen === 'arena' && this.mode === '2p' && gone.length) this.screen = 'select';
     if (this.screen === 'select' && this.mode === '2p') for (const i of gone) this.locked[i] = false;
     if (!gone.length || this.paused || this.screen !== 'fight' || this.sim.phase === 'end') return;
     this.paused = true;
-    this.page = null;
-    this.menu = 0;
+    closeAll(this);
     clearQueue();
     this.snd.ui();
   }
@@ -642,39 +692,12 @@ listen(
 );
 addEventListener('resize', () => g.resize());
 
-// Drop internal resolution only if that really speeds things up. A browser capped at 30fps
-// (low power mode, hidden window) looks slow too, but fewer pixels won't help it.
-let last = performance.now(),
-  slowFrames = 0,
-  avg = 16,
-  trial: { from: number; avg: number; n: number } | null = null,
-  adapt = true;
-function quality(dt: number) {
-  if (document.hidden || !adapt || dt >= 100) return;
-  avg += (dt - avg) * 0.05;
-  if (trial) {
-    if (++trial.n < 90) return;
-    if (avg > trial.avg * 0.85) {
-      g.scale = trial.from;
-      g.resize();
-      adapt = false;
-    }
-    trial = null;
-    slowFrames = 0;
-    return;
-  }
-  slowFrames = dt > 24 ? slowFrames + 1 : Math.max(0, slowFrames - 0.5);
-  if (slowFrames > 70 && g.scale > 1) {
-    trial = { from: g.scale, avg, n: 0 };
-    g.scale = g.scale > 1.5 ? 1.5 : 1;
-    g.resize();
-  }
-}
+let last = performance.now();
 function loop(now: number) {
   const dt = Math.min(100, now - last);
   last = now;
   g.frame(dt);
-  quality(dt);
+  g.quality(dt);
   requestAnimationFrame(loop);
 }
 if (params.has('debug')) Object.assign(window, { g, held, noInput }); // drive by hand: g.tick(); g.render()
