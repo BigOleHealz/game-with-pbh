@@ -171,11 +171,11 @@ test('the slaughterhouse draws its saws, cleaver, carcasses and finisher without
     g.on({ e: 'splat', x: 800, y: -150, dir: 1, vic: 1 });
     w.step(3); g.draw();
     const gore = g.fx.gore.pieces.length - before;
-    a.wins = 1; a.x = -60; b.x = 60; b.hp = 1;
-    w.step(40);
-    a.x = b.x - 100;
-    press = 'lp';
-    for (let i = 0; i < 400 && g.sim.phase !== 'dizzy'; i++) w.step();
+    a.wins = 1;
+    for (let i = 0; i < 900 && g.sim.phase !== 'dizzy'; i++) {
+      if (g.sim.phase === 'fight') { b.hp = 1; a.x = b.x - 100; if (i % 30 === 0) press = 'lp'; }
+      w.step();
+    }
     w.step(60);
     a.x = b.x - 120;
     press = 'th';

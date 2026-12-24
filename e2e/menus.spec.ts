@@ -33,8 +33,7 @@ test('hazards can be switched off on the arena screen, by keyboard or controller
   expect(await see()).toEqual(['arena', false, 0]);
   // the choice holds for every arena
   await run(page, (w) => w.key('ArrowRight'));
-  expect(await see()).toEqual(['arena', false, 0]);
-  expect(await run(page, (w) => w.g.stageId)).toBe('abattoir');
+  expect(await run(page, (w) => [w.g.stageId, w.g.sim.arena.hazards.length])).toEqual(['abattoir', 0]);
   await run(page, (w) => w.key('ArrowLeft'));
   await run(page, (w) => w.key('Enter'));
   expect(await see()).toEqual(['fight', false, 0]);

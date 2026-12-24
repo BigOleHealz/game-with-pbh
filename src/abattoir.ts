@@ -812,7 +812,7 @@ function build(s: Shared): Scenery {
     [-3000, 1250, -3000, 1.9, 1],
     [3100, 460, -2700, 1.8, 2],
     [-1250, 330, -3100, 1.4, 3],
-    [1500, 520, -3900, 1.7, 0],
+    [1500, 520, -3900, 1.7, 2],
   ];
   towers.forEach((g, k) => {
     const where = big.filter((_, i) => i % 3 === k).map(([x, y, z, w]) => shape(x, y, z, w));
