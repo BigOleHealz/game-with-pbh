@@ -40,6 +40,25 @@ combos: {
 
 An attack chains into any stronger one: light, kick, heavy, special, ultimate. To make a combo reach, look at `kb` (how far a hit pushes), `adv` (how far the next one steps in) and `s` (how soon it lands).
 
+**Throws.** Two of them, `fwd` and `back`. `path` says where the victim is held on each frame: how far in front of the thrower, how high, and how far they are tipped over. `hits` land on the way, and `end` is the last blow, which lets go. `turn` makes the thrower face someone they threw behind them.
+
+```ts
+back: {
+  name: 'CAGE DROP',
+  path: [
+    { at: 0, x: 72, y: 0, rot: 0 },
+    { at: 14, x: 72, y: 0, rot: 0 },
+    { at: 24, x: 40, y: -190, rot: 60 },
+    { at: 36, x: -140, y: 0, rot: 185, slam: true },
+  ],
+  hits: [],
+  end: { at: 37, dmg: 14, y: -30, gore: 6, kind: 'blunt', vx: 5, vy: -9 },
+  done: 64,
+}
+```
+
+Nothing may happen in the first 14 frames, because the victim can still escape then.
+
 **Ultimate.** If `super` connects, `ultra` takes over. This one hits 10 times, 7 frames apart, then lands a last blow on frame 90. `end` must come after the other hits. `swap: 2` makes the fighter blink to the other side on every second hit.
 
 ```ts
@@ -80,6 +99,7 @@ This is the drawing: proportions, colours, poses, and a function for each body p
 
 - **Colours** (`pal`) come in two sets. The second is used when both players pick the same fighter. A name ending in `S` is the shaded version of that colour.
 - **Poses** are lists of angles, explained at the top of `src/poses.ts`. `attacks` needs a wind-up and a hit for each of the twelve moves.
+- **`throws`** has the thrower's poses, and what their hands hold (`neck`, `waist` or `foot`) on which frames. While they hold something the arms bend to reach it by themselves, on drawn and 3D fighters alike.
 - **`finisher(t)`** gives the pose for each frame, so its times should match the beats in step 1.
 - **`drawHead`** is also the portrait on fighter select and in the ultimate cut-in.
 

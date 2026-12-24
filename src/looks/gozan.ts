@@ -1,7 +1,7 @@
 // Gozan: an ash oni with a burning mane, iron gauntlets and spiked shoulders.
 import type { FighterView } from '../fighterView.ts';
 import type { MoveId } from '../moves.ts';
-import { CROUCH, mix, type Atk, type Pose } from '../poses.ts';
+import { CROUCH, mix, wrestle, type Atk, type Pose } from '../poses.ts';
 import { Chain, INK, limb, pen, type C2, type Look, type Pt } from '../rig.ts';
 
 const poses: Record<string, Pose> = {
@@ -71,6 +71,7 @@ const attacks: Record<MoveId, Atk> = {
     hit: [48, -30, 100, 80, 80, 70, 80, 14, -62, -80, 0, 0],
   },
 };
+const { clinch, hoist, slam } = wrestle([50, -6, -36, -54]);
 const grab: Pose = [26, -8, 96, 96, 84, 90, 50, -6, -36, -54, 0, 0];
 const lift: Pose = [-6, -30, 164, 184, -164, -184, 26, -8, -26, -36, 0, 0];
 const tear: Pose = [-12, -36, 124, 116, -124, -116, 34, -2, -34, -30, 0, 0];
@@ -121,6 +122,37 @@ export const gozan: Look = {
   ],
   poses,
   attacks,
+  throws: {
+    fwd: {
+      poses: [
+        [14, clinch, 0.35],
+        [31, hoist, 0.2],
+        [49, [4, -10, 60, 100, 60, 100, 60, -50, 40, -70, 0, 0], 0.3],
+        [64, [30, -10, 40, 80, 40, 80, ...CROUCH, 0, 0], 0.6],
+      ],
+      grips: [
+        [0, 15, 'neck', 'both'],
+        [17, 53, 'waist', 'both'],
+      ],
+    },
+    back: {
+      poses: [
+        [14, clinch, 0.35],
+        [27, slam, 0.4],
+        [33, hoist, 0.5],
+        [41, [-34, -20, 220, 240, 220, 240, 60, -20, -20, -70, 0, 0], 0.5],
+        [47, hoist, 0.5],
+        [55, slam, 0.5],
+        [61, hoist, 0.5],
+        [72, [-34, -20, 220, 240, 220, 240, 60, -20, -20, -70, 0, 0], 0.5],
+        [80, poses.win, 0.2],
+      ],
+      grips: [
+        [0, 14, 'neck', 'both'],
+        [16, 67, 'foot', 'both'],
+      ],
+    },
+  },
   finisher: (t) =>
     t < 24
       ? [grab, 0.25]

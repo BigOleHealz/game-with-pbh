@@ -166,8 +166,8 @@ export class World {
     for (const s of [this.back, this.front]) s.resize(w, h);
   }
 
-  /** `order` lists the fighters from back to front. `flat` fighters have been squashed onto the floor. */
-  render(cam: Camera, p: PostState, order: { i: number; flat: boolean }[], px: number) {
+  /** `order` lists the fighters from back to front. `front` ones have their arms around the other. `flat` fighters have been squashed onto the floor. */
+  render(cam: Camera, p: PostState, order: { i: number; flat: boolean; front: boolean }[], px: number) {
     const { gl, scene, shared, eye, key } = this,
       { eye: lens } = cam,
       stage = this.stage!;
@@ -175,10 +175,10 @@ export class World {
     shared.gore.value = p.gore;
     this.stains!.needsUpdate = true;
     for (const { body } of this.cast) body.object.visible = false;
-    order.forEach(({ i, flat }, n) => {
+    order.forEach(({ i, flat, front }, n) => {
       const { view, body } = this.cast[i];
       body.object.visible = true;
-      body.update(px * cam.z, n + 4, flat);
+      body.update(px * cam.z, n + (front ? 9 : 4), flat);
       shared.feet.value[i].set(view.j.hip.x, view.shadow);
     });
     for (const i of [0, 1]) if (!order.some((o) => o.i === i)) shared.feet.value[i].y = 0;

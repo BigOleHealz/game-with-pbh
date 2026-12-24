@@ -1,7 +1,7 @@
 import { ComboPlayer } from './combos.ts';
 import { CHARS, type Combo, type ComboLevel } from './moves.ts';
 import type { Hazard, StageObject } from './arena.ts';
-import { noInput, SLAM_RANGE, type Fighter, type Input, type Sim } from './sim.ts';
+import { ESCAPE, GRAB, noInput, SLAM_RANGE, type Fighter, type Input, type Sim } from './sim.ts';
 
 /** CPU player: picks a short plan based on range, reacts to attacks with some probability. */
 export class AI {
@@ -9,6 +9,10 @@ export class AI {
   plan: Input = noInput();
   /** The combo under way, if any. */
   combo = new ComboPlayer([]);
+  /** How much the opponent has been blocking lately, from 0 to 1. */
+  wall = 0;
+  /** Has decided whether to escape the throw it is in. */
+  tried = false;
   /** The hazard they are standing in, and whether they have noticed. */
   private fled: Hazard | null = null;
   private wary = false;
@@ -26,6 +30,20 @@ export class AI {
       fwd = o.x >= f.x ? 'r' : 'l',
       back = fwd === 'r' ? 'l' : 'r';
     if (s.phase !== 'fight' && s.phase !== 'dizzy') return noInput();
+    // a block that works makes a throw more tempting, and one that ends makes it less so
+    this.wall =
+      o.st === 'block'
+        ? Math.min(1, this.wall + 0.02)
+        : this.wall * (o.st === 'attack' || o.reel ? 0.985 : 0.998);
+    if (f.st === 'held') {
+      const i = noInput();
+      if (o.st === 'throw' && !this.tried && o.t >= 5 && o.t < ESCAPE) {
+        this.tried = true;
+        if (s.rnd() < this.skill * 0.6) i.press = 'th';
+      }
+      return i;
+    }
+    this.tried = false;
     if (!this.combo.done) {
       // keep going while it works: a hit still has them reeling, or this one is on its way
       if (o.reel || (f.st === 'attack' && !f.landed)) {
@@ -40,7 +58,7 @@ export class AI {
     const trap = s.arena.hazards.find(
       (h) => h.st !== 'rest' && Math.abs(f.x - h.spec.x) < h.spec.half + CHARS[f.ch].half + 25,
     );
-    if (trap && s.phase === 'fight' && !['attack', 'lift', 'hurl', 'smash'].includes(f.st)) {
+    if (trap && s.phase === 'fight' && !['attack', 'lift', 'hurl', 'smash', 'grab', 'throw'].includes(f.st)) {
       if (this.fled !== trap) this.wary = s.rnd() < 0.3 + this.skill * 0.7;
       this.fled = trap;
       if (this.wary) {
@@ -50,7 +68,7 @@ export class AI {
         return i;
       }
     } else if (!trap) this.fled = null;
-    if (f.st === 'attack') return noInput();
+    if (f.st === 'attack' || f.st === 'grab' || f.st === 'throw') return noInput();
     if (f.st === 'lift' || f.st === 'hurl' || f.st === 'smash') return noInput();
     if (--this.t > 0) {
       const p = { ...this.plan };
@@ -124,6 +142,16 @@ export class AI {
       if (f.vy > 0 && o.y - f.y < 200) {
         i.press = r() < 0.5 ? 'hp' : r() < 0.6 ? 'lk' : 'lp';
         this.combo = new ComboPlayer(this.pick(f, r));
+      }
+    } else if (o.y >= 0 && r() < 0.05 + this.wall * (0.3 + this.skill * 0.5)) {
+      // walk up, wait for the block to end, then throw. Sometimes to the other side
+      const near = d < CHARS[f.ch].half + CHARS[o.ch].half + GRAB.reach;
+      if (near && !(o.st === 'block' && o.stun > GRAB.from)) {
+        i.press = 'th';
+        if (r() < 0.4) i[back] = true;
+      } else {
+        i[fwd] = true;
+        this.t = 4;
       }
     } else {
       const k = r();
