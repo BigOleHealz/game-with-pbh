@@ -30,7 +30,8 @@ import type { Pose } from './poses.ts';
 import { REAL } from './post.ts';
 import { clamp, rad, type Pt } from './rig.ts';
 import { grain, rich, type Surface } from './surface.ts';
-import { INSIDE, MAX_WOUNDS, opened, type Blow, type Mark, type Wounds } from './wounds.ts';
+import { INSIDE, MAX_WOUNDS, opened, type Blow, type Mark, type Splash, type Wounds } from './wounds.ts';
+import { SkinBlood } from './world/blood.ts';
 
 /** Largest picture, in pixels across. */
 const MAX = 1700;
@@ -194,6 +195,7 @@ const dress = {
   fragmentPars: /* glsl */ `
     uniform vec3 rim, tint, flesh;
     uniform float dmg, alt, sleeve, side;
+    uniform sampler2D spat;
     varying mat3 vBone;
     varying vec3 vRest, vFelt;
     varying float vShade;
@@ -221,6 +223,10 @@ const dress = {
       wet = smoothstep(edge, edge + .012, b);
       diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.13, .0, .008), vec3(.5, .0, .014), smoothstep(edge + .02, edge + .05, b)), wet * .95);
     }
+    // blood that landed on them, from anyone
+    float spatter = texture2D(spat, vMapUv).r, spattered = smoothstep(.06, .1, spatter);
+    diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.36, .0, .012), vec3(.17, .0, .008), smoothstep(.15, .6, spatter)), spattered * .94);
+    wet = max(wet, spattered);
     ${mask}
     relief = 0.0;
     float raw = -1.0, hole = 0.0, hem = 0.0, sore = 0.0, run = 0.0;
@@ -359,6 +365,8 @@ export interface Actor {
   pose(o: Shot3): void;
   /** The bone that carries the head, and where the neck is on the model. */
   head: { bone: number; neck: [number, number, number] };
+  /** Blood on the skin. Whoever draws the scene has to update it. */
+  blood: SkinBlood;
   /** Free what this figure alone holds on the graphics card. */
   dispose(): void;
 }
@@ -572,6 +580,23 @@ export class Puppet {
     };
   }
 
+  /** The place on the skin nearest to where blood landed, on a figure whose bones are now at `bones`. */
+  private touch(s: Splash, bones: Bone[]): Vector3 {
+    const { at, bone } = this.skin;
+    let best = 0,
+      near = Infinity;
+    for (let i = 0; i < bone.length; i++) {
+      const m = bones[bone[i]].matrixWorld.elements,
+        [px, py, pz] = [at[i * 3], at[i * 3 + 1], at[i * 3 + 2]],
+        dx = m[0] * px + m[4] * py + m[8] * pz + m[12] - s.x,
+        dy = m[1] * px + m[5] * py + m[9] * pz + m[13] + s.y,
+        dz = m[2] * px + m[6] * py + m[10] * pz + m[14] - s.z,
+        d = dx * dx + dy * dy + dz * dz;
+      if (d < near) [best, near] = [i, d];
+    }
+    return new Vector3().fromArray(at, best * 3);
+  }
+
   /** Distance between two joints in world units. */
   length(a: string, b: string) {
     return this.rest[a].distanceTo(this.rest[b]) * this.scale;
@@ -579,7 +604,9 @@ export class Puppet {
 
   /** A figure with its own pose, blood and dye. The mesh and textures are shared. */
   actor(): Actor {
+    const blood = new SkinBlood(this.geometry);
     const u = {
+      spat: { value: blood.texture },
       rim: { value: new Color() },
       tint: { value: new Color() },
       dmg: { value: 0 },
@@ -745,7 +772,9 @@ export class Puppet {
     return {
       object,
       head: { bone: this.index.head, neck: this.rest.head.toArray() },
+      blood,
       dispose() {
+        blood.dispose();
         skeleton.dispose();
         ghost.dispose();
       },
@@ -795,6 +824,8 @@ export class Puppet {
         u.glow.value.set(o.glow);
         u.aura.value = Math.min(1, o.aura * 1.2);
         for (const b of o.wounds.fresh.splice(0)) o.wounds.mark(this.land(b, bones, o.wounds));
+        for (const s of o.wounds.splashes.splice(0))
+          blood.add(this.touch(s, bones), (s.r * 1.6) / this.scale);
         show(o.wounds);
         u.flesh.value.set(o.flesh);
         u.rim.value.set(o.rim);

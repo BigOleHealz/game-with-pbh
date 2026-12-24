@@ -47,6 +47,27 @@ export function drawScars(c: C2, w: Wounds, part: number, a: Pt, b: Pt, r: numbe
       turn = Math.atan2(uy, ux) + (s.slash ? 0.5 + hash(s.seed) * 0.9 : 0);
     gash(c, x, y, r * s.r * (0.7 + depth * 0.45), turn, depth, s, skin);
   };
+  for (const s of w.spots) {
+    if (s.part !== on) continue;
+    const x = a.x + ux * L * s.t - uy * s.off * r,
+      y = a.y + uy * L * s.t + ux * s.off * r;
+    c.save();
+    c.translate(x, y);
+    c.scale(s.r, s.r);
+    c.fillStyle = '#5a000f';
+    c.fill(rag(s.seed, false));
+    // it runs down
+    c.beginPath();
+    c.moveTo(-0.45, 0);
+    c.quadraticCurveTo(-0.1, 0.8, -0.12, 1.2 + hash(s.seed) * 2.4);
+    c.lineTo(0.12, 1.2 + hash(s.seed) * 2.4);
+    c.quadraticCurveTo(0.1, 0.8, 0.45, 0);
+    c.fill();
+    c.fillStyle = '#a3001d';
+    c.scale(0.62, 0.62);
+    c.fill(rag(s.seed, false));
+    c.restore();
+  }
   for (const s of w.scars) if (s.part === on) one(s, s.depth);
   for (const s of TOLL) {
     if (s.part !== on) continue;

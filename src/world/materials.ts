@@ -33,7 +33,7 @@ export class Shared {
   /** The sky for this frame, and how to look it up by world position. */
   sky: Value<Texture | null> = { value: null };
   skyAt = { value: new Matrix4() };
-  /** Blood on the floor. */
+  /** How deep the blood on the floor is, across the arena and along FIELD. */
   stains: Value<Texture | null> = { value: null };
   reach = { value: 1200 };
   /** x, and how close to the floor (0 to 1), of each fighter. */
@@ -50,10 +50,10 @@ export class Shared {
   shade = { value: new Vector3() };
   bounce = { value: new Vector3() };
   rim = { value: new Vector3() };
-  /** Where the camera is when it stands still, which is how blood on the floor is laid out. */
-  stand = { value: new Vector2() };
   /** How wet the place is, 0 to 1. */
   damp = { value: 0 };
+  /** True while the floor's reflection is drawn, where details would be lost. */
+  dim = { value: false };
   /** Materials of the scenery, which reflect the arena they stand in. */
   scenery: MeshStandardMaterial[] = [];
   private made = new Map<string, unknown>();
@@ -223,7 +223,7 @@ export function painted(w: number, h: number, draw: (c: CanvasRenderingContext2D
 
 /** How strongly the picture's alpha protects scenery from the smearing, trippy trails in post.ts. Fighters are 1. */
 export const SCENERY = 0.75;
-const keep = (glsl: string, a: number) =>
+export const keep = (glsl: string, a: number) =>
   glsl.replace('#include <dithering_fragment>', `gl_FragColor.a = ${a.toFixed(2)};`);
 
 /** A lit, solid material for scenery. */
@@ -251,92 +251,6 @@ export const see = (add: boolean) =>
 export const NOISE = /* glsl */ `
   float h2(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
   float n2(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y); }`;
-
-/** The floor the fight happens on: wet, mirroring, and stained by whatever has bled on it. */
-export function floorMaterial(s: Shared, tex: Rock, mirror: number, ripple: string, color = '#5f5a74') {
-  const m = new MeshStandardMaterial({ ...tex, color, metalness: 0, roughness: 0.8 });
-  m.normalScale.set(1.1, 1.1);
-  m.onBeforeCompile = (q) => {
-    Object.assign(q.uniforms, {
-      time: s.time,
-      mirrorPic: s.mirror,
-      mirrorAt: s.mirrorAt,
-      stains: s.stains,
-      reach: s.reach,
-      feet: s.feet,
-      soles: s.soles,
-      stand: s.stand,
-      spill: s.spill,
-      shine: { value: mirror },
-      ripple: { value: new Color(ripple) },
-    });
-    q.vertexShader = q.vertexShader
-      .replace(
-        '#include <common>',
-        '#include <common>\nuniform mat4 mirrorAt; varying vec4 vMirror; varying vec3 vAt;',
-      )
-      .replace(
-        '#include <project_vertex>',
-        `#include <project_vertex>
-        vAt = (modelMatrix * vec4(transformed, 1.)).xyz; vMirror = mirrorAt * vec4(vAt, 1.);`,
-      );
-    q.fragmentShader = keep(q.fragmentShader, 0.6)
-      .replace(
-        '#include <common>',
-        `#include <common>
-        uniform sampler2D mirrorPic, stains; uniform float time, reach, shine, spill; uniform vec2 feet[2], soles[4], stand; uniform vec3 ripple;
-        varying vec4 vMirror; varying vec3 vAt; float wet, rings, gash, flood, shade;
-        ${NOISE}`,
-      )
-      .replace(
-        '#include <map_fragment>',
-        `#include <map_fragment>
-        // spilled blood fills the low places first, and laps in over the back edge
-        float low = diffuseColor.a * .5 + n2(vAt.xz * .006) * .35 + n2(vAt.xz * .021) * .15 + .3 * smoothstep(-120., -430., vAt.z);
-        flood = smoothstep(.0, .05, low - 1.04 + spill * .66);
-        wet = clamp(diffuseColor.a * .85 + .15, 0., 1.);
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.34, .0, .016), flood * .94);
-        wet = max(wet, flood);
-        // blood is kept as a strip: across the arena, and down the screen from the fight line
-        vec2 su = vec2((vAt.x + reach) / (2. * reach), 1. - (6. + stand.x * vAt.z / max(stand.y - vAt.z, 1.)) / 130.);
-        vec4 st = su.y > 0. && su.y < 1. ? texture2D(stains, su) : vec4(0.);
-        gash = st.a;
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.46, .0, .02), gash * .95);
-        wet = max(wet, gash * .72);
-        rings = 0.; float under = 0.;
-        for (int i = 0; i < 2; i++) {
-          vec2 e = vAt.xz - vec2(feet[i].x, 0.); float r = length(e);
-          rings += sin(r * .17 - time * 7.) * smoothstep(170., 30., r) * smoothstep(10., 40., r) * feet[i].y;
-          under = max(under, exp(-dot(e * vec2(.0125, .026), e * vec2(.0125, .026))) * feet[i].y);
-        }
-        under *= .7;
-        // where a foot touches down the floor is darkest
-        for (int i = 0; i < 4; i++) {
-          vec2 e = (vAt.xz - vec2(soles[i].x, 4.)) * vec2(.036, .06);
-          under = max(under, exp(-dot(e, e)) * soles[i].y);
-        }
-        shade = 1. - under * .85;
-        diffuseColor.rgb *= shade;`,
-      )
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(.82, .16, wet);')
-      .replace(
-        '#include <normal_fragment_maps>',
-        `#include <normal_fragment_maps>
-        normal = normalize(mix(normal, nonPerturbedNormal, wet * .82));`,
-      )
-      .replace(
-        '#include <opaque_fragment>',
-        `vec2 wob = (normal.xy - nonPerturbedNormal.xy) * .09 + vec2(n2(vAt.xz * .03 + time * .4) - .5, rings * .5) * .014 * wet;
-        vec3 seen = texture2D(mirrorPic, vMirror.xy / vMirror.w + wob).rgb;
-        float glance = pow(1. - clamp(dot(nonPerturbedNormal, geometryViewDir), 0., 1.), 2.5);
-        seen = mix(seen, seen * vec3(1., .25, .3), max(gash, flood) * .7);
-        outgoingLight = mix(outgoingLight, seen * (.35 + .45 * shade), clamp(shine * (.05 + wet * .95) * (.3 + glance), 0., .8) * (1. - gash * .55));
-        outgoingLight += ripple * smoothstep(.75, 1., rings) * .16 * wet;
-        #include <opaque_fragment>`,
-      );
-  };
-  return m;
-}
 
 /** The lake itself. */
 export function waterMaterial(s: Shared) {

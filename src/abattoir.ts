@@ -32,7 +32,6 @@ import {
 import { GROW, type Hazard, type StageObject, type Wall } from './arena.ts';
 import type { Backdrop, Feast, Prop, Scenery } from './backdrops.ts';
 import {
-  floorMaterial,
   mistMaterial,
   NOISE,
   painted,
@@ -43,6 +42,7 @@ import {
   v3,
   type Shared,
 } from './world/materials.ts';
+import { floorMaterial } from './world/floor.ts';
 import { at, box, dye, merge, put, smears, spread } from './world/shapes.ts';
 
 type P2 = [number, number];
@@ -732,7 +732,7 @@ function build(s: Shared): Scenery {
   const deck = new PlaneGeometry(W, FRONT - BACK).rotateX(-Math.PI / 2).translate(0, 0, (FRONT + BACK) / 2),
     p = deck.attributes.position;
   for (let i = 0; i < p.count; i++) deck.attributes.uv.setXY(i, p.getX(i) / 900, p.getZ(i) / 900);
-  const floor = add(new Mesh(deck, floorMaterial(s, s.once('tiles', tiles), 1, '#6df0ff', '#6f8296')));
+  const floor = add(new Mesh(deck, floorMaterial(s, s.once('tiles', tiles), 1, '#6df0ff', '#6a7278', 1)));
   floor.receiveShadow = true;
   // the slot that the saws run in
   add(

@@ -30,7 +30,6 @@ import type { Backdrop, Prop, Scenery } from './backdrops.ts';
 import { eater, eyeball, jaws } from './maw.ts';
 import {
   fireMaterial,
-  floorMaterial,
   mistMaterial,
   NOISE,
   paving,
@@ -45,6 +44,7 @@ import {
   both,
   boulderShape,
   copy,
+  front,
   girth,
   hewn,
   join,
@@ -57,16 +57,19 @@ import {
   turned,
   tusk,
 } from './world/relics.ts';
-import { at, box, merge, put, smears, spread } from './world/shapes.ts';
+import { floorMaterial } from './world/floor.ts';
+import { at, box, merge, put, shade, smears, spread } from './world/shapes.ts';
 import { of, stuff, type Kind } from './world/stuff.ts';
 
-const FOG = '#4a0a26';
+const FOG = '#33091f';
 /** Top of the water, below the causeway, and how far spilled blood raises it. */
 const WATER = -46,
   RISE = 38;
 
 /** What everything here that is not a drawing or a light is made of. */
 const relic = (s: Shared) => s.once('relic', () => stuff(s));
+/** The same, for what stands far off. */
+const remote = (s: Shared) => s.once('remote', () => stuff(s, {}, { far: true }));
 /** The same, for what is so thin that both its sides show. */
 const sheet = (s: Shared) => s.once('sheet', () => stuff(s, { side: DoubleSide }));
 
@@ -150,9 +153,8 @@ function pagoda(n: number, w: number, seed: number) {
       walls.push(of(box(a * 0.06, h, a * 0.06).translate(q * a * 0.36, y + h / 2, z * a * 0.36), 'lacquer', '#5c141a'));
     walls.push(of(box(a * 0.86, 7, a * 0.86).translate(0, y + 6, 0), 'beam', '#4a1418'));
     if (i) walls.push(of(box(a * 0.84, 5, a * 0.84).translate(0, y + h * 0.27, 0), 'beam', '#5c141a'));
-    for (let j = -4; j <= 4; j++)
-      for (const z of [-1, 1])
-        walls.push(of(box(a * 0.035, 9, a * 0.2).translate(j * a * 0.13, y + h + 13, z * a * 0.44), 'plank', '#3a1a1c'));
+    for (let j = -3; j <= 3; j++)
+      walls.push(of(box(a * 0.04, 9, a * 0.2).translate(j * a * 0.16, y + h + 13, a * 0.44), 'plank', '#3a1a1c'));
     const eave = [
       [a * 0.86, h + 26],
       [a * 0.6, h + 8],
@@ -172,9 +174,9 @@ function pagoda(n: number, w: number, seed: number) {
               v3(a * 0.88, h + 30, 0),
               v3(a * 0.97, h + 52, 0),
             ]),
-            10,
+            7,
             5,
-            5,
+            4,
           )
             .rotateY(Math.PI / 4 + (q * Math.PI) / 2)
             .translate(0, y, 0),
@@ -212,15 +214,17 @@ function charm() {
   );
 }
 /** Skulls, near and far. */
-const heads = (s: Shared) => s.once('skull', () => skull(1.75));
-const farHeads = (s: Shared) => s.once('skullFar', () => skull(3.1));
+const heads = (s: Shared) => s.once('skull', () => skull(3.3));
+const farHeads = (s: Shared) => s.once('skullFar', () => skull(6));
 
 function build(s: Shared): Scenery {
   const root = new Group(),
     made = relic(s),
     glow = new MeshBasicMaterial({ color: new Color(2.2, 0.16, 0.1) });
   const add = (o: Object3D) => (root.add(o), o),
-    shafts: Object3D[] = [];
+    shafts: Object3D[] = [],
+    /** Would be lost in the reflection. */
+    small: Object3D[] = [];
 
   // the causeway
   const W = 5200,
@@ -231,7 +235,7 @@ function build(s: Shared): Scenery {
   const p = deck.attributes.position,
     uv = deck.attributes.uv;
   for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / 760, p.getZ(i) / 760);
-  const floor = new Mesh(deck, floorMaterial(s, s.once('paving', paving), 0.8, '#ff8fb4'));
+  const floor = new Mesh(deck, floorMaterial(s, s.once('paving', paving), 0.8, '#ff8fb4', '#6b6068'));
   floor.receiveShadow = true;
   add(floor);
   // broken edging stones along the back, and a drop to the water
@@ -249,17 +253,18 @@ function build(s: Shared): Scenery {
       );
     x += 112 * w;
   }
-  kerbs.forEach((k, i) => add(spread(hewn(i + 1, '#6d636c', 7).scale(1.06, 0.62, 0.66), made, k, true)));
+  kerbs.forEach((k, i) => small.push(add(spread(hewn(i + 1, '#6d636c', 20).scale(1.06, 0.62, 0.66), made, k))));
 
   // the lake
   const water = new Mesh(new PlaneGeometry(26000, 13000).rotateX(-Math.PI / 2), waterMaterial(s));
   water.position.set(0, WATER, BACK - 6500);
   add(water);
+  water.renderOrder = 0.5;
 
   // an avenue of gates leading to the eye
   const gate = gateGeometry();
-  add(
-    spread(gate, made, [
+  const avenue = add(
+    spread(gate, remote(s), [
       put(0, WATER, -1250, 1.12),
       put(0, WATER, -2500, 1.22, 0.02),
       put(0, WATER, -4100, 1.35, -0.02),
@@ -267,6 +272,7 @@ function build(s: Shared): Scenery {
       put(2350, WATER - 90, -3000, 0.95, -0.3, -0.12),
     ]),
   );
+  avenue.renderOrder = 0.3;
   // drowned towers
   const towers = [0, 1, 2].map((i) => pagoda(4 + i, 330, i * 13)),
     win = new MeshBasicMaterial({ color: new Color(1.9, 0.32, 0.5) });
@@ -285,7 +291,8 @@ function build(s: Shared): Scenery {
         ),
       );
     }
-    add(spread(walls, made, w));
+    // from near to far, so that little is painted over
+    add(spread(walls, remote(s), w)).renderOrder = 0.4;
     add(spread(lit, win, w));
   });
   // the ribs of something enormous
@@ -307,7 +314,7 @@ function build(s: Shared): Scenery {
       );
     }),
   );
-  add(new Mesh(join(ribs), made));
+  small.push(add(new Mesh(join(ribs), remote(s))));
 
   // heads on poles
   const poles: Matrix4[] = [],
@@ -328,7 +335,7 @@ function build(s: Shared): Scenery {
   // embers, deep in the sockets
   const stare = merge(both((q) => new SphereGeometry(2.1, 8, 6).translate(q * 10.2, -4, 13.5)));
   [heads(s), farHeads(s)].forEach((g, i) => {
-    add(spread(g, made, skulls[i], !i));
+    add(spread(g, i ? remote(s) : made, skulls[i]));
     add(spread(stare, glow, skulls[i]));
   });
 
@@ -432,7 +439,7 @@ function build(s: Shared): Scenery {
       v3(x + 320, 104, 0),
     ].map((q) => q.setZ(BACK + 26));
     const c = new CatmullRomCurve3(pts);
-    lines.push(rope(pts, 9, 9));
+    lines.push(rope(pts, 9, 14));
     // a knot round each post
     lines.push(
       rope(
@@ -449,8 +456,8 @@ function build(s: Shared): Scenery {
     }
   }
   const lineMesh = add(new Mesh(join(lines), made));
-  lineMesh.castShadow = true;
-  add(spread(charm(), sheet(s), tags));
+  lineMesh.receiveShadow = true;
+  small.push(add(spread(charm(), sheet(s), tags)));
   add(
     spread(
       join([
@@ -492,7 +499,7 @@ function build(s: Shared): Scenery {
     [-1700, 620, 0.5],
     [-3300, 1100, 0.65],
   ]) {
-    const m = new Mesh(new PlaneGeometry(9000, h), mistMaterial(s, '#7a1238', a));
+    const m = new Mesh(new PlaneGeometry(9000, h), mistMaterial(s, '#571030', a));
     m.position.set(0, WATER + h / 2, z);
     m.renderOrder = 1;
     add(m);
@@ -500,8 +507,8 @@ function build(s: Shared): Scenery {
 
   // light from the eye, falling through the gates
   for (const [z, w, k] of [
-    [-820, 5200, 0.34],
-    [-2100, 9000, 0.42],
+    [-820, 5200, 0.13],
+    [-2100, 9000, 0.2],
   ]) {
     const m = new Mesh(new PlaneGeometry(w, w * 0.5), shaftMaterial(s, s.skyMid, '#ff5a6e', k));
     m.position.set(0, w * 0.2, z);
@@ -523,7 +530,7 @@ function build(s: Shared): Scenery {
   const M = new Matrix4();
   return {
     object: root,
-    unreflected: [floor, water, ember, ...shafts],
+    unreflected: [floor, water, ember, ...shafts, ...small],
     update(t, p) {
       const high = WATER + RISE * p.spill;
       water.position.y = high;
@@ -614,7 +621,8 @@ function boulder(s: Shared): Prop<StageObject> {
   socket.add(eye);
   turn.add(ball, cord, tags, socket);
   object.add(turn);
-  for (const q of [ball, cord, tags]) q.castShadow = q.receiveShadow = true;
+  for (const q of [ball, cord, tags]) q.receiveShadow = true;
+  turn.add(shade(s.once('boulderShade', () => new IcosahedronGeometry(59, 2))));
   let open = 0;
   return {
     object,
@@ -917,9 +925,10 @@ function wall(s: Shared): Prop<Wall> {
     made = relic(s),
     FACE = -16; // where backs hit it
   const shape = s.once('wallShape', () => {
-    const rough = [0, 1, 2, 3].map((i) => hewn(i + 5, ['#6f6670', '#5f5862', '#7a6c70', '#665a68'][i], 7, 0.12)),
-      end = knuckle(),
-      face = skull(2.3),
+    const rough = [0, 1, 2, 3].map((i) => hewn(i + 5, ['#6f6670', '#5f5862', '#7a6c70', '#665a68'][i], 15, 0.12)),
+      // only the sides that show: nobody gets behind the wall
+      end = front(knuckle(4.2), (p) => p.z > -8),
+      face = front(skull(3.6), (p, n) => p.z > -6 && n.z > -0.5),
       g: BufferGeometry[] = [];
     // courses of hewn stone, with the dead stacked in between
     for (let row = 0, y = 0; row < 7; row++) {
@@ -969,11 +978,11 @@ function wall(s: Shared): Prop<Wall> {
       );
     for (const [i, z] of [-300, 20].entries())
       g.push(tusk([v3(60, 330, z), v3(70, 500, z), v3(10, 600 + i * 30, z), v3(-110, 640 + i * 30, z)], 36, 34));
-    return join(g);
+    return front(join(g), (p, n) => p.x < FACE + 60 || n.x < 0.3);
   });
   const all = new Mesh(shape, made);
-  all.castShadow = all.receiveShadow = true;
-  body.add(all);
+  all.receiveShadow = true;
+  body.add(all, shade(box(92, 440, 380).translate(FACE + 54, 220, -150)));
   const show = smears(s, body, FACE - 1);
   object.add(body);
   return {
@@ -1009,7 +1018,8 @@ vec3 sky(vec2 q){ // q: centred on the eye, y up
   ec+=vec3(1.6,1.1,.6)*smoothstep(.5,1.,glare)*smoothstep(.8,.1,ir);
   ec+=smoothstep(.13,.07,length(ip-vec2(-.24,.27)))*.9; ec*=smoothstep(0.,-.5,sh)*.5+.5;
   c=mix(c,ec*.92,in_); c*=1.-.9*smoothstep(.09,0.,abs(sh))*step(abs(e.x),1.62);
-  c+=vec3(1.,.12+.4*glare,.3)*(.09+.1*glare+.05*shock)/(abs(sh)+.16)*(1.-in_);
+  c*=mix(vec3(.5,.46,.52),vec3(.82),in_); // dimmer than the fighters, so that they stand out
+  c+=vec3(1.,.12+.4*glare,.3)*(.07+.1*glare+.05*shock)/(abs(sh)+.16)*(1.-in_);
   return c;
 }
 `;
@@ -1022,7 +1032,7 @@ export const lake: Backdrop = {
   light: {
     key: ['#ffe9dc', 2.1],
     back: ['#ff6a80', 3.6],
-    ambient: ['#8a62d8', '#5a0c24', 0.75],
+    ambient: ['#7a6ab0', '#4a1420', 0.7],
     around: {
       below: [0.1, 0.01, 0.03],
       above: [0.1, 0.06, 0.22],

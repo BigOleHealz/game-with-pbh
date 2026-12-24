@@ -6,6 +6,7 @@ import {
   Float32BufferAttribute,
   LinearFilter,
   LinearMipmapLinearFilter,
+  MeshLambertMaterial,
   MeshStandardMaterial,
   RepeatWrapping,
   RGBAFormat,
@@ -200,10 +201,10 @@ export function of(g: BufferGeometry, kind: Kind, color: string, blood = 0, uv =
 /** Mist that lies on the ground, on top of the haze of distance. Needs vW, the place in the world, and time. */
 export const HAZE = /* glsl */ `
   #ifdef USE_FOG
-  float far = 1. - exp(-fogDensity * fogDensity * vFogDepth * vFogDepth);
-  float low = smoothstep(330., -80., vW.y) * smoothstep(1350., 3000., vFogDepth);
-  far = clamp(far + low * (.2 + .5 * n2(vW.xz * .0022 + vec2(time * .16, 0.)) ) * (1. - far), 0., 1.);
-  gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor * (1. + low * .35), far);
+  float haze = 1. - exp(-fogDensity * fogDensity * vFogDepth * vFogDepth);
+  float ground = smoothstep(330., -80., vW.y) * smoothstep(1350., 3000., vFogDepth);
+  haze = clamp(haze + ground * (.2 + .5 * n2(vW.xz * .0022 + vec2(time * .16, 0.)) ) * (1. - haze), 0., 1.);
+  gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor * (1. + ground * .35), haze);
   #endif`;
 
 export interface Extra {
@@ -211,6 +212,8 @@ export interface Extra {
   hot?: { value: number };
   /** Frozen through. */
   ice?: boolean;
+  /** Too far away for its smallest details to show, so it does without them. */
+  far?: boolean;
   /** More or less worn than usual. */
   wear?: number;
 }
@@ -228,10 +231,11 @@ const table = (k: number) => {
 };
 
 /** The material for everything that `of` and `sculpt` make. */
-export function stuff(s: Shared, p: MeshStandardMaterialParameters = {}, { hot, ice, wear = 0 }: Extra = {}) {
-  const m = new MeshStandardMaterial({ vertexColors: true, ...p });
-  m.defines = { ...m.defines, ...(ice ? { ICE: 1 } : {}) };
-  s.scenery.push(m);
+export function stuff(s: Shared, p: MeshStandardMaterialParameters = {}, { hot, ice, far, wear = 0 }: Extra = {}) {
+  // far off, haze hides what things reflect
+  const m = far ? new MeshLambertMaterial({ vertexColors: true }) : new MeshStandardMaterial({ vertexColors: true, ...p });
+  m.defines = { ...m.defines, ...(ice ? { ICE: 1 } : {}), ...(far ? { FAR: 1 } : {}) };
+  if (m instanceof MeshStandardMaterial) s.scenery.push(m);
   m.onBeforeCompile = (q) => {
     Object.assign(q.uniforms, {
       detail: detailMap(),
@@ -240,6 +244,7 @@ export function stuff(s: Shared, p: MeshStandardMaterialParameters = {}, { hot, 
       damp: s.damp,
       hot: hot ?? { value: 0 },
       wear: { value: wear },
+      dim: s.dim,
     });
     q.vertexShader = q.vertexShader
       .replace(
@@ -254,7 +259,8 @@ export function stuff(s: Shared, p: MeshStandardMaterialParameters = {}, { hot, 
           mat4 to = modelMatrix;
           vP = position; vN = normal; vKind = mat.x; vMat = mat.yz; vTurn = normalMatrix;
           #ifdef USE_INSTANCING
-            to = to * instanceMatrix; vTurn = vTurn * mat3(instanceMatrix);
+            to = to * instanceMatrix; mat3 im = mat3(instanceMatrix);
+            vTurn = vTurn * mat3(im[0] / dot(im[0], im[0]), im[1] / dot(im[1], im[1]), im[2] / dot(im[2], im[2]));
             vP += fract(instanceMatrix[3].xyz * .0137) * 400.; // no two copies are worn alike
           #endif
           vW = (to * vec4(position, 1.)).xyz;
@@ -264,16 +270,25 @@ export function stuff(s: Shared, p: MeshStandardMaterialParameters = {}, { hot, 
       .replace(
         '#include <common>',
         `#include <common>
-        uniform highp sampler2DArray detail; uniform float time, spill, damp, hot, wear;
+        uniform highp sampler2DArray detail; uniform float time, spill, damp, hot, wear; uniform bool dim;
         flat varying float vKind; varying vec2 vMat; varying vec3 vP, vN, vW; varying mat3 vTurn;
         const vec4 LOOK[${STUFF.length}] = ${table(0)};
         const vec4 UNDER[${STUFF.length}] = ${table(1)};
         const vec4 DEEP[${STUFF.length}] = ${table(2)};
         ${NOISE}
         vec3 tilt; float high, worn, bled, moist, shut;
+        // from the side that the surface faces most
+        vec4 one(vec3 p, vec3 px, vec3 py, vec3 n, float l, float deep) {
+          vec3 m = abs(n); vec4 t;
+          if (m.x > m.y && m.x > m.z) { t = textureGrad(detail, vec3(p.zy, l), px.zy, py.zy); tilt += vec3(0., t.yx - .5) * 2. * deep; }
+          else if (m.y > m.z) { t = textureGrad(detail, vec3(p.xz, l), px.xz, py.xz); tilt += vec3(t.x - .5, 0., t.y - .5) * 2. * deep; }
+          else { t = textureGrad(detail, vec3(p.xy, l), px.xy, py.xy); tilt += vec3(t.xy - .5, 0.) * 2. * deep; }
+          return t;
+        }
         // laid on from three sides, so that no shape needs to be unwrapped
         vec4 lay(vec3 p, vec3 w, float l, float deep) {
-          vec4 x = texture(detail, vec3(p.zy, l)), y = texture(detail, vec3(p.xz, l)), z = texture(detail, vec3(p.xy, l));
+          vec3 px = dFdx(p), py = dFdy(p);
+          vec4 x = textureGrad(detail, vec3(p.zy, l), px.zy, py.zy), y = textureGrad(detail, vec3(p.xz, l), px.xz, py.xz), z = textureGrad(detail, vec3(p.xy, l), px.xy, py.xy);
           tilt += ((vec3(0., x.y, x.x) - vec3(0., .5, .5)) * w.x + (vec3(y.x, 0., y.y) - vec3(.5, 0., .5)) * w.y + (vec3(z.xy, 0.) - vec3(.5, .5, 0.)) * w.z) * 2. * deep;
           return x * w.x + y * w.y + z * w.z;
         }`,
@@ -286,8 +301,19 @@ export function stuff(s: Shared, p: MeshStandardMaterialParameters = {}, { hot, 
         vec3 n = normalize(vN), at = vP * look.w; bool across = kind == 2 || kind == 4;
         if (across) { at = at.yxz; n = n.yxz; }
         vec3 w = pow(abs(n), vec3(5.)); w /= w.x + w.y + w.z;
+        vec3 px = dFdx(at), py = dFdy(at);
         tilt = vec3(0.);
-        vec4 a = lay(at, w, look.x, deep), b = lay(at * 4.3 + .37, w, look.x, deep * .7), c = lay(at * .23 + .11, w, look.x, 0.);
+        vec4 a, b, c;
+        #ifdef FAR
+          a = b = one(at, px, py, n, look.x, deep); c = one(at * .23 + .11, px * .23, py * .23, n, look.x, 0.);
+        #else
+          if (dim) a = b = c = vec4(.5); // only seen in a puddle
+          else {
+            // where one side is all that shows, the other two needn't be looked up
+            a = max(w.x, max(w.y, w.z)) > .985 ? one(at, px, py, n, look.x, deep) : lay(at, w, look.x, deep);
+            b = one(at * 4.3 + .37, px * 4.3, py * 4.3, n, look.x, deep * .7); c = one(at * .23 + .11, px * .23, py * .23, n, look.x, 0.);
+          }
+        #endif
         if (across) { tilt = tilt.yxz; n = n.yxz; }
         high = a.z * .6 + b.z * .4; shut = vMat.x;
         float patchy = c.w * .55 + a.w * .3 + b.w * .15;
@@ -305,6 +331,8 @@ export function stuff(s: Shared, p: MeshStandardMaterialParameters = {}, { hot, 
           diffuseColor.rgb = mix(diffuseColor.rgb * vec3(.34, .55, .8) + vec3(.02, .08, .14), vec3(.62, .8, .92), frost * .75 + vein * .2);
           worn = 0.;
         #endif
+        bled = moist = 0.;
+        #ifndef FAR
         // blood: thick where a shape says so, thrown further by the match, and it runs down
         float side = vP.x * abs(n.z) + vP.z * abs(n.x);
         float run = n2(vec2(side * .11, vP.y * .012)) * .6 + n2(vec2(side * .33, vP.y * .03 + 9.)) * .4;
@@ -314,7 +342,8 @@ export function stuff(s: Shared, p: MeshStandardMaterialParameters = {}, { hot, 
         // water stands on top and runs down the rest
         vec3 up = inverseTransformDirection(normalize(vTurn * n), viewMatrix);
         moist = damp * clamp(smoothstep(.35, .95, up.y) * smoothstep(.62, .35, high) + smoothstep(.55, .75, n2(vec2(side * .05, vP.y * .006 - 3.))) * .7, 0., 1.);
-        diffuseColor.rgb *= 1. - moist * .35;`,
+        diffuseColor.rgb *= 1. - moist * .35;
+        #endif`,
       )
       .replace(
         '#include <roughnessmap_fragment>',

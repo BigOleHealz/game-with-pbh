@@ -10,7 +10,7 @@ import {
   Vector3,
   type Shape,
 } from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { rand as r } from './materials.ts';
 import { ball, bar, block, cord, sculpt, type Look, type Lump, type P3 } from './sculpt.ts';
@@ -18,9 +18,12 @@ import { horn } from './shapes.ts';
 import { of, type Kind } from './stuff.ts';
 
 export const both = <T>(f: (side: number) => T | T[]) => [-1, 1].flatMap(f) as T[];
-/** Put shapes that have been given what they are made of together. */
+/** Put shapes that have been given what they are made of together. Corners stay shared between triangles, which the
+ *  graphics card draws several times faster. */
 export const join = (g: BufferGeometry[]) => {
-  const q = mergeGeometries(g.map((p) => (p.index ? p.toNonIndexed() : p)));
+  const q = mergeGeometries(
+    g.map((p) => (p.index ? p : p.setIndex(Array.from({ length: p.attributes.position.count }, (_, i) => i)))),
+  );
   if (!q) throw new Error('shapes that differ in what they have can’t be joined');
   return q;
 };
@@ -50,7 +53,7 @@ export const plate = (q: Shape, deep: number, kind: Kind, color: string, blood =
       bevelThickness: edge,
       bevelSize: edge,
       bevelOffset: -edge,
-      bevelSegments: 2,
+      bevelSegments: 1,
       curveSegments,
     }).translate(0, 0, -deep / 2 + edge),
     kind,
@@ -59,11 +62,11 @@ export const plate = (q: Shape, deep: number, kind: Kind, color: string, blood =
   );
 
 /** Three strands twisted round each other. */
-export function rope(points: Vector3[], thick: number, step = 7, color = '#a8854c', closed = false) {
+export function rope(points: Vector3[], thick: number, step = 11, color = '#a8854c', closed = false) {
   const c = new CatmullRomCurve3(points, closed),
     n = Math.max(8, Math.round(c.getLength() / step)),
     { normals, binormals } = c.computeFrenetFrames(n, closed),
-    N = 12,
+    N = 9,
     pos: number[] = [],
     shade: number[] = [],
     ix: number[] = [],
@@ -96,7 +99,7 @@ export function rope(points: Vector3[], thick: number, step = 7, color = '#a8854
 
 /** A tusk or a rib: grooved along its length, old and dark at the root, and worn pale at the tip. */
 export function tusk(points: Vector3[], thick: number, seg = 26, color = '#b59a74', blood = 0) {
-  const g = of(horn(points, thick, seg), 'bone', color, blood, true),
+  const g = mergeVertices(of(horn(points, thick, seg), 'bone', color, blood, true)),
     { uv, color: c, mat } = g.attributes;
   for (let i = 0; i < uv.count; i++) {
     const k = uv.getY(i) / 4,
@@ -175,6 +178,36 @@ export function skull(cell: number) {
     rough: 0.5,
     bumps: (x, y, z) => grit(x, y, z, 0.33) * 0.35 + grit(x, y, z, 0.12) * 0.4,
   });
+}
+
+/** Leave out the triangles that nobody can see from where they can stand. */
+export function front(g: BufferGeometry, seen: (at: Vector3, normal: Vector3) => boolean) {
+  const { position, normal } = g.attributes,
+    a = new Vector3(),
+    n = new Vector3(),
+    shows = Array.from({ length: position.count }, (_, i) =>
+      seen(a.fromBufferAttribute(position, i), n.fromBufferAttribute(normal, i)),
+    ),
+    ix = g.index!,
+    // and the corners that only they use
+    moved = new Map<number, number>(),
+    keep: number[] = [];
+  for (let i = 0; i < ix.count; i += 3) {
+    const t = [ix.getX(i), ix.getX(i + 1), ix.getX(i + 2)];
+    if (!t.some((v) => shows[v])) continue;
+    for (const v of t) {
+      if (!moved.has(v)) moved.set(v, moved.size);
+      keep.push(moved.get(v)!);
+    }
+  }
+  const q = new BufferGeometry();
+  for (const [name, from] of Object.entries(g.attributes)) {
+    const k = from.itemSize,
+      to = new Float32Array(moved.size * k);
+    for (const [v, at] of moved) for (let c = 0; c < k; c++) to[at * k + c] = from.array[v * k + c];
+    q.setAttribute(name, new Float32BufferAttribute(to, k));
+  }
+  return q.setIndex(keep);
 }
 
 /** The end of a long bone, pointing along +z. */
@@ -269,7 +302,7 @@ export function boulderShape() {
     ],
     from: [-68, -68, -68],
     to: [68, 68, 72],
-    cell: 2.7,
+    cell: 3.3,
     melt: 4,
     rough: 1.6,
     bumps: (x, y, z) => grit(x, y, z, 0.07) * 1.1 + grit(x, y, z, 0.24) * 0.5,
