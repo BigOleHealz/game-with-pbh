@@ -550,7 +550,7 @@ export const cuts: Cuts = () => ({
         [10, (q) => q.snd.snore()],
         [44, (q) => (q.snd.hush(0.6), q.cry('foe', 'gasp'))],
         snaps(82, 'ribs', { hold: 9 }),
-        snaps(112, 'neck'),
+        snaps(113, 'neck'),
         ...times([70, 82, 94], (q, i) => {
           q.blow(
             'bone',

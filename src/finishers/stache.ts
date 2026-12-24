@@ -458,7 +458,7 @@ const speedBag = (P: Poses): Cut => ({
         q.fx.gore.spill(head.x, head.y, i % 2 ? 1 : -1, i % 3 === 0 ? 1 : 0, 1.1, ['tooth']);
         if (i % 2) q.fx.blood(head.x, head.y, i % 4 < 2 ? 1 : -1, 4, 0.7, 1.4);
       }),
-      snaps(88, 'skull'),
+      snaps(PUNCHES[11], 'skull'),
       [115, (q) => q.snd.bell(3)],
       build(116, PLUG),
       ...times([120, 128, 135], (q, i) => {

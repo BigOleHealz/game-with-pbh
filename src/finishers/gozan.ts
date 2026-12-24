@@ -215,7 +215,7 @@ const backboneCut = (P: Record<string, Pose>): Cut => {
         ],
         [26, (q) => (q.hang(), q.snd.play([['heave', 0.5]]), q.cry('foe', 'choke'))],
         ...strains,
-        snaps(68, 'spine', { way: { x: 0, y: -1 } }),
+        snaps(PULLS[2], 'spine', { way: { x: 0, y: -1 } }),
         build(48, RIP),
         [
           RIP,

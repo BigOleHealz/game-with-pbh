@@ -618,7 +618,7 @@ export const cuts: Cuts = (A, P) => ({
       cues: [
         snaps(30, 'leg', { force: 0.8 }),
         // the fist stays in there
-        snaps(82, 'skull'),
+        snaps(80, 'skull'),
         [
           30,
           (q) => {
