@@ -98,7 +98,8 @@ export function readPads(): Pad[] {
     const now = [...Array.from({ length: 17 }, (_, n) => !!b[n]), l, r, u, d];
     padPrev.set(p.index, now);
     const hits = ORDER.filter((n) => now[n] && !was[n]);
-    if (hits.length) onPad();
+    // for as long as one is down: a trigger counts for us before the browser lets it turn on sound
+    if (now.some(Boolean)) onPad();
     return { index: p.index, id: p.id, l, r, u, d, hits, at: p.timestamp || performance.now() };
   });
 }

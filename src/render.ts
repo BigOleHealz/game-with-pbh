@@ -117,6 +117,6 @@ export function render(game: Game) {
   else select(game, h);
   if (game.showInput) overlay(game, h);
   // some browsers only unlock audio on a click or key press, never on a controller button
-  if (game.pads.length && !game.snd.on && !game.snd.muted)
+  if (game.snd.refused && !game.snd.muted)
     text(h, 'CLICK OR PRESS ANY KEY ONCE FOR SOUND', 640, 128, 28, '#8ff4ff', { al: 'center', skew: 0 });
 }

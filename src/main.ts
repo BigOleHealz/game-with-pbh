@@ -249,7 +249,7 @@ export class Game {
         fx.gore.jolt(e.x, 260, 9);
         fx.ring(e.x, 0, 120, '#ff5a8a');
         this.cam.shake = Math.max(this.cam.shake, 9);
-        snd.hit(false, 'light');
+        snd.fall();
         fx.blood(e.x, -10, 1, 14, 0.6, 3);
         break;
       case 'shoot':
@@ -374,14 +374,14 @@ export class Game {
         fx.blood(e.x, e.y, Math.random() < 0.5 ? 1 : -1, 6, 0.6);
         fx.gore.spill(e.x, e.y, Math.random() < 0.5 ? 1 : -1, 1, 0.8, ['strip', 'meat']);
         this.gut(e.vic);
-        snd.ching();
+        snd.cut();
         this.cam.shake = 5;
         this.p.ca = 0.7;
         break;
       case 'strain':
         fx.blood(e.x, e.y, Math.random() < 0.5 ? 1 : -1, 7, 0.35, 3);
         fx.gutHit(e.x, e.y, Math.random() < 0.5 ? 1 : -1, 2);
-        snd.squelch(0.9);
+        snd.strain();
         this.cam.shake = Math.max(this.cam.shake, 6);
         break;
       case 'dice': {
@@ -389,7 +389,7 @@ export class Game {
           w = sim.f[e.vic ? 0 : 1];
         fx.gore.drop(e.vic);
         fx.dismember(v, e.style, w.face);
-        snd.gore();
+        snd.dismember();
         this.impact([1, 1, 2, 2, 3, 3, 1, 2]);
         this.slow = 70;
         this.cam.shake = 34;
@@ -419,8 +419,7 @@ export class Game {
         fx.splash(e.x, 24, 1.3);
         break;
       case 'grab':
-        snd.scrape();
-        snd.squelch(0.5);
+        snd.grab();
         fx.ring(e.x, e.y, 90, '#ffec3d');
         this.cam.shake = Math.max(this.cam.shake, 7);
         break;
@@ -435,14 +434,14 @@ export class Game {
         this.cam.shake = Math.max(this.cam.shake, 8);
         break;
       case 'hurl':
-        snd.whoosh(true);
+        snd.hurl();
         this.cam.shake = Math.max(this.cam.shake, 6);
         break;
       case 'crush':
         hud.say('FLATTENED', 110, 110, 'blood', undefined, -130);
         fx.gore.drop(e.vic);
         fx.crush(e.x);
-        snd.gore();
+        snd.crush();
         this.impact([1, 1, 2, 2, 3, 3, 1, 2]);
         this.slow = 70;
         this.cam.shake = 34;
@@ -457,7 +456,7 @@ export class Game {
           fx.gore.jolt(e.x, 420, 12);
           fx.ring(e.x, 0, 110, '#ff5a8a');
           this.cam.shake = Math.max(this.cam.shake, 12);
-          snd.crash();
+          snd.crash(0.6);
           break;
         }
         if (e.st === 'break') {
@@ -471,17 +470,15 @@ export class Game {
         fx.sparks(e.x, e.y - 60, 1, e.st === 'break' ? 40 : 16, ['#fff', '#ffd0a0', '#8a5a4a']);
         fx.ring(e.x, e.y, e.st === 'break' ? 160 : 80, '#ffd0a0');
         this.cam.shake = Math.max(this.cam.shake, e.st === 'break' ? 14 : 6);
-        snd.hit(false, e.st === 'break' ? 'heavy' : 'light');
+        if (e.st === 'crack') snd.knock();
         break;
       case 'hazard':
         if (e.st === 'off') break;
         fx.gore.jolt(e.x, 240, e.st === 'on' ? 16 : 5);
         fx.splash(e.x, e.st === 'on' ? 40 : 16, 1.5);
         this.cam.shake = Math.max(this.cam.shake, e.st === 'on' ? 12 : 5);
-        if (e.st === 'on') {
-          snd.crash();
-          snd.squelch(1);
-        } else snd.scrape();
+        if (e.st === 'on') snd.bite();
+        else snd.scrape();
         break;
       case 'splat': {
         const x = e.x - e.dir * 45,
@@ -495,8 +492,7 @@ export class Game {
         fx.word('blunt', x - e.dir * 90, e.y, 96);
         if (sim.f[e.vic].hp > 0) this.gut(e.vic);
         v.bloody = Math.min(1, v.bloody + 0.25);
-        snd.crash();
-        snd.squelch(1);
+        snd.splat();
         this.cam.shake = Math.max(this.cam.shake, 24);
         this.p.ca = Math.max(this.p.ca, 1.2);
         this.p.gore = Math.min(1, this.p.gore + 0.06);
@@ -690,6 +686,13 @@ listen(
   () => g.snd.start(),
   (pad) => g.seats.drop(pad),
 );
+g.snd.warm();
+// whoever accepted the warning, on any device, has already allowed sound
+if (navigator.userActivation?.hasBeenActive) g.snd.start();
+// some systems pause sound while the game is in the background
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && g.snd.ctx) g.snd.start();
+});
 addEventListener('resize', () => g.resize());
 
 let last = performance.now();
