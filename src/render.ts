@@ -37,6 +37,19 @@ function prompts(game: Game, h: CanvasRenderingContext2D) {
   }
 }
 
+/** Mark a hazard that is about to strike. */
+function dangers(game: Game, h: CanvasRenderingContext2D) {
+  for (const { st, t, spec } of game.sim.arena.hazards) {
+    if (st !== 'warn') continue;
+    const [x, y] = game.cam.toScreen(spec.x, -spec.height - 190),
+      at = Math.max(110, Math.min(W - 110, x * W)),
+      up = Math.max(165, (1 - y) * H),
+      big = game.calm ? 1 : 1 + 0.08 * Math.sin(t * 0.45);
+    text(h, '危', at, up, 104 * big, '#ffec3d', { jp: true, al: 'center', skew: 0, ink: '#a8002c' });
+    text(h, 'GET OUT', at, up + 72, 34, '#fff', { al: 'center', ink: '#a8002c' });
+  }
+}
+
 /** Draw one frame: world, characters, post effects, then the HUD or menu on top. */
 export function render(game: Game) {
   const { cam, world, fx, sim: s } = game,
@@ -84,7 +97,10 @@ export function render(game: Game) {
         38,
         '#ffec3d',
       );
-    if (s.phase === 'fight') prompts(game, h);
+    if (s.phase === 'fight') {
+      dangers(game, h);
+      prompts(game, h);
+    }
     if (game.paused) pauseMenu(game, h);
   } else if (game.screen === 'title') title(game, h);
   else if (game.screen === 'arena') arena(game, h);

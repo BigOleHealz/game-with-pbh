@@ -124,10 +124,12 @@ function forget(pad: number) {
   padPrev.delete(pad);
   padStick.delete(pad);
 }
+/** Whether controllers shake at all. */
+export const motors = { on: true };
 /** Shake one controller, by slot. -1 is nobody. `strong` is the heavy motor and `weak` the light one, 0 to 1.
  *  Browsers differ in what they offer here, and a controller that can't shake must never stop the game. */
 export function rumble(pad: number, strong: number, ms: number, weak = strong * 0.7) {
-  if (pad < 0) return;
+  if (pad < 0 || !motors.on) return;
   try {
     const motor = navigator.getGamepads?.()[pad]?.vibrationActuator;
     motor

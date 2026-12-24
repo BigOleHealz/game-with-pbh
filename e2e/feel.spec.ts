@@ -13,23 +13,30 @@ test('controllers shake harder for harder hits, and ones that cannot shake do no
     w.plug(0); w.plug(1); listen(0); listen(1);
     w.key('ArrowDown'); w.key('Enter');
     w.tap(0, 0); w.tap(1, 0); w.tap(0, 0); w.tap(1, 0);
+    if (w.g.screen === 'arena') w.tap(0, 0);
     felt.length = 0;
-    const hit = (power: string, counter = false) => {
+    const hit = (power: string, counter = false, off = false): any => {
       felt.length = 0;
       w.g.on({ e: 'hit', x: 0, y: -150, dir: 1, gore: 1, kind: 'blunt', vic: 1, dmg: 5, power, counter });
+      if (off) return felt.length;
       const [a, b] = [0, 1].map((i) => felt.find((f) => f.pad === i)!);
       return { hurt: b.force * b.ms, gave: a.force * a.ms };
     };
     const all = [hit('light'), hit('heavy'), hit('special'), hit('special', true), hit('kill')];
+    // switched off in the settings
+    w.key('KeyP'); w.g.page = 'settings'; w.g.menu = 2; w.key('Enter');
+    const off = hit('kill', false, true);
+    w.key('Enter'); w.key('Escape'); w.key('KeyP');
     // a browser with no actuator, one without playEffect, one that throws and one that refuses
     for (const v of [undefined, null, {}, { playEffect() { throw new Error('no'); } }, { playEffect: () => Promise.reject(new Error('no')) }, { playEffect: () => undefined }]) {
       w.slots[1].vibrationActuator = v;
       w.g.on({ e: 'hit', x: 0, y: -150, dir: 1, gore: 1, kind: 'blunt', vic: 1, dmg: 5, power: 'kill' });
     }
     w.step(2);
-    return { all, screen: w.g.screen };
+    return { all, off, screen: w.g.screen };
   });
   expect(got.screen).toBe('fight');
+  expect(got.off).toBe(0);
   for (const [i, h] of got.all.entries()) {
     expect(h.hurt).toBeGreaterThan(h.gave);
     if (i) expect(h.hurt).toBeGreaterThan(got.all[i - 1].hurt);

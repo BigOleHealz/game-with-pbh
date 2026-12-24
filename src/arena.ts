@@ -30,6 +30,12 @@ export interface Hazard {
   /** Who this burst has already hurt. */
   hurt: [boolean, boolean];
 }
+/** One end of the arena. */
+export interface Wall {
+  /** How many fighters have been smashed into it this match, and how high the last one was. */
+  hits: number;
+  y: number;
+}
 export interface Body {
   /** Left, top, width, height. */
   box: [number, number, number, number];
@@ -59,16 +65,24 @@ export class Arena {
   def: StageDef;
   objects: StageObject[] = [];
   hazards: Hazard[] = [];
+  /** Left and right. */
+  walls: [Wall, Wall] = [
+    { hits: 0, y: 0 },
+    { hits: 0, y: 0 },
+  ];
+  private armed: boolean;
 
-  constructor(def: StageDef) {
+  /** `armed` is whether the hazards are switched on. */
+  constructor(def: StageDef, armed = true) {
     this.def = def;
+    this.armed = armed;
     this.reset();
   }
 
   /** Everything whole, in its place and at the start of its timing. Called at the start of every round. */
   reset() {
     this.objects = this.def.objects.map((spec) => this.place(spec));
-    this.hazards = this.def.hazards.map((spec) => ({
+    this.hazards = (this.armed ? this.def.hazards : []).map((spec) => ({
       spec,
       st: 'rest',
       t: spec.first,
@@ -148,6 +162,13 @@ export class Arena {
     o.gone = o.spec.back;
     o.by = o.hot = null;
     ev.push({ e: 'object', kind: o.spec.kind, st: 'break', x: o.x, y: o.y });
+  }
+
+  /** A fighter hits the wall on side `dir` at height y. */
+  smash(dir: number, y: number) {
+    const w = this.walls[dir < 0 ? 0 : 1];
+    w.hits++;
+    w.y = y;
   }
 
   /** Keep x inside the arena, `edge` away from its ends. */
