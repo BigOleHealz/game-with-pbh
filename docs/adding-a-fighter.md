@@ -290,11 +290,70 @@ Meshy exports only colours, so everything on a model shines the same. Two more s
 
    `check.png` shows every material in its own colour. If a part is wrong, change the zones or colours, rig the model again and repeat this step.
 
+### Hair and clothes that swing
+
+The last step cuts loose what should hang loose, and `src/cloth.ts` swings it in the fight. A fighter without this step works, but its clothes stay stiff. Keep the painted model somewhere else, because a loosened one can't be loosened again:
+
+```bash
+python tools/loosen.py painted.glb models/nova.cloth.json models/nova.glb
+```
+
+`nova.cloth.json` lists the loose parts. It describes a real person too, so it stays in `models/`:
+
+```json
+{
+  "parts": [
+    {
+      "name": "hem",
+      "kind": "shell",
+      "box": { "up": [-0.02, 0.33], "side": [-0.235, 0.235] },
+      "crease": [-0.02, 0.03],
+      "axis": [
+        [0, 0.3, 0],
+        [0, 0.005, 0]
+      ],
+      "columns": [0, 45, 90, 135, 180, 225, 270, 315],
+      "closed": true,
+      "under": [0, -0.1, 0.14],
+      "stiff": 0.2,
+      "drag": 0.12,
+      "limit": 20
+    },
+    {
+      "name": "string",
+      "kind": "cord",
+      "path": [
+        [-0.012, 0.578],
+        [-0.008, 0.255]
+      ],
+      "radius": 0.0045,
+      "links": 5
+    }
+  ]
+}
+```
+
+| Kind    | For                                    | What it does                                                           |
+| ------- | -------------------------------------- | ---------------------------------------------------------------------- |
+| `shell` | Vests, shirt hems, wide sleeves, tails | Cut free along the hem, with an inside and a body under it             |
+| `soft`  | Hair, hoods, long sleeves, trousers    | Stays joined on all sides and only sways                               |
+| `cord`  | Drawstrings                            | A new string that hangs free. The painted one is wiped off the clothes |
+
+- `box` (and `cloth` and `not`, colours that belong to it and colours that don't) says which part of the model it is, in the same units as above. `mirror` does the other side as well.
+- `axis` runs from where the part hangs to its lower end. `columns` are the angles around it where a chain hangs: 0 is the front. `closed` means it goes all the way around. A model has room for 80 links.
+- A shell needs its real edge. `crease` finds a hem that hangs over cloth of the same colour, between two heights. `hem` draws it by hand as `[angle, height]`, and `drawn` says between which angles that replaces the crease.
+- `under` is a place on the body with the colour that should show under the cloth.
+- `stiff` is how strongly it goes back to its shape, `drag` how much the air slows it, `limit` how many degrees each link can turn, and `weight` how much gravity it feels. The model file carries them, so run the step again after a change.
+- Keep soft parts away from hands, cuffs and watches, or they stretch.
+
+Look at a jump, a landing, a throw and a knockdown close up. A slow hem looks like a skirt: make it stiffer and lower its limit.
+
 What to look for before a fighter is done:
 
 - In front of a bright green background, no green shows through an open mouth, the eyelids or spread fingers. A dark arena hides such holes.
 - At fight distance the fighter stands out from every arena without an outline.
 - With the head filling the screen, skin has pores and a soft shine, and leather, cloth, metal and hair all look different.
 - The likeness, moves, wounds, second player colours and power-up glow are as before.
+- Clothes and hair trail behind a dash and settle within a second, no body shows through them, and strings end up hanging straight down.
 - The same fighter on both sides holds 60 frames a second at 2560 x 1440.
 - Nothing from `models/`, and no picture of these fighters, is in the commit.
