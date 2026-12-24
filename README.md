@@ -44,6 +44,8 @@ Your browser opens on the title screen. Chrome is the best bet for frame rate.
 - **Vesna Kuroi**, the Pale Guillotine. Fast, long reach. Finisher: *Thousand Petals*.
 - **Gozan**, Ash Oni of the Ninth Pit. Slow, hits like a truck. Finisher: *Wishbone*.
 
+[How to add a fighter](docs/adding-a-fighter.md).
+
 ## How it is built
 
 TypeScript and Vite, with no runtime dependencies and no asset files. All art, animation, sound and music is generated in code. `npm run format` formats `src` with Prettier.
@@ -56,7 +58,9 @@ TypeScript and Vite, with no runtime dependencies and no asset files. All art, a
 | `src/menus.ts` | Title, character select, pause and results screens, and their keys |
 | `src/camera.ts`, `src/render.ts` | Camera movement, and drawing each frame |
 | `src/sim.ts`, `src/moves.ts`, `src/ai.ts` | Fight rules, frame data and CPU player. No rendering, so it can be tested in Node |
-| `src/fighterView.ts`, `src/poses.ts` | Skeleton, poses, cel shading, hair and cloth physics |
+| `src/fighters/` | Each fighter's moves, projectile, ultimate and finisher, as data |
+| `src/looks/` | Each fighter's colours, poses and drawing |
+| `src/fighterView.ts`, `src/rig.ts`, `src/poses.ts` | What all fighters share: skeleton, cel shading, hair and cloth physics |
 | `src/fx.ts` | Blood, dismemberment, sparks, manga lettering |
 | `src/post.ts` | WebGL2 shaders: sky, lake, feedback trails, kaleidoscope, bloom, impact frames |
 | `src/stage.ts`, `src/hud.ts`, `src/audio.ts` | Background, interface, synthesised sound |
@@ -65,4 +69,6 @@ TypeScript and Vite, with no runtime dependencies and no asset files. All art, a
 
 `npm run ci` runs everything GitHub Actions runs on each push and pull request: type checks, tests, the build and a browser smoke test that starts a fight (first time only: `npx playwright install chromium`, or set `PW_CHANNEL=chrome` to use your own Chrome).
 
-New or changed fight rules come with their own tests in `test/`. `npm test` fails if line or function coverage of `sim.ts`, `moves.ts`, `ai.ts` and `seats.ts` drops below 90%.
+New or changed fight rules come with their own tests in `test/`. `test/replays.json` holds whole CPU fights, and `npm test` fails if any of them plays out differently. If you changed the balance or a rule on purpose, run `npm run test:record` and commit the new recording.
+
+`npm test` also fails if line or function coverage of `sim.ts`, `moves.ts`, `ai.ts`, `seats.ts` and `fighters/` drops below 90%.

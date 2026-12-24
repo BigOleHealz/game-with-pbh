@@ -1,0 +1,451 @@
+// Vesna Kuroi: long pale hair, red scarf, a katana.
+import type { MoveId } from '../moves.ts';
+import { CROUCH, type Atk, type Pose } from '../poses.ts';
+import { Chain, limb, pen, type Look, type Pt } from '../rig.ts';
+
+const poses: Record<string, Pose> = {
+  idle: [10, -2, 35, 80, -25, 62, 32, -12, -24, -50, 0, 128],
+  walk: [14, -4, 30, 70, -25, 55, 0, 0, 0, 0, 0, 122],
+  crouch: [28, -12, 45, 100, -10, 85, ...CROUCH, 0, 140],
+  jump: [8, 0, 40, 110, -60, 0, 75, -45, 15, -65, 0, 160],
+  dash: [34, -20, -40, -20, -60, -30, 70, 5, -50, -75, 0, -80],
+  block: [-8, 6, 70, 150, 50, 135, 28, -15, -28, -48, 0, 175],
+  hurt: [-26, -30, -25, 25, -60, 5, 30, -2, -30, -45, 0, 40],
+  launched: [-20, -30, -120, -150, 150, 190, 50, 10, 15, -40, -65, 200],
+  down: [-4, -12, 160, 175, -40, -70, 12, -10, 34, -30, -88, 150],
+  getup: [44, 10, 30, 20, -20, 30, ...CROUCH, 0, 60],
+  dizzy: [14, 34, 8, 16, -8, 8, 20, -8, -14, -34, 0, 20],
+  held: [-14, -30, -30, -10, 30, 20, 16, -10, -10, -30, 0, 10],
+  win: [-4, -12, -35, -28, 25, 80, 12, 2, -12, -10, 0, -35],
+  dead: [-4, -30, 165, 150, -60, -90, 6, -30, 28, 4, -89, 130],
+};
+
+const attacks: Record<MoveId, Atk> = {
+  lp: {
+    wind: [4, 0, -20, 90, -30, 60, 28, -12, -24, -50, 0, 190],
+    hit: [24, -6, 84, 90, -60, 10, 48, 0, -36, -54, 0, 93],
+  },
+  hp: {
+    wind: [-16, -4, 165, 215, 145, 200, 16, -18, -30, -48, 0, 255],
+    hit: [40, -4, 70, 60, 48, 66, 62, -5, -44, -58, 0, 48],
+    follow: [48, 4, 24, 14, 26, 30, 64, -8, -44, -58, 0, 4],
+  },
+  lk: {
+    wind: [-6, 0, 20, 90, -30, 60, 80, -30, -8, -24, 0, 150],
+    hit: [-32, 14, -30, 40, -60, 30, 108, 102, -6, -16, 0, 215],
+  },
+  cl: {
+    wind: [24, -8, -10, 95, -20, 60, ...CROUCH, 0, 180],
+    hit: [42, -18, 72, 82, -60, 0, ...CROUCH, 0, 88],
+  },
+  chp: {
+    wind: [46, -10, 0, 10, -30, 30, ...CROUCH, 0, -40],
+    hit: [-16, -18, 158, 176, -60, -20, 28, 0, -20, -34, 0, 186],
+    follow: [-22, -20, 172, 190, -60, -20, 24, 0, -20, -34, 0, 215],
+  },
+  clk: {
+    wind: [30, -10, 45, 80, -10, 70, ...CROUCH, 0, 150],
+    hit: [-30, 16, -30, 10, -70, -20, 72, 78, 62, -84, 0, 165],
+  },
+  air: {
+    wind: [-14, 0, 170, 215, 150, 200, 80, -50, 20, -70, 0, 255],
+    hit: [44, 4, 56, 44, 34, 50, 60, -60, -14, -70, 0, 26],
+  },
+  sp: {
+    wind: [22, 0, -55, -30, 30, 90, 26, -15, -32, -52, 0, -100],
+    hit: [18, -4, 112, 120, -60, -40, 54, 2, -42, -58, 0, 138],
+  },
+  fsp: {
+    wind: [34, -14, -50, -70, 20, 80, 60, -28, -34, -66, 0, -110],
+    hit: [54, -34, 88, 90, -80, -70, 80, 14, -62, -80, 0, 94],
+  },
+  super: {
+    wind: [40, -20, -60, -80, 20, 60, 66, -20, -44, -72, 0, -110],
+    hit: [52, -34, 80, 90, -80, -70, 80, 14, -62, -80, 0, 100],
+  },
+};
+
+const sheath: Pose = [40, -14, 20, -28, 44, -10, 70, -16, -44, -70, 0, 262];
+const through: Pose = [38, -20, -70, -78, 70, 60, 78, 6, -56, -74, 0, -84];
+const flick: Pose = [2, -14, 66, 74, 14, 30, 14, 0, -14, -14, 0, 52];
+
+export const vesna: Look = {
+  dim: { thigh: 80, shin: 80, torso: 84, ua: 52, fa: 50, head: 30, neck: 30 },
+  pal: [
+    {
+      skin: '#ffe9e2',
+      skinS: '#c98fb0',
+      a: '#352b66',
+      aS: '#140d33',
+      b: '#ff1f4b',
+      bS: '#86042f',
+      hair: '#f7f3ff',
+      hairS: '#9c8fd8',
+      rim: '#6ff3ff',
+      glow: '#36f0ff',
+      glow2: '#ff2fd0',
+    },
+    {
+      skin: '#ffdcc4',
+      skinS: '#b9787c',
+      a: '#5b1230',
+      aS: '#22051a',
+      b: '#ffd23a',
+      bS: '#a35a00',
+      hair: '#2d2140',
+      hairS: '#0e0820',
+      rim: '#ffb0e8',
+      glow: '#ff4fa0',
+      glow2: '#ffe14a',
+    },
+  ],
+  poses,
+  attacks,
+  finisher: (t) =>
+    t < 46 ? [sheath, 0.2] : t < 108 ? [through, 0.8] : t < 132 ? [flick, 0.3] : [poses.win, 0.12],
+  finisherTrail: [44, 62],
+  shoulders: [-9, 11, 8],
+  hips: [-4, 6],
+  neck: [9, 8],
+  headScale: 1.08,
+  auraWidth: 48,
+  sharp: true,
+  tailColor: (p) => p.bS,
+
+  chains: () => ({
+    back: Array.from({ length: 6 }, (_, i) => new Chain(9, 17 + (i % 3) * 2, 11 - (i % 2) * 2, 0.6, 1.6)),
+    scarf: Array.from({ length: 2 }, (_, i) => new Chain(10, 17, 6, 11 - i * 3)),
+    tails: Array.from({ length: 4 }, () => new Chain(6, 20, 13, 15, 0.8)),
+  }),
+  drape(v, H, wind) {
+    const { j, face: s, time: t } = v;
+    v.back.forEach((c, i) => {
+      const a = H(-20 + i * 2, -18 + i * 6);
+      c.step(a.x, a.y, wind * (1 + i * 0.12) + Math.sin(t * 0.09 + i) * 0.12, 0.3, -s, -0.5);
+    });
+    v.scarf.forEach((c, i) =>
+      c.step(
+        j.chest.x - s * 8,
+        j.chest.y - 8 + i * 5,
+        wind * 1.9 + Math.sin(t * 0.12 + i * 2) * 0.2,
+        0.16,
+        0,
+        0,
+      ),
+    );
+    v.tails.forEach((c, i) =>
+      c.step(j.hip.x + (i - 1.5) * 9, j.hip.y + 2, wind * 0.9 + (i - 1.5) * 0.1, 0.55, (i - 1.5) * 0.5, 0.6),
+    );
+  },
+  trail: (j) => ({
+    a: { x: j.h1.x + (j.tip.x - j.h1.x) * 0.35, y: j.h1.y + (j.tip.y - j.h1.y) * 0.35 },
+    b: { ...j.tip },
+  }),
+
+  drawBack(v, c) {
+    const P = v.pal;
+    v.paint(
+      c,
+      v.back.map((h, i) => ({ p: h.path(3), c: i % 2 ? P.hairS : P.hair, s: P.hairS })),
+      7,
+    );
+  },
+
+  drawArm(v, c, s, e, h, seed, far) {
+    const P = v.pal,
+      L = (a: Pt, b: Pt, t: number): Pt => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+    v.paint(
+      c,
+      [
+        { p: limb(e, h, 10, 7, 2), c: P.skin, s: P.skinS, w: { a: e, b: h, r: 10, seed: seed + 1 } },
+        { p: limb(s, e, 14, 11, 2), c: far ? P.aS : P.a, s: P.aS, w: { a: s, b: e, r: 13, seed } },
+        {
+          p: limb(e, L(e, h, 0.6), 12, 17, 0),
+          c: far ? P.aS : P.a,
+          s: P.aS,
+          post: () => {
+            const q = L(e, h, 0.55);
+            c.strokeStyle = P.b;
+            c.lineWidth = 4;
+            c.beginPath();
+            c.arc(q.x, q.y, 16, 0, 7);
+            c.stroke();
+          },
+        },
+        { p: limb(L(e, h, 0.95), L(e, h, 1.12), 8.5, 8, 0), c: P.aS, s: '#05030f' },
+      ],
+      8,
+    );
+  },
+
+  drawLeg(v, c, h, k, f, seed, far) {
+    const P = v.pal,
+      sh = P.aS,
+      col = far ? sh : P.a;
+    const parts = [v.boot(f, k, seed + 2, 38, P.aS, '#05030f')];
+    parts.push({ p: limb(h, k, 20, 13, 3), c: col, s: sh, w: { a: h, b: k, r: 18, seed } });
+    parts.push({
+      p: limb(k, f, 14, 10, 4),
+      c: P.aS,
+      s: '#05030f',
+      w: { a: k, b: f, r: 13, seed: seed + 1 },
+      post: () => {
+        c.strokeStyle = P.b;
+        c.lineWidth = 4;
+        for (const t of [0.12, 0.3, 0.8]) {
+          const x = k.x + (f.x - k.x) * t,
+            y = k.y + (f.y - k.y) * t;
+          c.beginPath();
+          c.moveTo(x - 20, y + 3);
+          c.lineTo(x + 20, y - 3);
+          c.stroke();
+        }
+      },
+    });
+    v.paint(c, parts, 9);
+  },
+
+  drawTorso(v, c) {
+    const { j, pal: P } = v,
+      s = v.face,
+      dx = j.chest.x - j.hip.x,
+      dy = j.chest.y - j.hip.y,
+      l = Math.hypot(dx, dy) || 1;
+    const u = { x: dx / l, y: dy / l },
+      r = { x: -u.y * s, y: u.x * s };
+    const A = (t: number, k: number): [number, number] => [
+      j.hip.x + dx * t + r.x * k,
+      j.hip.y + dy * t + r.y * k,
+    ];
+    const p = new Path2D();
+    p.moveTo(...A(-0.14, -17));
+    p.quadraticCurveTo(...A(0.35, -11), ...A(0.7, -20));
+    p.quadraticCurveTo(...A(1.02, -24), ...A(1.06, -8));
+    p.lineTo(...A(1.06, 9));
+    p.quadraticCurveTo(...A(1.0, 24), ...A(0.72, 24));
+    p.quadraticCurveTo(...A(0.4, 12), ...A(-0.14, 20));
+    p.closePath();
+    v.paint(
+      c,
+      [
+        {
+          p,
+          c: P.a,
+          s: P.aS,
+          w: { a: j.hip, b: j.chest, r: 22, seed: 40 },
+          post: () => {
+            c.strokeStyle = P.b;
+            c.lineWidth = 4;
+            c.beginPath();
+            c.moveTo(...A(1.05, 12));
+            c.quadraticCurveTo(...A(0.6, 2), ...A(-0.2, 8));
+            c.stroke();
+            c.strokeStyle = P.glow;
+            c.lineWidth = 2;
+            c.beginPath();
+            c.moveTo(...A(0.95, -14));
+            c.lineTo(...A(0.5, 14));
+            c.stroke();
+          },
+        },
+        {
+          p: limb({ x: A(0.1, -17)[0], y: A(0.1, -17)[1] }, { x: A(0.08, 17)[0], y: A(0.08, 17)[1] }, 7, 7),
+          c: P.b,
+          s: P.bS,
+        },
+      ],
+      9,
+    );
+    v.paint(
+      c,
+      v.scarf.map((h, i) => ({ p: h.path(3), c: i ? P.bS : P.b, s: P.bS })),
+      7,
+      '#ff9ab0',
+    );
+  },
+
+  drawHead(v, c) {
+    const P = v.pal,
+      { line, fill } = pen(c),
+      hurt = v.expr === 'hurt',
+      dead = v.expr === 'dead',
+      rage = v.expr === 'rage';
+    const w = { a: { x: -10, y: -20 }, b: { x: 16, y: 24 }, r: 22, seed: 60 };
+    v.paint(
+      c,
+      [
+        {
+          p: new Path2D('M-30,-4 C-36,-34 -8,-50 12,-44 C30,-38 34,-14 26,4 L-16,22 Z'),
+          c: P.hairS,
+          s: P.hairS,
+        },
+      ],
+      6,
+    );
+    v.paint(
+      c,
+      [
+        {
+          p: new Path2D(
+            'M-19,-16 C-16,-38 22,-38 25,-12 L25.500,-1 L29,8 L24.500,11 L23,18 L11,31 C1,28 -12,18 -17,6 Z',
+          ),
+          c: P.skin,
+          s: P.skinS,
+          w,
+        },
+      ],
+      5,
+    );
+    // hair cast shadow
+    c.save();
+    c.clip(new Path2D('M-19,-16 C-16,-38 22,-38 25,-12 L25.500,-1 L23,18 L11,31 C1,28 -12,18 -17,6 Z'));
+    fill(
+      'M-24,-40 L34,-40 L30,-12 L24,-7 L19,-15 L16,0 L11,-14 L6,-8 L0,-14 L-5,2 L-12,24 L-22,20 Z',
+      P.skinS,
+    );
+    c.restore();
+    if (dead) {
+      fill('M3,-1 L16,-2 L14,7 L6,7 Z', '#fff');
+      line('M2,-2 L17,-3', 2.6);
+    } else if (hurt) {
+      line('M4,-3 L14,2 L4,7', 2.8);
+      line('M25,-3 L20,2 L25,6', 2.4);
+    } else {
+      fill('M2,-1 C6,-6 13,-6 17,-1 L15,8 C11,10 7,10 5,8 Z', '#fff');
+      fill('M20,-1 C22,-5 25,-4 26,-1 L25,7 L21,8 Z', '#fff');
+      for (const [ex, rx] of [
+        [11.5, 4.6],
+        [23.6, 2.5],
+      ]) {
+        c.fillStyle = rage ? P.glow2 : P.bS;
+        c.beginPath();
+        c.ellipse(ex, 2.4, rx, 6, 0, 0, 7);
+        c.fill();
+        c.fillStyle = P.b;
+        c.beginPath();
+        c.ellipse(ex, 4.8, rx * 0.72, 3.2, 0, 0, 7);
+        c.fill();
+        c.fillStyle = '#12000a';
+        c.beginPath();
+        c.ellipse(ex, 2, rx * 0.3, 4, 0, 0, 7);
+        c.fill();
+        c.fillStyle = '#fff';
+        c.beginPath();
+        c.arc(ex - rx * 0.4, -0.6, 1.3, 0, 7);
+        c.fill();
+      }
+      line('M0,1 C4,-6 12,-7 18,-2', 3);
+      line('M19,-2 C22,-6 25,-5 27,-3', 2.6);
+      line('M1,-9 L16,-7', 1.8, P.hairS);
+      line('M19,-6 L26,-9', 1.6, P.hairS);
+      line('M4,10 L15,10', 0.8, P.skinS);
+    }
+    line('M8,12 L7,16 M11,12 L10,17', 1.1, '#e0486a');
+    if (hurt) {
+      fill('M13,18 Q18,15 22,19 Q18,26 13,22 Z', '#5a0014');
+      line('M15,24 L14,34', 3, '#d00024');
+    } else if (rage) {
+      fill('M8,19 Q17,23 23,16 Q20,26 13,24 Z', '#5a0014');
+      line('M10.5,20.300 Q16,22.500 20.5,18.800', 1.8, '#fff');
+    } else line('M14,20 Q18,21 22,18.500', 1.6);
+    // fringe, side locks, ahoge
+    v.paint(
+      c,
+      [
+        {
+          p: new Path2D(
+            'M-31,8 C-42,-28 -20,-54 6,-51 C28,-50 42,-30 34,6 L28,-20 L20,-8 L17,-22 L15,-3 L4,-22 L-2,-4 L-7,-16 L-8,10 L-13,38 L-18,10 L-25,32 Z',
+          ),
+          c: P.hair,
+          s: P.hairS,
+          post: () => {
+            line('M-22,-26 C-8,-40 14,-40 27,-28', 3.5, '#ffffff');
+            line('M-14,-36 L-10,-14 M2,-42 L5,-22 M16,-41 L18,-22', 1.4, P.hairS);
+          },
+        },
+      ],
+      3.6,
+    );
+    line('M4,-48 C2,-62 16,-66 24,-58', 5);
+    line('M4,-48 C2,-62 16,-66 24,-58', 2.4, P.hair);
+    fill('M-24,-22 l7,-5 l2,8 l7,5 l-8,3 l-3,8 l-5,-7 l-8,-1 l6,-5 Z', P.b);
+  },
+
+  drawFront(v, c) {
+    const { j, pal: P } = v;
+    v.paint(
+      c,
+      [
+        {
+          p: limb(
+            { x: j.chest.x - v.face * 14, y: j.chest.y - 6 },
+            { x: j.chest.x + v.face * 13, y: j.chest.y - 1 },
+            12,
+            10,
+            3,
+          ),
+          c: P.b,
+          s: P.bS,
+        },
+      ],
+      7,
+      '#ff9ab0',
+    );
+    const a = Math.atan2(j.tip.y - j.h1.y, j.tip.x - j.h1.x),
+      L = Math.hypot(j.tip.x - j.h1.x, j.tip.y - j.h1.y);
+    c.save();
+    c.translate(j.h1.x, j.h1.y);
+    c.rotate(a);
+    c.scale(1, v.face);
+    c.shadowColor = P.glow;
+    c.shadowBlur = 18;
+    v.paint(
+      c,
+      [
+        {
+          p: new Path2D(`M12,-4.500 L${L - 14},-8 L${L + 2},-13 L${L - 8},0 Q60,4 12,4.500 Z`),
+          c: '#e9feff',
+          s: P.glow,
+        },
+      ],
+      5,
+      '#ffffff',
+    );
+    c.shadowBlur = 0;
+    if (v.bloody > 0.1 || v.dmg > 0.3) {
+      c.fillStyle = '#d00024';
+      c.beginPath();
+      c.ellipse(L * 0.7, -2, 26, 3.4, -0.05, 0, 7);
+      c.ellipse(L * 0.45, -1, 9, 3, 0, 0, 7);
+      c.fill();
+    }
+    v.paint(
+      c,
+      [
+        { p: new Path2D('M-26,-4.500 L10,-4.500 L10,4.500 L-26,4.500 Z'), c: P.b, s: P.bS },
+        { p: new Path2D('M7,-11 L13,-11 L13,11 L7,11 Z'), c: '#f0c85a', s: '#8a4a10' },
+      ],
+      5,
+    );
+    c.restore();
+  },
+
+  drawShot(c, P, t) {
+    c.globalCompositeOperation = 'lighter';
+    c.shadowColor = P.glow2;
+    c.shadowBlur = 40;
+    for (const [col, k] of [
+      [P.glow2, 1.25],
+      [P.glow, 1],
+      ['#fff', 0.7],
+    ] as const) {
+      c.fillStyle = col;
+      c.globalAlpha = 0.85;
+      c.beginPath();
+      c.moveTo(-34, -100 * k);
+      c.quadraticCurveTo(64 * k, 0, -34, 100 * k);
+      c.quadraticCurveTo(14, 0, -34, -100 * k);
+      c.fill();
+    }
+  },
+};
