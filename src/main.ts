@@ -464,6 +464,47 @@ export class Game {
         snd.whoosh(true);
         this.cam.shake = Math.max(this.cam.shake, 8);
         break;
+      case 'deflect':
+        // white and gold where a plain block is blue, and it rings
+        fx.guard(e.x, e.y, e.dir, 135);
+        fx.ring(e.x, e.y, 130, '#ffffff');
+        fx.ring(e.x, e.y, 230, '#ffe14a');
+        fx.sparks(e.x, e.y, -e.dir, 34, ['#fff', '#ffe14a', '#8ff4ff']);
+        this.flash(0.22, [1, 1, 0.8]);
+        this.cam.shake = Math.max(this.cam.shake, 7);
+        snd.block('heavy');
+        snd.ching();
+        this.land(e.who ? 0 : 1, blockFeel('heavy'));
+        break;
+      case 'breaker': {
+        // they burst out of it, and the lake and everything lying in it is blown away from them
+        const { glow, glow2 } = this.views[e.who].pal;
+        for (const [r, col] of [
+          [170, '#ffffff'],
+          [300, glow],
+          [460, glow2],
+        ] as const)
+          fx.ring(e.x, e.y, r, col);
+        for (const d of [1, -1]) {
+          fx.sparks(e.x, e.y, d, 36, ['#fff', glow, glow2]);
+          fx.blood(e.x, e.y, d, 26, 1, 2);
+        }
+        fx.splash(e.x, 44, 1.8);
+        fx.gore.jolt(e.x, 460, 17);
+        this.wave(e.x, e.y, 1.7);
+        this.flash(0.4, [0.8, 0.95, 1]);
+        this.p.lines = 0.9;
+        this.p.ca = Math.max(this.p.ca, 1);
+        this.cam.shake = Math.max(this.cam.shake, 20);
+        snd.boom();
+        snd.crash(0.7);
+        this.land(e.who ? 0 : 1, hitFeel('special'));
+        break;
+      }
+      case 'roll':
+        fx.splash(e.x, 18, 1.2);
+        snd.whoosh(false);
+        break;
       case 'amp': {
         const { glow, glow2 } = this.views[e.who].pal;
         fx.ring(e.x, e.y, 190, glow);
