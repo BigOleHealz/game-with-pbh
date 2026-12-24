@@ -128,6 +128,7 @@ export const show = (A: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
           q.cry('foe', 'choke');
         },
       ],
+      snaps(20, 'ribs'),
       [
         20,
         (q) => {
@@ -154,7 +155,6 @@ export const show = (A: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
           q.wave(q.gut, 0.6 + i * 0.2);
         },
       ]),
-      snaps(SLAMS[2], 'spine'),
       ...SLAMS.slice(0, 3).map((at): [number, (q: Cue) => void] => [
         at + 4,
         (q) =>

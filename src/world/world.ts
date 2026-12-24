@@ -29,6 +29,7 @@ import { LOOKS } from '../looks/index.ts';
 import type { CharId } from '../moves.ts';
 import { Post, type PostState } from '../post.ts';
 import type { Stage } from '../stage.ts';
+import { insideSample } from './inside.ts';
 import { screen } from './screen.ts';
 import { Pools, Splashes } from './blood.ts';
 import { FighterBody, Sheet } from './cards.ts';
@@ -198,6 +199,7 @@ export class World {
     this.kept = [
       slab(hide(px), { x: 0, y: 0, w: 20, h: 20, solid: () => true }, { x: 10, y: 10 }, 1, () => 9),
       this.splashes.sample(),
+      insideSample(),
     ];
     for (const id of ids) {
       const flesh = LOOKS[id].butcher?.().sample();

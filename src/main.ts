@@ -901,7 +901,8 @@ export class Game {
         stare: (power) => (this.stare = power),
         slow: (ticks) => (this.slow = Math.max(this.slow, ticks)),
         inside: (spot, { breaks = 7, hold = 14, force = 1, size = 1, way = { x: q.dir, y: 0 } } = {}) => {
-          if (!foe.look.actor) return;
+          // drawings have no bones, and nobody should have to wait for them
+          if (!foe.look.actor || !foe.look.butcher?.().boned) return;
           const l = Math.hypot(way.x, way.y) || 1;
           foe.peek = {
             spot,
@@ -960,7 +961,8 @@ export class Game {
       rise: -48,
       roll: towards * 0.05,
       cut: false,
-      ease: 0.3,
+      // thrown about, they don't get to leave the picture
+      ease: Math.min(1, 0.3 + Math.hypot(at.x - this.cam.x, p.fast ?? 0) / (wide * 1.2)),
     };
   }
   private shot(u: Scene | null, s: Sim): Aim | null {

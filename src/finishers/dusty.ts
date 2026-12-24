@@ -187,6 +187,7 @@ const cattle = (A: Attacks): Cut => ({
       },
     ],
     cues: [
+      snaps(BOOT, 'ribs'),
       [
         BOOT,
         (q) => {
@@ -218,8 +219,6 @@ const cattle = (A: Attacks): Cut => ({
       }),
       [68, (q) => q.cry('foe', 'gasp')],
       [82, (q) => q.cry('foe', 'plea')],
-      snaps(TRAMPLES[1], 'ribs'),
-      snaps(TRAMPLES[4], 'hips'),
       // no two hooves land on the same thing
       ...times(TRAMPLES, (q, i) => {
         q.blow(

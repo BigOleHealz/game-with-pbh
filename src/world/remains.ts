@@ -141,6 +141,10 @@ export class Butcher {
     const { near, rest, joints, brow, chin } = this.it;
     return { rest, joints, position: near.attributes.position.array, brow, chin };
   }
+  /** Whether the skeleton can be shown without having to wait for it. */
+  get boned() {
+    return !!this.inner || !helper();
+  }
   /** Have the skeleton ready for later. */
   bone() {
     const worker = helper();

@@ -2,6 +2,7 @@
 // bones in it, which break where they are hit. Scenes ask for it with Cue.inside().
 import {
   BackSide,
+  Bone,
   BufferAttribute,
   BufferGeometry,
   Group,
@@ -11,7 +12,7 @@ import {
   Sphere,
   Vector3,
   Vector4,
-  type Skeleton,
+  Skeleton,
 } from 'three';
 import { REAL } from '../post.ts';
 import type { Rest } from './anatomy.ts';
@@ -35,6 +36,8 @@ export interface Peek {
   /** Where it is in the world, and how wide, as soon as it has been drawn once. */
   at?: Vector3;
   wide?: number;
+  /** How far it has moved since it was last drawn. */
+  fast?: number;
 }
 /** Ticks that it takes to close. */
 export const SHUT = 9;
@@ -184,6 +187,28 @@ function boneMaterial() {
   return { m, u };
 }
 
+/** One triangle of each material here, to get the graphics card used to them. */
+export function insideSample() {
+  const one = new BufferGeometry(),
+    at = (name: string, size: number, of: number[]) =>
+      one.setAttribute(name, new BufferAttribute(new Float32Array(of), size));
+  at('position', 3, [0, 0, 0, 1, 0, 0, 0, 1, 0]);
+  at('normal', 3, [0, 0, 1, 0, 0, 1, 0, 0, 1]);
+  at('hub', 4, Array(12).fill(0));
+  at('_part', 3, Array(9).fill(0));
+  at('skinWeight', 4, [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]);
+  one.setAttribute('skinIndex', new BufferAttribute(new Uint16Array(12), 4));
+  const rig = new Skeleton([new Bone()], [new Matrix4()]),
+    all = new Group();
+  for (const m of [lining(new Vector4()), boneMaterial().m]) {
+    const o = new SkinnedMesh(one, m);
+    o.bind(rig, new Matrix4());
+    o.frustumCulled = false;
+    all.add(o);
+  }
+  return all;
+}
+
 export function bonesGeometry(s: Splinters) {
   const g = new BufferGeometry(),
     n = s.on.length,
@@ -254,19 +279,24 @@ export class Inside {
     if (!p) return;
     this.make();
     const { it, look, rig } = this,
-      [name, wide] = SPOTS[p.spot],
+      [name, usual] = SPOTS[p.spot],
       limb = p.spot === 'arm' || p.spot === 'leg',
       place = (joint: string) =>
         spotAt(p.spot, it.rest, it.brow, it.chin, joint).applyMatrix4(
           rig.bones[it.joints.indexOf(joint)].matrixWorld,
         ),
       at = limb ? [place(name + 'L'), place(name + 'R')].sort((a, b) => b.z - a.z)[0] : place(name),
+      // some scenes blow parts of them up
+      wide =
+        (usual * rig.bones[it.joints.indexOf(limb ? name + 'L' : name)].matrixWorld.getMaxScaleOnAxis()) /
+        179,
       open = 1 - Math.exp(-p.t * 0.42),
       // it jumps open further as they break
       jump = p.t >= p.breaks ? 0.24 * p.force * Math.exp(-(p.t - p.breaks) * 0.12) : 0,
       shut = Math.max(0, Math.min(1, (p.shuts + SHUT - p.t) / SHUT)),
       r = wide * p.size * (open + jump) * shut;
     this.peek.set(at.x, at.y, at.z, r);
+    p.fast = p.at?.distanceTo(at);
     p.at = at;
     p.wide = wide * p.size;
     const { hitAt, hitWay, hit } = look.u;

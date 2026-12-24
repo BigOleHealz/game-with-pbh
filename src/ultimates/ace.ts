@@ -154,7 +154,7 @@ export const show = (A: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
           q.wave(q.gut, 0.5);
         },
       ]),
-      snaps(PITCHES[1][1], 'ribs'),
+      snaps(PITCHES[1][1], 'ribs', { hold: 11 }),
       build(74, SWING),
       [
         SWING,
