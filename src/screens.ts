@@ -1,21 +1,22 @@
 // How the menus look. What their buttons do is in menus.ts.
 import { H, W } from './camera.ts';
 import { FighterView } from './fighterView.ts';
-import { fightKeys, hints, line, menuKeys, type FightKeys } from './glyphs.ts';
+import { fightKeys, hints, keyCap, line, menuKeys, padCap, type FightKeys } from './glyphs.ts';
 import { drip, text } from './hud.ts';
 import type { Game } from './main.ts';
-import { grid, items, type Pick } from './menus.ts';
+import { ACTION_NAMES, bindable, grid, items, type Pick } from './menus.ts';
 import { CHARS, type CharId } from './moves.ts';
+import { settings, type Attack } from './settings.ts';
 import { STAGES } from './stages.ts';
 
 type C2 = CanvasRenderingContext2D;
 const P_COL = ['#ffec3d', '#36f0ff'];
 
 /** The choices of the current list, from y down. */
-function list(game: Game, h: C2, y: number, gap = 56) {
+function list(game: Game, h: C2, y: number, gap = 56, size = 40) {
   items(game).forEach(({ name }, i) => {
     const on = i === game.menu;
-    text(h, name, 640, y + i * gap, on ? 52 : 40, on ? '#ffec3d' : '#fff', {
+    text(h, name, 640, y + i * gap, on ? size * 1.3 : size, on ? '#ffec3d' : '#fff', {
       al: 'center',
       ink: on ? '#a8002c' : '#0a0014',
     });
@@ -218,7 +219,7 @@ function panel(game: Game, h: C2, i: 0 | 1) {
 function say(game: Game, i: 0 | 1) {
   if (game.mode !== '2p') return '';
   const s = game.seats.duo[i],
-    f = i ? '[J]' : '[F]',
+    f = keyCap(settings.keys[i].lp[0]),
     ready = game.locked[i];
   if (!s) return `{a} OR ${f}  JOIN`;
   if (s === 'keys') {
@@ -314,18 +315,53 @@ export function pauseMenu(game: Game, h: C2) {
   ]);
 }
 
-/** Settings, or the move list. */
+/** Settings and the pages under it, or the move list. */
 function page(game: Game, h: C2) {
   const k = menuKeys(game);
   if (game.page === 'moves') return moves(game, h);
   if (game.screen === 'title') shade(h, 0.74);
-  drip(h, 'SETTINGS', 640, 130, 110, 70);
-  list(game, h, 310, 76);
+  if (game.page === 'binds') return binds(game, h);
+  const name = game.page === 'sound' ? 'SOUND' : game.page === 'controls' ? 'CONTROLS' : 'SETTINGS';
+  drip(h, name, 640, 100, 100, 70);
+  if (game.page === 'settings') list(game, h, 215, 58, 36);
+  else list(game, h, 250, 68);
+  if (game.page === 'sound' && game.menu === 3)
+    line(h, 'NOTHING SPEAKS YET: THIS IS READY FOR THE ANNOUNCER', 640, 648, 26, '#8ff4ff');
   hints(h, [
     [k.move, 'CHOOSE'],
-    [k.ok, 'CHANGE'],
+    ...(game.page === 'controls' ? [] : ([[k.side, 'ADJUST']] as [string, string][])),
+    [k.ok, 'SELECT'],
     [k.back, 'BACK'],
   ]);
+}
+
+/** One player's keys or buttons. */
+function binds(game: Game, h: C2) {
+  const { player, pad } = game.binds,
+    k = menuKeys(game),
+    actions = bindable(game);
+  drip(h, `PLAYER ${player + 1} ${pad ? 'CONTROLLER' : 'KEYBOARD'}`, 640, 80, 70, 70);
+  items(game).forEach(({ name }, i) => {
+    const on = i === game.menu,
+      a = actions[i],
+      y = 165 + i * 45,
+      col = on ? '#ffec3d' : '#fff';
+    if (!a) return line(h, on ? `▶  ${name}  ◀` : name, 640, y + 8, on ? 40 : 34, col);
+    const now = pad ? padCap(player, a as Attack) : keyCap(settings.keys[player][a][0]);
+    line(h, on ? `▶  ${ACTION_NAMES[a]}` : ACTION_NAMES[a], 600, y, on ? 36 : 30, col, { al: 'right' });
+    line(h, on && game.binding ? (pad ? 'PRESS A BUTTON' : 'PRESS A KEY') : now, 680, y, 32, col, {
+      al: 'left',
+    });
+  });
+  if (game.binding) hints(h, [[pad ? '{menu} / [ESC]' : game.device === 'pad' ? '{b}' : '[ESC]', 'CANCEL']]);
+  else {
+    if (pad) line(h, 'MOVING IS ALWAYS THE STICK AND D-PAD', 640, 645, 24, '#8ff4ff');
+    hints(h, [
+      [k.move, 'CHOOSE'],
+      [k.ok, 'CHANGE'],
+      [k.back, 'BACK'],
+    ]);
+  }
 }
 
 function moves(game: Game, h: C2) {

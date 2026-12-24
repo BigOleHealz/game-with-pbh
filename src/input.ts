@@ -1,41 +1,23 @@
 import type { Mode, PadId, Seats } from './seats.ts';
+import { ATTACKS, settings, type Action, type Attack } from './settings.ts';
 import type { Btn, Input } from './sim.ts';
 
 export const held = new Set<string>();
 export const pressed: string[] = [];
-/** Everything with a button of its own. 'gr' is light and heavy together. */
-export type Attack = Exclude<Btn, 'gr'>;
-interface Map_ {
-  l: string[];
-  r: string[];
-  u: string[];
-  d: string[];
-  b: Record<Attack, string[]>;
-}
-export const LEFT: Map_ = {
-  l: ['KeyA'],
-  r: ['KeyD'],
-  u: ['KeyW'],
-  d: ['KeyS'],
-  b: { lp: ['KeyF'], hp: ['KeyG'], lk: ['KeyH'], sp: ['KeyR'], su: ['KeyT'] },
-};
-export const RIGHT: Map_ = {
-  l: ['ArrowLeft'],
-  r: ['ArrowRight'],
-  u: ['ArrowUp'],
-  d: ['ArrowDown'],
-  b: { lp: ['KeyJ'], hp: ['KeyK'], lk: ['KeyL'], sp: ['KeyI'], su: ['KeyO'] },
-};
-export const SOLO: Map_ = {
-  l: [...LEFT.l, ...RIGHT.l],
-  r: [...LEFT.r, ...RIGHT.r],
-  u: [...LEFT.u, ...RIGHT.u],
-  d: [...LEFT.d, ...RIGHT.d],
-  b: Object.fromEntries(
-    (['lp', 'hp', 'lk', 'sp', 'su'] as Attack[]).map((k) => [k, [...LEFT.b[k], ...RIGHT.b[k]]]),
-  ) as Record<Attack, string[]>,
-};
-const NONE: Map_ = { l: [], r: [], u: [], d: [], b: { lp: [], hp: [], lk: [], sp: [], su: [] } };
+export type { Attack };
+type Map_ = Record<'l' | 'r' | 'u' | 'd', string[]> & { b: Record<Attack, string[]> };
+const shape = (f: (a: Action) => string[]): Map_ => ({
+  l: f('l'),
+  r: f('r'),
+  u: f('u'),
+  d: f('d'),
+  b: Object.fromEntries(ATTACKS.map((a) => [a, f(a)])) as Record<Attack, string[]>,
+});
+/** One half of the keyboard: 0 is player 1's, 1 is player 2's. */
+const half = (i: 0 | 1) => shape((a) => settings.keys[i][a]);
+/** The whole keyboard, for someone with it to themselves. */
+const solo = () => shape((a) => [...settings.keys[0][a], ...settings.keys[1][a]]);
+const NONE = shape(() => []);
 const padPrev = new Map<number, boolean[]>();
 const padStick = new Map<number, Dirs>();
 
@@ -93,8 +75,6 @@ export interface Pad extends PadId, Dirs {
 }
 export const DIR = { l: 17, r: 18, u: 19, d: 20 };
 export const PAD = { a: 0, b: 1, view: 8, menu: 9 };
-/** Xbox layout: X light, Y heavy, A kick, B special, RB/RT ultra. */
-const PAD_BTN: Record<number, Attack> = { 0: 'lk', 1: 'sp', 2: 'lp', 3: 'hp', 5: 'su', 7: 'su' };
 // in menus, when several go down at once the last one counts. Menu comes after all the attacks.
 const ORDER = [4, 6, 8, 10, 11, 12, 13, 14, 15, 16, 1, 0, 3, 2, 7, 5, PAD.menu, 17, 18, 19, 20];
 
@@ -126,7 +106,8 @@ function forget(pad: number) {
 }
 /** Shake one controller, by slot. -1 is nobody. */
 export function rumble(pad: number, strong: number, ms: number) {
-  if (pad < 0) return;
+  strong *= { full: 1, reduced: 0.4, off: 0 }[settings.rumble];
+  if (pad < 0 || !strong) return;
   const p = navigator.getGamepads?.()[pad];
   void p?.vibrationActuator
     ?.playEffect('dual-rumble', {
@@ -139,10 +120,10 @@ export function rumble(pad: number, strong: number, ms: number) {
 
 /** The keys player i fights with. */
 export function keysFor(seats: Seats, mode: Mode, i: 0 | 1): Map_ {
-  if (mode !== '2p') return i ? NONE : SOLO;
+  if (mode !== '2p') return i ? NONE : solo();
   const left = seats.keySeat(0) === i,
     right = seats.keySeat(1) === i;
-  return left && right ? SOLO : left ? LEFT : right ? RIGHT : NONE;
+  return left && right ? solo() : left ? half(0) : right ? half(1) : NONE;
 }
 /** What player i is doing this step, on keyboard or controller. Takes their oldest waiting press. */
 export function readPlayer(seats: Seats, mode: Mode, i: 0 | 1, pads: Pad[]): Input {
@@ -202,7 +183,8 @@ export function queueKey(k: string, seats: Seats, mode: Mode) {
 }
 /** Pass on button or direction n of a controller to player i. */
 export function queuePad(n: number, i: 0 | 1, at: number) {
-  if (PAD_BTN[n]) add(i, PAD_BTN[n], at);
+  const attack = ATTACKS.find((a) => settings.pads[i][a].includes(n));
+  if (attack) add(i, attack, at);
   for (const d of ['l', 'r', 'u', 'd'] as const) if (n === DIR[d]) taps[i][d] = true;
 }
 /** Start listening. onUse runs on every click, key or controller press, so sound can start.

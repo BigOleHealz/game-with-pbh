@@ -1,4 +1,5 @@
 // Everything is synthesised; there are no audio files.
+import { MAX_VOLUME, save, settings, type Channel } from './settings.ts';
 import { STAGES, type Music } from './stages.ts';
 
 type Note = [number, number];
@@ -6,9 +7,11 @@ export class Sound {
   ctx: AudioContext | null = null;
   private out!: GainNode;
   private mus!: GainNode;
+  private sfx!: GainNode;
+  /** For the announcer and fighters. Nothing plays on it yet. */
+  voice!: GainNode;
   private noise!: AudioBuffer;
   private dist!: WaveShaperNode;
-  muted = false;
   private next = 0;
   private step = 0;
   heat = 0;
@@ -23,11 +26,12 @@ export class Sound {
     comp.threshold.value = -14;
     comp.connect(c.destination);
     this.out = c.createGain();
-    this.out.gain.value = this.muted ? 0 : 0.7;
     this.out.connect(comp);
     this.mus = c.createGain();
-    this.mus.gain.value = 0.34;
-    this.mus.connect(this.out);
+    this.sfx = c.createGain();
+    this.voice = c.createGain();
+    for (const bus of [this.mus, this.sfx, this.voice]) bus.connect(this.out);
+    this.level();
     this.noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate);
     const d = this.noise.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -41,9 +45,23 @@ export class Sound {
   get on() {
     return this.ctx?.state === 'running';
   }
+  get muted() {
+    return settings.muted;
+  }
   toggle() {
-    this.muted = !this.muted;
-    if (this.ctx) this.out.gain.value = this.muted ? 0 : 0.7;
+    settings.muted = !settings.muted;
+    save();
+    this.level();
+  }
+  /** Set every bus to the chosen volume. */
+  level() {
+    if (!this.ctx) return;
+    // squared, so that each step down sounds like about the same step
+    const v = (c: Channel) => (settings.volume[c] / MAX_VOLUME) ** 2;
+    this.out.gain.value = settings.muted ? 0 : 0.7 * v('master');
+    this.mus.gain.value = 0.34 * v('music');
+    this.sfx.gain.value = v('effects');
+    this.voice.gain.value = v('voices');
   }
   private env(g: GainNode, v: number, t: number, d: number) {
     g.gain.setValueAtTime(v, t);
@@ -73,7 +91,7 @@ export class Sound {
     this.env(g, v, t, d);
     s.connect(f)
       .connect(g)
-      .connect(to ?? this.out);
+      .connect(to ?? this.sfx);
     s.start(t, Math.random());
     s.stop(t + d);
   }
@@ -87,7 +105,7 @@ export class Sound {
     o.frequency.setValueAtTime(f0, t);
     o.frequency.exponentialRampToValueAtTime(f1, t + d);
     this.env(g, v, t, d);
-    o.connect(g).connect(to ?? this.out);
+    o.connect(g).connect(to ?? this.sfx);
     o.start(t);
     o.stop(t + d);
   }
