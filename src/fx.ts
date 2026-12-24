@@ -290,7 +290,15 @@ export class Fx {
               drip: R(20, 70),
               seed: R(0, 99),
             }
-          : { x: R(0, 1280), y: R(20, 520), r: R(14, 62) * big, t: 0, drip: R(20, 190), seed: R(0, 99) },
+          : {
+              // the middle is where the gore is
+              x: pick([R(0, 340), R(940, 1280)]),
+              y: R(20, 520),
+              r: R(14, 62) * big,
+              t: 0,
+              drip: R(20, 190),
+              seed: R(0, 99),
+            },
       );
     if (this.lens.length > 22) this.lens.splice(0, this.lens.length - 22);
   }
@@ -332,8 +340,22 @@ export class Fx {
       ],
     ];
     const cuts: [Pt, number][] = [];
-    if (style === 'tear') cuts.push([{ x: (v.j.hip.x - ctr.x) * S + W / 2, y: H / 2 }, Math.PI / 2 + 0.12]);
-    else {
+    const { hip, chest, head } = v.j,
+      at = (a: Pt, b: Pt, k: number) => ({ x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k }),
+      neck = at(chest, head, 0.3),
+      /** A cut square across the line from a to b. */
+      across = (o: Pt, a: Pt, b: Pt): [Pt, number] => [
+        { x: (o.x - ctr.x) * S + W / 2, y: (o.y - ctr.y) * S + H / 2 },
+        Math.atan2(b.y - a.y, b.x - a.x) + Math.PI / 2 + R(-0.12, 0.12),
+      ],
+      beheaded = style === 'head' || style === 'pop';
+    if (style === 'tear') cuts.push([{ x: (hip.x - ctr.x) * S + W / 2, y: H / 2 }, Math.PI / 2 + 0.12]);
+    else if (style === 'waist') cuts.push(across(at(hip, chest, 0.35), hip, chest));
+    else if (beheaded) cuts.push(across(neck, chest, head));
+    else if (style === 'cubes') {
+      for (let i = 0; i < 7; i++) cuts.push([{ x: W / 2, y: H / 2 - 215 + i * 74 }, R(-0.07, 0.07)]);
+      for (const x of [-34, 34]) cuts.push([{ x: W / 2 + x, y: H / 2 }, Math.PI / 2 + R(-0.06, 0.06)]);
+    } else {
       const n = style === 'petals' ? 6 : 8;
       for (let i = 0; i < n; i++)
         cuts.push([
@@ -425,6 +447,36 @@ export class Fx {
         G.vy = -R(4, 7);
         G.vr = s * R(0.03, 0.06);
         G.bleed = 190;
+      } else if (style === 'cubes') {
+        // it holds together for a moment, and then the top slides off, and the next
+        G.wait = 12 + Math.floor((wy - ctr.y + 200) * 0.11);
+        G.vx = out * 0.9 + R(-1.5, 1.5);
+        G.vy = -R(0, 3);
+        G.vr = R(-0.07, 0.07);
+      } else if (style === 'waist') {
+        const top = Math.hypot(wx - chest.x, wy - chest.y) < Math.hypot(wx - hip.x, wy - hip.y);
+        G.wait = top ? 0 : 44;
+        G.vx = dir * (top ? 5 : 1);
+        G.vy = top ? -9 : 0;
+        G.vr = dir * (top ? 0.075 : -0.07);
+        G.bleed = 190;
+      } else if (beheaded) {
+        const lying = Math.abs(chest.y - hip.y) < 50;
+        if (Math.hypot(wx - head.x, wy - head.y) < 60) {
+          if (style === 'pop') {
+            this.gore.pieces.splice(this.gore.pieces.indexOf(G), 1);
+            continue;
+          }
+          // out of the park
+          G.vx = dir * 15;
+          G.vy = -21;
+          G.vr = dir * 0.38;
+        } else if (!lying) {
+          // the rest hasn't been told yet
+          G.wait = 46;
+          G.vr = dir * 0.068;
+        }
+        G.bleed = 190;
       } else {
         G.vx = out * 2 + R(-10, 10) + dir * 6;
         G.vy = -R(8, 21);
@@ -433,15 +485,19 @@ export class Fx {
       made.push(G);
     }
     const { gore } = this,
-      late = style === 'petals' ? 20 : 0,
+      late = style === 'petals' ? 20 : style === 'cubes' ? 16 : 0,
       [a, b] = made;
-    if (style === 'tear' && b)
+    if ((style === 'tear' || style === 'waist') && b)
       // the halves stay tied together by the guts until those snap
       for (let k = 0; k < 4; k++)
         gore.rope(ctr.x, ctr.y, 22 + k * 3, 0, 0, { a: () => a, b: () => b, fl: 24 + k * 16 });
-    else
+    else if (!beheaded)
       for (let k = 0; k < 4; k++)
         gore.rope(ctr.x, ctr.y + R(-20, 20), 18 + k * 2, (k % 2 ? 1 : -1) * R(3, 12), -R(6, 15));
+    if (beheaded) {
+      this.behead(neck, style === 'pop', dir);
+      return;
+    }
     const kinds = [...INNARDS, 'brain', 'eye', 'eye', 'jaw'] as const,
       n = style === 'burst' ? 30 : 22;
     for (let i = 0; i < n; i++)
@@ -453,18 +509,44 @@ export class Fx {
         -R(5, 20),
         { wait: late },
       );
-    const boom = style === 'petals' ? 110 : 200;
+    const boom = style === 'petals' || style === 'cubes' ? 110 : 200;
     this.blood(ctr.x, ctr.y, 1, boom / 2, 1.25, 2.4);
     this.blood(ctr.x, ctr.y, -1, boom / 2, 1.25, 2.4);
-    for (const s of [1, -1, 1, -1]) this.burst(ctr.x, ctr.y + R(-60, 60), s, R(260, 420));
+    // a clean cut shows for a moment before the blood does
+    if (style !== 'cubes')
+      for (const s of [1, -1, 1, -1]) this.burst(ctr.x, ctr.y + R(-60, 60), s, R(260, 420));
     this.mist(ctr.x, ctr.y, 16, 2);
     this.splatLens(style === 'petals' ? 6 : 13, 1.25);
     this.fountains.push({
       x: ctr.x,
       y: style === 'tear' ? ctr.y : -70,
-      t: style === 'burst' ? 50 : 105,
+      t: style === 'burst' ? 50 : style === 'waist' ? 70 : 105,
       dir: 0,
     });
+  }
+
+  /** What comes out of a neck, and out of a head that has burst. */
+  private behead({ x, y }: Pt, burst: boolean, dir: number) {
+    const { gore } = this;
+    if (burst) {
+      gore.add('brain', x, y, dir * 3, -17, { s: 1.5 });
+      gore.add('jaw', x, y, dir * 8, -13);
+      for (const s of [1, -1]) {
+        gore.add('eye', x, y, s * 7, -20, { s: 1.6 });
+        gore.spill(x, y, s, 7, 1.2, ['meat', 'bone', 'strip', 'meat']);
+      }
+      for (let i = 0; i < 9; i++) gore.add('tooth', x, y, R(-11, 11), -R(6, 20), { bleed: 0 });
+    } else {
+      gore.add('spine', x, y, dir * 3, -11);
+      gore.spill(x, y, dir, 5, 1, ['meat', 'strip', 'tooth']);
+    }
+    for (const s of [1, -1]) {
+      this.blood(x, y, s, burst ? 90 : 55, 1.15, 2.2);
+      this.burst(x, y, s, burst ? 380 : 260);
+    }
+    this.mist(x, y, 12, 1.6);
+    this.splatLens(burst ? 11 : 7, 1.2);
+    this.fountains.push({ x, y, t: 58, dir: 0 });
   }
 
   update() {
