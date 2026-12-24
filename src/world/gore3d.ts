@@ -360,6 +360,7 @@ export class GoreView {
         }
         p.shape.position.set(p.x, -p.y, p.z);
         p.shape.quaternion.copy(p.turn);
+        p.shape.scale.setScalar(p.s);
         continue;
       }
       let slot = this.slots.get(p);

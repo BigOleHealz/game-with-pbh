@@ -1,7 +1,9 @@
 // Builds whichever stage it is given, and keeps its objects and hazards where the fight rules say they are.
 import { Group, Vector3, type Object3D } from 'three';
 import type { Wall } from './arena.ts';
-import { BACKDROPS, type Backdrop, type Prop, type Scenery } from './backdrops.ts';
+import { BACKDROPS, type Backdrop, type Feast, type Prop, type Scenery } from './backdrops.ts';
+import type { FighterView } from './fighterView.ts';
+import type { Piece } from './gore.ts';
 import type { PostState } from './post.ts';
 import type { Sim } from './sim.ts';
 import type { Solid } from './fx.ts';
@@ -16,7 +18,7 @@ export class Stage {
   scenery: Scenery;
   private props: Prop<unknown>[];
   private walls: Prop<Wall>[];
-  private finisher?: Prop<Sim>;
+  private finisher?: Prop<Feast>;
 
   constructor(def: StageDef, shared: Shared) {
     this.def = def;
@@ -68,7 +70,7 @@ export class Stage {
     ];
   }
 
-  update(sim: Sim, t: number, p: PostState) {
+  update(sim: Sim, t: number, p: PostState, views: FighterView[], pieces: Piece[]) {
     const { arena } = sim;
     this.scenery.update(t, p);
     const n = arena.objects.length;
@@ -80,9 +82,19 @@ export class Stage {
       q.object.position.set(o.x, -o.y, z + (q.object.position.z - z) * 0.75);
       q.update(o, t);
     });
-    if (this.finisher) {
-      this.finisher.object.visible = sim.fed;
-      if (sim.fed) this.finisher.update(sim, t);
+    if (this.finisher && arena.def.finisher) {
+      const { winner, phase, fed, pt } = sim;
+      this.finisher.update(
+        {
+          sim,
+          own: views[winner],
+          foe: views[winner ? 0 : 1],
+          part: phase === 'dizzy' ? 'offer' : fed ? 'scene' : 'none',
+          n: phase === 'end' ? arena.def.finisher.end + pt : pt,
+          pieces,
+        },
+        t,
+      );
     }
     this.walls.forEach((w, i) => w.update(arena.walls[i], t));
     this.def.hazards.forEach((_, i) => {

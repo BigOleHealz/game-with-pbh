@@ -19,7 +19,6 @@ import {
   Object3D,
   PlaneGeometry,
   PointLight,
-  Quaternion,
   ShaderMaterial,
   Shape,
   SphereGeometry,
@@ -30,6 +29,7 @@ import {
 } from 'three';
 import { GROW, type Hazard, type StageObject, type Wall } from './arena.ts';
 import type { Backdrop, Prop, Scenery } from './backdrops.ts';
+import { eater, eyeball, jaws } from './maw.ts';
 import {
   fireMaterial,
   floorMaterial,
@@ -486,44 +486,7 @@ function boulder(s: Shared): Prop<StageObject> {
         () => new MeshStandardMaterial({ color: '#fff6ea', side: DoubleSide, roughness: 0.9 }),
       ),
     );
-  const eye = new Mesh(
-    new SphereGeometry(22, 24, 16),
-    s.once(
-      'eye',
-      () =>
-        new MeshStandardMaterial({
-          roughness: 0.15,
-          map: painted(256, 128, (c) => {
-            c.fillStyle = '#ffeee4';
-            c.fillRect(0, 0, 256, 128);
-            c.strokeStyle = '#c81030';
-            for (let i = 0; i < 26; i++) {
-              c.lineWidth = 0.6 + r(i) * 1.4;
-              c.beginPath();
-              c.moveTo(64 + Math.cos(i) * 60, 64 + Math.sin(i) * 60);
-              c.quadraticCurveTo(
-                64 + Math.cos(i + 0.3) * 42,
-                64 + Math.sin(i + 0.2) * 42,
-                64 + Math.cos(i) * 24,
-                64 + Math.sin(i) * 24,
-              );
-              c.stroke();
-            }
-            for (const [q, col] of [
-              [21, '#4a0010'],
-              [18, '#ff1f3c'],
-              [12, '#ff7a30'],
-              [8, '#000'],
-            ] as const) {
-              c.fillStyle = col;
-              c.beginPath();
-              c.arc(64, 64, q, 0, 7);
-              c.fill();
-            }
-          }),
-        }),
-    ),
-  );
+  const eye = new Mesh(new SphereGeometry(22, 24, 16), eyeball(s));
   const socket = new Group();
   socket.position.set(2, 26, 42);
   socket.rotation.x = -0.35;
@@ -557,77 +520,18 @@ function boulder(s: Shared): Prop<StageObject> {
 
 /** A mouth in the floor. It parts its lips and shows its teeth, then bites whoever is still standing on it. */
 function maw(s: Shared): Prop<Hazard> {
-  const object = new Group(),
-    TEETH = 18,
-    TALL = 235,
-    WIDE = 118,
-    DEEP = 78,
-    open = { value: 0 },
-    heat = { value: 0 };
-  const lips = new Mesh(
-    new CircleGeometry(1, 48).rotateX(-Math.PI / 2).scale(WIDE * 1.3, 1, DEEP * 1.45),
-    new ShaderMaterial({
-      ...see(false),
-      uniforms: { time: s.time, open, heat },
-      vertexShader: `varying vec2 q; void main(){ q = uv * 2. - 1.; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
-      fragmentShader: /* glsl */ `
-        uniform float time, open, heat; varying vec2 q; ${NOISE}
-        void main() {
-          float r = length(q), w = n2(q * 5. + time * .4) - .5, g = n2(q * vec2(9., 22.) + 4.);
-          float gap = open * .74 * sqrt(max(0., 1. - q.x * q.x * 1.45)), e = abs(q.y + w * .07) - gap;
-          // wet lips around a throat that glows from below
-          vec3 flesh = mix(vec3(.2, .0, .03), vec3(.72, .07, .13), g) * (.55 + .7 * smoothstep(.45, .0, e)) + vec3(1., .5, .5) * smoothstep(.82, .95, g) * .3;
-          float ring = sin(length(q * vec2(1., 1.5)) * 26. + time * 9. + w * 5.);
-          vec3 throat = mix(vec3(.03, .0, .015), vec3(1.7, .16, .06), heat * smoothstep(.2, 1., ring) * .8 + heat * .14);
-          vec3 c = mix(flesh, throat, smoothstep(.02, -.03, e));
-          c += vec3(2., .2, .12) * heat * smoothstep(.12, .0, abs(e)) * .8;
-          float a = smoothstep(.98, .8, r + w * .25) * (.78 + .22 * smoothstep(.0, .4, open + heat));
-          c += vec3(1.8, .12, .1) * heat * smoothstep(.16, .0, abs(r - .84)); 
-          gl_FragColor = vec4(c * a, a);
-        }`,
-    }),
-  );
-  lips.position.y = 1.5;
-  lips.renderOrder = 1;
-  const teeth = new InstancedMesh(
-    horn([v3(0, -30, 0), v3(16, 70, 0), v3(6, 160, 0), v3(-34, TALL, 0)], 21, 14),
-    solid({ color: '#e2cda6', roughness: 0.32, normalMap: s.once('rock', rock).normalMap }),
-    TEETH,
-  );
-  teeth.instanceMatrix.setUsage(DynamicDrawUsage);
-  teeth.castShadow = true;
-  teeth.frustumCulled = false;
-  object.add(lips, teeth);
-  const m = new Matrix4(),
-    turn = new Quaternion(),
-    up = v3(0, 1, 0);
-  let out = 0;
+  const { object, set } = jaws(s),
+    q = { out: 0, open: 0, heat: 0 };
   return {
     object,
     update(h, t) {
       const warn = h.st === 'warn',
         on = h.st === 'on',
         near = warn ? 1 - h.t / h.spec.warn : on ? 1 : 0;
-      out += ((on ? 1 : warn ? 0.14 + near * 0.12 : 0) - out) * (on ? 0.55 : 0.14);
-      open.value += ((on ? 0.8 : warn ? 0.5 + near * 0.5 : 0.09) - open.value) * 0.14;
-      heat.value +=
-        ((on ? 1 : warn ? 0.7 + 0.3 * Math.sin(t * (0.2 + near * 0.35)) : 0.16) - heat.value) * 0.3;
-      teeth.visible = out > 0.01;
-      for (let i = 0; i < TEETH; i++) {
-        const a = ((i + 0.5) / TEETH) * Math.PI * 2,
-          k = 0.72 + r(i + 3) * 0.36,
-          shake = warn ? Math.sin(t * 1.4 + i * 2.3) * 5 * near : 0,
-          // they lean in as they come up, so that they meet over the middle
-          reach = 1 - 0.16 * out;
-        turn.setFromAxisAngle(up, -a);
-        m.compose(
-          v3(Math.cos(a) * WIDE * reach, (out - 1) * TALL * k + shake, Math.sin(a) * DEEP * reach),
-          turn,
-          v3(k, k, k),
-        );
-        teeth.setMatrixAt(i, m);
-      }
-      teeth.instanceMatrix.needsUpdate = true;
+      q.out += ((on ? 1 : warn ? 0.14 + near * 0.12 : 0) - q.out) * (on ? 0.55 : 0.14);
+      q.open += ((on ? 0.8 : warn ? 0.5 + near * 0.5 : 0.09) - q.open) * 0.14;
+      q.heat += ((on ? 1 : warn ? 0.7 + 0.3 * Math.sin(t * (0.2 + near * 0.35)) : 0.16) - q.heat) * 0.3;
+      set({ ...q, shake: warn ? 5 * near : 0 }, t);
     },
   };
 }
@@ -999,4 +903,5 @@ export const lake: Backdrop = {
   objects: { boulder, gate },
   hazards: { maw, glare },
   wall,
+  finisher: eater,
 };

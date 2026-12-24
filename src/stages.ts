@@ -1,4 +1,5 @@
 // What each arena is, as plain data: no DOM, no rendering. Its art is in backdrops.ts, its rules in arena.ts.
+import { feast } from './finishers/lake.ts';
 import type { Finisher, Kind } from './moves.ts';
 import type { TrackId } from './music.ts';
 
@@ -64,7 +65,8 @@ export interface StageDef {
   objects: ObjectSpec[];
   hazards: HazardSpec[];
   /** A way to feed the loser to the scenery: light + kick up close, during END THEM. It has to work for every
-   *  winner, so its beats use the poses that all fighters share. Its machinery is in the backdrop. */
+   *  winner, so its beats use the poses that all fighters share. Its machinery is in the backdrop, and its
+   *  sounds and gore can be a Cut in cinema.ts. */
   finisher?: Finisher;
 }
 
@@ -122,6 +124,8 @@ export const STAGES = {
         kb: 7,
       },
     ],
+    // to the mouth in the floor, with the eye looking on
+    finisher: feast,
   },
   abattoir: {
     name: 'HOG HEAVEN',

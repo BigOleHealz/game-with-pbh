@@ -1032,6 +1032,7 @@ export class Sim {
     o.vx = f.vx = 0;
     o.face = f.face === 1 ? -1 : 1;
     if (this.ending) this.stake(f, o, CHARS[f.ch].endings[this.ending].room);
+    else this.mark = { x: o.x, dir: f.face, from: [f.x, o.x, o.y] };
     this.ev.push({ e: 'finisherStart', who: f.id });
   }
 
@@ -1947,7 +1948,7 @@ export class Sim {
   }
 
   private beat(b: Beat, t: number, w: Fighter, v: Fighter) {
-    if (t < ('at' in b ? b.at : 'from' in b ? b.from : 0) || t > ('at' in b ? b.at : b.to)) return;
+    if (t < ('at' in b ? b.at : 'from' in b ? (b.from ?? 0) : 0) || t > ('at' in b ? b.at : b.to)) return;
     if ('every' in b && (t - b.from) % b.every) return;
     switch (b.do) {
       case 'close':
