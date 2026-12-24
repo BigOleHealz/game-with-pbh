@@ -1,11 +1,19 @@
-import { CHARS, type CharId } from './moves.ts';
+import { CHARS, type CharId, type Trait } from './moves.ts';
 import type { FighterView } from './fighterView.ts';
-import type { Fighter, Sim } from './sim.ts';
+import { AMP, type Fighter, type Sim } from './sim.ts';
 type C2 = CanvasRenderingContext2D;
 const LAT = 'Impact,"Haettenschweiler","Arial Narrow Bold","Anton",sans-serif',
   JP = '"Hiragino Mincho ProN","Hiragino Mincho StdN","Yu Mincho","Noto Serif CJK JP",serif';
 
 const COUNTER_LIFE = 55;
+const MARKS: Record<Trait['kind'], string> = {
+  wounds: '#ff1f4b',
+  plates: '#b9b2cc',
+  ammo: '#ff9a3a',
+  count: '#ffffff',
+  temper: '#ff5a1f',
+  drowsy: '#b48aff',
+};
 
 export interface Banner {
   s: string;
@@ -174,7 +182,22 @@ export class Hud {
       c.fill();
       c.stroke();
     }
-    // super meter
+    // marks of what only this fighter has
+    const { kind, max } = C.trait;
+    for (let i = 0; i < max; i++) {
+      const on = f.pips > i,
+        px = X(0.78 - i * 0.045),
+        py = y + 54,
+        r = on && f.pips === max ? 8 + Math.sin(t * 0.25) : 7;
+      c.fillStyle = on ? MARKS[kind] : '#1c0a26';
+      c.strokeStyle = on ? '#fff' : 'rgba(255,255,255,.55)';
+      c.lineWidth = 2;
+      c.beginPath();
+      c.arc(px, py, r, 0, 7);
+      c.fill();
+      c.stroke();
+    }
+    // super meter, in thirds: each powers up a special
     const mx = L ? 48 : 1232,
       my = 684,
       mw = 330,
@@ -203,6 +226,15 @@ export class Hud {
     c.lineTo(mx + d * mm, my + 16);
     c.lineTo(mx, my + 16);
     c.fill();
+    c.strokeStyle = '#0a0014';
+    c.lineWidth = 3;
+    for (let k = AMP; k < 99; k += AMP) {
+      const x = mx + (d * mw * k) / 100;
+      c.beginPath();
+      c.moveTo(x + 4 * d, my);
+      c.lineTo(x, my + 16);
+      c.stroke();
+    }
     if (full)
       text(c, 'ULTRA READY', mx + d * 8, my - 24, 26 + Math.sin(t * 0.2) * 2, '#fff', {
         al: L ? 'left' : 'right',

@@ -1,7 +1,7 @@
 import { ComboPlayer } from './combos.ts';
-import { CHARS, type Combo, type ComboLevel } from './moves.ts';
+import { CHARS, lands, moveOf, SPECIALS, type Combo, type ComboLevel, type SpecialId } from './moves.ts';
 import type { Hazard, StageObject } from './arena.ts';
-import { ESCAPE, GRAB, noInput, SLAM_RANGE, type Fighter, type Input, type Sim } from './sim.ts';
+import { AMP, ESCAPE, GRAB, noInput, SLAM_RANGE, type Fighter, type Input, type Sim } from './sim.ts';
 
 /** CPU player: picks a short plan based on range, reacts to attacks with some probability. */
 export class AI {
@@ -103,15 +103,29 @@ export class AI {
     const rock = s.arena.objects.find((q) => q.hot === o.id);
     const crush =
       (rock && Math.abs(rock.x - f.x) < 330) || (o.st === 'smash' && d < 240) || (o.st === 'hurl' && d < 330);
-    const m = o.mv ? CHARS[o.ch].moves[o.mv] : null;
+    const m = o.mv ? moveOf(o.ch, o.mv, o.amp) : null;
     const danger =
       crush ||
       (o.st === 'attack' && m && o.t < m.s + m.a && d < 290) ||
-      s.proj.some((p) => p.owner !== this.id && Math.abs(p.x - f.x) < 260);
+      s.proj.some((p) => p.owner !== this.id && p.vx && Math.abs(p.x - f.x) < 260);
+    const snare = s.proj.some(
+      (p) => p.owner !== this.id && !p.vx && (p.x - f.x) * (o.x - f.x) > 0 && Math.abs(p.x - f.x) < 170,
+    );
     if (danger && r() < this.skill) {
-      i[back] = true;
-      i.d = m?.lvl !== 'over';
-      this.t = 16;
+      const out = r() < 0.22 && !crush && this.escape(f, o, d);
+      if (out) this.aim(i, out, fwd, back);
+      else if (m?.lvl === 'crush' && f.st !== 'jump') {
+        i.u = true;
+        i[back] = true;
+      } else {
+        i[back] = true;
+        i.d = m?.lvl !== 'over';
+        this.t = 16;
+      }
+    } else if (snare && f.st !== 'jump' && r() < this.skill) {
+      i.u = true;
+      i[fwd] = true;
+      this.t = 4;
     } else if (o.y < -90 && d < 170 && r() < this.skill) {
       i.d = true;
       i.press = 'hp';
@@ -121,18 +135,15 @@ export class AI {
       i[this.fetch(s, f, d)!.x > f.x ? 'r' : 'l'] = true;
       this.t += 12;
     } else if (d > 480) {
-      if (r() < 0.3) i.press = 'sp';
+      if (r() < 0.3) this.special(s, f, o, d, i, fwd, back);
       else {
         i[fwd] = true;
         this.t += 8;
       }
     } else if (d > 230) {
       const k = r();
-      if (k < 0.5) i[fwd] = true;
-      else if (k < 0.62) {
-        i[fwd] = true;
-        i.press = 'sp';
-      } else if (k < 0.74) i.press = 'sp';
+      if (k < 0.5 + this.wall * 0.2) i[fwd] = true; // someone who only blocks has to be thrown
+      else if (k < 0.74) this.special(s, f, o, d, i, fwd, back);
       else if (k < 0.86) {
         i.u = true;
         i[fwd] = true;
@@ -143,7 +154,7 @@ export class AI {
         i.press = r() < 0.5 ? 'hp' : r() < 0.6 ? 'lk' : 'lp';
         this.combo = new ComboPlayer(this.pick(f, r));
       }
-    } else if (o.y >= 0 && r() < 0.05 + this.wall * (0.3 + this.skill * 0.5)) {
+    } else if (o.y >= 0 && r() < 0.05 + this.wall * (0.4 + this.skill * 0.5)) {
       // walk up, wait for the block to end, then throw. Sometimes to the other side
       const near = d < CHARS[f.ch].half + CHARS[o.ch].half + GRAB.reach;
       if (near && !(o.st === 'block' && o.stun > GRAB.from)) {
@@ -169,12 +180,57 @@ export class AI {
         i.d = true;
         i.press = 'hp';
         this.combo = new ComboPlayer(CHARS[f.ch].combos.medium.slice(1));
-      } else {
+      } else if (k < 0.9) this.special(s, f, o, d, i, fwd, back);
+      else {
         i[back] = true;
       }
     }
     this.plan = { ...i, press: null };
     return i;
+  }
+
+  /** Hold the direction for a special, and press it. */
+  private aim(i: Input, mv: SpecialId, fwd: 'l' | 'r', back: 'l' | 'r', ex = false) {
+    if (mv === 'fsp') i[fwd] = true;
+    if (mv === 'bsp') i[back] = true;
+    if (mv === 'dsp') i.d = true;
+    i.press = ex ? 'ex' : 'sp';
+  }
+  /** A special that suits the distance and the moment, sometimes powered up. */
+  private special(s: Sim, f: Fighter, o: Fighter, d: number, i: Input, fwd: 'l' | 'r', back: 'l' | 'r') {
+    const odds = SPECIALS.map((mv) => this.suits(s, f, o, d, mv));
+    let k = s.rnd() * odds.reduce((a, b) => a + b, 0);
+    const mv = SPECIALS.find((_, n) => (k -= odds[n]) < 0);
+    if (!mv) i[fwd] = true;
+    else this.aim(i, mv, fwd, back, f.meter >= AMP && s.rnd() < 0.3);
+  }
+  /** How good an idea a special is from here. 0 is a waste of time. */
+  private suits(s: Sim, f: Fighter, o: Fighter, d: number, mv: SpecialId): number {
+    const m = moveOf(f.ch, mv),
+      { trait } = CHARS[f.ch],
+      shot = m.proj;
+    if (m.parry) return 0; // only as an answer
+    if (m.rest) return d > 420 && !o.hidden ? 0.8 : 0;
+    if (shot) {
+      if (!shot.speed) return d > 240 && !s.proj.some((p) => p.owner === f.id && !p.vx) ? 1 : 0;
+      if (shot.g) return Math.abs(d - lands(shot) + 60) < 150 ? 1.2 : 0;
+      if (shot.life) return d > 110 && d < 90 + shot.speed * shot.life ? 1 : 0;
+      return d > 230 && (trait.kind !== 'ammo' || f.pips) ? 1.4 : 0;
+    }
+    const reach = m.box[0] + m.box[2] + (m.adv ?? 0) * m.a + CHARS[o.ch].half;
+    if (m.blink) return d > 200 ? 0.8 : 0.2;
+    if (d > reach) return 0;
+    if (m.lvl === 'crush') return 0.35 + this.wall * 3;
+    if (trait.spend === mv) return f.pips;
+    if (m.pull) return d > 210 ? 1.4 : 0;
+    return 1;
+  }
+  /** A special that gets out of trouble: one that catches a strike, or that nothing can touch. */
+  private escape(f: Fighter, o: Fighter, d: number): SpecialId | undefined {
+    return SPECIALS.find((mv) => {
+      const m = moveOf(f.ch, mv);
+      return (m.parry && o.st === 'attack' && d < 260) || (m.ghost && m.ghost[0] < 3 && d < 170);
+    });
   }
 
   /** Better players go for harder combos. */

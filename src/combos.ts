@@ -1,4 +1,5 @@
 import type { Combo } from './moves.ts';
+import { isSpecial } from './moves.ts';
 import { airborne, noInput, type Btn, type Fighter, type Input } from './sim.ts';
 
 /** Presses the buttons for a combo, one move at a time, as soon as each can come out. */
@@ -29,10 +30,11 @@ export class ComboPlayer {
         : free || (f.st === 'attack' && f.landed && !airborne(f.mv));
     if (!ready) return i;
     this.steps.shift();
-    i.d = next[0] === 'c';
+    i.d = next[0] === 'c' || next === 'dsp';
     if (next === 'fsp') i[f.face === 1 ? 'r' : 'l'] = true;
+    if (next === 'bsp') i[f.face === 1 ? 'l' : 'r'] = true;
     i.press =
-      next === 'fsp' ? 'sp' : next === 'super' ? 'su' : next === 'cl' ? 'lp' : (next.slice(-2) as Btn);
+      isSpecial(next) ? 'sp' : next === 'super' ? 'su' : next === 'cl' ? 'lp' : (next.slice(-2) as Btn);
     return i;
   }
 }

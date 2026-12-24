@@ -18,6 +18,8 @@ export type Box = [number, number, number, number];
 
 /** Frame data at 60fps. */
 export interface Move {
+  /** Specials only: what the move list calls it. */
+  name?: string;
   /** Startup, active and recovery frames. */
   s: number;
   a: number;
@@ -37,23 +39,76 @@ export interface Move {
   spike?: number;
   /** Air attacks: frames stuck on landing if it hit nothing. */
   land?: number;
-  lvl?: 'low' | 'over';
+  /** 'low' has to be blocked crouching and 'over' standing. 'crush' can't be blocked at all. */
+  lvl?: 'low' | 'over' | 'crush';
   /** Forward speed while active. */
   adv?: number;
   /** Fires a projectile that carries this move's damage, instead of hitting with box. */
   proj?: Shot;
+  /** Drags whoever it hits up close instead of pushing them away. */
+  pull?: boolean;
+  /** Vanishes, and comes back this far behind the opponent just before it strikes. */
+  blink?: number;
+  /** Nothing can touch the fighter between these frames. */
+  ghost?: [from: number, to: number];
+  /** Drops to this share of full height until the move is over, so that high attacks miss. */
+  duck?: number;
+  /** Leaves the ground by this much. Only for show. */
+  hop?: number;
+  /** Takes hits without flinching while the 'plates' trait has a plate left. */
+  armor?: boolean;
+  /** Does nothing by itself. Struck while active, it answers with this move's hit. */
+  parry?: boolean;
+  /** Hits nobody, and gives this back if it isn't interrupted. */
+  rest?: { meter: number; hp?: number };
 }
+/** Special with nothing held, forward, down and back. */
+export const SPECIALS = ['sp', 'fsp', 'dsp', 'bsp'] as const;
+export type SpecialId = (typeof SPECIALS)[number];
 export type MoveId =
-  'lp' | 'hp' | 'lk' | 'cl' | 'chp' | 'clk' | 'alp' | 'ahp' | 'alk' | 'sp' | 'fsp' | 'super';
+  'lp' | 'hp' | 'lk' | 'cl' | 'chp' | 'clk' | 'alp' | 'ahp' | 'alk' | SpecialId | 'super';
+export const isSpecial = (mv: MoveId | null): mv is SpecialId => SPECIALS.includes(mv as SpecialId);
+
+/** The one thing only this fighter has. Each keeps a count, shown as marks under the health bar. */
+export interface Trait {
+  /**
+   * What the marks are:
+   * - wounds: cuts on the opponent. The `spend` move opens them all, for `worth` damage each.
+   * - plates: armor. Moves with `armor` use one for each hit they take. They grow back.
+   * - ammo: how many shots of `sp` are left. They can be thrown without a pause, and grow back.
+   * - count: hits so far. The last one does `worth` times the damage and sends the opponent flying.
+   * - temper: anger from being hurt. When full, the next special is powered up for free.
+   * - drowsy: how tired the opponent is. When full, they fall asleep for `worth` ticks. It wears off.
+   */
+  kind: 'wounds' | 'plates' | 'ammo' | 'count' | 'temper' | 'drowsy';
+  name: string;
+  /** One line for the move list. */
+  tip: string;
+  max: number;
+  /** Marks that each move adds when it hits. */
+  from?: Partial<Record<MoveId, number>>;
+  /** Ticks to gain a mark (plates, ammo) or lose one (drowsy), or the damage that adds one (temper). */
+  every?: number;
+  spend?: SpecialId;
+  worth?: number;
+}
 
 /** Moves in order. 'jump' is holding up after a launcher hits. */
 export type Combo = (MoveId | 'jump')[];
 export type ComboLevel = 'easy' | 'medium' | 'hard';
 
 export interface Shot {
-  /** Height it flies at. 0 is the ground. */
+  /** Height it starts at. 0 is the ground. */
   y: number;
+  /** 0 is a trap. It waits on the ground, and a new one takes the place of the last. */
   speed: number;
+  /** For lobs: how fast it goes up at first (negative is up), and how hard it falls. */
+  vy?: number;
+  g?: number;
+  /** How far in front of the fighter it appears, how long it lasts, and how long before it can hit. */
+  at?: number;
+  life?: number;
+  arm?: number;
   box: Box;
   /** Where hits land, relative to y. */
   hitY?: number;
@@ -143,6 +198,9 @@ export interface CharDef {
   height: number;
   dmgTaken: number;
   moves: Record<MoveId, Move>;
+  /** What changes when a special is powered up. The startup stays, since it is chosen as the move begins. */
+  amped: Record<SpecialId, Partial<Omit<Move, 's' | 'name'>>>;
+  trait: Trait;
   /** Known to work on everyone. The CPU uses them, and a test plays them. */
   combos: Record<ComboLevel, Combo>;
   /** Light + kick up close, and the same while holding back. */
@@ -150,3 +208,15 @@ export interface CharDef {
   ultra: Ultra;
   finisher: Finisher;
 }
+
+/** A move as it is right now, powered up or not. */
+export function moveOf(ch: CharId, mv: MoveId, amp = false): Move {
+  const { moves, amped } = CHARS[ch];
+  return amp && isSpecial(mv) ? { ...moves[mv], ...amped[mv] } : moves[mv];
+}
+/** Where a lob comes down, from the fighter who threw it. */
+export function lands({ y, vy = 0, g = 0, speed, at = SHOT_AT }: Shot) {
+  return g ? at + (speed * (-vy + Math.sqrt(vy * vy - 2 * g * y))) / g : Infinity;
+}
+/** How far in front of a fighter their shots appear. */
+export const SHOT_AT = 90;

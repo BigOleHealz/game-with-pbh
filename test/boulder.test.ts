@@ -220,7 +220,7 @@ test('two boulders thrown at each other shatter, and one smashes through a proje
   const p = setup(0, 500);
   p.lift();
   p.run(HURL.at + 16, { press: 'hp' });
-  p.s.proj.push({ owner: 1, x: p.stone.x + 60, y: p.stone.y, vx: -14, t: 0, dead: false, ch: 'vesna', mv: 'sp' });
+  p.s.proj.push({ owner: 1, x: p.stone.x + 60, y: p.stone.y, vx: -14, vy: 0, dir: -1, amp: false, t: 0, dead: false, ch: 'vesna', mv: 'sp' });
   p.run(50);
   assert.equal(p.f.hp, 100);
   assert.ok(p.v.hp < 100);

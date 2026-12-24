@@ -1,7 +1,7 @@
 import { H, W } from './camera.ts';
 import { recent } from './input.ts';
 import type { Game } from './main.ts';
-import { CHARS } from './moves.ts';
+import { moveOf } from './moves.ts';
 import type { Btn } from './sim.ts';
 
 const NAME: Record<Btn, string> = {
@@ -12,6 +12,7 @@ const NAME: Record<Btn, string> = {
   su: 'ultra',
   gr: 'lift',
   th: 'throw',
+  ex: 'powered special',
 };
 
 /** Input overlay: what each player holds, their buffered attack, current move and frame, and how long
@@ -27,7 +28,7 @@ export function overlay(game: Game, h: CanvasRenderingContext2D) {
   for (const f of s.f) {
     const i = game.inp[f.id],
       x = f.id ? W - w - 16 : 16,
-      m = f.mv && CHARS[f.ch].moves[f.mv];
+      m = f.mv && moveOf(f.ch, f.mv, f.amp);
     h.fillStyle = 'rgba(5,0,14,.8)';
     h.fillRect(x, top, w, 162);
     const arrows = [i.l && '←', i.d && '↓', i.u && '↑', i.r && '→'].filter(Boolean).join(' ');

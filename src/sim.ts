@@ -3,6 +3,9 @@ import { Arena, touches, type Body, type Hazard, type StageEv, type StageObject 
 import { blockFeel, COUNTER_HIT, hitFeel, powerOf, type Power } from './impact.ts';
 import {
   CHARS,
+  isSpecial,
+  moveOf,
+  SHOT_AT,
   type Beat,
   type Blow,
   type CharId,
@@ -14,8 +17,9 @@ import {
 import { STAGES, type StageDef } from './stages.ts';
 
 /** 'gr' is light and heavy together: pick something up. With nothing in reach it is a heavy.
- *  'th' is light and kick together: throw, or escape from one. In the middle of a combo it is a kick. */
-export type Btn = 'lp' | 'hp' | 'lk' | 'sp' | 'su' | 'gr' | 'th';
+ *  'th' is light and kick together: throw, or escape from one. In the middle of a combo it is a kick.
+ *  'ex' is heavy and special together: a powered-up special. Without the meter for it, a plain one. */
+export type Btn = 'lp' | 'hp' | 'lk' | 'sp' | 'su' | 'gr' | 'th' | 'ex';
 export interface Input {
   l: boolean;
   r: boolean;
@@ -54,6 +58,7 @@ export type State =
   | 'block'
   | 'launched'
   | 'splat'
+  | 'asleep'
   | 'down'
   | 'getup'
   | 'dizzy'
@@ -76,6 +81,13 @@ export interface Fighter {
   st: State;
   t: number;
   mv: MoveId | null;
+  /** The current special is powered up. */
+  amp: boolean;
+  /** Marks of this fighter's trait, and progress towards the next. */
+  pips: number;
+  pipT: number;
+  /** Ticks left in which they can't be put to sleep again. */
+  awake: number;
   landed: boolean;
   stun: number;
   juggle: number;
@@ -122,10 +134,14 @@ export interface Proj {
   x: number;
   y: number;
   vx: number;
+  vy: number;
+  /** The way it was thrown, which a trap keeps. */
+  dir: 1 | -1;
   t: number;
   dead: boolean;
   ch: CharId;
   mv: MoveId;
+  amp: boolean;
 }
 export type Phase = 'intro' | 'fight' | 'ko' | 'dizzy' | 'finisher' | 'end';
 
@@ -159,6 +175,14 @@ export type Ev =
   | { e: 'lift'; who: 0 | 1; x: number }
   | { e: 'hurl'; who: 0 | 1; x: number; y: number; slam: boolean }
   | { e: 'grab' | 'part'; x: number; y: number }
+  /** A special is powered up. */
+  | { e: 'amp'; who: 0 | 1; x: number; y: number }
+  /** An armored move took a hit without flinching, or a strike was caught and is about to be answered. */
+  | { e: 'armor' | 'parry'; who: 0 | 1; x: number; y: number; dir: number }
+  /** `who`'s trait paid off. x and y are where. */
+  | { e: 'trait'; who: 0 | 1; x: number; y: number }
+  /** Someone slept without being disturbed. */
+  | { e: 'rest'; who: 0 | 1; x: number }
   | { e: 'crush'; vic: 0 | 1; x: number }
   | { e: 'cut'; vic: 0 | 1; x: number; y: number }
   | { e: 'blink'; x0: number; x1: number; y: number }
@@ -178,7 +202,11 @@ const JUGGLE = 6;
  *  once more before they get up. */
 export const SPLAT = { speed: 7, stick: 56, dmg: 6 };
 /** Being hit goes on in these. Reaching any other state ends the combo. */
-const REELING: State[] = ['hurt', 'launched', 'splat', 'held'];
+const REELING: State[] = ['hurt', 'launched', 'splat', 'held', 'asleep'];
+/** Meter to power up a special. Three of these are an ultimate. */
+export const AMP = 33;
+/** Ticks after waking up in which a fighter can't be put to sleep again. */
+const AWAKE = 420;
 /** An attack chains into a stronger one, and lights into up to LIGHTS lights. */
 const RANK: Record<MoveId, number> = {
   lp: 0,
@@ -192,9 +220,11 @@ const RANK: Record<MoveId, number> = {
   ahp: 2,
   sp: 3,
   fsp: 3,
+  dsp: 3,
+  bsp: 3,
   super: 4,
 };
-const POWER: Record<Btn, number> = { lp: 0, lk: 1, th: 1, hp: 2, gr: 2, sp: 3, su: 4 };
+const POWER: Record<Btn, number> = { lp: 0, lk: 1, th: 1, hp: 2, gr: 2, sp: 3, ex: 3, su: 4 };
 const LIGHTS = 3;
 export const airborne = (mv: MoveId | null) => mv === 'alp' || mv === 'alk' || mv === 'ahp';
 /** Ticks to get an object overhead. A hit before or after makes the fighter drop it. */
@@ -246,6 +276,7 @@ export class Sim {
   }
 
   private mk(id: 0 | 1, ch: CharId): Fighter {
+    const { kind, max } = CHARS[ch].trait;
     return {
       id,
       ch,
@@ -260,6 +291,10 @@ export class Sim {
       st: 'idle',
       t: 0,
       mv: null,
+      amp: false,
+      pips: kind === 'plates' || kind === 'ammo' ? max : 0,
+      pipT: 0,
+      awake: 0,
       landed: false,
       stun: 0,
       juggle: 0,
@@ -308,14 +343,18 @@ export class Sim {
   }
 
   set(f: Fighter, st: State) {
+    if (this.move(f)?.blink) f.hidden = false;
     f.st = st;
     f.t = 0;
-    if (st !== 'attack') f.mv = null;
+    if (st !== 'attack') {
+      f.mv = null;
+      f.amp = false;
+    }
     if (!REELING.includes(st)) f.reel = f.bounce = f.smashed = false;
     if (st !== 'held' && st !== 'throw') f.lift = f.rot = 0;
   }
   move(f: Fighter): Move | null {
-    return f.mv ? CHARS[f.ch].moves[f.mv] : null;
+    return f.mv ? moveOf(f.ch, f.mv, f.amp) : null;
   }
 
   step(inp: [Input, Input]) {
@@ -358,6 +397,7 @@ export class Sim {
     // a lift or a throw takes back the button that began it, and an ultimate can't wait
     if (b === 'gr') f.buf = f.buf.filter((p) => p.b !== 'lp' && p.b !== 'hp');
     if (b === 'th') f.buf = f.buf.filter((p) => p.b !== 'lp' && p.b !== 'lk');
+    if (b === 'ex') f.buf = f.buf.filter((p) => p.b !== 'hp' && p.b !== 'sp');
     if (b === 'su' && f.meter >= 100) f.buf = [];
     f.buf.push({ b, l, r, d, t: BUFFER });
     if (f.buf.length > 3) f.buf.shift();
@@ -376,7 +416,7 @@ export class Sim {
       if (hits.length > 1 && supers.length) hits = [supers[supers.length > 1 && this.rnd() < 0.5 ? 1 : 0]];
       let stop = this.hitstop;
       for (const h of hits) {
-        this.connect(h.f, h.v, h.m, h.x, h.y, h.f.face, h.counter);
+        this.connect(h.f, h.v, h.f.mv!, h.m, h.x, h.y, h.f.face, h.counter);
         stop = Math.max(stop, this.hitstop);
       }
       this.hitstop = stop;
@@ -503,6 +543,7 @@ export class Sim {
       o = this.f[other(f.id)];
     f.t++;
     if (f.safe > 0) f.safe--;
+    this.tickTrait(f);
     f.lag += (f.hp - f.lag) * (o.comboT > 0 ? 0.004 : 0.06);
     if (f.comboT > 0 && !o.reel && --f.comboT === 0) {
       f.combo = 0;
@@ -607,6 +648,14 @@ export class Sim {
         if (--f.stun <= 0) {
           this.set(f, 'idle');
           f.safe = SAFE;
+        }
+        break;
+      case 'asleep':
+        f.vx *= 0.8;
+        if (--f.stun <= 0) {
+          this.set(f, 'idle');
+          f.safe = SAFE;
+          f.awake = AWAKE;
         }
         break;
       case 'splat':
@@ -748,6 +797,7 @@ export class Sim {
     if (n < 0) return;
     const [{ b }] = f.buf.splice(0, n + 1).slice(-1);
     f.st = 'attack';
+    f.amp = false;
     f.mv = b === 'lp' ? 'alp' : POWER[b] === 1 ? 'alk' : 'ahp';
     f.t = 0;
     f.landed = false;
@@ -780,11 +830,13 @@ export class Sim {
       }
       b = 'lk';
     }
+    const ex = b === 'ex';
+    if (b === 'ex') b = 'sp';
     let m: MoveId;
     if (b === 'su') {
       if (f.meter < 100 || this.phase !== 'fight') return false;
       m = 'super';
-    } else if (b === 'sp') m = fwd ? 'fsp' : 'sp';
+    } else if (b === 'sp') m = p.d ? 'dsp' : fwd ? 'fsp' : (f.face === 1 ? p.l : p.r) ? 'bsp' : 'sp';
     else if (p.d) m = b === 'lp' ? 'cl' : b === 'hp' ? 'chp' : 'clk';
     else m = b;
     // finisher input
@@ -805,8 +857,14 @@ export class Sim {
       this.ev.push({ e: 'finisherStart', who: f.id });
       return true;
     }
-    if (m === 'sp' && CHARS[f.ch].moves.sp.proj && this.proj.some((p) => p.owner === f.id && !p.dead))
-      m = 'fsp';
+    // out of shots, or the last one is still flying
+    const { trait, moves } = CHARS[f.ch],
+      ammo = trait.kind === 'ammo';
+    if (m === 'sp' && moves.sp.proj) {
+      if (ammo ? !f.pips : this.proj.some((q) => q.owner === f.id && q.mv === 'sp' && !q.dead)) m = 'fsp';
+      else if (ammo) f.pips--;
+    }
+    if (f.mv && this.move(f)?.blink) f.hidden = false;
     f.st = 'attack';
     f.mv = m;
     f.t = 0;
@@ -814,7 +872,9 @@ export class Sim {
     f.vx = 0;
     f.lock = 0;
     if (RANK[m] === 0) f.lights++;
+    f.lift = 0;
     f.low = m === 'cl' || m === 'clk';
+    this.power(f, ex);
     f.face = o.x >= f.x ? 1 : -1;
     if (m === 'super') {
       f.meter = 0;
@@ -822,6 +882,57 @@ export class Sim {
       this.ev.push({ e: 'superStart', who: f.id });
     } else this.ev.push({ e: 'whoosh', ch: f.ch, heavy: m !== 'lp' && m !== 'cl' });
     return true;
+  }
+
+  /** Power up the special that is starting, for meter or because a full temper pays for it. */
+  private power(f: Fighter, asked: boolean) {
+    f.amp = false;
+    if (!isSpecial(f.mv) || this.phase !== 'fight') return;
+    const { kind, max } = CHARS[f.ch].trait,
+      free = kind === 'temper' && f.pips >= max;
+    if (free) f.pips = f.pipT = 0;
+    else if (asked && f.meter >= AMP) f.meter -= AMP;
+    else return;
+    f.amp = true;
+    const y = f.y + 90 - CHARS[f.ch].height;
+    this.ev.push({ e: 'amp', who: f.id, x: f.x, y });
+    if (free) this.ev.push({ e: 'trait', who: f.id, x: f.x, y });
+  }
+
+  /** Marks that come and go by themselves. */
+  private tickTrait(f: Fighter) {
+    if (f.awake > 0) f.awake--;
+    const { kind, max, every = 0 } = CHARS[f.ch].trait,
+      grows = kind === 'plates' || kind === 'ammo';
+    if (!(grows ? f.pips < max : kind === 'drowsy' && f.pips > 0)) {
+      if (kind !== 'temper') f.pipT = 0;
+      return;
+    }
+    if (++f.pipT < every) return;
+    f.pipT = 0;
+    f.pips += grows ? 1 : -1;
+  }
+
+  /** The parts of a special that aren't a hit: vanishing, leaving the ground, and resting. */
+  private flourish(f: Fighter, m: Move, v: Fighter) {
+    if (m.hop) f.lift = -m.hop * Math.sin(Math.PI * Math.min(1, Math.max(0, f.t - 3) / (m.s + m.a + 8)));
+    if (m.blink) {
+      const out = m.s - 3;
+      f.hidden = f.t >= out - 12 && f.t < out && !v.hidden;
+      if (f.t === out) {
+        // behind them, or in front if there is a wall in the way
+        const past = v.x + f.face * m.blink,
+          x = past === this.arena.clamp(past) ? past : v.x - f.face * m.blink;
+        this.ev.push({ e: 'blink', x0: f.x, x1: x, y: -150 });
+        f.x = x;
+        f.face = v.x >= x ? 1 : -1;
+      }
+    }
+    if (m.rest && f.t === m.s + m.a && this.phase === 'fight') {
+      f.meter = Math.min(100, f.meter + m.rest.meter);
+      f.hp = Math.min(HP, f.hp + (m.rest.hp ?? 0));
+      this.ev.push({ e: 'rest', who: f.id, x: f.x });
+    }
   }
 
   private tickAttack(f: Fighter, i: Input, live: boolean) {
@@ -846,27 +957,41 @@ export class Sim {
       this.start(f, grab);
       return;
     }
+    // heavy and special: whichever came first may have started already
+    const ex = f.buf.find((p) => p.b === 'ex');
+    if (live && ex && f.t < m.s && !f.amp && (f.mv === 'hp' || f.mv === 'chp' || isSpecial(f.mv))) {
+      f.buf = [];
+      if (isSpecial(f.mv)) this.power(f, true);
+      else this.start(f, ex);
+      return;
+    }
     if (f.lock > 0) {
       this.superLock(f);
       return;
     }
+    this.flourish(f, m, v);
     const act = f.t >= m.s - 2 && f.t < m.s + m.a;
     f.vx = act && !f.landed ? f.face * (m.adv ?? 0) : f.vx * 0.72;
     if (m.proj && f.t === m.s) {
+      const x = f.x + f.face * (m.proj.at ?? SHOT_AT);
+      if (!m.proj.speed) this.proj = this.proj.filter((p) => p.owner !== f.id || p.mv !== f.mv);
       this.proj.push({
         owner: f.id,
-        x: f.x + f.face * 90,
+        x,
         y: m.proj.y,
         vx: f.face * m.proj.speed,
+        vy: m.proj.vy ?? 0,
+        dir: f.face,
         t: 0,
         dead: false,
         ch: f.ch,
         mv: f.mv!,
+        amp: f.amp,
       });
       this.ev.push({
         e: 'shoot',
         ch: f.ch,
-        x: f.x + f.face * 90,
+        x,
         y: m.proj.y,
         dir: f.face,
       });
@@ -878,6 +1003,11 @@ export class Sim {
       return;
     }
     if (cancel && this.tryAttack(f, RANK[f.mv!])) return;
+    // one shot after another, for as long as they last
+    if (live && f.mv === 'sp' && f.pips && CHARS[f.ch].trait.kind === 'ammo' && f.t > m.s + 5) {
+      const next = f.buf.findIndex((p) => p.b === 'sp' || p.b === 'ex');
+      if (next >= 0 && this.start(f, f.buf.splice(0, next + 1)[next])) return;
+    }
     if (f.t >= m.s + m.a + m.r) {
       f.low = i.d;
       this.set(f, i.d ? 'crouch' : 'idle');
@@ -1073,7 +1203,16 @@ export class Sim {
     a.combo++;
     a.comboT = 55;
     a.comboDmg += d;
-    if (a.mv !== 'super') a.meter = Math.min(100, a.meter + d * 1.7);
+    const temper = CHARS[v.ch].trait;
+    if (temper.kind === 'temper' && v.pips < temper.max) {
+      v.pipT += d;
+      if (v.pipT >= temper.every!) {
+        v.pipT -= temper.every!;
+        v.pips++;
+      }
+    }
+    // a powered-up special doesn't pay for the next one
+    if (a.mv !== 'super' && !a.amp) a.meter = Math.min(100, a.meter + d * 1.7);
     v.meter = Math.min(100, v.meter + d * 1.1);
     // ordinary hits are judged together in contact(); an ultimate has the opponent to itself
     if (sup && v.hp <= 0 && this.phase === 'fight') this.kill(v, true);
@@ -1082,6 +1221,7 @@ export class Sim {
 
   private canBlock(v: Fighter, m: Pick<Move, 'lvl'>, inpBack: boolean, crouch: boolean) {
     if (!(this.neutral(v) || v.st === 'block') || v.y < 0 || !inpBack) return false;
+    if (m.lvl === 'crush') return false;
     if (m.lvl === 'low' && !crouch) return false;
     if (m.lvl === 'over' && crouch) return false;
     return true;
@@ -1089,7 +1229,12 @@ export class Sim {
 
   hurtbox(v: Fighter): [number, number, number, number] {
     const c = CHARS[v.ch],
-      h = v.st === 'launched' ? 130 : v.low || v.st === 'crouch' ? c.height * 0.64 : c.height;
+      m = v.st === 'attack' ? this.move(v) : null;
+    if (m?.duck && v.t > 3 && v.t < m.s + m.a) {
+      const h = c.height * m.duck;
+      return [v.x - c.half, v.y - h, c.half * 2, h];
+    }
+    const h = v.st === 'launched' ? 130 : v.low || v.st === 'crouch' ? c.height * 0.64 : c.height;
     return [v.x - c.half, v.y - h, c.half * 2, h];
   }
 
@@ -1101,7 +1246,7 @@ export class Sim {
   /** Where this fighter's current strike would land this frame, if it reaches. */
   private reach(f: Fighter) {
     const m = this.move(f);
-    if (!m || m.proj || f.st !== 'attack' || f.landed || f.lock || f.t < m.s || f.t >= m.s + m.a) return null;
+    if (!m || m.proj || m.parry || m.rest || f.st !== 'attack' || f.landed || f.lock || f.t < m.s || f.t >= m.s + m.a) return null;
     const v = this.f[other(f.id)];
     const [bx, by, bw, bh] = m.box;
     const x = f.face === 1 ? f.x + bx : f.x - bx - bw;
@@ -1128,6 +1273,7 @@ export class Sim {
   private connect(
     f: Fighter,
     v: Fighter,
+    mv: MoveId,
     m: Move,
     x: number,
     y: number,
@@ -1136,9 +1282,11 @@ export class Sim {
   ): boolean {
     if (['down', 'getup', 'held', 'throw', 'dead'].includes(v.st) || v.hidden) return false;
     if (this.spent(v)) return false;
+    const now = v.st === 'attack' ? this.move(v) : null;
+    if (now?.ghost && v.t >= now.ghost[0] && v.t < now.ghost[1]) return false;
     f.landed = true;
-    const moves = CHARS[f.ch].moves,
-      power = powerOf((Object.keys(moves) as MoveId[]).find((k) => moves[k] === m)!);
+    const power = powerOf(mv),
+      trait = CHARS[f.ch].trait;
     const holdBack = v.face === 1 ? v.prevL : v.prevR;
     y = Math.max(-CHARS[v.ch].height + 40, Math.min(-30, y));
     if (this.phase === 'fight' && this.canBlock(v, m, holdBack, v.low)) {
@@ -1151,6 +1299,20 @@ export class Sim {
       this.hitstop = blockFeel(power).stop;
       this.ev.push({ e: 'block', x, y, dir, power, vic: v.id });
       return true;
+    }
+    if (now && this.phase === 'fight' && mv !== 'super') {
+      if (now.parry && v.t >= now.s && v.t < now.s + now.a) {
+        this.answer(v, f, now, x, y, !m.proj);
+        return true;
+      }
+      if (now.armor && v.pips && v.t < now.s + now.a && m.lvl !== 'crush') {
+        v.pips--;
+        v.hp = Math.max(0, v.hp - m.dmg * CHARS[v.ch].dmgTaken * 0.5);
+        f.meter = Math.min(100, f.meter + 3);
+        this.hitstop = blockFeel(power).stop;
+        this.ev.push({ e: 'armor', who: v.id, x, y, dir });
+        return true;
+      }
     }
     if (this.phase === 'dizzy') {
       this.ev.push({
@@ -1172,7 +1334,7 @@ export class Sim {
       v.vx = dir * 9;
       return true;
     }
-    if (m === moves.super) {
+    if (mv === 'super') {
       f.lock = 1;
       f.cut = v.reel ? Math.max(0.6, this.scale(f)) : 1;
       this.set(v, 'held');
@@ -1193,23 +1355,39 @@ export class Sim {
       this.hitstop = 8;
       return true;
     }
-    const air = v.y < 0 || v.st === 'launched',
-      dmg = m.dmg * (counter ? COUNTER_HIT.dmg : 1);
+    const adds = trait.from?.[mv] ?? 0,
+      had = f.pips,
+      opened = trait.kind === 'wounds' && trait.spend === mv ? had : 0,
+      out = trait.kind === 'count' && adds > 0 && had + adds >= trait.max;
+    f.pips = opened || out ? 0 : Math.min(trait.max, had + (v.awake && trait.kind === 'drowsy' ? 0 : adds));
+    if (f.pips > had && trait.kind === 'drowsy') f.pipT = 0;
+    if (opened || out) this.ev.push({ e: 'trait', who: f.id, x, y });
+    // every cut opened at once throws them up, and a last strike sends them into the wall
+    const up = m.up ?? (opened && opened >= trait.max ? 15 : 0),
+      air = v.y < 0 || v.st === 'launched',
+      dmg = (m.dmg * (out ? trait.worth! : 1) + opened * (trait.worth ?? 0)) * (counter ? COUNTER_HIT.dmg : 1);
     this.hitstop = hitFeel(power, counter).stop;
-    if (m.up || m.kd || air) {
+    const pulled = m.pull ? -dir * Math.max(0, Math.abs(v.x - f.x) - 135) : 0;
+    if (up || m.kd || air || out) {
       this.juggle(v);
       v.bounce = !!m.spike && air;
-      v.vy = v.bounce ? m.spike! : m.up ? -m.up : air ? -9 : -8;
-      v.vx = dir * m.kb * 0.75;
+      v.vy = v.bounce ? m.spike! : up ? -up : air ? -9 : -8;
+      v.vx = m.pull ? pulled / 18 : dir * (out ? 17 : m.kb * 0.75);
       v.y = Math.min(v.y, -2);
     } else {
       this.set(v, 'hurt');
       // long combos stun for less and less, so nothing loops
       v.stun = m.hs - (v.reel ? Math.max(0, f.combo - 2) * 1.5 : 0) + (counter ? COUNTER_HIT.stun : 0);
-      v.vx = dir * m.kb;
+      v.vx = m.pull ? pulled / 6.2 : dir * m.kb; // friction makes that the whole way
+      if (trait.kind === 'drowsy' && f.pips >= trait.max) {
+        this.set(v, 'asleep');
+        v.stun = trait.worth!;
+        f.pips = 0;
+        this.ev.push({ e: 'trait', who: f.id, x: v.x, y: v.y - CHARS[v.ch].height });
+      }
     }
     // hitting someone in the air keeps you up there with them
-    if (air && airborne(f.mv) && m === this.move(f)) f.vy = Math.min(f.vy, -5);
+    if (air && airborne(f.mv) && mv === f.mv) f.vy = Math.min(f.vy, -5);
     this.damage(f, v, dmg, false);
     this.ev.push({
       e: 'hit',
@@ -1234,31 +1412,49 @@ export class Sim {
     return true;
   }
 
+  /** v catches f's attack and hits back. A caught shot is only knocked aside. */
+  private answer(v: Fighter, f: Fighter, m: Move, x: number, y: number, strike: boolean) {
+    v.landed = true;
+    v.t = m.s + m.a;
+    this.ev.push({ e: 'parry', who: v.id, x, y, dir: v.face });
+    this.hitstop = blockFeel('special').stop;
+    if (!strike) return;
+    v.face = f.x >= v.x ? 1 : -1;
+    this.connect(v, f, v.mv!, m, (f.x + v.x) / 2, y, v.face, true);
+  }
+
   private tickProj(live: boolean) {
     for (const p of this.proj) {
+      const m = moveOf(p.ch, p.mv, p.amp),
+        shot = m.proj!;
       p.t++;
       p.x += p.vx;
-      if (Math.abs(p.x) > this.arena.def.half || p.t > 110) p.dead = true;
-      if (p.dead || !live) continue;
+      if (shot.g) {
+        p.vy += shot.g;
+        p.y += p.vy;
+        if (p.y >= 0) {
+          p.dead = true;
+          this.ev.push({ e: 'land', x: p.x, dir: p.dir });
+        }
+      }
+      if (Math.abs(p.x) > this.arena.def.half || p.t > (shot.life ?? 110)) p.dead = true;
+      if (p.dead || !live || p.t < (shot.arm ?? 0)) continue;
       const f = this.f[p.owner],
         v = this.f[other(p.owner)],
-        m = CHARS[p.ch].moves[p.mv],
-        [bx, by, bw, bh] = m.proj!.box;
-      if (this.overlap(p.vx > 0 ? p.x + bx : p.x - bx - bw, p.y + by, bw, bh, v)) {
+        [bx, by, bw, bh] = shot.box;
+      if (this.overlap(p.dir > 0 ? p.x + bx : p.x - bx - bw, p.y + by, bw, bh, v)) {
         const was = f.landed;
-        if (this.connect(f, v, m, p.x, p.y + (m.proj!.hitY ?? 0), Math.sign(p.vx), this.open(v)))
+        if (this.connect(f, v, p.mv, m, p.x, p.y + (shot.hitY ?? 0), p.dir, this.open(v)))
           p.dead = true;
         f.landed = was || f.mv === p.mv;
       }
     }
-    const [a, b] = [
-      this.proj.find((p) => p.owner === 0 && !p.dead),
-      this.proj.find((p) => p.owner === 1 && !p.dead),
-    ];
-    if (a && b && Math.abs(a.x - b.x) < 40) {
-      a.dead = b.dead = true;
-      this.ev.push({ e: 'block', x: a.x, y: -150, dir: 1, power: 'special' });
-    }
+    for (const a of this.proj)
+      for (const b of this.proj) {
+        if (a.owner || !b.owner || a.dead || b.dead || !a.vx || !b.vx || Math.abs(a.x - b.x) >= 40) continue;
+        a.dead = b.dead = true;
+        this.ev.push({ e: 'block', x: a.x, y: -150, dir: 1, power: 'special' });
+      }
     this.proj = this.proj.filter((p) => !p.dead);
   }
 
@@ -1309,7 +1505,7 @@ export class Sim {
     for (const o of thrown) this.arena.plough(o, this.ev);
     for (const o of thrown)
       for (const p of this.proj) {
-        const [, top, w, h] = CHARS[p.ch].moves[p.mv].proj!.box;
+        const [, top, w, h] = moveOf(p.ch, p.mv, p.amp).proj!.box;
         if (p.owner === o.hot || p.dead || !touches(o.spec, o.x, o.y, [p.x - w / 2, p.y + top, w, h]))
           continue;
         p.dead = true;
@@ -1389,7 +1585,7 @@ export class Sim {
   private tickStage() {
     const body = (v: Fighter): Body => ({
       box: this.hurtbox(v),
-      open: !['down', 'getup', 'held', 'throw'].includes(v.st) && !v.lock && !this.spent(v),
+      open: !['down', 'getup', 'held', 'throw'].includes(v.st) && !v.hidden && !v.lock && !this.spent(v),
       flying: v.st === 'launched' && Math.abs(v.vx) > 4,
     });
     const [a, b] = this.f,
