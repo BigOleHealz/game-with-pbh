@@ -65,8 +65,7 @@ export interface Move {
 /** Special with nothing held, forward, down and back. */
 export const SPECIALS = ['sp', 'fsp', 'dsp', 'bsp'] as const;
 export type SpecialId = (typeof SPECIALS)[number];
-export type MoveId =
-  'lp' | 'hp' | 'lk' | 'cl' | 'chp' | 'clk' | 'alp' | 'ahp' | 'alk' | SpecialId | 'super';
+export type MoveId = 'lp' | 'hp' | 'lk' | 'cl' | 'chp' | 'clk' | 'alp' | 'ahp' | 'alk' | SpecialId | 'super';
 export const isSpecial = (mv: MoveId | null): mv is SpecialId => SPECIALS.includes(mv as SpecialId);
 
 /** The one thing only this fighter has. Each keeps a count, shown as marks under the health bar. */

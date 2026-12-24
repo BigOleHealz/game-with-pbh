@@ -10,7 +10,7 @@ export const snooze: CharDef = {
   jump: 18.5,
   half: 38,
   height: 318,
-  dmgTaken: 0.738,
+  dmgTaken: 0.709,
   moves: {
     ...brawler,
     lk: { ...brawler.lk, s: 8, dmg: 8, box: [20, -230, 155, 100] },

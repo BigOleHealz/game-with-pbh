@@ -403,7 +403,9 @@ function moves(game: Game, h: C2) {
     line(h, name, 610, y, 24, n > 14 ? '#ffec3d' : n > 9 ? '#36f0ff' : '#ff7a94', { al: 'right', max: 570 });
     line(h, s, 650, y, 22, '#fff', { al: 'left', max: 600 });
   });
-  line(h, `${C.trait.name}:  ${C.trait.tip}`, 640, 158 + rows.length * 27.5 + 8, 23, '#36f0ff', { max: 1200 });
+  line(h, `${C.trait.name}:  ${C.trait.tip}`, 640, 158 + rows.length * 27.5 + 8, 23, '#36f0ff', {
+    max: 1200,
+  });
   hints(h, [
     [k.side, 'OTHER FIGHTER'],
     [k.back, 'BACK'],

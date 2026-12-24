@@ -1283,7 +1283,18 @@ export class Sim {
   /** Where this fighter's current strike would land this frame, if it reaches. */
   private reach(f: Fighter) {
     const m = this.move(f);
-    if (!m || m.proj || m.parry || m.rest || f.st !== 'attack' || f.landed || f.lock || f.t < m.s || f.t >= m.s + m.a) return null;
+    if (
+      !m ||
+      m.proj ||
+      m.parry ||
+      m.rest ||
+      f.st !== 'attack' ||
+      f.landed ||
+      f.lock ||
+      f.t < m.s ||
+      f.t >= m.s + m.a
+    )
+      return null;
     const v = this.f[other(f.id)];
     const [bx, by, bw, bh] = m.box;
     const x = f.face === 1 ? f.x + bx : f.x - bx - bw;
@@ -1402,7 +1413,8 @@ export class Sim {
     // every cut opened at once throws them up, and a last strike sends them into the wall
     const up = m.up ?? (opened && opened >= trait.max ? 15 : 0),
       air = v.y < 0 || v.st === 'launched',
-      dmg = (m.dmg * (out ? trait.worth! : 1) + opened * (trait.worth ?? 0)) * (counter ? COUNTER_HIT.dmg : 1);
+      dmg =
+        (m.dmg * (out ? trait.worth! : 1) + opened * (trait.worth ?? 0)) * (counter ? COUNTER_HIT.dmg : 1);
     this.hitstop = hitFeel(power, counter).stop;
     const pulled = m.pull ? -dir * Math.max(0, Math.abs(v.x - f.x) - 135) : 0;
     if (up || m.kd || air || out) {
@@ -1481,8 +1493,7 @@ export class Sim {
         [bx, by, bw, bh] = shot.box;
       if (this.overlap(p.dir > 0 ? p.x + bx : p.x - bx - bw, p.y + by, bw, bh, v)) {
         const was = f.landed;
-        if (this.connect(f, v, p.mv, m, p.x, p.y + (shot.hitY ?? 0), p.dir, this.open(v)))
-          p.dead = true;
+        if (this.connect(f, v, p.mv, m, p.x, p.y + (shot.hitY ?? 0), p.dir, this.open(v))) p.dead = true;
         f.landed = was || f.mv === p.mv;
       }
     }

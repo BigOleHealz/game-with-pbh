@@ -145,7 +145,8 @@ export class AI {
       }
     } else if (d > 230) {
       const k = r();
-      if (k < 0.5 + this.wall * 0.2) i[fwd] = true; // someone who only blocks has to be thrown
+      if (k < 0.5 + this.wall * 0.2)
+        i[fwd] = true; // someone who only blocks has to be thrown
       else if (k < 0.74) this.special(s, f, o, d, i, fwd, back);
       else if (k < 0.86) {
         i.u = true;

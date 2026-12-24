@@ -10,7 +10,7 @@ export const ace: CharDef = {
   jump: 19.5,
   half: 34,
   height: 315,
-  dmgTaken: 0.742,
+  dmgTaken: 0.749,
   moves: {
     ...brawler,
     lp: { ...brawler.lp, s: 4, r: 9, dmg: 4 },

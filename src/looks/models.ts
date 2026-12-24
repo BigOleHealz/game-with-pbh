@@ -37,9 +37,7 @@ function streak(c: C2, p: Palette, t: number, len: number, w: number) {
 function bearTrap(c: C2, p: Palette, age: number) {
   const open = Math.min(1, age / 18),
     tooth = (x: number, y: number, a: number) =>
-      new Path2D(
-        `M${x - 5},${y} L${x + Math.sin(a) * 20},${y - Math.cos(a) * 20} L${x + 5},${y} Z`,
-      );
+      new Path2D(`M${x - 5},${y} L${x + Math.sin(a) * 20},${y - Math.cos(a) * 20} L${x + 5},${y} Z`);
   inked(c, new Path2D('M-44,2 L-40,-8 L40,-8 L44,2 Z'), '#4c4658', 4);
   for (const s of [-1, 1])
     for (let i = 0; i < 4; i++) {

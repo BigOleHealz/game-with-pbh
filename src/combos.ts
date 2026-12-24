@@ -33,8 +33,13 @@ export class ComboPlayer {
     i.d = next[0] === 'c' || next === 'dsp';
     if (next === 'fsp') i[f.face === 1 ? 'r' : 'l'] = true;
     if (next === 'bsp') i[f.face === 1 ? 'l' : 'r'] = true;
-    i.press =
-      isSpecial(next) ? 'sp' : next === 'super' ? 'su' : next === 'cl' ? 'lp' : (next.slice(-2) as Btn);
+    i.press = isSpecial(next)
+      ? 'sp'
+      : next === 'super'
+        ? 'su'
+        : next === 'cl'
+          ? 'lp'
+          : (next.slice(-2) as Btn);
     return i;
   }
 }

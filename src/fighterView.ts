@@ -202,15 +202,24 @@ export class FighterView {
               f.mv === 'super'
             ? 'rage'
             : 'cool';
-    this.aura += ((f.mv === 'super' || f.st === 'finish' ? 1 : f.amp ? 0.9 : this.guarded(f) ? 0.6 : f.meter >= 100 ? 0.45 : 0) - this.aura) * 0.1;
+    this.aura +=
+      ((f.mv === 'super' || f.st === 'finish'
+        ? 1
+        : f.amp
+          ? 0.9
+          : this.guarded(f)
+            ? 0.6
+            : f.meter >= 100
+              ? 0.45
+              : 0) -
+        this.aura) *
+      0.1;
     this.shadow = clamp(1 + f.y / 500);
     this.solve(f);
     const a = f.st === 'attack' && f.mv ? moveOf(this.ch, f.mv, f.amp) : null;
     const swing = this.look.finisherTrail;
     const on =
-      (!!a &&
-        !this.look.attacks[f.mv!].still &&
-        (f.lock > 0 || (f.t > a.s * 0.55 && f.t < a.s + a.a + 5))) ||
+      (!!a && !this.look.attacks[f.mv!].still && (f.lock > 0 || (f.t > a.s * 0.55 && f.t < a.s + a.a + 5))) ||
       (f.st === 'finish' && !!swing && s.pt > swing[0] && s.pt < swing[1]);
     this.trail.push({ ...this.look.trail(this.j), on });
     if (this.trail.length > 9) this.trail.shift();
