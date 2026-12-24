@@ -9,6 +9,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "node --test --experimental-test-coverage --test-coverage-include=src/sim.ts --test-coverage-include=src/moves.ts --test-coverage-include=src/ai.ts --test-coverage-include=src/seats.ts --test-coverage-lines=90 --test-coverage-functions=90 test/*.test.ts",
+    "test:record": "RECORD=1 node --test test/replays.test.ts",
     "typecheck": "tsc --noEmit -p tsconfig.test.json",
     "test:smoke": "playwright test",
     "ci": "npm run typecheck && npm test && npm run build && npm run test:smoke"
