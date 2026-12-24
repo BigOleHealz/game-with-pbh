@@ -4,6 +4,7 @@ import { gozan } from './fighters/gozan.ts';
 import { snooze } from './fighters/snooze.ts';
 import { stache } from './fighters/stache.ts';
 import { vesna } from './fighters/vesna.ts';
+import type { Power } from './impact.ts';
 
 /** The roster, in fighter select order. docs/adding-a-fighter.md explains how to add to it. */
 const roster = { vesna, gozan, dusty, ace, stache, snooze };
@@ -40,6 +41,8 @@ export interface Move {
   lvl?: 'low' | 'over';
   /** Forward speed while active. */
   adv?: number;
+  /** A bigger box, for reaching someone who is already reeling from a hit. */
+  caught?: Box;
   /** Fires a projectile that carries this move's damage, instead of hitting with box. */
   proj?: Shot;
 }
@@ -96,18 +99,43 @@ export interface Throw {
   done: number;
 }
 
-/** What happens once the super move connects: a string of hits, then a last blow that launches. */
-export interface Ultra {
+/** Where someone is on one frame of a scene. In between, they glide from one to the next. */
+export interface Spot {
+  at: number;
+  /** From where the victim was caught, along the way the attacker faced then. */
+  x: number;
+  /** Height of their lowest point. Up is negative. */
+  y?: number;
+  /** The victim only: degrees they are turned. Negative tips them over backwards, 180 is upside down. */
+  rot?: number;
+  /** Speeds up on the way here, for slams. */
+  slam?: boolean;
+  /** Appears here at once, instead of gliding. */
+  blink?: boolean;
+  /** The attacker only: stands with their back to the victim. */
+  away?: boolean;
+}
+export interface Strike extends Blow {
+  power?: Power;
+  /** Frames both freeze for, if not what `power` asks for. */
+  stop?: number;
+}
+/** Something the attacker does to a victim who can't get away. Frames count from its start. */
+export interface Scene {
+  own: Spot[];
+  foe: Spot[];
+  hits: Strike[];
+}
+
+/** What happens once the super move connects. How it looks is the Show next to it, in src/ultimates. */
+export interface Ultra extends Scene {
   name: string;
-  /** Frames between hits, how many, and the damage of each. */
-  every: number;
-  hits: number;
-  dmg: number;
-  /** Frame and damage of the last blow. */
-  end: number;
-  endDmg: number;
-  /** Blink to the victim's other side on every nth hit. */
-  swap?: number;
+  /** How much floor it needs behind and ahead of the victim. Next to a wall, the scene moves over. */
+  room: [behind: number, ahead: number];
+  /** The last blow, which lets go. vx is away from the attacker. */
+  end: Blow & { vx: number; vy: number };
+  /** If that blow kills, this follows, and the victim does not stay in one piece. */
+  fatal: Scene & { kill: { at: number; style: DiceStyle | 'flat'; stop: number }; end: number };
 }
 
 /** One thing that happens during a finisher. Frames count from its start, and `to` is included. */
@@ -128,8 +156,9 @@ export interface Finisher {
   kill: { at: number; style: DiceStyle; stop: number };
   end: number;
 }
-/** How a body comes apart. 'burst' is also what a match-winning ultimate does. */
-export type DiceStyle = 'petals' | 'tear' | 'burst';
+/** How a body comes apart: sliced, pulled in half, blown up, cut into cubes, parted at the waist, or with
+ *  the head knocked off or burst. */
+export type DiceStyle = 'petals' | 'tear' | 'burst' | 'cubes' | 'waist' | 'head' | 'pop';
 
 /** Everything the fight rules need to know about a fighter. How it looks lives in src/looks. */
 export interface CharDef {
