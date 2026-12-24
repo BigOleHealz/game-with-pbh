@@ -26,5 +26,7 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
-      - run: npx playwright install --with-deps chromium
+      # The runner already has Chrome. Downloading Playwright's own browser has taken over 4 minutes.
       - run: npm run test:smoke
+        env:
+          PW_CHANNEL: chrome
