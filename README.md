@@ -40,10 +40,14 @@ Your browser opens on the title screen. Chrome is the best bet for frame rate.
 
 ## How it is built
 
-TypeScript and Vite, with no runtime dependencies and no asset files. All art, animation, sound and music is generated in code.
+TypeScript and Vite, with no runtime dependencies and no asset files. All art, animation, sound and music is generated in code. `npm run format` formats `src` with Prettier.
 
 | File | What it does |
 |---|---|
+| `src/main.ts` | The game itself: rounds, reactions to hits, the main loop |
+| `src/input.ts` | Keyboard and controllers |
+| `src/menus.ts` | Title, character select, pause and results screens, and their keys |
+| `src/camera.ts`, `src/render.ts` | Camera movement, and drawing each frame |
 | `src/sim.ts`, `src/moves.ts`, `src/ai.ts` | Fight rules, frame data and CPU player. No rendering, so it can be tested in Node |
 | `src/fighterView.ts`, `src/poses.ts` | Skeleton, poses, cel shading, hair and cloth physics |
 | `src/fx.ts` | Blood, dismemberment, sparks, manga lettering |

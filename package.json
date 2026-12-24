@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite --open",
+    "format": "npx --yes prettier@3.10.3 --write src",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "node --test test/*.test.ts"
