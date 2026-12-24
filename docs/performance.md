@@ -39,5 +39,6 @@ The game is ready to play 1.4 seconds after opening it from this computer.
 - A body is cut up from a single picture that is read back once. The first picture of a fighter takes about 60 ms, so `Fx.rehearse` takes it before the fight starts.
 - Loose organs have two shapes. The simple one is shown unless the camera comes close (`CLOSE` in `src/world/gore3d.ts`). Thin shapes such as ribs keep all their triangles.
 - Fighters have two shapes as well: about 100,000 triangles close up, and 34,000 at fighting distance, in reflections and in shadows (`CLOSE` in `src/world/cards.ts`).
+- Hair and clothes that swing are bent by the graphics card (`src/cloth.ts`). Two fighters together add 0.2 to 0.5 ms to an ordinary frame, and up to 0.9 ms to the heaviest ones.
 - There is one renderer (`src/world/screen.ts`). Portraits and severed parts are drawn with it too, because a second one would keep its own copy of every texture.
 - `World.warm` prepares shaders before the first fight. Anything new that first turns up in the middle of a fight belongs there too.
