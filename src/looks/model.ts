@@ -3,7 +3,8 @@ import { FACES, type Acting, type Expr, type Face } from '../acting.ts';
 import type { FighterView } from '../fighterView.ts';
 import type { Basic, MoveId } from '../moves.ts';
 import { CROUCH, type Atk, type Pose } from '../poses.ts';
-import type { Features, Puppet, Shot3 } from '../puppet.ts';
+import { HANDS } from '../hands.ts';
+import type { Puppet, Shot3 } from '../puppet.ts';
 import type { C2, Grapple, Look, Palette } from '../rig.ts';
 import type { Show } from '../ultimates/show.ts';
 
@@ -18,8 +19,6 @@ export interface ModelLook {
   /** rim, glow and glow2 light the fighter. a dyes the second player's clothes. */
   pal: [Partial<Palette>, Partial<Palette>];
   poses?: Record<string, Pose>;
-  /** Where the eyes, brows and mouth are on the model, so that they can move. */
-  features: Features;
   acting: Acting;
   faces?: Partial<Record<Expr, Partial<Face>>>;
   /** Punches and kicks. */
@@ -102,18 +101,6 @@ export const strikes: Record<Exclude<MoveId, 'dsp' | 'bsp'>, Atk> = {
     hit: [50, -32, 94, 90, 76, 84, -62, -80, 80, 14, 0, 0],
   },
 };
-/** Fists come undone when a fighter is hurt. */
-const LIMP: Record<Expr, number> = {
-  cool: 1,
-  strain: 1,
-  rage: 1,
-  smug: 0.9,
-  hurt: 0.35,
-  terror: 0.25,
-  dead: 0.2,
-  asleep: 0.3,
-  yawn: 0.8,
-};
 const base: Palette = {
   skin: '#e8b89a',
   skinS: '#8d4a5c',
@@ -157,7 +144,8 @@ export function modelLook(m: Puppet, d: ModelLook): Look {
         flesh: d.skin ?? base.skin,
         turn: 34,
         headTurn: rage ? 44 : 50,
-        fist: 1,
+        hold: [HANDS.fist, HANDS.fist],
+        gaze: [9, 0],
         alt: v.pal === look.pal[1],
         sleeve: d.sleeve,
         rim: v.pal.rim,
@@ -191,7 +179,8 @@ export function modelLook(m: Puppet, d: ModelLook): Look {
     turn: 42,
     headTurn: 42,
     twist: v.twist,
-    fist: v.fist ?? LIMP[v.expr],
+    hold: v.grasp,
+    gaze: v.gaze,
     alt: v.pal === look.pal[1],
     sleeve: d.sleeve,
     rim: v.pal.rim,
@@ -211,7 +200,7 @@ export function modelLook(m: Puppet, d: ModelLook): Look {
       shin: m.length('shinR', 'footR'),
       torso: m.length('pelvis', 'neck'),
       ua: m.length('uarmR', 'farmR'),
-      fa: m.length('farmR', 'fingR'),
+      fa: m.length('farmR', 'palmR'),
       head: 32,
       neck: m.length('neck', 'head') + px(0.1),
     },

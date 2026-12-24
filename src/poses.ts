@@ -1,3 +1,5 @@
+import type { Shape } from './hands.ts';
+
 /** Degrees. Limb angles are absolute: 0 = straight down, 90 = forward, 180 = up.
  *  [lean, head, uArm1, fArm1, uArm2, fArm2, thigh1, shin1, thigh2, shin2, bodyRot, weapon] — 1 is the near side. */
 export type Pose = number[];
@@ -10,6 +12,8 @@ export type Atk = {
   still?: boolean;
   /** 1 is a clenched fist, 0 an open hand. Only 3D fighters have a use for it. */
   fist?: number;
+  /** A shape for both hands, or for the near and the far one. */
+  hands?: Shape | [near: Shape, far: Shape];
 };
 
 /** Both legs folded, for crouching poses. */

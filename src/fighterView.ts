@@ -16,6 +16,7 @@ import {
   type Sway,
   type Twist,
 } from './acting.ts';
+import { closed, HANDS, mixed, type Hold } from './hands.ts';
 import { powerOf } from './impact.ts';
 import { LOOKS } from './looks/index.ts';
 import { CHARS, isSpecial, moveOf, type CharId, type Move } from './moves.ts';
@@ -39,6 +40,7 @@ import { drawScars } from './scars.ts';
 import { GRAB, HURL, LIFT, SMASH, type Fighter, type Sim } from './sim.ts';
 import type { Act } from './ultimates/show.ts';
 import { reel } from './cinema.ts';
+import type { Lips } from './voice.ts';
 import { Wounds, type Blow } from './wounds.ts';
 
 export interface Hand extends Pt {
@@ -54,6 +56,19 @@ export interface Warp {
   head: number;
 }
 export const STRAIGHT: Readonly<Warp> = { turn: 0, wide: 1, tall: 1, head: 1 };
+
+/** How tightly the hands are closed. Fists come undone when a fighter is hurt. */
+const LIMP: Record<Expr, number> = {
+  cool: 1,
+  strain: 1,
+  rage: 1,
+  smug: 0.9,
+  hurt: 0.35,
+  terror: 0.25,
+  dead: 0.2,
+  asleep: 0.3,
+  yawn: 0.8,
+};
 
 export class FighterView {
   ch: CharId;
@@ -75,10 +90,14 @@ export class FighterView {
   expr: Expr = 'cool';
   /** What the face shows right now, on its way to `expr`. */
   mood: Face = { ...FACES.cool };
+  /** What the mouth does to make the noise that it is making. */
+  talk?: Lips;
   /** How much whatever moves too fast to see is drawn out along its path, 0 to 1. */
   smear = 0;
-  /** How far open the hands are, if the moment asks for something special. */
-  fist?: number;
+  /** The shape of the near and the far hand. */
+  grasp: [Hold, Hold] = [HANDS.fist, HANDS.fist];
+  /** Degrees the eyes turn towards the opponent, and up. */
+  gaze: [ahead: number, up: number] = [0, 0];
   /** Frames since the last blow, and how it bent them. */
   private sting = 99;
   private blow = { at: 'high' as 'high' | 'mid' | 'low', force: 0 };
@@ -316,6 +335,54 @@ export class FighterView {
       m.wide += Math.sin(t * 1.9) * 0.15;
     }
     this.mood = blend(this.mood, m, this.sting < 3 ? 0.85 : this.expr === 'rage' ? 0.5 : 0.28);
+    if (this.talk && !this.spent && this.expr !== 'dead') {
+      // lips follow the sounds, and the rest of the face goes on feeling what it feels
+      const [open, wide] = this.talk,
+        o = this.mood;
+      o.open += (open * 1.05 + 0.03 - o.open) * 0.7;
+      o.wide += (m.wide * 0.4 + wide * 0.7 - o.wide) * 0.5;
+      o.bite *= 0.75;
+    }
+  }
+  /** Each hand on its way to the shape that the moment asks for. */
+  private clasp(f: Fighter) {
+    const a = f.st === 'attack' && f.mv ? this.look.attacks[f.mv] : undefined,
+      extra = this.extra as Extra | undefined,
+      named = extra?.hands ?? a?.hands,
+      fist = extra?.fist ?? a?.fist,
+      busy =
+        f.st === 'lift' ||
+        f.st === 'carry' ||
+        (f.st === 'hurl' && f.t < HURL.at) ||
+        (f.st === 'smash' && f.t < SMASH.from),
+      reaching =
+        f.st === 'grab' || f.st === 'part' || f.st === 'hurl' || (this.expr === 'hurt' && this.sting < 12);
+    this.grasp = this.grasp.map((now, n) => {
+      const to = named
+        ? HANDS[typeof named === 'string' ? named : named[n]]
+        : fist !== undefined
+          ? closed(fist)
+          : busy || this.hands[n].k > 0.2
+            ? HANDS.grip
+            : reaching
+              ? HANDS.splay
+              : closed(LIMP[this.expr]);
+      return mixed(now, to, f.st === 'attack' || this.sting < 4 ? 0.55 : 0.3);
+    }) as [Hold, Hold];
+  }
+  /** The eyes stay on the opponent, and never quite still. */
+  private watch(f: Fighter, s: Sim) {
+    const foe = s.f[f.id ? 0 : 1],
+      wild = this.expr === 'terror' || this.expr === 'dead' ? 1 : 0,
+      beat = Math.floor(this.time / (wild ? 9 : 47)),
+      jump = (n: number) => hash(beat * 7 + n + f.id * 31) - 0.5,
+      // about as far off as the other's head is
+      up = Math.atan2(f.y - foe.y, Math.max(90, Math.abs(foe.x - f.x))) / rad,
+      to =
+        this.expr === 'dead'
+          ? [0, 0]
+          : [11 + jump(1) * (6 + wild * 26), up * 0.4 + jump(2) * (3 + wild * 10)];
+    this.gaze = this.gaze.map((v, i) => v + (to[i] - v) * 0.5) as [number, number];
   }
   /** Held in the pause of a blow. The body stops, but the face takes it in and the smear catches up. */
   still(f: Fighter, s: Sim) {
@@ -360,9 +427,8 @@ export class FighterView {
     this.dmg = this.wounds.level;
     this.bloody = Math.max(0, this.bloody - 0.0004);
     this.emote(f, s);
-    this.fist =
-      (this.extra as Extra | undefined)?.fist ??
-      (f.st === 'attack' && f.mv ? this.look.attacks[f.mv].fist : undefined);
+    this.clasp(f);
+    this.watch(f, s);
     this.aura +=
       ((f.mv === 'super' || f.st === 'finish'
         ? 1

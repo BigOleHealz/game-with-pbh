@@ -129,6 +129,12 @@ export const rich = {
     float weave = floor(kinds.b * 3.0 + .5);
     fuzz = (1.0 - skin) * (1.0 - hair) * (1.0 - orm.b) * smoothstep(.5, .9, orm.g);
     restN = normalize(texture2D(normalMap, vMapUv).xyz * 2.0 - 1.0);
+    if (part > 0) {
+      // made by hand, so its own shape is all there is to it
+      restN = normalize(vSmooth);
+      skin = part >= LID ? 1.0 : 0.0; hair = weave = fuzz = 0.0; shut = part >= LID ? max(orm.r, .75) : part == EYE ? .3 : .0;
+      orm = vec3(1.0, part >= LID ? clamp(orm.g, .45, .7) : .2, 0.0);
+    }
     bump = vec3(0);
     if (hair > .5) diffuseColor.rgb *= .72 + .56 * noise(vRest * vec3(460.0, 36.0, 460.0));
     if (skin > .5 || weave > .5) {
@@ -207,7 +213,12 @@ export const rich = {
     RE_Direct(extra, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
     // a fighter keeps more of their own colour than the scenery does, however strongly the place is lit
     reflectedLight.indirectDiffuse = mix(reflectedLight.indirectDiffuse, grey(reflectedLight.indirectDiffuse / max(diffuseColor.rgb, vec3(.02))) * diffuseColor.rgb, .6);
-    // creases in skin stay warm
+    reflectedLight.directDiffuse *= dark;
+    reflectedLight.indirectDiffuse *= dark;
+    reflectedLight.directSpecular *= dark;
+    reflectedLight.indirectSpecular *= dark * (part > 0 && part < LID ? .35 : 1.0);
+    // creases in skin stay warm. The inside of a head has a darkness of its own
+    if (part > 0 && part < LID) shut = 1.0;
     vec3 open = skin > .5 ? pow(vec3(shut), vec3(.75, 1.1, 1.2)) : computeMultiBounceOcclusion(shut, material.diffuseColor);
     reflectedLight.indirectDiffuse *= open;
     reflectedLight.directDiffuse *= mix(vec3(1), open, .35);

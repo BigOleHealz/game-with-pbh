@@ -920,6 +920,8 @@ export class Game {
     for (const e of ev) if (this.screen === 'fight' || (e.e !== 'round' && e.e !== 'win')) this.on(e);
     if (this.inPractice) this.training.after(s);
     const [v, w] = this.views;
+    v.talk = this.speaker.mouth(0);
+    w.talk = this.speaker.mouth(1);
     if (!frozen) {
       s.f.forEach((f, i) => this.views[i].update(f, s));
       v.hold(s.f[0], w, s);

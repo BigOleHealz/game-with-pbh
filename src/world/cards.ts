@@ -224,12 +224,13 @@ export class FighterBody {
     if (warp.head !== 1) {
       const s = Math.max(0.001, warp.head),
         [x, y, z] = head.neck;
-      bones[head.bone].matrixWorld.multiply(
-        new Matrix4()
-          .makeTranslation(x, y, z)
-          .scale(new Vector3(s, s, s))
-          .multiply(new Matrix4().makeTranslation(-x, -y, -z)),
-      );
+      const at = bones[head.bone].matrixWorld,
+        by = at
+          .clone()
+          .multiply(new Matrix4().makeTranslation(x, y, z).scale(new Vector3(s, s, s)))
+          .multiply(new Matrix4().makeTranslation(-x, -y, -z))
+          .multiply(at.clone().invert());
+      for (const b of [head.bone, ...head.with]) bones[b].matrixWorld.premultiply(by);
     }
     if (warp.turn || warp.wide !== 1 || warp.tall !== 1) {
       const by = new Matrix4()

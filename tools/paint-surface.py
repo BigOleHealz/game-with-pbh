@@ -107,7 +107,6 @@ rough = np.array([k[0] for k in KINDS.values()])[kind]
 oily = np.exp(-((side / 0.035) ** 2) - ((up - eye_up + 0.04) / 0.07) ** 2)  # forehead, nose and lips
 rough = np.where(skin & (front > 0), rough - 0.1 * oily, rough)
 rough = np.clip(rough - fine * np.where(kind == LEATHER, 1.6, 0.9) + (1 - cavity) * 0.12, 0.12, 1)
-rough[eyes] = 0.1
 metal = np.array([k[1] for k in KINDS.values()])[kind]
 weave = np.array([k[2] for k in KINDS.values()])[kind]
 

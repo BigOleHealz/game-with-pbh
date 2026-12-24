@@ -196,12 +196,30 @@ The models are likenesses of real people, so they are not in this repository. Th
 To add one, export a textured GLB from Meshy in the A-pose (no rigging needed), then reduce and rig it with [Blender](https://www.blender.org):
 
 ```bash
-/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P tools/rig-model.py -- character.glb models/nova.glb
+/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P tools/rig-model.py -- character.glb models/nova.glb models/nova.face.json
 ```
 
-A model's face moves by its `features`: where the eyes, brow, mouth and chin are on the model at rest, in the model's own units. Measure them on a front view, then look at every expression close up. The eyes and mouth are pushed about from there, so a landmark that is off shows at once, and a resting face is never touched.
+Every model gets the same 70 bones, so a pose, a hand shape or an expression made for one fits all. Fingers that Meshy left grown together are cut apart, the lips are cut open, and the model gets eyeballs, eyelids, teeth, gums and a tongue. Forearms, upper arms and thighs have extra bones that share out a twist.
 
-Then add `nova` to `src/fighters` and the roster as above, and to `MODELS` in `src/looks/models.ts`. Their punches and kicks are in `src/looks/basics.ts`, where `fist: 0` opens the hands. The poses they share cover the other specials, but give it `dsp` and `bsp` in `attacks`.
+`nova.face.json` says where the face is. Measure it on a front view of the original scaled to 1.9 units tall with its middle at 0, as `[x, height]`, where x grows towards the right of the picture:
+
+```json
+{
+  "eyes": [
+    { "left": [-0.051, 0.788], "right": [-0.021, 0.79], "top": [-0.035, 0.796], "low": [-0.036, 0.786], "iris": [-0.034, 0.791], "colour": "#3f2c20" },
+    { "left": [0.02, 0.791], "right": [0.049, 0.792], "top": [0.034, 0.798], "low": [0.035, 0.788], "iris": [0.034, 0.794], "colour": "#3f2c20" }
+  ],
+  "brow": 0.81,
+  "chin": 0.671,
+  "mouth": [[-0.027, 0.717], [0, 0.718], [0.027, 0.718]]
+}
+```
+
+`mouth` follows the line between the lips from one corner to the other. A landmark that is off shows at once, so look at every expression and every hand shape close up: `strain`, `rage` and `yawn` show the teeth, and `terror` the whole eye.
+
+Hands have shapes, listed in `src/hands.ts`: `fist`, `open`, `splay`, `grip`, `point`, `pinch` and `palm`. A pose or an attack names one for both hands (`hands: 'splay'`) or one for each (`hands: ['point', 'fist']`). Without one, the hands are fists that come undone when a fighter is hurt, and they grip whoever is being held. Mouths follow the sounds in `src/voice.ts` by themselves.
+
+Then add `nova` to `src/fighters` and the roster as above, and to `MODELS` in `src/looks/models.ts`. Their punches and kicks are in `src/looks/basics.ts`, where `hands` gives the hands another shape than a fist. The poses they share cover the other specials, but give it `dsp` and `bsp` in `attacks`.
 
 ### Real skin, cloth, leather and metal
 
