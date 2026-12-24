@@ -34,7 +34,7 @@ export function overlay(game: Game, h: CanvasRenderingContext2D) {
     const rows = [
       `P${f.id + 1} ${f.st}`,
       `holding   ${arrows || '-'}`,
-      `buffered  ${f.buf ? `${NAME[f.buf]}, ${f.bufT} left` : '-'}`,
+      `buffered  ${f.buf.map((p) => `${NAME[p.b]}, ${p.t} left`).at(-1) ?? '-'}`,
       `move      ${m ? `${f.mv} ${f.t}/${m.s + m.a + m.r} ${part}` : '-'}`,
       ...['', ''].map((_, n) => {
         const r = recent[f.id].slice(-2).reverse()[n];
