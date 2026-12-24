@@ -2,7 +2,7 @@
 // What is particular to each fighter comes from their Look, in src/looks.
 import { LOOKS } from './looks/index.ts';
 import { CHARS, isSpecial, moveOf, type CharId } from './moves.ts';
-import { HEAVE, mix, PINNED, wrestle, type Pose } from './poses.ts';
+import { HEAVE, mix, PINNED, TUCK, wrestle, type Pose } from './poses.ts';
 import {
   clamp,
   hash,
@@ -110,6 +110,7 @@ export class FighterView {
     }
     if (f.st === 'grab') return [wrestle(P.idle.slice(6, 10), P.idle[11]).reach, f.t < GRAB.to ? 0.4 : 0.15];
     if (f.st === 'part') return [P.hurt, 0.4];
+    if (f.st === 'roll') return f.rot ? [TUCK, 0.5] : [P.crouch, 0.4];
     if (f.st === 'land') return [P.crouch, f.stun > 3 ? 0.4 : 0.25];
     if (f.flat && f.st === 'dead') return [HEAVE.flat, 1];
     if (f.st === 'splat') return [PINNED, 0.75];
