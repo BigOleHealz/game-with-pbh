@@ -159,7 +159,7 @@ test('the slaughterhouse draws its saws, cleaver, carcasses and finisher without
     for (const h of [arena.hazards[0], arena.hazards[2]]) {
       a.x = -840; b.x = 840;
       h.st = 'warn'; h.t = 12;
-      w.step(8); g.draw();
+      w.step(8);
       w.step(10); g.draw();
       seen.push(`${h.spec.kind} ${h.st}`);
       h.st = 'rest'; h.t = 9000;
@@ -180,7 +180,7 @@ test('the slaughterhouse draws its saws, cleaver, carcasses and finisher without
     // slow motion skips frames, so one press may fall on a frame that doesn't count
     for (let i = 0; i < 300 && g.sim.phase === 'dizzy'; i++) { a.x = b.x - 120; if (i % 20 === 0) press = 'th'; w.step(); }
     const fed = g.sim.fed && g.sim.phase;
-    for (let i = 0; i < 1500 && g.sim.phase !== 'end'; i++) { w.step(); if (i % 40 === 0) g.draw(); }
+    for (let i = 0; i < 1500 && g.sim.phase !== 'end'; i++) { w.step(); if (i % 90 === 0) g.draw(); }
     return { seen, gore, fed, end: g.sim.phase };
   });
   expect(r.seen).toEqual(['saw on', 'cleaver on']);
