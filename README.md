@@ -2,7 +2,7 @@
 
 A one-on-one anime fighting game with Mortal Kombat levels of violence, set on a blood lake under a giant eye. It runs in the browser.
 
-Contains extreme cartoon gore and flashing lights. **Settings**, on the title and pause menus, has a **Flashing effects: Reduced** option.
+Contains extreme cartoon gore and flashing lights. **Settings**, on the title and pause menus, can reduce flashing effects and turn down or switch off screen shake and rumble.
 
 ## Run it
 
@@ -32,6 +32,7 @@ Your browser opens on the title screen. Chrome is the best bet for frame rate.
 - **Air combos:** when a launcher hits, hold up to jump after them, then light, kick, heavy. The heavy slams them into the floor and they bounce, so there is time for more.
 - Light, heavy and kick are different attacks in the air. The harder the attack, the longer you are open if it misses.
 - **Finisher:** when END THEM appears, get close and press heavy.
+- **Settings** also has volume for master, music, effects and voices, graphics quality (automatic or fixed), and new keys and controller buttons for each player. Choices are saved in the browser, and **Reset to defaults** clears them.
 - `P` or `Esc` pauses, for the move list, settings, restart and quit. `M` mutes.
 - Two attacks pressed on the same frame: the stronger one comes out (ultra, special, heavy, kick, light).
 - `` ` `` (above Tab) shows the input overlay: what each player holds, the buffered attack, the current move and frame, and how long each press took to reach the fight.
@@ -77,6 +78,7 @@ TypeScript, Vite and three.js, with no asset files. All art, animation, sound an
 | `src/main.ts` | The game itself: rounds, reactions to hits, the main loop |
 | `src/input.ts`, `src/seats.ts` | Keyboard and controllers, and which player holds which |
 | `src/overlay.ts` | The input overlay |
+| `src/settings.ts` | What the player has chosen, saved in the browser |
 | `src/menus.ts`, `src/screens.ts` | What each button does on the title, fighter, arena, pause and results screens, and how those look |
 | `src/glyphs.ts` | Controller button and key icons in menu text |
 | `src/camera.ts`, `src/render.ts` | Camera movement, and drawing each frame |

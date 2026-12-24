@@ -66,7 +66,7 @@ function keycap(c: C2, s: string, x: number, y: number, w: number, size: number)
     al: 'center',
     skew: 0,
     ink: '#14001f',
-    w: size * 0.05,
+    w: size * 0.01,
   });
 }
 
