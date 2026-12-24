@@ -11,7 +11,7 @@ export const stache: CharDef = {
   jump: 18,
   half: 42,
   height: 320,
-  dmgTaken: 0.73,
+  dmgTaken: 0.734,
   moves: {
     ...brawler,
     lp: { ...brawler.lp, s: 6, dmg: 5 },

@@ -9,7 +9,7 @@ export const vesna: CharDef = {
   jump: 19,
   half: 32,
   height: 300,
-  dmgTaken: 0.777,
+  dmgTaken: 0.772,
   moves: {
     lp: { s: 5, a: 3, r: 10, dmg: 4, box: [30, -250, 145, 60], kb: 5, hs: 16, gore: 1, kind: 'slash' },
     hp: {
