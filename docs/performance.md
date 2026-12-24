@@ -29,6 +29,8 @@ Measured on 24 December 2026 on an M2 Pro at 2560x1440, with `npm run stress -- 
 
 The first, fifth and sixth rows are from just before ultimates and finishers were staged again for the 3D fighters, the others from just after. Those others together: 99.9% under 16.7 ms, and 99% under 15.8 ms. Counted as measured, interference included, 98.4% were under 16.7 ms.
 
+The carnival, measured later the same day over four rounds: 99.8% of all frames under 16.7 ms, and 99% under 16.0 ms. By scene, 99% were under 10.3 ms (calm fight), 16.2 (everything at once), 16.1 (finisher), 15.0 (secret finisher), 15.0 (arena finisher) and 16.6 (aftermath). Its crowd and carousel cost the most. They have as few triangles as they can without looking like it, and the crowd and the far rides are left out of the reflection on the floor.
+
 Played at real speed, before the new staging and at full resolution, 1 of 16,231 frames came late: the first one of the slaughterhouse.
 
 Before any of this work, and before those features, "everything at once" was at 93.5% in the lake and 95.6% in the slaughterhouse.
