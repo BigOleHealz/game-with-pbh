@@ -168,7 +168,7 @@ export class World {
   warm(ids: CharId[]) {
     const all = ids.flatMap((id) => LOOKS[id].actor?.().object ?? []);
     this.props.set([{ id: 'bone', x: 0, y: -100, z: 0 }]);
-    this.scene.add(...all);
+    for (const o of all) this.scene.add(o);
     this.gl.shadowMap.needsUpdate = true;
     this.gl.setRenderTarget(this.pic);
     this.gl.render(this.scene, new Camera().eye);
