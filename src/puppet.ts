@@ -396,6 +396,8 @@ export interface Shot3 {
 /** One fighter's figure, for a three.js scene. Leave `object` at the root, without a transform of its own. */
 export interface Actor {
   object: Object3D;
+  /** Switch between the full model and the lighter one. A new figure starts with the full one. */
+  detail(near: boolean): void;
   /** Vertices end up in world units: x right, y up, the ground at 0, z towards the viewer, the fight at z = 0. */
   pose(o: Shot3): void;
   /** The bone that carries the head, those that hang from it, and where the neck is on the model. */
@@ -463,6 +465,8 @@ export class Puppet {
   /** Where solve() puts its answer, one matrix for each bone. */
   private mats: Matrix4[];
   private geometry: BufferGeometry;
+  /** The same body with a third of the triangles, for when the camera is not close. */
+  private far: BufferGeometry;
   private map: Texture;
   private detail: Texture;
   /** Left out for models that were prepared without one. */
@@ -478,16 +482,20 @@ export class Puppet {
 
   static async load(url: string, height: number) {
     const file = await new GLTFLoader().loadAsync(url);
-    let mesh: SkinnedMesh | undefined;
+    let mesh: SkinnedMesh | undefined, far: SkinnedMesh | undefined;
     file.scene.traverse((o) => {
-      if ((o as SkinnedMesh).isSkinnedMesh) mesh = o as SkinnedMesh;
+      const m = o as SkinnedMesh;
+      if (!m.isSkinnedMesh) return;
+      if (m.userData.fighter) mesh = m;
+      else far = m;
     });
     const m = mesh?.material as MeshStandardMaterial | undefined;
-    if (!mesh || !m?.normalMap || !mesh.geometry.attributes._part || !mesh.userData.fighter)
+    if (!mesh || !far || !m?.normalMap || !mesh.geometry.attributes._part)
       throw new Error(`${url} is not ready for the game. Run tools/rig-model.py on the Meshy file again.`);
     const surface = m.metalnessMap && m.emissiveMap && { orm: m.metalnessMap, kind: m.emissiveMap };
     return new Puppet(
       mesh,
+      far.geometry,
       m.map!,
       m.normalMap,
       height,
@@ -498,6 +506,7 @@ export class Puppet {
 
   private constructor(
     skinned: SkinnedMesh,
+    far: BufferGeometry,
     map: Texture,
     detail: Texture,
     height: number,
@@ -507,6 +516,7 @@ export class Puppet {
     this.face = face;
     this.surface = surface;
     this.geometry = skinned.geometry;
+    this.far = far;
     this.map = map;
     this.detail = detail;
     this.scale = height / 1.9;
@@ -856,6 +866,9 @@ export class Puppet {
     object.add(outline);
     return {
       object,
+      detail: (near) => {
+        object.geometry = outline.geometry = near ? this.geometry : this.far;
+      },
       head: {
         bone: this.index.head,
         with: Object.keys(this.index)

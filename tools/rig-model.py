@@ -17,7 +17,6 @@ import bpy
 import numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
-from mathutils.geometry import tessellate_polygon
 from mathutils.kdtree import KDTree
 
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
@@ -180,6 +179,7 @@ F = np.array([fresh.get((int(a), int(b)), int(a)) for a, b in corners]).reshape(
 P = np.vstack([P, P[extra[:, 0]]])
 tag = np.full(len(P), -1)
 tag[F.ravel()] = np.repeat(label, 3)
+tag[np.flatnonzero(whole)[tag[np.flatnonzero(whole)] >= 10]] = -1  # the webs between fingers belong to none of them
 print("CUT", len(extra), "corners")
 
 # Fewer triangles, except where a camera comes close or a joint bends sharply.
@@ -211,6 +211,7 @@ for vert in body.data.vertices:
             tags[vert.index, of[g.group]] = g.weight
 label = tags[F].sum(1).argmax(1)
 label[tags[F].sum(1).max(1) < 0.5] = -1
+finger = np.where(tags[:, 10:].max(1) > 0.5, tags.argmax(1), -1)  # of every vertex
 c = P[F].mean(1)
 print("TRIANGLES", len(F), "face", int(((c[:, 2] > face.chin - 0.02) & (-c[:, 1] > face.front - 0.075) & (c[:, 2] < face.brow + 0.03)).sum()),
       "hands", int(((abs(c[:, 0]) > 0.3) & (c[:, 2] < 0.03)).sum()))
@@ -272,59 +273,137 @@ lower[lip_rims["low"]] = 2
 ends = [lip_rims["top"][0], lip_rims["top"][-1]]
 lower[ends] = 0
 
-# Flat sides for the fingers where they were cut apart.
+# Rounded sides for the fingers where they were cut apart.
+def loops(edges):
+    """Closed rounds of edges that never touch themselves."""
+    after = {}
+    for a, b in edges:
+        after.setdefault(int(a), []).append(int(b))
+    out = []
+    for start in list(after):
+        while after[start]:
+            line = [start]
+            while after.get(line[-1]):
+                # where two rounds meet, stay with the same finger
+                ways = after[line[-1]]
+                b = ways.pop(next((i for i, w in enumerate(ways) if finger[w] == finger[line[-1]]), -1))
+                if b in line:
+                    k = line.index(b)
+                    out.append(line[k:])
+                    line = line[: k + 1]
+                    if k == 0:
+                        break
+                else:
+                    line.append(b)
+            out.append(line)
+    return [line for line in out if len(line) > 2]
+
+
+def by_finger(line):
+    """A cut goes down one finger and back up the next. Gives a round for each of them, and one for what is left at the web."""
+    own = finger[line]
+    turns = np.flatnonzero(own != np.roll(own, 1))
+    if not len(turns):
+        return [(line, int(own[0]))]
+    line = line[turns[0] :] + line[: turns[0]]
+    turns = [*(turns - turns[0]), len(line)]
+    out, web = [], []
+    for a, b in zip(turns, turns[1:]):
+        t, run = int(finger[line[a]]), line[a:b]
+        if t < 0:
+            web += run
+            continue
+        # it starts and ends at the web, which is not cut
+        if finger[line[a - 1]] < 0:
+            run = [line[a - 1], *run]
+        if finger[line[b % len(line)]] < 0 and line[b % len(line)] != run[0]:
+            run = [*run, line[b % len(line)]]
+        out.append((run, t))
+        web += [run[0], run[-1]]
+    web = [v for i, v in enumerate(web) if v != web[i - 1]]
+    return [r for r in [*out, (web, -1)] if len(r[0]) > 2]
+
+
+def lid(flat):
+    """Triangles that close a round of points with the least area. It never leaves an edge out, even if the round crosses itself."""
+    n = len(flat)
+    cost, best = np.zeros((n, n)), np.zeros((n, n), int)
+    for wide in range(2, n):
+        for a in range(n - wide):
+            b, k = a + wide, np.arange(a + 1, a + wide)
+            u, v = flat[k] - flat[a], flat[b] - flat[a]
+            total = cost[a, k] + cost[k, b] + abs(u[:, 0] * v[1] - u[:, 1] * v[0])
+            i = int(total.argmin())
+            cost[a, b], best[a, b] = total[i], k[i]
+    out, todo = [], [(0, n - 1)]
+    while todo:
+        a, b = todo.pop()
+        if b - a > 1:
+            k = int(best[a, b])
+            out.append((a, k, b))
+            todo += [(a, k), (k, b)]
+    return np.array(out)
+
+
 new = []  # (points, triangles, part, lip, extra, skin vertex to copy weights and texture from, or weights)
-for t in [*range(10, 15), *range(20, 25)]:
-    for line in chains(rim[owner == t]):
-        if line[0] == line[-1]:
-            line = line[:-1]
-        if len(line) < 3:
-            continue
-        # the cut follows single triangles, so even it out, and leave a little air between two fingers
-        q, m = P[line].copy(), np.isin(line, np.unique(F[label < 0]))
-        for i in range(40):
-            to = (np.roll(q, 1, 0) + np.roll(q, -1, 0)) / 2
-            q = q + (to - q) * (~m)[:, None] * [0.5 if i < 10 else 0, 0.5, 0.5 if i < 10 else 0]
-        own = P[F[label == t]].reshape(-1, 3)
-        away = -np.sign(np.median(own[:, 1]) - q[:, 1].mean())
-        q[:, 1] -= away * 0.0006 * smooth(0, 0.008, q[:, 2].max() - q[:, 2])
-        P[line] = q
-        # The side of a finger is round, so the lid over the cut has a narrower ring standing out from the finger.
-        # Work in the plane of the cut, with `out` pointing away from the finger.
-        n, mean = len(q), q.mean(0)
-        out = np.cross(q - mean, np.roll(q, -1, 0) - mean).sum(0)
-        out /= np.linalg.norm(out) + 1e-12
-        if out @ (np.median(own, 0) - mean) > 0:
-            out = -out
-        ax = np.cross(out, [0, 0, 1.0])
-        ax /= np.linalg.norm(ax)
-        flat = (q - mean) @ np.column_stack([ax, np.cross(out, ax)])
-        step = np.linalg.norm(np.roll(flat, -1, 0) - flat, axis=1)
-        run, whole = np.r_[0, np.cumsum(step)[:-1]], step.sum()
-        apart = abs(run[:, None] - run[None])
-        apart = np.minimum(apart, whole - apart)
-        gap = np.linalg.norm(flat[:, None] - flat[None], axis=2)
-        room = np.where(apart > np.minimum(0.012, whole * 0.3), gap, 0.02).min(1)
-        along = np.roll(flat, -1, 0) - np.roll(flat, 1, 0)
-        turn = np.sign((flat[:, 0] * np.roll(flat[:, 1], -1) - np.roll(flat[:, 0], -1) * flat[:, 1]).sum())
-        inward = np.column_stack([-along[:, 1], along[:, 0]]) * turn
-        inset = np.minimum(room * 0.27, 0.0042)
-        for i in range(8):
-            inward = np.roll(inward, 1, 0) + inward * 2 + np.roll(inward, -1, 0)
-            inward /= np.linalg.norm(inward, axis=1)[:, None] + 1e-12
-            inset = np.minimum(inset, (np.roll(inset, 1) + inset * 2 + np.roll(inset, -1)) / 4)
-        # the ring may cross itself in a tight corner, so the plain cut says which points go together
-        tri = np.array(tessellate_polygon([[Vector((x, y, 0)) for x, y in flat]]), int).reshape(-1, 3)
-        if not len(tri):
-            continue
-        i = np.arange(n)
-        j = (i + 1) % n
-        both = np.vstack([q, q + (inward * inset[:, None]) @ np.array([ax, np.cross(out, ax)]) + out * (inset * 0.5)[:, None]])
-        tri = np.vstack([tri + n, np.column_stack([i, j, j + n]), np.column_stack([i, j + n, i + n])])
-        faces = np.cross(both[tri[:, 1]] - both[tri[:, 0]], both[tri[:, 2]] - both[tri[:, 0]]) @ out
-        tri = np.where((faces < 0)[:, None], tri[:, ::-1], tri)
-        new.append((both, tri, CAP, None, None, np.r_[line, line]))
-print("CAPS", len(new))
+mids = P[rim].mean(1)
+at_hand = np.zeros(len(rim), bool)
+for h in hands.values():
+    at_hand |= (mids[:, 0] * h.s > h.wrist[0] * h.s - 0.075) & (mids[:, 2] < h.wrist[2] + 0.02) & (mids[:, 2] > h.wrist[2] - 0.26)
+rounds = [r for line in loops(rim[at_hand & (owner != 1) & (owner != 2)]) if (finger[line] >= 0).any() for r in by_finger(line)]
+times = np.bincount(np.concatenate([line for line, _ in rounds]), minlength=len(P))
+for line, t in rounds:
+    # the cut follows single triangles, so even it out, and leave a little air between two fingers
+    if t < 0:
+        continue
+    q, m = P[line].copy(), (finger[line] < 0) | (times[line] > 1)
+    for i in range(40):
+        to = (np.roll(q, 1, 0) + np.roll(q, -1, 0)) / 2
+        q = q + (to - q) * (~m)[:, None] * [0.5 if i < 10 else 0, 0.5, 0.5 if i < 10 else 0]
+    own = P[F[label == t]].reshape(-1, 3)
+    away = -np.sign(np.median(own[:, 1]) - q[:, 1].mean())
+    q[:, 1] -= away * 0.0006 * smooth(0, 0.008, q[:, 2].max() - q[:, 2]) * (times[line] < 2)
+    P[line] = q
+for line, t in rounds:
+    q, own = P[line], P[F[label == t]].reshape(-1, 3) if t >= 0 else P[line] + [0, 0, 1]
+    # The side of a finger is round, so the lid over the cut has a narrower ring standing out from the finger.
+    # Work in the plane of the cut, with `out` pointing away from the finger.
+    n, mean = len(q), q.mean(0)
+    out = np.cross(q - mean, np.roll(q, -1, 0) - mean).sum(0)
+    out /= np.linalg.norm(out) + 1e-12
+    if out @ (np.median(own, 0) - mean) > 0:
+        out = -out
+    ax = np.cross(out, [0, 0, 1.0])
+    ax /= np.linalg.norm(ax)
+    flat = (q - mean) @ np.column_stack([ax, np.cross(out, ax)])
+    step = np.linalg.norm(np.roll(flat, -1, 0) - flat, axis=1)
+    run, whole = np.r_[0, np.cumsum(step)[:-1]], step.sum()
+    apart = abs(run[:, None] - run[None])
+    apart = np.minimum(apart, whole - apart)
+    gap = np.linalg.norm(flat[:, None] - flat[None], axis=2)
+    room = np.where(apart > np.minimum(0.012, whole * 0.3), gap, 0.02).min(1)
+    along = np.roll(flat, -1, 0) - np.roll(flat, 1, 0)
+    turn = np.sign((flat[:, 0] * np.roll(flat[:, 1], -1) - np.roll(flat[:, 0], -1) * flat[:, 1]).sum())
+    inward = np.column_stack([-along[:, 1], along[:, 0]]) * turn
+    inset = np.minimum(room * 0.27, 0.0042)
+    for i in range(8):
+        inward = np.roll(inward, 1, 0) + inward * 2 + np.roll(inward, -1, 0)
+        inward /= np.linalg.norm(inward, axis=1)[:, None] + 1e-12
+        inset = np.minimum(inset, (np.roll(inset, 1) + inset * 2 + np.roll(inset, -1)) / 4)
+    # the ring may cross itself in a tight corner, so the plain cut says which points go together
+    tri = lid(flat)
+    if t < 0:
+        new.append((q, tri, CAP, None, None, np.array(line)))
+        continue
+    i = np.arange(n)
+    j = (i + 1) % n
+    ring = q + (inward * inset[:, None]) @ np.array([ax, np.cross(out, ax)]) + out * (inset * 0.5)[:, None]
+    both = np.vstack([q, ring])
+    tri = np.vstack([tri + n, np.column_stack([i, j, j + n]), np.column_stack([i, j + n, i + n])])
+    faces = np.cross(both[tri[:, 1]] - both[tri[:, 0]], both[tri[:, 2]] - both[tri[:, 0]]) @ out
+    tri = np.where((faces < 0)[:, None], tri[:, ::-1], tri)
+    new.append((both, tri, CAP, None, None, np.r_[line, line]))
+print("CAPS", len(new), "longest", max(len(line) for line, _ in rounds))
 
 body.vertex_groups.clear()
 body.data.vertices.foreach_set("co", P.ravel().astype(np.float32))

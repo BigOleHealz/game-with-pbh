@@ -15,8 +15,11 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage as nd
 
+from simplify import simplify
+
 GLB, MAPS, RULES = sys.argv[1:4]
 CHECK = sys.argv[4] if len(sys.argv) > 4 else None
+FAR = 34000  # triangles of the lighter version that the game shows when the camera is not close
 
 # name: roughness, metal, close-up pattern (0 none, 1 leather, 2 plain weave, 3 denim), colour in check.png
 KINDS = {
@@ -162,6 +165,33 @@ base.update(store(bytes_(colour), 95))
 pbr.update(metallicRoughnessTexture=texture(spread(ao * (0.55 + 0.45 * cavity), rough, metal)), metallicFactor=1, roughnessFactor=1)
 # glTF has no place for "what is this made of", so it travels as the glow texture, which src/puppet.ts never lights up.
 material.update(emissiveTexture=texture(spread(skin, hair, weave / 3)), emissiveFactor=[1, 1, 1])
+
+
+def numbers(i):
+    a = gltf["accessors"][i]
+    v = gltf["bufferViews"][a["bufferView"]]
+    kind = {5121: np.uint8, 5123: np.uint16, 5125: np.uint32, 5126: np.float32}[a["componentType"]]
+    wide = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4}[a["type"]]
+    at = v.get("byteOffset", 0) + a.get("byteOffset", 0)
+    return np.frombuffer(bytes(blob), kind, a["count"] * wide, at).reshape(-1, wide)
+
+
+# A second list of triangles over the same points. Heads and hands keep more of theirs.
+shape = gltf["meshes"][0]["primitives"][0]
+has = shape["attributes"]
+bones = [gltf["nodes"][i]["name"] for i in gltf["skins"][0]["joints"]]
+most = np.take_along_axis(numbers(has["JOINTS_0"]), numbers(has["WEIGHTS_0"]).argmax(1)[:, None], 1).ravel()
+fine_ = np.array([n.startswith(("head", "jaw", "eye", "lid", "hand", "thumb", "index", "middle", "ring", "little")) for n in bones])
+light = simplify(numbers(has["POSITION"]), numbers(has["TEXCOORD_0"]), numbers(shape["indices"]).reshape(-1, 3).astype(int), np.where(fine_[most], 2.0, 1.0), FAR)
+print("LIGHT", len(light), "triangles")
+blob.extend(b"\0" * (-len(blob) % 4))
+gltf["bufferViews"].append({"buffer": 0, "byteOffset": len(blob), "byteLength": light.nbytes, "target": 34963})
+blob.extend(light.tobytes())
+gltf["accessors"].append({"bufferView": len(gltf["bufferViews"]) - 1, "componentType": 5125, "count": light.size, "type": "SCALAR"})
+gltf["meshes"].append({"name": "far", "primitives": [{**shape, "indices": len(gltf["accessors"]) - 1}]})
+body = next(n for n in gltf["nodes"] if "mesh" in n)
+gltf["nodes"].append({"name": "far", "mesh": len(gltf["meshes"]) - 1, "skin": body["skin"]})
+gltf["scenes"][0]["nodes"].append(len(gltf["nodes"]) - 1)
 
 # The old colour picture is still in the file: leave out every part that nothing points to any more.
 used = {v for a in gltf["accessors"] if (v := a.get("bufferView")) is not None} | {i["bufferView"] for i in gltf["images"]}

@@ -110,10 +110,15 @@ const HALF = 330;
 const TIP = -1.4,
   FLAT = new Matrix4().makeRotationX(TIP).multiply(new Matrix4().makeScale(1.25, 1.1, 0.1));
 
+/** Screen pixels per world unit from which a modelled fighter gets all their triangles. */
+const CLOSE = 3.4;
+
 export class FighterBody {
   readonly object = new Group();
   private view: FighterView;
   private actor?: Actor;
+  /** Whether the camera is close enough to show the difference between the full and the lighter model. */
+  private near = false;
   /** Whether there was an outline before it was left out. */
   private inked = false;
   private card?: { c: C2; tex: CanvasTexture; mesh: Mesh; u: Record<string, { value: unknown }> };
@@ -134,8 +139,9 @@ export class FighterBody {
   soak(gl: WebGLRenderer) {
     this.actor?.blood.update(gl);
   }
-  /** The outline is left out of reflections. */
+  /** For the reflection, which also draws the shadows: no outline, and always the lighter model. */
   outline(on: boolean) {
+    this.actor?.detail(on && this.near);
     const ink = this.actor?.object.getObjectByName('ink');
     if (!ink) return;
     if (!on) this.inked = ink.visible;
@@ -182,6 +188,7 @@ export class FighterBody {
     const { view, actor, card } = this,
       { hip, chest } = view.j;
     if (actor) {
+      this.near = density > (this.near ? CLOSE * 0.9 : CLOSE);
       view.look.stand!(view, actor);
       if (view.jolt) {
         const by = new Matrix4().makeTranslation(view.jolt, 0, 0);
