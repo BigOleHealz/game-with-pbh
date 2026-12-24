@@ -1,5 +1,5 @@
 // What each button does on each menu. How the menus look is in screens.ts.
-import { clearQueue, DIR, PAD, queueKey, queuePad, rumble, type Pad } from './input.ts';
+import { clearQueue, DIR, motors, PAD, queueKey, queuePad, rumble, type Pad } from './input.ts';
 import type { Game } from './main.ts';
 import { ROSTER, type CharId } from './moves.ts';
 import type { Mode, PadId } from './seats.ts';
@@ -28,6 +28,10 @@ export function items(game: Game): Item[] {
     return [
       { name: `FLASHING EFFECTS:  ${game.calm ? 'REDUCED' : 'FULL'}`, go: () => (game.calm = !game.calm) },
       { name: `SOUND:  ${game.snd.muted ? 'OFF' : 'ON'}`, go: () => game.snd.toggle() },
+      {
+        name: `CONTROLLER RUMBLE:  ${motors.on ? 'ON' : 'OFF'}`,
+        go: () => (motors.on = !motors.on),
+      },
       { name: 'BACK', go: () => open(game, null) },
     ];
   if (game.page === 'moves') return [];
