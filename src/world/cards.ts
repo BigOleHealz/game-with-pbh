@@ -126,14 +126,8 @@ export class FighterBody {
   constructor(view: FighterView, shared: Shared) {
     this.view = view;
     this.actor = view.look.actor?.();
-    if (this.actor) {
-      this.object.add(this.actor.object);
-      // before the scenery, so that what they cover is never worked out
-      this.actor.object.traverse((o) => {
-        const { material: m } = o as Mesh;
-        if (m && ![m].flat().some((q) => q.transparent)) o.renderOrder = o.name === 'ink' ? -1 : -2;
-      });
-    } else this.card = this.makeCard(shared);
+    if (this.actor) this.object.add(this.actor.object);
+    else this.card = this.makeCard(shared);
   }
 
   /** Free what this body holds on the graphics card. The mesh and textures of a model are shared, so they stay. */

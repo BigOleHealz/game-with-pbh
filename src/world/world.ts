@@ -170,6 +170,11 @@ export class World {
     if (this.stage) this.scene.remove(this.stage.root);
     this.stage = stage;
     this.redraw();
+    // after the blood and the fighters, so that what they cover is never worked out
+    stage.root.traverse((o) => {
+      const { material: m } = o as Mesh;
+      if (m && !o.renderOrder && ![m].flat().some((q) => q.transparent)) o.renderOrder = 0.1;
+    });
     this.scene.add(stage.root);
     const { color, density } = stage.art.fog,
       { shared } = this;
