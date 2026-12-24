@@ -1,0 +1,209 @@
+// What a 3D fighter's skin, hair, cloth, leather and metal do with light. tools/rig-model.py paints two extra textures
+// that say where each of them is. A model without those keeps the plain look in puppet.ts.
+import {
+  DataArrayTexture,
+  LinearFilter,
+  LinearMipmapLinearFilter,
+  RepeatWrapping,
+  RGBAFormat,
+  type Texture,
+} from 'three';
+
+/** How a fighter's surface differs from place to place. */
+export interface Surface {
+  /** Shade where surfaces crowd together, roughness, and metal. */
+  orm: Texture;
+  /** Skin, hair, and which cloth: none, leather, plain weave or denim. */
+  kind: Texture;
+}
+
+const SIZE = 256;
+let grains: DataArrayTexture | undefined;
+
+/** Close-up detail that no texture of a whole body has room for, as tiles: pores, leather, plain weave and denim.
+ *  Red and green tilt the surface, blue is its height. */
+export function grain(): DataArrayTexture {
+  if (grains) return grains;
+  const at = (x: number, y: number) => ((y + SIZE) % SIZE) * SIZE + ((x + SIZE) % SIZE),
+    hash = (x: number, y: number, s: number) => {
+      const v = Math.sin(x * 127.1 + y * 311.7 + s * 74.7) * 43758.5453;
+      return v - Math.floor(v);
+    };
+  /** Distance to the nearest and second nearest of n x n scattered points, in cells. */
+  const cells = (x: number, y: number, n: number, seed: number) => {
+    const u = (x / SIZE) * n,
+      v = (y / SIZE) * n;
+    let a = 9,
+      b = 9;
+    for (let j = -1; j <= 1; j++)
+      for (let i = -1; i <= 1; i++) {
+        const cx = Math.floor(u) + i,
+          cy = Math.floor(v) + j,
+          wx = (cx + n) % n,
+          wy = (cy + n) % n,
+          d = Math.hypot(cx + hash(wx, wy, seed) - u, cy + hash(wx, wy, seed + 9) - v);
+        if (d < a) [a, b] = [d, a];
+        else if (d < b) b = d;
+      }
+    return [a, b];
+  };
+  const TURN = Math.PI * 2,
+    round = (t: number) => Math.sqrt(Math.max(0, 1 - (2 * (t - Math.floor(t)) - 1) ** 2)),
+    kinds: [strength: number, height: (x: number, y: number) => number][] = [
+      // skin: fine creases with pores where they meet
+      [
+        1.5,
+        (x, y) => {
+          const [a, b] = cells(x, y, 22, 1),
+            [c, d] = cells(x, y, 41, 5);
+          return Math.min(1, (b - a) * 1.7) * 0.6 + Math.min(1, (d - c) * 2) * 0.4;
+        },
+      ],
+      // leather: pebbles
+      [
+        2.2,
+        (x, y) => {
+          const [a, b] = cells(x, y, 17, 3),
+            [c, d] = cells(x, y, 34, 7);
+          return Math.min(1, (b - a) * 2.4) * 0.75 + Math.min(1, (d - c) * 2) * 0.25;
+        },
+      ],
+      // plain weave: threads that pass over and under each other
+      [
+        1.6,
+        (x, y) => {
+          const n = 20,
+            u = (x / SIZE) * n,
+            v = (y / SIZE) * n,
+            over = Math.sin((u * TURN) / 2) * Math.sin((v * TURN) / 2) > 0 ? 1 : 0.45;
+          return round(u) * 0.5 * over + round(v) * 0.5 * (1.45 - over) + hash(x, y, 2) * 0.08;
+        },
+      ],
+      // denim: slanting ribs
+      [
+        2,
+        (x, y) => {
+          const u = (x / SIZE) * 18,
+            v = (y / SIZE) * 18;
+          return round(u + v) * 0.75 + round(v * 2) * 0.17 + hash(x, y, 4) * 0.12;
+        },
+      ],
+    ],
+    data = new Uint8Array(SIZE * SIZE * 4 * kinds.length);
+  kinds.forEach(([strength, height], k) => {
+    const h = new Float32Array(SIZE * SIZE);
+    for (let y = 0; y < SIZE; y++) for (let x = 0; x < SIZE; x++) h[at(x, y)] = height(x, y);
+    for (let y = 0; y < SIZE; y++)
+      for (let x = 0; x < SIZE; x++) {
+        const o = (k * SIZE * SIZE + at(x, y)) * 4;
+        data[o] = 127.5 + (h[at(x - 1, y)] - h[at(x + 1, y)]) * strength * 90;
+        data[o + 1] = 127.5 + (h[at(x, y - 1)] - h[at(x, y + 1)]) * strength * 90;
+        data[o + 2] = h[at(x, y)] * 255;
+        data[o + 3] = 255;
+      }
+  });
+  grains = new DataArrayTexture(data, SIZE, SIZE, kinds.length);
+  grains.format = RGBAFormat;
+  grains.wrapS = grains.wrapT = RepeatWrapping;
+  grains.minFilter = LinearMipmapLinearFilter;
+  grains.magFilter = LinearFilter;
+  grains.generateMipmaps = true;
+  grains.anisotropy = 8;
+  grains.needsUpdate = true;
+  return grains;
+}
+
+/** GLSL that goes into three.js's lit material, by the place it goes in. */
+export const rich = {
+  pars: /* glsl */ `
+    uniform sampler2D ormMap, kindMap;
+    uniform highp sampler2DArray grainMap;
+    uniform vec3 rimLeft, rimRight;
+    float skin, hair, fuzz, shut; // shut: how closed in by other surfaces, 1 is open
+    vec3 soft, strand, restN, bump;`,
+
+  /** After the colour texture. */
+  colour: /* glsl */ `
+    vec3 orm = texture2D(ormMap, vMapUv).rgb, kinds = texture2D(kindMap, vMapUv).rgb;
+    skin = kinds.r; hair = kinds.g; shut = orm.r;
+    float weave = floor(kinds.b * 3.0 + .5);
+    fuzz = (1.0 - skin) * (1.0 - hair) * (1.0 - orm.b) * smoothstep(.5, .9, orm.g);
+    restN = normalize(texture2D(normalMap, vMapUv).xyz * 2.0 - 1.0);
+    bump = vec3(0);
+    if (skin > .5 || weave > .5) {
+      // laid on from the two sides that face the surface most, since the body's own texture is cut into scraps
+      float layer = skin > .5 ? 0.0 : weave;
+      float size = skin > .5 ? 34.0 : weave < 1.5 ? 17.0 : weave < 2.5 ? 34.0 : 26.0;
+      float deep = skin > .5 ? .46 : weave < 1.5 ? .5 : .55;
+      vec3 w = pow(abs(restN), vec3(6.0)); w /= w.x + w.y + w.z;
+      vec3 p = vRest * size;
+      vec3 gx = texture(grainMap, vec3(p.zy, layer)).xyz, gy = texture(grainMap, vec3(p.xz, layer)).xyz, gz = texture(grainMap, vec3(p.xy, layer)).xyz;
+      bump = (vec3(0, gx.y - .5, gx.x - .5) * w.x + vec3(gy.x - .5, 0, gy.y - .5) * w.y + vec3(gz.x - .5, gz.y - .5, 0) * w.z) * 2.0 * deep;
+      float h = dot(vec3(gx.z, gy.z, gz.z), w);
+      diffuseColor.rgb *= 1.0 + (h - .55) * (skin > .5 ? .16 : .34);
+    }`,
+
+  roughness: /* glsl */ `
+    float roughnessFactor = orm.g;`,
+  metal: /* glsl */ `
+    float metalnessFactor = orm.b;`,
+
+  /** Sets normal from the model's own space. */
+  normal: /* glsl */ `
+    normal = normalize(normalMatrix * (vBone * normalize(restN + bump)));
+    // light spreads under skin, which blurs the small shapes for the red part of it
+    soft = normalize(mix(normalize(vNormal), normalize(normalMatrix * (vBone * restN)), .45));
+    // hair hangs down, more or less
+    vec3 lay = vec3(noise(vRest * 60.0) - .5, -1.0, noise(vRest * 60.0 + 7.0) - .5);
+    strand = normalize(normalMatrix * (vBone * (lay - restN * dot(lay, restN))));`,
+
+  /** Replaces how one light adds to the surface. */
+  light: /* glsl */ `
+    void RE_Direct_Fighter(const in IncidentLight directLight, const in vec3 geometryPosition, const in vec3 geometryNormal, const in vec3 geometryViewDir, const in vec3 geometryClearcoatNormal, const in PhysicalMaterial material, inout ReflectedLight reflectedLight) {
+      vec3 L = directLight.direction, V = geometryViewDir, N = geometryNormal;
+      if (skin > .5) {
+        // light comes back out a little way round the corner, red furthest
+        vec3 nl = vec3(dot(soft, L), mix(dot(soft, L), dot(N, L), .6), dot(N, L)), wrap = vec3(.38, .16, .1);
+        vec3 lit = saturate((nl + wrap) / ((1.0 + wrap) * (1.0 + wrap)));
+        reflectedLight.directDiffuse += lit * directLight.color * BRDF_Lambert(material.diffuseColor);
+        // an oily shine over a broader one
+        PhysicalMaterial oil = material; oil.roughness = max(.18, material.roughness * .58);
+        vec3 shine = mix(BRDF_GGX(L, V, N, material), BRDF_GGX(L, V, N, oil), .35);
+        reflectedLight.directSpecular += saturate(dot(N, L)) * directLight.color * shine * .8;
+        return;
+      }
+      if (hair > .5) {
+        vec3 H = normalize(L + V);
+        float wrapped = saturate((dot(N, L) + .3) / 1.69), tilt = noise(vRest * 170.0) - .5;
+        reflectedLight.directDiffuse += wrapped * directLight.color * BRDF_Lambert(material.diffuseColor);
+        float a = dot(normalize(strand + N * (.12 + tilt * .5)), H), b = dot(normalize(strand + N * (-.16 + tilt * .7)), H);
+        float s1 = pow(sqrt(max(0.0, 1.0 - a * a)), 90.0), s2 = pow(sqrt(max(0.0, 1.0 - b * b)), 24.0);
+        reflectedLight.directSpecular += wrapped * directLight.color * (s1 * .09 + s2 * .35 * material.diffuseColor);
+        return;
+      }
+      RE_Direct_Physical(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
+      // loose fibres catch the light along the edges of cloth
+      float edge = pow(1.0 - saturate(dot(N, V)), 3.5);
+      reflectedLight.directDiffuse += fuzz * edge * saturate((dot(N, L) + .4) / 1.4) * directLight.color * (material.diffuseColor * .5 + .025);
+    }
+    #undef RE_Direct
+    #define RE_Direct RE_Direct_Fighter`,
+
+  /** After three.js has added up its lights. */
+  finish: /* glsl */ `
+    // two lights behind the fighter, one to each side, that only this fighter gets
+    IncidentLight extra; extra.visible = true;
+    extra.direction = normalize(vec3(-.86, .3, -.52)); extra.color = rimLeft * shut;
+    RE_Direct(extra, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
+    extra.direction = normalize(vec3(.86, .3, -.52)); extra.color = rimRight * shut;
+    RE_Direct(extra, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
+    // a fighter keeps more of their own colour than the scenery does, however strongly the place is lit
+    reflectedLight.indirectDiffuse = mix(reflectedLight.indirectDiffuse, grey(reflectedLight.indirectDiffuse / max(diffuseColor.rgb, vec3(.02))) * diffuseColor.rgb, .6);
+    // creases in skin stay warm
+    vec3 open = skin > .5 ? pow(vec3(shut), vec3(.75, 1.1, 1.2)) : computeMultiBounceOcclusion(shut, material.diffuseColor);
+    reflectedLight.indirectDiffuse *= open;
+    reflectedLight.directDiffuse *= mix(vec3(1), open, .35);
+    float glints = computeSpecularOcclusion(saturate(dot(geometryNormal, geometryViewDir)), shut, material.roughness);
+    reflectedLight.indirectSpecular *= glints;
+    reflectedLight.directSpecular *= mix(1.0, glints, .7);`,
+};

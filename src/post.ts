@@ -62,7 +62,7 @@ void main(){
   float fa=.05*trip; vec2 pu=(rot(.006*trip*sin(time*.7))*(uv-.5))*(1.-.018*trip)+.5;
   vec3 pv=hue(texture(prev,pu).rgb,.22*trip);
   col=mix(col,max(col,pv*.975),clamp(trip*1.05-.12,0.,.88)*(1.-s.a*.97)); col=mix(col,pv,fa*far);
-  o=vec4(col,1.);
+  o=vec4(col,s.a); // the last step leaves the print dots off fighters
 }`;
 
 const FINAL = `precision highp float; in vec2 uv; out vec4 o; uniform sampler2D t; uniform float time, ca, impact, flash, trip, dark, lines; uniform vec2 focus; uniform vec3 fcol;
@@ -74,12 +74,12 @@ void main(){
   c+=max(bl-.36,0.)*1.05; 
   vec2 px=gl_FragCoord.xy; float l=dot(c,vec3(.3,.55,.15));
   mat2 m=mat2(.7071,-.7071,.7071,.7071); vec2 g=fract(m*px/7.)-.5; float dot_=smoothstep(.02,-.08,length(g)-.46*sqrt(clamp(.42-l,0.,1.)));
-  c*=1.-.2*dot_;
+  float who=smoothstep(.95,1.,texture(t,uv).a); c*=1.-.2*dot_*(1.-who);
   vec2 fd=(uv-focus)*vec2(16./9.,1.); float fa=atan(fd.y,fd.x), fr=length(fd); float ln=step(.62,h(vec2(floor(fa*46.),floor(time*18.))))*smoothstep(.28,.75,fr+.12*h(vec2(floor(fa*46.),3.)));
   c=mix(c,vec3(1.,.95,.98),ln*lines*.75);
   if(impact>.5){ float q=smoothstep(.26,.34,l+ln*.8); if(impact<1.5) c=mix(vec3(.02,0.,.03),vec3(1.),q); else if(impact<2.5) c=mix(vec3(1.,.02,.12),vec3(.03,0.,.02),q); else c=mix(vec3(.02,0.,.04),vec3(1.,.05,.16),q); }
   c=mix(c,fcol,flash);
-  c=clamp(1.-exp(-c*1.55)*1.02,0.,1.)*1.06; c=clamp(c,0.,1.); c=mix(c,c*c*(3.-2.*c),.8); c*=1.-r2*(1.05+dark*1.6); c+=(h(px+time)-.5)*.045;
+  c=clamp(1.-exp(-c*1.55)*1.02,0.,1.)*1.06; c=clamp(c,0.,1.); c=mix(c,c*c*(3.-2.*c),mix(.8,.45,who)); c*=1.-r2*(1.05+dark*1.6); c+=(h(px+time)-.5)*.045;
   o=vec4(c,1.);
 }`;
 

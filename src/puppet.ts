@@ -9,6 +9,7 @@ import {
   Matrix4,
   MeshBasicMaterial,
   MeshStandardMaterial,
+  NoColorSpace,
   ObjectSpaceNormalMap,
   PerspectiveCamera,
   Quaternion,
@@ -26,6 +27,7 @@ import {
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { Pose } from './poses.ts';
 import { clamp, rad, type Pt } from './rig.ts';
+import { grain, rich, type Surface } from './surface.ts';
 import { INSIDE, MAX_WOUNDS, opened, type Blow, type Mark, type Wounds } from './wounds.ts';
 
 /** Largest picture, in pixels across. */
@@ -53,6 +55,15 @@ const sink = /* glsl */ `
       transformed -= normal * woundAt[i].w * hard * woundOpen(i) * (1. - smoothstep(.25, .95, s));
     }`;
 
+/** Shapes torn flesh and bone. */
+const torn = /* glsl */ `
+    if (raw > 0.0) {
+      // tilt the surface by how the height changes from pixel to pixel
+      vec3 dx = dFdx(-vViewPosition), dy = dFdy(-vViewPosition), r1 = cross(dy, normal), r2 = cross(normal, dx);
+      float det = dot(dx, r1), size = length(vBone[0]);
+      vec3 slope = sign(det) * (dFdx(relief) * r1 + dFdy(relief) * r2) * size;
+      normal = normalize(abs(det) * normal - slope);
+    }`;
 /** Changes to three.js's own lit material, so any light, shadow or fog in the scene still works on it. */
 const dress = {
   vertexPars: /* glsl */ `
@@ -168,13 +179,7 @@ const dress = {
     }`,
   normal: /* glsl */ `
     normal = normalize(normalMatrix * (vBone * (texture2D(normalMap, vNormalMapUv).xyz * 2.0 - 1.0)));
-    if (raw > 0.0) {
-      // tilt the surface by how the height changes from pixel to pixel
-      vec3 dx = dFdx(-vViewPosition), dy = dFdy(-vViewPosition), r1 = cross(dy, normal), r2 = cross(normal, dx);
-      float det = dot(dx, r1), size = length(vBone[0]);
-      vec3 slope = sign(det) * (dFdx(relief) * r1 + dFdy(relief) * r2) * size;
-      normal = normalize(abs(det) * normal - slope);
-    }`,
+${torn}`,
   rough: /* glsl */ `
     roughnessFactor = mix(roughnessFactor, .22, wet);`,
   light: /* glsl */ `
@@ -265,6 +270,8 @@ export class Puppet {
   private geometry: BufferGeometry;
   private map: Texture;
   private detail: Texture;
+  /** Left out for models that were prepared without one. */
+  private surface?: Surface;
   private skin: Skin;
   /** Wounds that open with the toll of the match: where, from what level, and how deep they get. */
   private toll: { mark: Mark; from: number; most: number }[];
@@ -280,10 +287,18 @@ export class Puppet {
     const m = mesh?.material as MeshStandardMaterial | undefined;
     if (!mesh || !m?.normalMap || !mesh.geometry.attributes._shade)
       throw new Error(`${url} is not ready for the game. Run tools/rig-model.py on the Meshy file again.`);
-    return new Puppet(mesh, m.map!, m.normalMap, height);
+    const surface = m.metalnessMap && m.emissiveMap && { orm: m.metalnessMap, kind: m.emissiveMap };
+    return new Puppet(mesh, m.map!, m.normalMap, height, surface || undefined);
   }
 
-  private constructor(skinned: SkinnedMesh, map: Texture, detail: Texture, height: number) {
+  private constructor(
+    skinned: SkinnedMesh,
+    map: Texture,
+    detail: Texture,
+    height: number,
+    surface?: Surface,
+  ) {
+    this.surface = surface;
     this.geometry = skinned.geometry;
     this.map = map;
     this.detail = detail;
@@ -293,6 +308,13 @@ export class Puppet {
     const { gl } = (shared ??= studio());
     gl.initTexture(map); // now, not in the middle of a fight
     gl.initTexture(detail);
+    if (surface) {
+      surface.kind.colorSpace = NoColorSpace;
+      for (const t of [surface.orm, surface.kind]) {
+        t.anisotropy = 8;
+        gl.initTexture(t);
+      }
+    }
     this.mats = skinned.skeleton.bones.map((b, i) => {
       this.index[b.name] = i;
       this.rest[b.name] = new Vector3().setFromMatrixPosition(
@@ -431,6 +453,8 @@ export class Puppet {
       sleeve: { value: 0 },
       side: { value: 1 },
       ink: { value: 1 },
+      rimLeft: { value: new Color() },
+      rimRight: { value: new Color() },
       flesh: { value: new Color() },
       wounds: { value: 0 },
       woundAt: { value: Array.from({ length: COUNT }, () => new Vector4()) },
@@ -465,6 +489,7 @@ export class Puppet {
       normalMapType: ObjectSpaceNormalMap,
       roughness: 0.85,
     });
+    skin.customProgramCacheKey = () => (this.surface ? 'rich' : 'plain');
     skin.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, u);
       const after = (code: string, chunk: string, add: string) =>
@@ -476,6 +501,19 @@ export class Puppet {
       );
       s.vertexShader = after(s.vertexShader, 'begin_vertex', sink);
       let f = after(s.fragmentShader, 'common', dress.fragmentPars);
+      if (this.surface) {
+        s.uniforms.ormMap = { value: this.surface.orm };
+        s.uniforms.kindMap = { value: this.surface.kind };
+        s.uniforms.grainMap = { value: grain() };
+        f = f.replace('#include <roughnessmap_fragment>', rich.roughness + dress.rough);
+        f = f.replace('#include <metalnessmap_fragment>', rich.metal);
+        f = after(f, 'common', rich.pars);
+        f = after(f, 'map_fragment', rich.colour + dress.colour);
+        f = after(f, 'lights_physical_pars_fragment', rich.light);
+        f = f.replace('#include <normal_fragment_maps>', rich.normal + torn);
+        s.fragmentShader = after(f, 'lights_fragment_end', rich.finish);
+        return;
+      }
       f = after(f, 'map_fragment', dress.colour);
       f = after(f, 'roughnessmap_fragment', dress.rough);
       f = f.replace('#include <normal_fragment_maps>', dress.normal);
@@ -515,7 +553,7 @@ export class Puppet {
       outline = add(line);
     object.castShadow = object.receiveShadow = true;
     outline.name = 'ink';
-    object.add(outline);
+    if (!this.surface) object.add(outline); // real surfaces stand out by their light instead
     return {
       object,
       pose: (o) => {
@@ -530,6 +568,10 @@ export class Puppet {
         u.alt.value = o.alt ? 1 : 0;
         u.sleeve.value = o.sleeve;
         u.side.value = o.face;
+        // the light behind a fighter is stronger on the side away from the opponent
+        const [away, toward] = o.face > 0 ? [u.rimLeft, u.rimRight] : [u.rimRight, u.rimLeft];
+        away.value.set(o.rim).multiplyScalar(3.6);
+        toward.value.set(o.rim).multiplyScalar(1.1);
         u.ink.value = o.ink;
         outline.visible = o.ink > 0;
       },
