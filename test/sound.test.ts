@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
+import { statSync } from 'node:fs';
 import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { blockLayers, hitLayers, type Layer } from '../src/audio.ts';
 import { FOLEY, RATE, render, takesOf, type Foley } from '../src/foley.ts';
 import { POWERS } from '../src/impact.ts';
+import { RECORDINGS } from '../src/recordings.ts';
 
 const all = new Map(FOLEY.map((s) => [s, Array.from({ length: takesOf(s) }, (_, n) => render(s, n))]));
 const rms = (d: Float32Array) => Math.sqrt(d.reduce((a, x) => a + x * x, 0) / d.length);
@@ -42,7 +45,8 @@ test('no two takes of a sound are the same', () => {
 });
 
 test('impacts start at once, so they land on the frame of the hit', () => {
-  const now: Foley[] = ['smack', 'thud', 'crack', 'slice', 'cleave', 'clink', 'clang', 'knock', 'shatter', 'fall'];
+  const now: Foley[] = ['smack', 'thud', 'crack', 'slice', 'cleave', 'clink', 'clang', 'knock', 'shatter', 'fall',
+    'snap', 'pop', 'skull', 'stab', 'click', 'wood', 'lash'];
   for (const s of now)
     for (const d of all.get(s)!) assert.ok(d.findIndex((x) => Math.abs(x) > 0.25) < RATE * 0.012, s);
 });
@@ -55,4 +59,31 @@ test('harder hits are bigger, blades are brighter than fists, and blocks have no
     assert.ok(blockLayers(p).every(([s]) => ['clink', 'clang', 'thud'].includes(s)));
     assert.ok(energy(blockLayers(p)) < energy(hitLayers(false, 'kill')));
   }
+});
+
+test('bone, flesh, blade, blunt and cloth can’t be taken for each other', () => {
+  const kinds: Record<string, Foley[]> = {
+    bone: ['snap', 'crack', 'skull', 'teeth'], flesh: ['squish', 'slurp', 'stretch', 'gulp'],
+    blade: ['slice', 'slide', 'click'], blunt: ['thud', 'sub', 'fall'], cloth: ['cloth', 'zip', 'shred'],
+  };
+  // how much of each sits low, high, and in its first 60 ms
+  const print = (s: Foley) => {
+    const d = all.get(s)![0], n = RATE * 0.06;
+    return [bright(d, 300), bright(d, 2500), d.slice(0, n).reduce((a, x) => a + x * x, 0) / d.reduce((a, x) => a + x * x, 0)];
+  };
+  const mean = (ps: number[][]) => ps[0].map((_, i) => ps.reduce((a, p) => a + p[i], 0) / ps.length);
+  const of = Object.entries(kinds).map(([k, ss]) => [k, mean(ss.map(print))] as const);
+  of.forEach(([a, p], i) => of.slice(i + 1).forEach(([b, q]) => {
+    const far = Math.hypot(...p.map((x, j) => x - q[j]));
+    assert.ok(far > 0.15, `${a} and ${b}: ${far}`);
+  }));
+});
+
+test('recordings are licensed, come in more than one take, and stay under 10 MB', () => {
+  let size = 0;
+  for (const [s, r] of Object.entries(RECORDINGS)) {
+    assert.ok(r.licence && r.from && r.files.length > 1, s);
+    for (const f of r.files) size += statSync(fileURLToPath(f)).size;
+  }
+  assert.ok(size < 10e6);
 });

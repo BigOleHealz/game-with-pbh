@@ -1,7 +1,8 @@
 // HIGH NOON. Roped, reeled in on to a boot, beaten against the floor on both sides, branded, and kicked out.
 import type { MoveId, Spot, Ultra } from '../moves.ts';
 import { wrestle, type Atk, type Pose } from '../poses.ts';
-import { between, cord, FLOORED, rope, STANCE, type Cue, type Show } from './show.ts';
+import type { Layer } from '../audio.ts';
+import { between, build, cord, FLOORED, rope, STANCE, type Cue, type Show } from './show.ts';
 
 /** Where he stands, and the frames on which the victim meets the floor: behind him, in front, and again. */
 const POST = -265,
@@ -73,8 +74,9 @@ const { hoist, slam } = wrestle(STANCE),
   tied: Pose = [6, 20, 12, 20, -12, 4, 4, -20, -10, -34, 0, 0];
 
 /** Red-hot iron on skin. */
-const press = (q: Cue) => {
+const press = (q: Cue, k: number) => {
   q.snd.sizzle();
+  q.blow('flesh', 0.35, [['stretch', 0.3 + k * 0.3]], q.own.j.h1);
   q.wound(q.gut, 0.9);
   for (const s of [1, -1]) q.fx.sparks(q.own.j.h1.x, q.own.j.h1.y, s, 12, ['#ff8a1f', '#ffe14a', '#fff']);
   q.fx.mist(q.own.j.h1.x, q.own.j.h1.y - 30, 3, 0.7, 40);
@@ -114,25 +116,71 @@ export const show = (A: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
       { at: 122, zoom: 1.1, orbit: -0.1, on: 0.7, ease: 0.4 },
     ],
     cues: [
-      [1, (q) => q.snd.whip()],
-      [10, (q) => q.snd.whip()],
-      [20, (q) => q.hang()],
+      [1, (q) => q.snd.play([['whoosh', 0.6]])],
+      [
+        10,
+        (q) => {
+          // it goes tight, and off they go
+          q.blow('cloth', 0.8, [
+            ['lash', 1],
+            ['rope', 0.8, 0.03],
+          ]);
+          q.cry('foe', 'choke');
+        },
+      ],
+      [
+        20,
+        (q) => {
+          q.blow('bone', 0.65, [
+            ['thud', 1],
+            ['smack', 0.7],
+            ['crunch', 1, 0.01],
+          ]);
+          q.hang();
+        },
+      ],
+      [32, (q) => (q.snd.play([['heave', 0.9]]), q.cry('foe', 'yell'))],
       ...SLAMS.map((at, i): [number, (q: Cue) => void] => [
         at,
         (q) => {
-          q.snd.crash(0.5 + i * 0.12);
-          q.fx.rubble(q.gut.x, -4, 3);
-          q.fx.splash(q.gut.x, 30, 1.5);
-          q.fx.gore.jolt(q.gut.x, 280, 9);
+          q.blow('stone', 0.55 + i * 0.09, [
+            ['fall', 1],
+            [(['crack', 'crunch', 'snap', 'spine'] as const)[i], 1, 0.01],
+            [(['wet', 'squish', 'splat', 'gush'] as const)[i], 0.9, 0.03],
+          ]);
+          if (i === 1) q.cry('foe', 'scream');
+          if (i === 3) q.cry('foe', 'choke');
           q.fx.gutSpill(q.gut.x, -24, i % 2 ? 1 : -1, i > 1 ? 1 : 0);
           q.wave(q.gut, 0.6 + i * 0.2);
-          q.shake(14 + i * 3);
         },
       ]),
-      ...SLAMS.slice(0, 3).map((at): [number, (q: Cue) => void] => [at + 4, (q) => q.snd.whoosh(true)]),
-      [88, (q) => q.snd.hush(0.8)],
-      [BRAND, press],
-      [BRAND + 10, press],
+      ...SLAMS.slice(0, 3).map((at): [number, (q: Cue) => void] => [
+        at + 4,
+        (q) =>
+          q.snd.play([
+            ['whoosh', 0.7],
+            ['rope', 0.4],
+          ]),
+      ]),
+      [86, (q) => q.snd.hush(0.25)],
+      [90, (q) => q.cry('foe', 'whimper')],
+      [BRAND, (q) => (press(q, 0), q.cry('foe', 'scream'))],
+      [BRAND + 10, (q) => press(q, 1)],
+      build(BRAND + 11, 124),
+      [
+        124,
+        (q) => {
+          q.cry('foe', 'shriek');
+          q.blow('blunt', 1, [
+            ['smack', 0.8],
+            ['thud', 1],
+            ['pop', 0.9, 0.01],
+            ['spine', 0.8, 0.01],
+            ['sub', 1],
+            ['splat', 0.8, 0.05],
+          ]);
+        },
+      ],
     ],
   },
   fatal: {
@@ -155,18 +203,52 @@ export const show = (A: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
       { at: 110, zoom: 1.35, orbit: 0.34, on: 0.3, h: 200, rise: -60, ease: 0.03 },
     ],
     cues: [
-      [8, (q) => q.snd.whip()],
-      [16, (q) => q.snd.hush(0.7)],
-      ...[24, 30, 35, 39, 43, 46, 49].map((at): [number, (q: Cue) => void] => [
+      [
+        8,
+        (q) => {
+          q.blow('cloth', 0.8, [
+            ['lash', 1],
+            ['cloth', 0.6],
+          ]);
+          q.cry('foe', 'gasp');
+        },
+      ],
+      build(16, 52),
+      ...[24, 30, 35, 39, 43, 46, 49].map((at, i): [number, (q: Cue) => void] => [
         at,
         (q) => {
-          const { x, y } = waist(q.foe.j);
-          q.snd.strain();
-          for (const s of [1, -1]) q.fx.blood(x, y, s, 9, 0.5, 2.4);
-          q.fx.gore.spill(x, y, at % 2 ? 1 : -1, 1, 0.7, ['meat', 'strip']);
-          q.shake(6);
+          const at = waist(q.foe.j),
+            layers: Layer[] = [
+              ['rope', 0.8],
+              [i > 3 ? 'pop' : 'stretch', 0.4 + i * 0.08],
+              [i % 2 ? 'squish' : 'grind', 0.3 + i * 0.06, 0.01],
+            ];
+          q.blow('flesh', 0.3 + i * 0.03, layers, at);
+          if (i === 1) q.cry('foe', 'choke');
+          q.fx.gore.spill(at.x, at.y, i % 2 ? 1 : -1, 1, 0.7, ['meat', 'strip']);
         },
       ]),
+      [
+        52,
+        (q) => {
+          q.cry('foe', null);
+          q.blow(
+            'flesh',
+            1,
+            [
+              ['lash', 1],
+              ['snap', 1],
+              ['rip', 1, 0.01],
+              ['sub', 1],
+              ['gush', 1, 0.05],
+            ],
+            waist(q.foe.j),
+          );
+        },
+      ],
+      // the top half has not noticed yet
+      [74, (q) => q.cry('foe', 'gurgle')],
+      [104, (q) => q.cry('foe', null)],
     ],
   },
   draw(c, { own, foe, part, n, t }) {

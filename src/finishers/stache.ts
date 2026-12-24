@@ -3,7 +3,8 @@
 import type { Encore, Fatality } from '../moves.ts';
 import { wrestle, type Atk, type Pose } from '../poses.ts';
 import type { C2 } from '../rig.ts';
-import { between, FLOORED, flurry, LIMP, STANCE, type Cut, type Prop } from '../ultimates/show.ts';
+import type { Layer } from '../audio.ts';
+import { between, build, FLOORED, flurry, LIMP, STANCE, type Cut, type Prop } from '../ultimates/show.ts';
 import type { Cuts } from './index.ts';
 import {
   erupt,
@@ -249,37 +250,83 @@ const insideOut: Cut = {
       },
     ],
     cues: [
-      [8, (q) => q.snd.grab()],
-      [FIST, (q) => (q.snd.squelch(1), q.snd.crush(), q.cry('foe', 'grunt'))],
+      [
+        8,
+        (q) =>
+          q.snd.play([
+            ['grab', 0.9],
+            ['cloth', 0.4, 0.05],
+          ]),
+      ],
+      [
+        FIST,
+        (q) => {
+          // past the teeth, and down
+          q.blow(
+            'bone',
+            0.65,
+            [
+              ['pop', 1],
+              ['crack', 0.9],
+              ['squish', 1, 0.02],
+              ['thud', 0.6],
+              ['teeth', 0.6, 0.08],
+            ],
+            q.foe.j.head,
+          );
+          q.cry('foe', 'choke');
+        },
+      ],
       ...times(TUGS, (q, i) => {
-        give(q, q.foe.j.head, 0.25 + i * 0.16);
-        q.snd.squelch(1);
-        if (i === 1) q.cry('foe', 'scream');
-        if (i === 4) q.cry('foe', 'death');
+        give(q, q.foe.j.head, 0.25 + i * 0.16, [
+          ['slurp', 0.6 + i * 0.1],
+          [i % 2 ? 'pop' : 'grind', 0.4 + i * 0.12],
+          ['stretch', 0.2 + i * 0.1],
+        ]);
+        if (i === 1) q.cry('foe', 'muffled');
+        if (i === 4) q.cry('foe', 'gurgle');
         q.wave(q.gut, 0.3 + i * 0.12);
       }),
+      build(TUGS[1], OUT),
       [
         OUT,
         (q) => {
           q.cry('foe', null);
-          q.snd.dismember();
-          q.snd.whip();
+          q.blow('flesh', 1, [
+            ['cloth', 0.9],
+            ['slurp', 1],
+            ['rip', 1, 0.01],
+            ['pop', 0.9],
+            ['sub', 1],
+            ['splat', 0.9, 0.08],
+          ]);
           erupt(q, q.gut, 0.8);
           q.fx.gore.spill(q.gut.x, q.gut.y, -q.dir, 6, 1.2, ['strip', 'strip', 'meat']);
         },
       ],
       [118, (q) => q.snd.hush(1)],
       ...times([124, 144, 164, 184], (q) => q.snd.beat()),
-      ...times([136, 158, 176], (q) => q.snd.squelch(0.5)),
-      [170, (q) => q.cry('foe', 'grunt')],
+      ...times([136, 158, 176], (q, i) => q.snd.play([[i % 2 ? 'squish' : 'drip', 0.5]])),
+      [170, (q) => q.cry('foe', 'gurgle')],
+      // one finger
+      [POKE, (q) => q.snd.play([['wet', 0.6]])],
       [
         HEAP,
         (q) => {
           const { hip, chest, head } = q.foe.j;
           q.cry('foe', null);
-          q.snd.gore();
-          q.snd.squelch(1);
-          q.snd.fall();
+          q.blow(
+            'flesh',
+            0.8,
+            [
+              ['splat', 1],
+              ['squish', 1],
+              ['fall', 0.8, 0.06],
+              ['skull', 0.6, 0.1],
+              ['teeth', 0.5, 0.14],
+            ],
+            hip,
+          );
           // it all falls where it stands
           q.fx.gore.add('brain', head.x, head.y, 1, -4, { s: 1.4 });
           for (const s of [1, -1]) {
@@ -383,40 +430,74 @@ const speedBag = (P: Poses): Cut => ({
       [12, (q) => q.snd.bell(1)],
       ...times(PUNCHES, (q, i) => {
         const { head } = q.foe.j;
-        q.snd.knock();
-        if (i % 3 === 0) q.snd.squelch(0.5);
+        // it sounds fuller as it fills up
+        q.blow(
+          'blunt',
+          0.16 + i * 0.012,
+          [
+            ['smack', 0.8],
+            ['pop', 0.25 + i * 0.03],
+            ...(i % 3 === 0 ? [['teeth', 0.4, 0.05] as Layer] : []),
+            ...(i > 8 ? [['stretch', 0.1 + i * 0.02] as Layer] : []),
+          ],
+          head,
+        );
         if (i === 1) q.cry('foe', 'grunt');
-        if (i === 5) q.cry('foe', 'scream');
+        if (i === 5) q.cry('foe', 'yell');
+        if (i === 12) q.cry('foe', 'choke');
         q.fx.gore.spill(head.x, head.y, i % 2 ? 1 : -1, i % 3 === 0 ? 1 : 0, 1.1, ['tooth']);
         if (i % 2) q.fx.blood(head.x, head.y, i % 4 < 2 ? 1 : -1, 4, 0.7, 1.4);
-        q.shake(4 + i * 0.4);
       }),
-      [116, (q) => (q.snd.bell(3), q.snd.hush(0.9))],
-      ...times([120, 128, 135], (q, i) => (q.snd.scrape(), q.shake(2 + i * 2))),
+      [115, (q) => q.snd.bell(3)],
+      build(116, PLUG),
+      ...times([120, 128, 135], (q, i) => {
+        q.snd.play([['stretch', 0.6 + i * 0.2]]);
+        if (!i) q.cry('foe', 'whimper');
+        q.shake(2 + i * 2);
+      }),
       [
         PLUG,
         (q) => {
           const at = neck(q.foe);
           q.foe.warp.head = 0;
-          q.cry('foe', 'yell');
-          q.snd.dismember();
-          q.snd.whistle();
+          q.cry('foe', null);
+          q.blow(
+            'flesh',
+            0.92,
+            [
+              ['pop', 1],
+              ['lash', 0.6],
+              ['rip', 0.7, 0.01],
+              ['sub', 1],
+              ['gush', 0.8, 0.05],
+            ],
+            at,
+          );
           erupt(q, at, 0.45);
           q.fx.fountain(at.x, at.y, 34);
         },
       ],
-      ...times([PLUG + 16, PLUG + 32, PLUG + 48, PLUG + 64], (q, i) =>
-        i % 2 ? q.snd.whoosh(false) : q.snd.whistle(),
-      ),
+      // there it goes
+      ...times([PLUG + 2, PLUG + 28, PLUG + 54], (q, i) => q.snd.play([['balloon', 0.95 - i * 0.15]])),
+      ...times([PLUG + 16, PLUG + 40, PLUG + 64], (q) => q.snd.play([['whoosh', 0.35]])),
       [
         LANDS,
         (q) => {
-          q.cry('foe', null);
-          q.snd.splat();
-          q.fx.splash(q.own.j.hip.x + q.dir * 250, 14, 1);
+          const x = q.own.j.hip.x + q.dir * 250;
+          q.blow(
+            'flesh',
+            0.35,
+            [
+              ['squish', 1],
+              ['cloth', 0.8],
+              ['wet', 0.6, 0.05],
+            ],
+            { x, y: -12 },
+          );
+          q.fx.splash(x, 14, 1);
         },
       ],
-      [LANDS + 14, (q) => (q.snd.fall(), thump(q, q.gut.x, 0.4))],
+      [LANDS + 14, (q) => (q.snd.play([['fall', 0.9]]), thump(q, q.gut.x, 0.4))],
       [264, (q) => q.snd.cheer()],
     ],
   },
@@ -484,11 +565,57 @@ export const cuts: Cuts = (_, P) => ({
       ],
       cues: [
         [20, (q) => q.snd.bell(1)],
-        ...times([36, 50, 66], (q, i) => (q.cry('foe', i ? 'yell' : 'grunt'), i && q.hang())),
-        [96, (q) => q.snd.hush(0.6)],
-        [108, (q) => q.cry('foe', 'scream')],
-        [130, (q) => (q.snd.crash(0.7), q.snd.boom())],
-        [156, (q) => q.snd.squelch(1)],
+        // the liver, the ribs, the jaw
+        ...times([36, 50, 66], (q, i) => {
+          q.blow(
+            i ? 'bone' : 'blunt',
+            0.45 + i * 0.08,
+            (
+              [
+                [
+                  ['smack', 0.8],
+                  ['thud', 1],
+                  ['squish', 0.6, 0.01],
+                ],
+                [
+                  ['smack', 0.7],
+                  ['thud', 0.8],
+                  ['crunch', 0.9, 0.01],
+                ],
+                [
+                  ['smack', 1],
+                  ['skull', 1],
+                  ['teeth', 0.8, 0.06],
+                ],
+              ] as Layer[][]
+            )[i],
+            i < 2 ? q.gut : q.foe.j.head,
+          );
+          q.cry('foe', i ? 'yell' : 'grunt');
+          if (i) q.hang();
+        }),
+        // their jaw won't shut any more
+        ...times([72, 80, 88, 96, 104, 112, 120], (q, i) => {
+          const { head } = q.foe.j;
+          q.blow('bone', 0.15 + i * 0.01, [[i % 2 ? 'drip' : 'grind', 0.6 - i * 0.05]], head);
+        }),
+        [90, (q) => q.cry('foe', 'plea')],
+        build(94, 130),
+        [
+          130,
+          (q) => {
+            // from the crown down, in one go
+            q.blow('bone', 1, [
+              ['thud', 1],
+              ['snap', 1],
+              ['spine', 0.9],
+              ['rip', 1, 0.02],
+              ['sub', 1],
+              ['splat', 1, 0.1],
+            ]);
+          },
+        ],
+        [156, (q) => q.snd.play([['slurp', 1]])],
         [226, (q) => q.snd.bell(3)],
       ],
     },

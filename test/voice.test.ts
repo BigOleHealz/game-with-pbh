@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { CHARS, type CharId } from '../src/moves.ts';
 import { Deck } from '../src/speaker.ts';
 import { speak, VOICE_RATE, type Line, type Throat } from '../src/voice.ts';
-import { ANNOUNCER, CALLS, CRIES, FEASTS, PAIN, VOICES, wins } from '../src/voices.ts';
+import { ANNOUNCER, CALLS, CRIES, FEASTS, PAIN, THROES, VOICES, wins } from '../src/voices.ts';
 
 const IDS = Object.keys(VOICES) as CharId[];
 const secs = (d: Float32Array) => d.length / VOICE_RATE;
@@ -17,6 +17,7 @@ const all: [string, Throat, Line][] = [
       ...[wins(id), finisher, ...Object.values(endings)].map((l): [string, Throat, Line] => [l.text, ANNOUNCER, l]),
       ...lines.map((l): [string, Throat, Line] => [`${id}: ${l.text}`, throat, l]),
       ...PAIN.flatMap((c) => CRIES[c].map((l, i): [string, Throat, Line] => [`${id} ${c} ${i}`, throat, l])),
+      ...Object.entries(THROES).flatMap(([c, ls]) => ls.map((l, i): [string, Throat, Line] => [`${id} ${c} ${i}`, throat, l])),
     ];
   }),
 ];

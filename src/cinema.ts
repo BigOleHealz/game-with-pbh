@@ -2,6 +2,7 @@
 // shots, and this turns them into where the camera goes on each frame.
 import type { Aim } from './camera.ts';
 import type { FighterView } from './fighterView.ts';
+import { cut as abattoir } from './finishers/abattoir.ts';
 import { CUTS } from './finishers/index.ts';
 import { cut as lake } from './finishers/lake.ts';
 import { LOOKS } from './looks/index.ts';
@@ -127,7 +128,7 @@ export function cutsOf(ch: CharId) {
   return c;
 }
 /** How an arena's finisher looks, if it has more to it than its beats. */
-const FEASTS: Partial<Record<BackdropId, Cut>> = { lake };
+export const FEASTS: Partial<Record<BackdropId, Cut>> = { lake, abattoir };
 const directed = new Map<Finisher, Cut>();
 
 export interface Reel {

@@ -1,7 +1,8 @@
 // How an ultimate looks and sounds. What it does to the fighters is its Ultra, in the same file, so that the
 // frames of the two can be read side by side. Nothing here affects the rules of a fight.
 import type { Expr } from '../acting.ts';
-import type { Sound } from '../audio.ts';
+import type { Layer, Sound } from '../audio.ts';
+import type { StuffId } from '../blow.ts';
 import type { FighterView } from '../fighterView.ts';
 import type { Fx } from '../fx.ts';
 import type { Atk, Pose } from '../poses.ts';
@@ -43,6 +44,10 @@ export interface Cue {
   /** The victim's body, whichever way up they are. */
   gut: Pt;
   dir: number;
+  /** Something hits, cuts or breaks. `stuff` and `force`, from 0 to 1, decide what flies off, the shake, the
+   *  rumble and how far the music drops, and the layers are its sound. Every blow should have its own. It is
+   *  at the victim's belly unless `at` says otherwise. */
+  blow(stuff: StuffId, force: number, layers: Layer[], at?: Pt): void;
   shake(by: number): void;
   /** Bend the picture round a point. */
   wave(at: Pt, power: number): void;
@@ -105,6 +110,11 @@ export interface Prop {
   dir: number;
 }
 
+/** Dread, from one frame until just before the blow on another. */
+export const build = (from: number, blow: number): Act['cues'][0] => [
+  from,
+  (q) => q.snd.build((blow - from - 5) / 60),
+];
 /** One blow after another: a short wind-up before each frame in `at`, going through the attacks in turn. */
 export function flurry(at: number[], attacks: Atk[], lead = 4, hold = 4): Poses {
   return at.flatMap((n, i): Poses => {

@@ -1,8 +1,11 @@
-// Plays the sounds of foley.ts in layers, and the music. Everything is synthesised; there are no audio files.
+// Plays the sounds of foley.ts in layers, and the music. Everything is synthesised, unless recordings.ts says
+// otherwise.
 import { Band } from './band.ts';
 import { FOLEY, RATE, render, takesOf, type Foley } from './foley.ts';
+import type { PieceKind } from './gore.ts';
 import type { Power } from './impact.ts';
 import type { TrackId } from './music.ts';
+import { RECORDINGS } from './recordings.ts';
 import { MAX_VOLUME, save, settings, type Channel } from './settings.ts';
 
 /** Above everything there is to hear in the music, in Hz. */
@@ -96,7 +99,15 @@ export class Sound {
   /** The take of each sound that played last, when it started and how loud. */
   private last = new Map<Foley, { take: number; at: number; v: number }>();
   /** The latest duck: how low, when it began, and when the music is back to full. */
-  private ducked = { to: 1, at: 0, end: 0 };
+  private ducked = { to: 1, at: 0, hold: 0, end: 0 };
+  /** How many recordings have replaced the takes of a sound. */
+  private recorded = new Map<Foley, number>();
+  /** The rumble before a killing blow. */
+  private dread: { gain: GainNode; all: AudioScheduledSourceNode[]; end: number } | null = null;
+  /** Seconds that pass for each second of the fight: more than one in slow motion. */
+  pace = () => 1;
+  /** When a piece of somebody last landed. */
+  private landed = 0;
   /** When sound was first asked for. */
   private asked = 0;
   /** Make the sounds ahead of time, one every few milliseconds so that nothing stutters. */
@@ -120,6 +131,19 @@ export class Sound {
       this.takes.set(id, b);
     }
     return b;
+  }
+  /** Fetch the recordings, and use each as soon as all of its files are in. */
+  private async record(c: AudioContext) {
+    for (const [s, { files }] of Object.entries(RECORDINGS) as [Foley, { files: string[] }][])
+      try {
+        const all = await Promise.all(
+          files.map(async (f) => c.decodeAudioData(await (await fetch(f)).arrayBuffer())),
+        );
+        all.forEach((b, n) => this.takes.set(`${s}${n}`, b));
+        this.recorded.set(s, all.length);
+      } catch {
+        // the generated one will do
+      }
   }
   /** Turn sound on. Browsers refuse until the player has done something, so this is called on every click,
    *  key and controller press, and picks up again after the system has paused the sound. */
@@ -165,6 +189,7 @@ export class Sound {
     this.noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate);
     const d = this.noise.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    void this.record(c);
   }
   get on() {
     return this.ctx?.state === 'running';
@@ -238,16 +263,18 @@ export class Sound {
     o.stop(t + d);
   }
   /** Play layers together. Each one is a different take from last time, at a slightly different pitch and
-   *  volume, so the same hit never sounds the same twice. */
-  private play(layers: Layer[]) {
+   *  volume, so the same hit never sounds the same twice. `k` is how loud all of them are. */
+  play(layers: Layer[], k = 1) {
     const c = this.ctx;
     if (!c || !this.on) return;
-    for (const [s, vol, after = 0] of layers) {
-      const at = c.currentTime + after,
+    for (const [s, v, after = 0] of layers) {
+      const vol = v * k,
+        // layers of one hit belong together, but what comes later waits for slow motion
+        at = c.currentTime + after * (after > 0.15 ? this.pace() : 1),
         was = this.last.get(s);
       // one event often sets off another; the same sound twice at once is only louder
       if (was && Math.abs(at - was.at) < 0.03 && was.v >= vol) continue;
-      const n = takesOf(s),
+      const n = this.recorded.get(s) ?? takesOf(s),
         take = was ? (was.take + 1 + Math.floor(Math.random() * (n - 1))) % n : Math.floor(Math.random() * n),
         src = c.createBufferSource(),
         g = c.createGain();
@@ -265,19 +292,22 @@ export class Sound {
   squelch(v = 0.5) {
     this.play([['wet', v]]);
   }
-  /** Drop the music to `to` of its volume, then let it back over `back` seconds. A smaller hit during a
-   *  bigger one's duck doesn't bring the music back early. */
-  dip(to: number, back: number) {
+  /** Drop the music to `to` of its volume, keep it there for `hold` seconds, then let it back over `back`. A
+   *  smaller hit during a bigger one's duck doesn't bring the music back early. */
+  dip(to: number, back: number, hold = 0) {
     if (!this.ctx || !this.on) return;
     const t = this.ctx.currentTime,
       { gain } = this.duck,
       now = gain.value,
       was = this.ducked;
-    if (t - was.at < 0.03) to = Math.min(to, was.to); // several at once: the deepest counts
-    this.ducked = { to, at: t, end: Math.max(was.end, t + back) };
+    // several at once: the deepest counts, and so does one that is still being held
+    if (t - was.at < 0.03 || was.hold > t) to = Math.min(to, was.to);
+    const held = Math.max(t + 0.015, t + hold, was.hold);
+    this.ducked = { to, at: t, hold: held, end: Math.max(was.end, held + back) };
     gain.cancelScheduledValues(t);
     gain.setValueAtTime(now, t);
     gain.linearRampToValueAtTime(Math.min(now, to), t + 0.015); // a sudden jump would click
+    gain.setValueAtTime(Math.min(now, to), held);
     gain.linearRampToValueAtTime(1, this.ducked.end);
   }
   hit(slash: boolean, power: Power, counter = false) {
@@ -475,11 +505,86 @@ export class Sound {
   sizzle() {
     this.hiss('highpass', 3800, 7500, 0.8, 0.5, 0.75);
     this.hiss('bandpass', 2400, 900, 3, 0.3, 0.5);
-    this.play([['wet', 0.4]]);
+    this.play([
+      ['flame', 0.35],
+      ['stretch', 0.3, 0.05],
+    ]);
   }
-  /** The music holds its breath for about this many seconds. */
+  /** A piece of someone meets the floor. `hard` is how fast, from 0 to 1. */
+  land(kind: PieceKind, hard: number) {
+    const t = this.ctx?.currentTime ?? 0,
+      v = 0.12 + 0.3 * hard;
+    if (t - this.landed < 0.045) return; // it rains sometimes
+    this.landed = t;
+    this.play(
+      kind === 'tooth'
+        ? [['teeth', v * 0.7]]
+        : kind === 'bone' || kind === 'spine' || kind === 'jaw' || kind === 'ribs'
+          ? [
+              ['crack', v * 0.8],
+              ['wet', v * 0.5, 0.01],
+            ]
+          : kind === 'body'
+            ? [
+                ['fall', v * 1.7],
+                ['squish', v, 0.02],
+              ]
+            : [[hard > 0.5 ? 'squish' : 'wet', v]],
+    );
+  }
+  /** The music holds its breath for this many seconds. */
   hush(seconds: number) {
-    this.dip(0.04, seconds);
+    this.dip(0.04, 0.5, seconds * this.pace());
+  }
+  /** The music stops, and something low and very large comes closer for this many seconds. Then nothing at
+   *  all, until the blow it was about. */
+  build(seconds: number) {
+    const c = this.ctx;
+    if (!c || !this.on) return;
+    this.release();
+    const long = seconds * this.pace(),
+      t = c.currentTime,
+      end = t + long,
+      gain = c.createGain(),
+      low = c.createBiquadFilter(),
+      hum = c.createOscillator(),
+      growl = c.createOscillator(),
+      air = c.createBufferSource();
+    // longer than needed, because every hit on the way there freezes the picture for a moment
+    this.dip(0.04, 0.6, long + 1);
+    gain.gain.setValueAtTime(0.012, t);
+    gain.gain.exponentialRampToValueAtTime(0.5, end - 0.05);
+    gain.gain.linearRampToValueAtTime(0, end);
+    low.type = 'lowpass';
+    low.frequency.setValueAtTime(110, t);
+    low.frequency.exponentialRampToValueAtTime(420, end);
+    hum.type = 'triangle';
+    hum.frequency.setValueAtTime(41, t);
+    hum.frequency.exponentialRampToValueAtTime(58, end);
+    // a little out of tune with the other, so that the two beat against each other, slower and then faster
+    growl.type = 'sawtooth';
+    growl.frequency.setValueAtTime(42.5, t);
+    growl.frequency.exponentialRampToValueAtTime(64, end);
+    air.buffer = this.noise;
+    air.loop = true;
+    const all = [hum, growl, air];
+    for (const s of all) {
+      s.connect(low);
+      s.start(t);
+      s.stop(end + 0.05);
+    }
+    low.connect(gain).connect(this.sfx);
+    this.dread = { gain, all, end };
+  }
+  /** The blow has come, or never will. */
+  release() {
+    const was = this.dread,
+      t = this.ctx?.currentTime ?? 0;
+    this.dread = null;
+    if (!was || was.end <= t) return;
+    was.gain.gain.cancelScheduledValues(t);
+    was.gain.gain.setTargetAtTime(0, t, 0.008);
+    for (const s of was.all) s.stop(t + 0.06);
   }
   /** Something falling from a great height, landing after this many seconds. */
   drop(seconds: number) {
@@ -546,6 +651,7 @@ export class Sound {
     if (!this.ctx || !this.on) return;
     if (paused !== this.shut) {
       this.shut = paused;
+      if (paused) this.release();
       this.lid.frequency.setTargetAtTime(paused ? 420 : OPEN, this.ctx.currentTime, 0.06);
     }
     this.band.play(track, tension);

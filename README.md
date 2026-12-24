@@ -137,7 +137,7 @@ Each fighter also has one thing nobody else has, shown as three marks under thei
 
 ## How it is built
 
-TypeScript, Vite and three.js, with no asset files. All art, animation, sound, speech and music is generated in code, so there are no recordings to license and no real person's voice is in it. `npm run format` formats `src` and `scripts` with Prettier.
+TypeScript, Vite and three.js, with no asset files. All art, animation, sound, speech and music is generated in code, so there are no recordings to license and no real person's voice is in it. To swap a recording in for a sound, see `src/recordings.ts`. `npm run format` formats `src` and `scripts` with Prettier.
 
 | File | What it does |
 |---|---|
@@ -167,6 +167,8 @@ TypeScript, Vite and three.js, with no asset files. All art, animation, sound, s
 | `src/stage.ts`, `src/backdrops.ts`, `src/lake.ts`, `src/maw.ts`, `src/abattoir.ts` | Builds the current arena, the list of arena scenery, and the scenery of the blood lake, the mouth in its floor, and the slaughterhouse. `src/world/shapes.ts` has the shapes they share |
 | `src/hud.ts` | What shows during a fight: slim bars, round marks, the clock, and one callout of a second at most. Keep words off the gore: how-tos go in the pause menu's move list |
 | `src/foley.ts` | The raw sounds: bones, wet meat, steel, stone. Each is built from noise and sine waves, in several takes |
+| `src/blow.ts` | What bone, flesh, blade, stone and so on do in a cutscene: spray, shake, rumble, and how far the music drops |
+| `src/recordings.ts` | Where a recording can take the place of a generated sound. There are none yet |
 | `src/audio.ts` | Which of those sounds each hit is made of, plus the volumes, and how the music gives way to big hits and voices |
 | `src/music.ts` | The music as written notes, one track for the menus and one for each arena, and how the fight sets its intensity |
 | `src/band.ts` | The instruments that play it |

@@ -1,7 +1,8 @@
 // WHITE FUNERAL. She is everywhere at once, and nothing seems to happen. Then she puts the sword away.
 import type { MoveId, Ultra } from '../moves.ts';
 import type { Atk, Pose } from '../poses.ts';
-import { between, flurry, LIMP, type Show } from './show.ts';
+import type { Layer } from '../audio.ts';
+import { between, build, flurry, LIMP, type Show } from './show.ts';
 
 /** Where she appears before each cut, and the frame. */
 const CUTS: [at: number, x: number, y: number][] = [
@@ -102,17 +103,49 @@ export const show = (A: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
       { at: CLICK, zoom: 1.16, orbit: 0.2, on: 0.7, h: 225, ease: 0.4 },
     ],
     cues: [
-      [14, (q) => q.snd.cut()],
       [
-        91,
+        14,
         (q) => {
-          q.snd.hush(0.9);
-          q.fx.petals(q.gut.x, -240, 70);
+          q.blow('blade', 0.5, [
+            ['slice', 1],
+            ['shred', 0.7],
+            ['wet', 0.6, 0.02],
+          ]);
+          q.cry('foe', 'gasp');
         },
       ],
+      // she is gone before each of these is heard
+      ...CUTS.map(([at], i): Show['scene']['cues'][0] => [
+        at,
+        (q) => {
+          q.blow('blade', 0.24 + i * 0.02, [
+            [i % 3 === 2 ? 'cleave' : 'slice', 0.7],
+            [(['wet', 'squish', 'shred', 'crack'] as const)[i % 4], 0.5, 0.01],
+          ]);
+          if (i === 1) q.cry('foe', 'yell');
+          if (i === 5) q.cry('foe', 'choke');
+        },
+      ]),
+      [
+        80,
+        (q) => {
+          q.blow('blade', 0.7, [
+            ['heave', 0.5],
+            ['cleave', 1],
+            ['crunch', 0.8, 0.01],
+            ['squish', 0.7, 0.03],
+          ]);
+          q.cry('foe', 'scream');
+        },
+      ],
+      build(91, CLICK),
+      [91, (q) => q.fx.petals(q.gut.x, -240, 70)],
+      [97, (q) => q.snd.play([['slide', 0.8]])],
       [
         CLICK,
         (q) => {
+          q.cry('foe', null);
+          q.snd.play([['click', 1]]);
           q.snd.ching();
           q.flash(0.7, [1, 1, 1]);
           q.impact([1, 1]);
@@ -121,6 +154,14 @@ export const show = (A: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
       [
         CLICK + 4,
         (q) => {
+          // all of them at once
+          q.blow('blade', 1, [
+            ['cleave', 1],
+            ['rip', 0.9, 0.01],
+            ['crack', 0.8, 0.02],
+            ['sub', 1],
+            ['gush', 0.9, 0.05],
+          ]);
           for (const [i, a] of LINES.entries()) {
             const y = q.gut.y - 110 + i * 30;
             q.fx.slash(q.gut.x, y, a, 240, i % 2 ? '#ff1f4b' : '#ffffff', 22);
@@ -144,14 +185,35 @@ export const show = (A: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
       { at: 44, zoom: 0.94, orbit: 0.1, on: 0.6, rise: 20, ease: 0.12 },
     ],
     cues: [
-      [12, (q) => q.snd.hush(0.8)],
-      ...[14, 20, 25, 29, 33, 36, 39, 42].map((at, i): [number, Show['fatal']['cues'][0][1]] => [
+      [6, (q) => q.cry('foe', 'gurgle')],
+      build(12, 44),
+      // the cuts that were already there come open, one after another
+      ...[14, 20, 25, 29, 33, 36, 39, 42].map((at, i): Show['fatal']['cues'][0] => [
         at,
         (q) => {
-          q.fx.slash(q.gut.x, q.gut.y - 130 + i * 34, i % 2 ? 0.16 : -0.16, 170, '#ff1f4b', 40);
-          q.snd.cut();
+          const y = q.gut.y - 130 + i * 34,
+            layers: Layer[] = [
+              ['slice', 0.4 + i * 0.05],
+              [i % 2 ? 'squish' : 'slurp', 0.5 + i * 0.05, 0.01],
+            ];
+          q.fx.slash(q.gut.x, y, i % 2 ? 0.16 : -0.16, 170, '#ff1f4b', 40);
+          q.blow('blade', 0.2 + i * 0.02, layers, { x: q.gut.x, y });
         },
       ]),
+      [
+        44,
+        (q) => {
+          q.cry('foe', null);
+          q.blow('blade', 1, [
+            ['cleave', 1],
+            ['squish', 1, 0.02],
+            ['snap', 0.7, 0.01],
+            ['sub', 1],
+            ['splat', 1, 0.07],
+          ]);
+        },
+      ],
+      [120, (q) => q.snd.play([['drip', 0.6]])],
     ],
   },
   // every cut she has made hangs in the air as a line of light, until they open
