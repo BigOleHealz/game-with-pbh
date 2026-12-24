@@ -395,7 +395,7 @@ function moves(game: Game, h: C2) {
       ['AIR LIGHT, KICK, HEAVY', on((m) => `${m.u}, THEN ${m.lp}  ${m.lk}  ${m.hp}`)],
       ['THROW, OR ESCAPE ONE', on((m) => `${m.lp} + ${m.lk}`)],
       ['BACK THROW', on((m) => `BACK + ${m.lp} + ${m.lk}`)],
-      ['LIFT SOMETHING, THEN SMASH IT', on((m) => `${m.lp} + ${m.hp}, THEN ANY ATTACK`)],
+      ['LIFT SOMETHING, THEN SMASH IT', `${on((m) => `${m.lp} + ${m.hp}`)}, THEN ANY ATTACK`],
       ['BREAK OUT OF A COMBO', `HALF THE METER, ${on((m) => `${m.lp} + ${m.lk}`)}`],
       ['BLOCK', 'HOLD BACK'],
       ['PARRY', 'PRESS BACK JUST BEFORE THE HIT'],
