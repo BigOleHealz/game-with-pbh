@@ -344,6 +344,25 @@ export class Sound {
     ]);
     this.dip(0.3, 0.8);
   }
+  /** Heavy steel through meat, into the block under it. */
+  chop() {
+    this.play([
+      ['clang', 0.55],
+      ['smack', 0.6],
+      ['crunch', 0.5, 0.02],
+    ]);
+  }
+  /** A saw running from one side of the arena to the other. */
+  saw() {
+    this.play([['saw', 0.5]]);
+  }
+  /** Something heavy let down on chains. */
+  chains() {
+    this.play([
+      ['chains', 0.6],
+      ['drag', 0.3],
+    ]);
+  }
   /** A mouth of rock shutting on someone. */
   bite() {
     this.play([
