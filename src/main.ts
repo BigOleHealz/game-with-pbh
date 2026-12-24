@@ -232,6 +232,8 @@ export class Game {
         this.views.forEach((v) => {
           v.bloody *= 0.6;
         });
+        // whoever had their guts hanging out still does
+        for (const i of [0, 1] as const) if (this.views[i].wounds.belly) this.gut(i);
         hud.say(sim.f[0].wins + sim.f[1].wins === 2 ? 'FINAL ROUND' : `ROUND ${e.n}`);
         snd.gong();
         // a sudden death says so in sound and color
@@ -299,6 +301,13 @@ export class Game {
         if (big && sim.f[e.vic].hp < 50) this.gut(e.vic);
         if (g > 1) fx.burst(e.x, e.y, e.dir, 90 + g * 42);
         if (g > 2) fx.blood(e.x, e.y, -e.dir, g * 3, 0.6);
+        this.views[e.vic].wound({
+          x: e.x,
+          y: e.y,
+          dir: e.dir,
+          force: { light: 0.12, heavy: 0.5, special: 0.7, kill: 1 }[e.power] + (counter ? 0.2 : 0),
+          slash: e.kind === 'slash',
+        });
         fx.mist(e.x, e.y, 1 + g, 0.7 + g * 0.1, live ? 30 : 55);
         fx.sparks(e.x, e.y, e.dir, feel.sparks, ['#fff', '#ff5a78', '#ffe14a']);
         if (e.kind === 'slash')
@@ -392,6 +401,7 @@ export class Game {
         fx.blood(e.x, e.y, Math.random() < 0.5 ? 1 : -1, 6, 0.6);
         fx.gore.spill(e.x, e.y, Math.random() < 0.5 ? 1 : -1, 1, 0.8, ['strip', 'meat']);
         this.gut(e.vic);
+        this.views[e.vic].wound({ x: e.x, y: e.y, dir: 1, force: 0.5, slash: true });
         snd.cut();
         this.cam.shake = 5;
         this.p.ca = 0.7;
@@ -520,6 +530,7 @@ export class Game {
         fx.mist(x, e.y, 5, 1, 30);
         if (sim.f[e.vic].hp > 0) this.gut(e.vic);
         v.bloody = Math.min(1, v.bloody + 0.25);
+        v.wound({ x, y: e.y, dir: -e.dir, force: 0.9, slash: false });
         snd.splat();
         this.cam.shake = Math.max(this.cam.shake, 24);
         this.p.ca = Math.max(this.p.ca, 1.2);
@@ -537,6 +548,7 @@ export class Game {
   gut(who: 0 | 1) {
     const f = this.sim.f[who],
       v = this.views[who];
+    v.wounds.belly = Math.min(1, Math.max(0.7, v.wounds.belly + 0.1));
     this.fx.hang(who, () =>
       f.hidden ? null : { x: v.j.hip.x * 0.7 + v.j.chest.x * 0.3, y: v.j.hip.y * 0.7 + v.j.chest.y * 0.3 },
     );

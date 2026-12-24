@@ -11,6 +11,8 @@ export interface ModelLook {
   height: number;
   /** Where the sleeves end, in model units from the middle of the body. Arms below this are bare skin. */
   sleeve: number;
+  /** Skin that shows through torn clothes, if it differs from the shared one. */
+  skin?: string;
   /** rim, glow and glow2 light the fighter. a dyes the second player's clothes. */
   pal: [Partial<Palette>, Partial<Palette>];
   poses?: Record<string, Pose>;
@@ -113,7 +115,7 @@ export function modelLook(m: Puppet, d: ModelLook): Look {
     const rage = v.expr === 'rage',
       half = px(0.28),
       size = Math.min(1600, Math.ceil(half * 2 * density)),
-      key = [v.pal === look.pal[1], face, rage, size, Math.round(v.dmg * 5)].join();
+      key = [v.pal === look.pal[1], face, rage, size, Math.round(v.dmg * 5), v.wounds.key].join();
     let c = busts.get(key);
     if (!c) {
       const pose = [0, rage ? 9 : 0, -8, 0, 8, 0, 0, 0, 0, 0, 0, 0];
@@ -124,7 +126,9 @@ export function modelLook(m: Puppet, d: ModelLook): Look {
         mid: { x: face * px(0.03), y: -px(0.795) }, // about eye level
         half,
         density: size / half / 2,
-        dmg: v.dmg,
+        dmg: v.dmg * 0.8,
+        wounds: v.wounds,
+        flesh: d.skin ?? base.skin,
         turn: 34,
         headTurn: rage ? 44 : 50,
         fist: 1,
@@ -150,7 +154,9 @@ export function modelLook(m: Puppet, d: ModelLook): Look {
     mid: { x: (v.j.hip.x + v.j.chest.x) / 2, y: (v.j.hip.y + v.j.chest.y) / 2 },
     half: 285,
     density: 1,
-    dmg: Math.min(1, v.dmg * 0.9 + v.bloody * 0.4),
+    dmg: Math.min(1, v.dmg * 0.6 + v.bloody * 0.25),
+    wounds: v.wounds,
+    flesh: d.skin ?? base.skin,
     turn: 42,
     headTurn: 42,
     fist: LIMP[v.expr],

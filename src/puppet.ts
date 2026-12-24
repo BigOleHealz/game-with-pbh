@@ -17,6 +17,7 @@ import {
   SkinnedMesh,
   SRGBColorSpace,
   Vector3,
+  Vector4,
   WebGLRenderer,
   type BufferGeometry,
   type Object3D,
@@ -25,9 +26,32 @@ import {
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { Pose } from './poses.ts';
 import { clamp, rad, type Pt } from './rig.ts';
+import { INSIDE, MAX_WOUNDS, opened, type Blow, type Mark, type Wounds } from './wounds.ts';
 
 /** Largest picture, in pixels across. */
 const MAX = 1700;
+
+/** Wounds that open as the match takes its toll, whatever was hit, plus the belly. */
+const TOLL = 9,
+  COUNT = MAX_WOUNDS + TOLL;
+/** Shared by the skin and its outline, so that both sink in where flesh is missing. */
+const crater = /* glsl */ `
+    uniform vec4 woundAt[${COUNT}], woundCut[${COUNT}], woundIn[${COUNT}];
+    uniform int wounds;
+    // from the middle of a wound (0) to its edge (1) and on
+    float woundDist(int i, vec3 p, out vec3 k) {
+      vec3 l = woundCut[i].xyz; float ll = dot(l, l), t = ll > 0. ? clamp(dot(p, l) / ll, -1., 1.) : 0.;
+      k = p - l * t;
+      return length(k) / (woundAt[i].w * (1. - .65 * t * t));
+    }
+    float woundOpen(int i) { return smoothstep(.2, .8, woundCut[i].w); }`;
+const sink = /* glsl */ `
+    for (int i = 0; i < wounds; i++) {
+      vec3 k, q = position - woundAt[i].xyz; float s = woundDist(i, q, k);
+      if (s > 1.) continue;
+      float hard = abs(woundIn[i].w - 2.5) < 1. ? .16 : .42;
+      transformed -= normal * woundAt[i].w * hard * woundOpen(i) * (1. - smoothstep(.25, .95, s));
+    }`;
 
 /** Changes to three.js's own lit material, so any light, shadow or fog in the scene still works on it. */
 const dress = {
@@ -41,7 +65,7 @@ const dress = {
     vRest = position;
     vShade = _shade;`,
   fragmentPars: /* glsl */ `
-    uniform vec3 rim, tint;
+    uniform vec3 rim, tint, flesh;
     uniform float dmg, alt, sleeve, side;
     varying mat3 vBone;
     varying vec3 vRest;
@@ -53,6 +77,8 @@ const dress = {
       return mix(mix(mix(hash(i), hash(i + e.yxx), f.x), mix(hash(i + e.xyx), hash(i + e.yyx), f.x), f.y),
                  mix(mix(hash(i + e.xxy), hash(i + e.yxy), f.x), mix(hash(i + e.xyy), hash(i + e.yyy), f.x), f.y), f.z);
     }
+    ${crater}
+    float relief; // height of torn flesh and bone, in model units
     float grey(vec3 c) { return dot(c, vec3(.2126, .7152, .0722)); }`,
   colour: /* glsl */ `
     // the second player's clothes are dyed. Heads and bare arms are left alone
@@ -66,9 +92,89 @@ const dress = {
       float edge = 1.0 - dmg * .5 + smoothstep(.6, .7, vRest.y) * .07;
       wet = smoothstep(edge, edge + .012, b);
       diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.13, .0, .008), vec3(.5, .0, .014), smoothstep(edge + .02, edge + .05, b)), wet * .95);
+    }
+    relief = 0.0;
+    float raw = -1.0, hole = 0.0, hem = 0.0, sore = 0.0, run = 0.0;
+    int which = -1;
+    vec3 rawK = vec3(0);
+    if (wounds > 0) {
+      float n1 = noise(vRest * 42.0), n2 = noise(vRest * 115.0 + 5.0),
+        line = noise(vec3(vRest.x * 95.0, vRest.y * 5.0, vRest.z * 95.0));
+      for (int i = 0; i < wounds; i++) {
+        vec3 k, q = vRest - woundAt[i].xyz; float r = woundAt[i].w, depth = woundCut[i].w;
+        if (dot(q, q) > .09) continue;
+        float s = woundDist(i, q, k) + (n1 - .5) * .7 + (n2 - .5) * .3, open = woundOpen(i);
+        sore = max(sore, (1.0 - smoothstep(.7, 2.1, s)) * min(1.0, depth * 2.2));
+        if (depth > .2) { hole = max(hole, 1.0 - smoothstep(1.1, 1.14, s)); hem = max(hem, 1.0 - smoothstep(1.22, 1.27, s)); }
+        // blood runs down from it in threads
+        float side = length(k.xz) / r, fall = -q.y / (r * (1.0 + depth * 4.0));
+        if (fall > 0.0) run = max(run, step(side, .95) * smoothstep(.52, .56, line - fall * .4) * step(fall, 1.0) * step(.15, depth));
+        float deep = open - s;
+        if (open > 0.0 && deep > raw) { raw = deep; which = i; rawK = q; }
+      }
+      // clothes tear and show the skin. Skin bruises
+      float worn = (1.0 - smoothstep(.6, .64, vRest.y)) * (1.0 - arm);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.03, .012, .02), hem * worn * .9);
+      diffuseColor.rgb = mix(diffuseColor.rgb, flesh * (.8 + n1 * .3), hole * worn);
+      float bare = max(1.0 - worn, hole);
+      vec3 bruise = mix(vec3(.5, .3, .16), vec3(.3, .03, .1), smoothstep(.25, .6, sore));
+      diffuseColor.rgb = mix(diffuseColor.rgb, bruise * (.35 + grey(diffuseColor.rgb) * 1.1), smoothstep(.12, .7, sore) * bare * .6);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.3, .0, .01), run * .92);
+      wet = max(wet, run);
+      if (raw > 0.0) {
+        float fibre = noise(vec3(vRest.x * 210.0, vRest.y * 34.0, vRest.z * 210.0));
+        vec3 meat = mix(vec3(.2, .004, .012), vec3(.62, .022, .035), smoothstep(.3, .62, fibre));
+        meat = mix(meat, vec3(.8, .32, .26), smoothstep(.68, .76, fibre) * .7);
+        meat *= mix(1.0, .5, smoothstep(.3, .9, raw));
+        vec3 c = mix(vec3(.09, .0, .006), vec3(.82, .5, .3), smoothstep(.04, .055, raw)); // a dark crust, a line of fat
+        c = mix(c, meat, smoothstep(.075, .095, raw));
+        relief = -.012 * smoothstep(.0, .2, raw) + (fibre - .5) * .004 * smoothstep(.1, .2, raw);
+        float depth = woundCut[which].w, r = woundAt[which].w, kind = woundIn[which].w, in2 = raw - .13;
+        if (depth > .62 && in2 > 0.0 && kind < 4.5) {
+          vec3 g = woundIn[which].xyz;
+          float bone = 0.0, up = 0.0;
+          vec3 col = vec3(.95, .85, .62);
+          if (kind < .5) { // a broken shaft along the limb
+            float d = length(rawK - g * dot(rawK, g)) / (r * .42), a = dot(rawK, g) / r + (n2 - .5) * .5;
+            bone = step(d, 1.0) * step(.09, abs(a - .1));
+            up = sqrt(max(0.0, 1.0 - d * d)) * .016;
+          } else if (kind < 1.5) { // ribs, with the breastbone in the middle
+            float w = cos((vRest.y + abs(vRest.x) * .45) * 6.2832 / .036), b = abs(vRest.x) / .016;
+            bone = max(step(-.05, w), step(b, 1.0));
+            up = max(max(0.0, w) * .013, step(b, 1.0) * .014);
+            c = mix(c, vec3(.1, .0, .012), .75);
+          } else if (kind < 2.5) { // skull, cracked
+            bone = 1.0 - (1.0 - smoothstep(.015, .035, abs(n1 - .5))) * .85;
+            up = .008 * bone;
+          } else if (kind < 3.5) { // teeth
+            float x = abs(fract(rawK.x / .0165) - .5), y = abs(rawK.y);
+            bone = step(x, .41) * step(.0025, y) * step(y, .0185 - x * x * .02);
+            up = bone * .007; col = vec3(.92, .84, .66);
+            c = mix(c, y < .0185 ? vec3(.03, .0, .004) : vec3(.55, .06, .08), .85);
+          } else { // coils of gut
+            float w = sin(vRest.y * 170.0 + sin(vRest.x * 95.0) * 2.4);
+            bone = smoothstep(-.55, -.4, w); up = max(0.0, w) * .013;
+            col = mix(vec3(.5, .09, .13), vec3(.85, .33, .36), smoothstep(-.3, .7, w));
+            c = vec3(.06, .0, .01);
+          }
+          bone *= smoothstep(.0, .03, in2);
+          col = mix(col, vec3(.45, .015, .02), smoothstep(.6, .66, n2) * .5 + (1.0 - smoothstep(.02, .1, in2)) * .4);
+          c = mix(c, col, bone);
+          relief += up * bone;
+        }
+        diffuseColor.rgb = mix(diffuseColor.rgb, c, smoothstep(.0, .02, raw));
+        wet = max(wet, smoothstep(.0, .05, raw) * .85);
+      }
     }`,
   normal: /* glsl */ `
-    normal = normalize(normalMatrix * (vBone * (texture2D(normalMap, vNormalMapUv).xyz * 2.0 - 1.0)));`,
+    normal = normalize(normalMatrix * (vBone * (texture2D(normalMap, vNormalMapUv).xyz * 2.0 - 1.0)));
+    if (raw > 0.0) {
+      // tilt the surface by how the height changes from pixel to pixel
+      vec3 dx = dFdx(-vViewPosition), dy = dFdy(-vViewPosition), r1 = cross(dy, normal), r2 = cross(normal, dx);
+      float det = dot(dx, r1), size = length(vBone[0]);
+      vec3 slope = sign(det) * (dFdx(relief) * r1 + dFdy(relief) * r2) * size;
+      normal = normalize(abs(det) * normal - slope);
+    }`,
   rough: /* glsl */ `
     roughnessFactor = mix(roughnessFactor, .22, wet);`,
   light: /* glsl */ `
@@ -96,6 +202,9 @@ export interface Shot3 {
   /** Pixels per world unit. */
   density: number;
   dmg: number;
+  wounds: Wounds;
+  /** The colour of skin under torn clothes. */
+  flesh: string;
   /** Degrees the body and head turn towards the viewer. */
   turn: number;
   headTurn: number;
@@ -116,6 +225,13 @@ export interface Actor {
   object: Object3D;
   /** Vertices end up in world units: x right, y up, the ground at 0, z towards the viewer, the fight at z = 0. */
   pose(o: Shot3): void;
+}
+/** Every few vertices of the body, to find where on it a blow landed. */
+interface Skin {
+  at: Float32Array;
+  normal: Float32Array;
+  /** The bone each one follows most. */
+  bone: Uint8Array;
 }
 
 const X = new Vector3(1, 0, 0),
@@ -149,6 +265,9 @@ export class Puppet {
   private geometry: BufferGeometry;
   private map: Texture;
   private detail: Texture;
+  private skin: Skin;
+  /** Wounds that open with the toll of the match: where, from what level, and how deep they get. */
+  private toll: { mark: Mark; from: number; most: number }[];
   /** The figure that render() photographs. */
   private sitter?: Actor;
 
@@ -181,6 +300,116 @@ export class Puppet {
       );
       return new Matrix4();
     });
+    this.skin = this.sample();
+    this.toll = this.weak();
+  }
+
+  private sample(): Skin {
+    const { position, normal, skinIndex, skinWeight } = this.geometry.attributes,
+      STEP = 4,
+      n = Math.floor(position.count / STEP),
+      s: Skin = { at: new Float32Array(n * 3), normal: new Float32Array(n * 3), bone: new Uint8Array(n) };
+    for (let i = 0; i < n; i++) {
+      const v = i * STEP;
+      let most = 0;
+      for (let k = 0; k < 4; k++)
+        if (skinWeight.getComponent(v, k) > most) {
+          most = skinWeight.getComponent(v, k);
+          s.bone[i] = skinIndex.getComponent(v, k);
+        }
+      for (let k = 0; k < 3; k++) {
+        s.at[i * 3 + k] = position.getComponent(v, k);
+        s.normal[i * 3 + k] = normal.getComponent(v, k);
+      }
+    }
+    return s;
+  }
+  /** The front of the body at a place on the model as it stands at rest. */
+  private front(x: number, y: number): Vector3 {
+    const { at } = this.skin,
+      best = new Vector3(x, y, 0);
+    let score = -1e9;
+    for (let i = 0; i < at.length; i += 3) {
+      const s = at[i + 2] - Math.hypot(at[i] - x, at[i + 1] - y) * 6;
+      if (s > score) {
+        score = s;
+        best.set(at[i], at[i + 1], at[i + 2]);
+      }
+    }
+    return best;
+  }
+  private weak(): Puppet['toll'] {
+    const r = this.rest,
+      mid = (a: string, b: string, k: number) => r[a].clone().lerp(r[b], k),
+      along = (a: string, b: string) => r[b].clone().sub(r[a]).normalize().toArray(),
+      make = (
+        p: Vector3,
+        size: number,
+        inside: Mark['inside'],
+        from: number,
+        most: number,
+        cut: Mark['cut'] = [0, 0, 0],
+        grain: Mark['grain'] = [0, 1, 0],
+      ) => ({
+        mark: { at: this.front(p.x, p.y).toArray(), r: size, depth: 0, cut, grain, inside },
+        from,
+        most,
+      }),
+      chest = r.chest.y,
+      off = (p: Vector3, x: number, y: number) => new Vector3(p.x + x, p.y + y, 0);
+    return [
+      make(off(r.head, -0.045, 0.125), 0.013, 'meat', 0.15, 0.6, [0.03, 0.01, 0]),
+      make(off(r.chest, 0.03, 0.09), 0.026, 'meat', 0.28, 0.6, [0.085, -0.05, 0]),
+      make(mid('thighR', 'shinR', 0.5), 0.05, 'meat', 0.36, 0.7, [0, 0.02, 0]),
+      make(mid('farmL', 'handL', 0.4), 0.04, 'limb', 0.45, 1, undefined, along('farmL', 'handL')),
+      make(new Vector3(-0.07, chest - 0.02, 0), 0.1, 'ribs', 0.52, 1),
+      make(mid('shinL', 'footL', 0.35), 0.046, 'limb', 0.62, 1, undefined, along('shinL', 'footL')),
+      make(off(r.head, 0.045, 0.03), 0.033, 'teeth', 0.7, 1, [0.012, 0, 0]),
+      make(mid('uarmR', 'farmR', 0.5), 0.045, 'limb', 0.76, 0.95, undefined, along('uarmR', 'farmR')),
+    ];
+  }
+
+  /** Where on the skin a blow landed, on a figure whose bones are now at `bones`. */
+  private land(b: Blow, bones: Bone[], wounds: Wounds): Mark {
+    const { at, normal, bone } = this.skin,
+      // not always on the very same spot, and a little way in from the edge of the body
+      x = b.x + b.dir * 14 + (Math.random() - 0.5) * 26,
+      y = -b.y + (Math.random() - 0.5) * 44;
+    let best = 0,
+      near = Infinity;
+    for (let i = 0; i < bone.length; i++) {
+      const m = bones[bone[i]].matrixWorld.elements,
+        [px, py, pz] = [at[i * 3], at[i * 3 + 1], at[i * 3 + 2]],
+        nz = m[2] * normal[i * 3] + m[6] * normal[i * 3 + 1] + m[10] * normal[i * 3 + 2];
+      if (nz < this.scale * 0.45) continue; // out of the viewer's sight
+      const dx = m[0] * px + m[4] * py + m[8] * pz + m[12] - x,
+        dy = m[1] * px + m[5] * py + m[9] * pz + m[13] - y,
+        d = dx * dx + dy * dy;
+      if (d < near) [best, near] = [i, d];
+    }
+    const name = Object.keys(this.index).find((k) => this.index[k] === bone[best])!,
+      part = name.replace(/[LR]$/, ''),
+      side = name.slice(part.length),
+      next = { uarm: 'farm', farm: 'hand', thigh: 'shin', shin: 'foot' }[part],
+      n = new Vector3().fromArray(normal, best * 3),
+      // slashes run any way across the skin
+      cut = b.slash
+        ? new Vector3().randomDirection().cross(n).normalize().multiplyScalar(0.035 + b.force * 0.045)
+        : new Vector3();
+    return {
+      at: new Vector3().fromArray(at, best * 3).toArray(),
+      r: b.slash ? 0.014 + b.force * 0.017 : 0.028 + b.force * 0.04,
+      depth: wounds.bite(b.force),
+      cut: cut.toArray(),
+      grain: next ? this.rest[next + side].clone().sub(this.rest[name]).normalize().toArray() : [0, 1, 0],
+      inside: next
+        ? 'limb'
+        : part === 'head'
+          ? 'skull'
+          : part === 'chest' || part === 'spine'
+            ? 'ribs'
+            : 'meat',
+    };
   }
 
   /** Distance between two joints in world units. */
@@ -198,6 +427,33 @@ export class Puppet {
       sleeve: { value: 0 },
       side: { value: 1 },
       ink: { value: 1 },
+      flesh: { value: new Color() },
+      wounds: { value: 0 },
+      woundAt: { value: Array.from({ length: COUNT }, () => new Vector4()) },
+      woundCut: { value: Array.from({ length: COUNT }, () => new Vector4()) },
+      woundIn: { value: Array.from({ length: COUNT }, () => new Vector4()) },
+    };
+    const belly: Mark = {
+      at: this.front(0.015, this.rest.pelvis.y * 0.55 + this.rest.chest.y * 0.45).toArray(),
+      r: 0.06,
+      depth: 0,
+      cut: [0.03, 0.012, 0],
+      grain: [0, 1, 0],
+      inside: 'guts',
+    };
+    const show = (w: Wounds) => {
+      let n = 0;
+      const put = (m: Mark, depth: number) => {
+        if (depth <= 0) return;
+        u.woundAt.value[n].set(...m.at, m.r);
+        u.woundCut.value[n].set(...m.cut, depth);
+        u.woundIn.value[n].set(...m.grain, INSIDE[m.inside]);
+        n++;
+      };
+      for (const m of w.marks) put(m, m.depth);
+      for (const t of this.toll) put(t.mark, opened(w.level, t.from, t.most));
+      put(belly, w.belly);
+      u.wounds.value = n;
     };
     const skin = new MeshStandardMaterial({
       map: this.map,
@@ -210,10 +466,11 @@ export class Puppet {
       const after = (code: string, chunk: string, add: string) =>
         code.replace(`#include <${chunk}>`, `#include <${chunk}>\n${add}`);
       s.vertexShader = after(
-        after(s.vertexShader, 'common', dress.vertexPars),
+        after(s.vertexShader, 'common', dress.vertexPars + crater),
         'skinnormal_vertex',
         dress.vertex,
       );
+      s.vertexShader = after(s.vertexShader, 'begin_vertex', sink);
       let f = after(s.fragmentShader, 'common', dress.fragmentPars);
       f = after(f, 'map_fragment', dress.colour);
       f = after(f, 'roughnessmap_fragment', dress.rough);
@@ -222,9 +479,10 @@ export class Puppet {
     };
     const line = new MeshBasicMaterial({ color: '#0b0412', side: BackSide });
     line.onBeforeCompile = (s) => {
-      s.uniforms.ink = u.ink;
+      Object.assign(s.uniforms, u);
       s.vertexShader = s.vertexShader
-        .replace('#include <common>', '#include <common>\nuniform float ink;')
+        .replace('#include <common>', `#include <common>\nuniform float ink;${crater}`)
+        .replace('#include <begin_vertex>', `#include <begin_vertex>${sink}`)
         .replace(
           '#include <skinning_vertex>',
           '#include <skinning_vertex>\ntransformed += normalize(objectNormal) * ink;',
@@ -259,6 +517,9 @@ export class Puppet {
       pose: (o) => {
         this.solve(o);
         bones.forEach((b, i) => b.matrixWorld.copy(this.mats[i]));
+        for (const b of o.wounds.fresh.splice(0)) o.wounds.mark(this.land(b, bones, o.wounds));
+        show(o.wounds);
+        u.flesh.value.set(o.flesh);
         u.rim.value.set(o.rim);
         u.tint.value.set(o.tint);
         u.dmg.value = o.dmg;
