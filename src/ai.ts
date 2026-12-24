@@ -11,6 +11,8 @@ export class AI {
   combo = new ComboPlayer([]);
   /** How much the opponent has been blocking lately, from 0 to 1. */
   wall = 0;
+  /** Frames left of having made up its mind to throw. */
+  private stalk = 0;
   /** Has decided whether to escape the throw it is in. */
   tried = false;
   /** The hazard they are standing in, and whether they have noticed. */
@@ -44,6 +46,7 @@ export class AI {
       return i;
     }
     this.tried = false;
+    this.stalk = o.reel || f.reel ? 0 : Math.max(0, this.stalk - 1);
     if (!this.combo.done) {
       // keep going while it works: a hit still has them reeling, or this one is on its way
       if (o.reel || (f.st === 'attack' && !f.landed)) {
@@ -154,13 +157,15 @@ export class AI {
         i.press = r() < 0.5 ? 'hp' : r() < 0.6 ? 'lk' : 'lp';
         this.combo = new ComboPlayer(this.pick(f, r));
       }
-    } else if (o.y >= 0 && r() < 0.05 + this.wall * (0.4 + this.skill * 0.5)) {
+    } else if (o.y >= 0 && (this.stalk || r() < 0.05 + this.wall * (0.3 + this.skill * 0.5))) {
       // walk up, wait for the block to end, then throw. Sometimes to the other side
       const near = d < CHARS[f.ch].half + CHARS[o.ch].half + GRAB.reach;
       if (near && !(o.st === 'block' && o.stun > GRAB.from)) {
         i.press = 'th';
         if (r() < 0.4) i[back] = true;
+        this.stalk = 0;
       } else {
+        this.stalk ||= 50;
         i[fwd] = true;
         this.t = 4;
       }
