@@ -360,7 +360,9 @@ export class FighterView {
     this.dmg = this.wounds.level;
     this.bloody = Math.max(0, this.bloody - 0.0004);
     this.emote(f, s);
-    this.fist = (this.extra as Extra | undefined)?.fist;
+    this.fist =
+      (this.extra as Extra | undefined)?.fist ??
+      (f.st === 'attack' && f.mv ? this.look.attacks[f.mv].fist : undefined);
     this.aura +=
       ((f.mv === 'super' || f.st === 'finish'
         ? 1

@@ -1,7 +1,7 @@
 // A look made from a rigged 3D model instead of drawing code.
 import { FACES, type Acting, type Expr, type Face } from '../acting.ts';
 import type { FighterView } from '../fighterView.ts';
-import type { MoveId } from '../moves.ts';
+import type { Basic, MoveId } from '../moves.ts';
 import { CROUCH, type Atk, type Pose } from '../poses.ts';
 import type { Features, Puppet, Shot3 } from '../puppet.ts';
 import type { C2, Grapple, Look, Palette } from '../rig.ts';
@@ -22,6 +22,8 @@ export interface ModelLook {
   features: Features;
   acting: Acting;
   faces?: Partial<Record<Expr, Partial<Face>>>;
+  /** Punches and kicks. */
+  basics: Record<Basic, Atk>;
   /** The down and back specials are each fighter's own. */
   attacks: Partial<Record<MoveId, Atk>> & Record<'dsp' | 'bsp', Atk>;
   throws: Record<'fwd' | 'back', Grapple>;
@@ -46,6 +48,7 @@ export const brawler: Record<string, Pose> = {
   win: [-8, -16, -24, 60, 160, 178, -16, -14, 16, 2, 0, 0],
   dead: [-4, -30, 165, 150, -60, -90, 6, -30, 28, 4, -89, 0],
 };
+/** Plain blows. The shared specials use these, and so do throws, ultimates and finishers. */
 export const strikes: Record<Exclude<MoveId, 'dsp' | 'bsp'>, Atk> = {
   lp: {
     wind: [6, 0, -20, 110, 50, 120, -26, -50, 30, -12, 0, 0],
@@ -127,7 +130,8 @@ const base: Palette = {
 
 export function modelLook(m: Puppet, d: ModelLook): Look {
   const poses = { ...brawler, ...d.poses },
-    attacks = { ...strikes, ...d.attacks };
+    plain = { ...strikes, ...d.attacks },
+    attacks = { ...plain, ...d.basics };
   /** Select screen portraits, kept because they are large and hold still. */
   const busts = new Map<string, HTMLCanvasElement>();
   const px = (v: number) => v * m.scale;
@@ -217,11 +221,12 @@ export function modelLook(m: Puppet, d: ModelLook): Look {
     ],
     poses,
     attacks,
+    staged: plain,
     throws: d.throws,
     acting: d.acting,
     faces: d.faces,
     finisher: d.finisher,
-    ultra: d.ultra(attacks, poses),
+    ultra: d.ultra(plain, poses),
     shoulders: [-18, 20, px(0.07)],
     hips: [-8, 8],
     neck: [14, 12],

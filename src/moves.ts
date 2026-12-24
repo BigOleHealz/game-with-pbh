@@ -20,7 +20,7 @@ export type Box = [number, number, number, number];
 
 /** Frame data at 60fps. */
 export interface Move {
-  /** Specials only: what the move list calls it. */
+  /** What the move list calls it. Air attacks and the ultimate go without. */
   name?: string;
   /** Startup, active and recovery frames. */
   s: number;
@@ -70,6 +70,8 @@ export interface Move {
 export const SPECIALS = ['sp', 'fsp', 'dsp', 'bsp'] as const;
 export type SpecialId = (typeof SPECIALS)[number];
 export type MoveId = 'lp' | 'hp' | 'lk' | 'cl' | 'chp' | 'clk' | 'alp' | 'ahp' | 'alk' | SpecialId | 'super';
+/** Every other move but the ultimate: punches and kicks standing, crouching and in the air. */
+export type Basic = Exclude<MoveId, SpecialId | 'super'>;
 export const isSpecial = (mv: MoveId | null): mv is SpecialId => SPECIALS.includes(mv as SpecialId);
 
 /** The one thing only this fighter has. Each keeps a count, shown as marks under the health bar. */

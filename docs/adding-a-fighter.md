@@ -17,8 +17,10 @@ Distances are in pixels with the fighter's feet at 0, and up is negative. Times 
 | `lp`, `hp`, `lk` | light, heavy, kick |
 | `cl`, `chp`, `clk` | the same while crouching. `chp` should launch (`up`), `clk` should sweep (`kd`, `lvl: 'low'`) |
 | `alp`, `alk`, `ahp` | light, kick and heavy while jumping. `land` is how long a miss leaves them open on landing. Give `ahp` a `spike` so that it drives an airborne opponent into the floor and bounces them |
-| `sp`, `fsp`, `dsp`, `bsp` | special with no direction, and while holding forward, down or back. Each needs a `name` for the move list |
+| `sp`, `fsp`, `dsp`, `bsp` | special with no direction, and while holding forward, down or back. They need a `name` for the move list, and so do the six attacks on the ground |
 | `super` | the lunge that starts the ultimate |
+
+Nobody shares a punch or a kick, and `npm test` checks that. Give yours a reach and speed that suit the way they fight, and at least one that nobody else has. The fields under **Specials** work on any of them: Snooze's heavy has `duck`, and Stache's kick is `lvl: 'low'`.
 
 **Projectiles.** Give a move a `proj` and it fires instead of hitting with its own `box`:
 
@@ -64,6 +66,8 @@ combos: {
   hard: ['lp', 'lk', 'chp', 'jump', 'alp', 'alk', 'ahp', 'chp', 'fsp'],
 }
 ```
+
+Two strings have to work for everyone, so that a beginner can pick any fighter: light, kick, heavy, and light, kick, down + heavy, up, light, kick, heavy. The tests check those too.
 
 An attack chains into any stronger one: light, kick, heavy, special, ultimate. To make a combo reach, look at `kb` (how far a hit pushes), `adv` (how far the next one steps in) and `s` (how soon it lands).
 
@@ -181,7 +185,7 @@ Nothing in `src/fighters` depends on this file, so the drawing can change comple
 
 - `npm test` checks that the numbers make sense, for example that every beat ends before the kill.
 - `npm run dev`, then **WATCH A SLAUGHTER** or a two player fight. For a closer look, add `?debug` to the URL and run `g.start('nova', 'gozan', 'demo'); g.screen = 'fight'` in the console.
-- Vesna and Gozan's recorded fights in `test/replays.json` should not change. If you changed them or the rules on purpose, run `npm run test:record` and commit the result.
+- The recorded fights in `test/replays.json` should not change. If you changed a fighter or the rules on purpose, run `npm run test:record` and commit the result.
 
 ## 3D fighters
 
@@ -197,4 +201,4 @@ To add one, export a textured GLB from Meshy in the A-pose (no rigging needed), 
 
 A model's face moves by its `features`: where the eyes, brow, mouth and chin are on the model at rest, in the model's own units. Measure them on a front view, then look at every expression close up. The eyes and mouth are pushed about from there, so a landmark that is off shows at once, and a resting face is never touched.
 
-Then add `nova` to `src/fighters` and the roster as above, and to `MODELS` in `src/looks/models.ts`. The shared poses cover everything but the down and back specials, so give it `dsp` and `bsp` in `attacks`.
+Then add `nova` to `src/fighters` and the roster as above, and to `MODELS` in `src/looks/models.ts`. Their punches and kicks are in `src/looks/basics.ts`, where `fist: 0` opens the hands. The poses they share cover the other specials, but give it `dsp` and `bsp` in `attacks`.

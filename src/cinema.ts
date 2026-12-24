@@ -120,7 +120,8 @@ const cuts = new Map<CharId, Record<'first' | 'second' | 'secret', Cut>>();
 /** How each of a fighter's finishers looks. */
 export function cutsOf(ch: CharId) {
   let c = cuts.get(ch);
-  if (!c) cuts.set(ch, (c = CUTS[ch](LOOKS[ch].attacks, LOOKS[ch].poses)));
+  const { staged, attacks, poses } = LOOKS[ch];
+  if (!c) cuts.set(ch, (c = CUTS[ch](staged ?? attacks, poses)));
   return c;
 }
 const directed = new Map<Finisher, Cut>();
