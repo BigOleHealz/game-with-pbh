@@ -312,6 +312,8 @@ export class Game {
 
   wave(x: number, y: number, a: number) {
     const [u, v] = this.cam.toScreen(x, y);
+    // up close, a strong one would hide what it comes from
+    if (this.fx.close) a *= 0.35;
     this.p.waves.push([u, v, 0, a]);
     if (this.p.waves.length > 4) this.p.waves.shift();
     this.p.focus = [u, v];
@@ -324,7 +326,8 @@ export class Game {
     this.spilt = Math.min(1, this.spilt + blood / 260);
   }
   impact(seq: number[]) {
-    if (!this.calm) this.imp = [...seq];
+    // in a cutscene, this is the moment to see
+    if (!this.calm && !this.fx.close) this.imp = [...seq];
   }
   flash(a: number, c: [number, number, number]) {
     this.p.flash = this.calm ? a * 0.2 : a;
@@ -449,7 +452,7 @@ export class Game {
         const frames = impactFrames(e.power, counter);
         if (frames.length) {
           this.impact(frames);
-          this.p.lines = 0.8;
+          if (!fx.close) this.p.lines = 0.8;
         }
         if (big) fx.splatLens(g > 5 ? 5 : 1, 1, live);
         break;
@@ -472,7 +475,6 @@ export class Game {
         fx.gutSpill(e.x, e.y, Math.random() < 0.5 ? 1 : -1, 2);
         this.wave(e.x, e.y, 1.6);
         this.slow = 16;
-        this.flash(0.6, [1, 0.1, 0.2]);
         break;
       case 'ko':
         sim.f.forEach((f, i) => {
@@ -870,6 +872,11 @@ export class Game {
     settings.found.push(ch);
     save();
   }
+  /** Whether this tick belongs to a cutscene, up to and including the blow that ends it. */
+  private filming(ev: Ev[]) {
+    const u = this.ultimate();
+    return (!!u && u.part !== 'omen') || ev.some((e) => e.e === 'superEnd');
+  }
   /** Whether whoever wrote the scene that is on has planned something for this tick. */
   private planned(ev: Ev[]) {
     const end = ev.find((e) => e.e === 'superEnd'),
@@ -1072,6 +1079,7 @@ export class Game {
     s.step((this.inp = this.inputs()));
     const ev = s.ev.splice(0);
     this.staged = this.planned(ev);
+    this.fx.close = this.filming(ev);
     this.felt = 0;
     for (const e of ev) {
       if (this.screen === 'fight' || (e.e !== 'round' && e.e !== 'win')) this.on(e);
@@ -1145,7 +1153,8 @@ export class Game {
     if (ult) p.dye = ult.cut.dye;
     p.wash += ((ult?.cut.wash ?? 0) - p.wash) * 0.16;
     p.time = this.t / 60;
-    p.ca *= 0.9;
+    // colours that come apart are for blows in a fight. Here, they would blur what there is to see
+    p.ca = Math.min(p.ca * 0.9, this.fx.close ? 0.5 : 9);
     p.flash *= 0.8;
     if (p.flash < 0.01) p.flash = 0;
     p.lines *= 0.88;

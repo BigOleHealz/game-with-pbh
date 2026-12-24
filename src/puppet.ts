@@ -39,6 +39,7 @@ import { INSIDE, MAX_WOUNDS, opened, type Blow, type Mark, type Splash, type Wou
 import { SkinBlood } from './world/blood.ts';
 import type { PlanId } from './world/plans.ts';
 import { Butcher, Remains } from './world/remains.ts';
+import { Bore, boreIn, borePars } from './world/bore.ts';
 import { Inside, peekIn, peekPars } from './world/inside.ts';
 import { screen } from './world/screen.ts';
 
@@ -421,10 +422,14 @@ export interface Actor {
   pose(o: Shot3): void;
   /** The bone that carries the head, those that hang from it, and where the neck is on the model. */
   head: { bone: number; with: number[]; neck: [number, number, number] };
+  /** The middle of the near or far hand, as it is posed now. */
+  palm(near: boolean): Vector3;
   /** Cut it into pieces, as it is posed now. The figure itself stays whole, for whoever draws it to hide. */
   carve(plan: PlanId): Remains;
   /** What is under the skin, for a scene to show. */
   inside: Inside;
+  /** Open a hole right through their middle. */
+  bore(on: boolean): void;
   /** Blood on the skin. Whoever draws the scene has to update it. */
   blood: SkinBlood;
   /** Free what this figure alone holds on the graphics card. */
@@ -782,6 +787,7 @@ export class Puppet {
       glow: { value: new Color() },
       aura: { value: 0 },
       peek: { value: new Vector4() },
+      bore: { value: new Vector3() },
     };
     const { brow, chin, mouth } = this.face;
     u.lips.value.set(...mouth);
@@ -835,7 +841,7 @@ export class Puppet {
       );
       s.vertexShader = after(s.vertexShader, 'skinning_vertex', smearBody);
       const bare = this.surface ? 'float(part == UNDER && skin > .5)' : '0.0';
-      let f = after(s.fragmentShader, 'common', `#define BARE ${bare}\n${dress.fragmentPars}${peekPars}`);
+      let f = after(s.fragmentShader, 'common', `#define BARE ${bare}\n${dress.fragmentPars}${peekPars}${borePars}`);
       if (this.surface) {
         s.uniforms.ormMap = { value: this.surface.orm };
         s.uniforms.kindMap = { value: this.surface.kind };
@@ -843,14 +849,14 @@ export class Puppet {
         f = f.replace('#include <roughnessmap_fragment>', rich.roughness + dress.rough);
         f = f.replace('#include <metalnessmap_fragment>', rich.metal);
         f = after(f, 'common', rich.pars);
-        f = after(f, 'map_fragment', WHICH + rich.colour + dress.colour + rich.under + peekIn);
+        f = after(f, 'map_fragment', WHICH + rich.colour + dress.colour + rich.under + peekIn + boreIn);
         f = after(f, 'lights_physical_pars_fragment', rich.light);
         f = f.replace('#include <normal_fragment_maps>', rich.normal + torn);
         f = after(f, 'lights_fragment_end', rich.finish);
         s.fragmentShader = after(f, 'dithering_fragment', `gl_FragColor.a = ${REAL.toFixed(2)};`);
         return;
       }
-      f = after(f, 'map_fragment', WHICH + dress.colour + peekIn);
+      f = after(f, 'map_fragment', WHICH + dress.colour + peekIn + boreIn);
       f = after(f, 'roughnessmap_fragment', dress.rough);
       f = f.replace('#include <normal_fragment_maps>', dress.normal);
       s.fragmentShader = after(f, 'lights_fragment_end', dress.light);
@@ -952,6 +958,9 @@ export class Puppet {
       u.peek.value,
     );
     object.add(inside.object);
+    const through = { x: 0, y: this.rest.pelvis.y * 0.42 + this.rest.chest.y * 0.58 },
+      hollow = new Bore(this.geometry, skeleton, [through.x, through.y], 0.092);
+    object.add(hollow.object);
     return {
       object,
       detail: (near) => {
@@ -964,6 +973,10 @@ export class Puppet {
           .map((k) => this.index[k]),
         neck: this.rest.head.toArray(),
       },
+      palm: (near) => {
+        const n = near === u.side.value > 0 ? 'R' : 'L';
+        return this.rest['palm' + n].clone().applyMatrix4(bones[this.index['hand' + n]].matrixWorld);
+      },
       carve: (plan) => {
         // whatever was still catching up does so at once
         u.smear.value = 0;
@@ -971,7 +984,11 @@ export class Puppet {
       },
       blood,
       inside,
+      bore: (on) => {
+        u.bore.value.set(through.x, through.y, hollow.open(on));
+      },
       dispose() {
+        hollow.dispose();
         inside.dispose();
         blood.dispose();
         skeleton.dispose();

@@ -3,16 +3,22 @@
 import {
   BackSide,
   CapsuleGeometry,
+  CatmullRomCurve3,
+  ConeGeometry,
   CylinderGeometry,
+  LatheGeometry,
   Group,
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
+  SphereGeometry,
   TorusGeometry,
+  Vector2,
   type BufferGeometry,
 } from 'three';
 import { ball, BONE, disc, pill, slab, tube, v } from './clay.ts';
 import { CRITTERS } from './critters.ts';
+import { NOISE3 } from './raw.ts';
 import { at, dye, horn, merge } from './shapes.ts';
 
 export interface Placed {
@@ -54,60 +60,293 @@ const RED = '#c4122e',
 
 /** Longhorns, a long time dead. The two are halves of a gallop. */
 function steer(stride: number) {
-  const g: BufferGeometry[] = [
-    // spine and tail
-    tube([v(-120, 168, 0), v(-60, 186, 0), v(20, 178, 0), v(84, 204, 0), v(124, 226, 0)], 11, BONE),
-    tube([v(-120, 168, 0), v(-160, 176, 0), v(-196, 140 + stride * 24, 0)], 5, BONE),
-    // skull, with a jaw and eyes on fire
-    dye(at(slab(84, 44, 44, 16), 168, 226, 0, 0, 0, -0.4), BONE),
-    dye(at(slab(62, 14, 32, 6), 172, 192, 0, 0, 0, -0.62), '#d9c09a'),
-    ...[1, -1].flatMap((s) => [
-      ball(10, '#1a0510', 150, 240, s * 20),
-      ball(5.5, '#ff7a1f', 152, 240, s * 26),
-      dye(
-        horn([v(136, 250, s * 16), v(130, 268, s * 80), v(156, 290, s * 128), v(196, 326, s * 142)], 13),
-        '#e8d6b0',
-      ),
-    ]),
-    // a ribcage with what is left of its contents
-    ball(40, DARK, 0, 140, 0, 1.6, 0.8, 0.8),
-    ...Array.from({ length: 7 }, (_, i) =>
-      dye(
-        at(
-          new TorusGeometry(48 - Math.abs(i - 3) * 3, 5.5, 7, 18),
-          -66 + i * 23,
-          136,
-          0,
-          0,
-          Math.PI / 2,
-          0.1,
-        ),
-        BONE,
-      ),
-    ),
-    ball(24, BONE, -112, 162, 0, 1, 1, 1.3),
-  ];
-  for (const [x, z, k] of [
-    [78, 26, 1],
-    [70, -26, 0.5],
-    [-104, 24, -1],
-    [-112, -24, -0.6],
-  ]) {
-    const swing = k * stride * 62;
-    g.push(
+  const HIDE = '#5a3626',
+    DRY = '#7a1d1d',
+    knob = (x: number, y: number, z: number, r: number) => ball(r, BONE, x, y, z, 1.1, 0.9, 1),
+    spine = [v(-124, 170, 0), v(-60, 186, 0), v(20, 180, 0), v(80, 200, 0), v(128, 232, 0)],
+    along = new CatmullRomCurve3(spine),
+    g: BufferGeometry[] = [
+      tube(spine, 6.5, BONE),
       tube(
-        [v(x, 140, z), v(x + swing * 0.5, 78, z), v(x + swing * 0.75 - 14, 40, z), v(x + swing, 8, z)],
-        9,
+        [v(-120, 168, 0), v(-160, 172, 0), v(-190, 138 + stride * 24, 6), v(-204, 104 + stride * 30, 0)],
+        3,
         BONE,
-        12,
       ),
-      ball(12, '#2a1a20', x + swing, 9, z, 1.2, 0.8, 1),
+      ball(9, HIDE, -205, 98 + stride * 30, 0, 0.8, 1.7, 0.8),
+      // every knuckle of the back, each with a spur
+      ...Array.from({ length: 19 }, (_, i) => {
+        const p = along.getPoint(i / 18);
+        return dye(
+          at(new ConeGeometry(5.5, 24 + 12 * Math.sin((i / 18) * 5), 6), p.x, p.y + 9, 0, 0, 0, 0.35),
+          BONE,
+        );
+      }),
+      ...Array.from({ length: 19 }, (_, i) => {
+        const p = along.getPoint(i / 18);
+        return ball(9.5, BONE, p.x, p.y, 0, 0.62, 1, 1);
+      }),
+      // skull, long and narrow, with a jaw that hangs and eyes on fire
+      dye(at(new CylinderGeometry(9, 21, 84, 14), 182, 214, 0, 0, 0, -2.0).scale(1, 1, 0.82), BONE),
+      ball(24, BONE, 144, 236, 0, 1, 0.88, 0.95),
+      ball(11, BONE, 218, 198, 0, 1, 0.8, 1.15),
+      ...[1, -1].map((s) =>
+        tube([v(150, 214, s * 13), v(176, 194, s * 11), v(210, 178, s * 5)], 4, '#d9c09a', 14),
+      ),
+      ...Array.from({ length: 7 }, (_, i) =>
+        dye(at(slab(5, 9, 20, 1.5), 172 + i * 6, 196 - i * 2.4, 0, 0, 0, -0.44), '#e9dcc0'),
+      ),
+      ...[1, -1].flatMap((s) => [
+        ball(10, '#140408', 156, 238, s * 17, 1.15, 0.9, 0.6),
+        ball(4.6, '#ff7a1f', 158, 239, s * 20),
+        ball(4.5, '#140408', 222, 201, s * 7, 1.3, 0.8, 0.8),
+        dye(
+          horn([v(138, 250, s * 14), v(130, 262, s * 78), v(156, 284, s * 126), v(200, 326, s * 140)], 12.5),
+          '#cbb27e',
+        ),
+      ]),
+      // a ribcage with what is left of its contents
+      ball(34, DARK, 0, 142, 0, 1.7, 0.75, 0.75),
+      ball(20, DRY, 34, 128, 12, 1.3, 0.8, 0.9),
+      tube([v(-40, 120, 18), v(-20, 104, 24), v(2, 112, 26), v(16, 92, 20), v(24, 66, 22)], 6.5, DRY, 26),
+      ...Array.from({ length: 11 }, (_, i) => {
+        const k = Math.sin(((i + 1.5) / 13) * Math.PI);
+        return [1, -1].map((s) =>
+          tube(
+            [
+              v(-74 + i * 15, 182, s * 5),
+              v(-80 + i * 15, 170, s * 32 * (0.7 + 0.3 * k)),
+              v(-84 + i * 15, 134, s * 44 * (0.65 + 0.35 * k)),
+              v(-78 + i * 15, 104 + (1 - k) * 18, s * 30 * k),
+              v(-70 + i * 15, 96 + (1 - k) * 24, s * 7),
+            ],
+            3.4,
+            BONE,
+            16,
+          ),
+        );
+      }).flat(),
+      // hide that has dried on
+      ball(40, HIDE, 62, 172, 0, 1.1, 0.6, 0.86),
+      ball(34, HIDE, -100, 158, 4, 1, 0.7, 0.9),
+      ...Array.from({ length: 9 }, (_, i) =>
+        dye(
+          at(
+            new ConeGeometry(7, 40 + (i % 3) * 16, 5),
+            -110 + i * 23,
+            118 - (i % 2) * 12,
+            (i % 2 ? 1 : -1) * 30,
+            Math.PI,
+          ),
+          HIDE,
+        ),
+      ),
+      ball(22, BONE, -112, 162, 0, 1.3, 0.8, 1.3),
+    ];
+  for (const [x, z, k] of [
+    [78, 24, 1],
+    [70, -24, 0.5],
+    [-104, 22, -1],
+    [-112, -22, -0.6],
+  ]) {
+    const swing = k * stride * 62,
+      hip = [x, 150, z] as const,
+      knee = [x + swing * 0.55 + 6, 84, z] as const,
+      hock = [x + swing * 0.75 - 12, 38, z] as const,
+      hoof = [x + swing, 9, z] as const;
+    [
+      [hip, knee, 8],
+      [knee, hock, 6],
+      [hock, hoof, 5],
+    ].forEach(([a, b, r]) => {
+      const [p, q] = [a, b] as unknown as [number[], number[]];
+      g.push(
+        tube(
+          [v(p[0], p[1], p[2]), v((p[0] + q[0]) / 2 + 2, (p[1] + q[1]) / 2, p[2]), v(q[0], q[1], q[2])],
+          r as number,
+          BONE,
+          8,
+        ),
+      );
+    });
+    g.push(
+      knob(...hip, 13),
+      knob(...knee, 11),
+      knob(...hock, 9),
+      ball(17, DRY, x + swing * 0.2, 128, z, 0.75, 1.5, 0.7),
     );
+    for (const s of [-1, 1]) g.push(ball(8, '#1d1316', hoof[0] + 4, 8, z + s * 5, 1.5, 0.95, 0.7));
   }
   return g;
 }
 
+/** Three strands wound round each other, along x. */
+const strands = (len: number, turns: number, r: number) =>
+  [0, 1, 2].map((s) =>
+    tube(
+      Array.from({ length: turns * 6 + 1 }, (_, i) => {
+        const a = (i / 6 + s / 3) * Math.PI * 2;
+        return v((i / (turns * 6) - 0.5) * len, Math.cos(a) * r, Math.sin(a) * r);
+      }),
+      r * 0.95,
+      s ? '#b08a50' : '#8e6a38',
+      turns * 9,
+    ),
+  );
+/** Something turned on a lathe, from [along x, radius] pairs. */
+const turned = (profile: [number, number][], col: string, n = 22) =>
+  dye(
+    new LatheGeometry(
+      profile.map(([x, r]) => new Vector2(r, x)),
+      n,
+    ).rotateZ(-Math.PI / 2),
+    col,
+  );
+
 const SHAPES = {
+  // one length of rope, 60 long, and a noose 40 wide
+  rope: () => strands(60, 3, 2.7),
+  ropes: () => strands(900, 45, 2.7),
+  noose: () => [
+    ...[0, 1, 2].map((s) =>
+      tube(
+        Array.from({ length: 73 }, (_, i) => {
+          const a = (i / 72) * Math.PI * 2,
+            b = a * 12 + (s / 3) * Math.PI * 2,
+            r = 40 + Math.cos(b) * 2.7;
+          return v(Math.cos(a) * r, Math.sin(b) * 2.7, Math.sin(a) * r);
+        }),
+        2.6,
+        s ? '#b08a50' : '#8e6a38',
+        150,
+      ),
+    ),
+    ...[-4, 2, 8].map((y) => dye(at(new TorusGeometry(6.5, 2.7, 7, 14), 40, y, 0, Math.PI / 2), '#a07a44')),
+  ],
+  // a branding iron: the shoe is red hot, see HOT
+  iron: () => [
+    dye(at(new CylinderGeometry(3.6, 3.6, 96, 10), 40, 0, 0, 0, 0, Math.PI / 2), '#3a3338'),
+    dye(at(new CylinderGeometry(6, 5, 34, 12), -4, 0, 0, 0, 0, Math.PI / 2), '#6b3d1f'),
+  ],
+  shoe: () => [
+    tube(
+      [v(0, 17, -15), v(0, 3, -24), v(0, -16, -20), v(0, -25, 0), v(0, -16, 20), v(0, 3, 24), v(0, 17, 15)],
+      5.4,
+      '#ff6a2a',
+      40,
+    ),
+  ],
+  // the ballpark: 172 long, from the knob to the end of the barrel
+  bat: () => [
+    turned(
+      [
+        [-12, 0],
+        [-12, 10],
+        [-7, 11],
+        [-3, 6.5],
+      ],
+      '#8a5a30',
+    ),
+    turned(
+      [
+        [-3, 6.5],
+        [4, 5.8],
+        [48, 6.2],
+      ],
+      '#241a18',
+    ),
+    turned(
+      [
+        [48, 6],
+        [74, 8],
+        [100, 12],
+        [126, 15.5],
+        [146, 16.5],
+        [156, 14.5],
+        [160, 9],
+        [160, 0],
+      ],
+      '#b9824a',
+    ),
+    ...[52, 90, 138].map((x, i) =>
+      dye(at(new TorusGeometry([6.4, 10.4, 16.4][i], 0.7, 6, 22), x, 0, 0, 0, Math.PI / 2), '#5a3418'),
+    ),
+    ...Array.from({ length: 9 }, (_, i) =>
+      dye(at(new TorusGeometry(6.3, 0.9, 5, 16), 1 + i * 5.2, 0, 0, 0.12, Math.PI / 2), '#3a2c28'),
+    ),
+  ],
+  ball: () => [
+    ball(15, '#efe8da'),
+    ...[1, -1].map((s) =>
+      tube(
+        Array.from({ length: 25 }, (_, i) => {
+          const a = (i / 24 - 0.5) * 4.2;
+          return v(s * (7.6 + Math.cos(a) * 3.4), Math.sin(a) * 11.6, Math.cos(a) * 11).setLength(15.1);
+        }),
+        0.95,
+        '#b3202c',
+        60,
+      ),
+    ),
+  ],
+  // party games. Along x from the hand
+  stick: () => [
+    turned(
+      [
+        [-26, 0],
+        [-26, 7],
+        [178, 7.5],
+        [178, 0],
+      ],
+      '#d8a93c',
+    ),
+    ...Array.from({ length: 10 }, (_, i) =>
+      dye(
+        at(new CylinderGeometry(9.6, 7.8, 17, 14, 1), -16 + i * 20, 0, 0, 0, 0, Math.PI / 2),
+        ['#d23a86', '#2fa8b8', '#e8c23a', '#5fae45'][i % 4],
+      ),
+    ),
+    ...Array.from({ length: 9 }, (_, i) => {
+      const a = i * 2.4;
+      return tube(
+        [
+          v(176, 0, 0),
+          v(192, Math.cos(a) * 12, Math.sin(a) * 12),
+          v(200 + (i % 3) * 8, Math.cos(a) * 26 - 8, Math.sin(a) * 24),
+          v(196 + (i % 4) * 9, Math.cos(a) * 30 - 26, Math.sin(a) * 30),
+        ],
+        2.2,
+        ['#d23a86', '#2fa8b8', '#5fae45'][i % 3],
+        12,
+      );
+    }),
+  ],
+  // an old alarm clock, 100 across, with a face that looks along z
+  clock: () => [
+    dye(at(new CylinderGeometry(50, 50, 40, 36), 0, 0, 0, Math.PI / 2), '#9a1f2a'),
+    dye(at(new TorusGeometry(48, 5, 10, 40), 0, 0, 20), '#c9b98a'),
+    dye(at(new CylinderGeometry(45, 45, 2, 36), 0, 0, 20.5, Math.PI / 2), '#f0e8d2'),
+    ...Array.from({ length: 12 }, (_, i) => {
+      const a = (i / 12) * Math.PI * 2;
+      return dye(
+        at(slab(i % 3 ? 3 : 5, i % 3 ? 8 : 12, 2, 0.8).translate(0, 36, 0), 0, 0, 22, 0, 0, a),
+        '#1c1418',
+      );
+    }),
+    dye(at(slab(5, 26, 2, 1).translate(0, 11, 0), 0, 0, 23, 0, 0, -0.9), '#1c1418'),
+    dye(at(slab(3.4, 36, 2, 1).translate(0, 16, 0), 0, 0, 24, 0, 0, 0.5), '#1c1418'),
+    ball(4, '#c9b98a', 0, 0, 24),
+    ...[-1, 1].flatMap((s) => [
+      dye(
+        at(new SphereGeometry(23, 22, 12, 0, Math.PI * 2, 0, Math.PI / 2), s * 27, 54, 0, 0, 0, -s * 0.5),
+        '#c9a24a',
+      ),
+      ball(4, '#7a6230', s * 38.5, 75, 0),
+      dye(at(new CylinderGeometry(3, 3, 16, 8), s * 25, 49, 0, 0, 0, -s * 0.5), '#6e5a30'),
+      dye(at(new CylinderGeometry(6, 4, 24, 10), s * 32, -50, 0, 0, 0, s * 0.45), '#c9a24a'),
+    ]),
+    dye(at(new CylinderGeometry(2, 2, 26, 8), 0, 60, 0), '#6e5a30'),
+    ball(7, '#c9b98a', 0, 74, 0),
+  ],
   bone: () => [
     pill(6, 44, BONE),
     ...[-1, 1].flatMap((s) => [ball(9, BONE, -6, s * 27), ball(9, BONE, 6, s * 27)]),
@@ -228,18 +467,46 @@ const SHAPES = {
 } satisfies Record<string, () => BufferGeometry[]>;
 export type PropId = keyof typeof SHAPES;
 
+const METAL = new Set<PropId>(['clock']);
+
+/** Nothing anyone brings to a killing is new: colours fade in patches, dirt settles in, and old blood stays. */
+function worn(m: MeshStandardMaterial) {
+  m.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vOwn;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvOwn = position;');
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', `#include <common>\nvarying vec3 vOwn; float age;\n${NOISE3}`)
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+        age = n3(vOwn * .045) * .6 + n3(vOwn * .19 + 4.) * .4;
+        float grit = n3(vOwn * vec3(.5, 1.7, 1.7));
+        diffuseColor.rgb *= .62 + .42 * age + .2 * grit;
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.13, .008, .008), smoothstep(.62, .7, n3(vOwn * .06 + 11.) * .75 + grit * .25) * .8);`,
+      )
+      .replace(
+        '#include <roughnessmap_fragment>',
+        '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + (.5 - age) * .5, .16, .95);',
+      );
+  };
+}
+
 export class Props {
   readonly root = new Group();
   private made = new Map<PropId, { shape: BufferGeometry; all: Mesh[] }>();
-  private skin = new MeshStandardMaterial({ vertexColors: true, roughness: 0.42 });
+  private skin = new MeshStandardMaterial({ vertexColors: true, roughness: 0.55 });
+  private steel = new MeshStandardMaterial({ vertexColors: true, roughness: 0.34, metalness: 0.55 });
+  private hot = new MeshStandardMaterial({ color: '#30100a', emissive: '#ff3c0c', emissiveIntensity: 1.15 });
   private ink = new MeshBasicMaterial({ color: '#0b0412', side: BackSide });
 
   constructor() {
+    for (const m of [this.skin, this.steel]) worn(m);
     // the same dark edge as the fighters have
     this.ink.onBeforeCompile = (s) => {
       s.vertexShader = s.vertexShader.replace(
         '#include <begin_vertex>',
-        '#include <begin_vertex>\ntransformed += normalize(normal) * 1.9;',
+        '#include <begin_vertex>\ntransformed += normalize(normal) * 1.1;',
       );
     };
   }
@@ -248,7 +515,7 @@ export class Props {
     let kind = this.made.get(id);
     if (!kind) this.made.set(id, (kind = { shape: merge(SHAPES[id]()), all: [] }));
     if (!kind.all[n]) {
-      const m = new Mesh(kind.shape, this.skin);
+      const m = new Mesh(kind.shape, METAL.has(id) ? this.steel : id === 'shoe' ? this.hot : this.skin);
       m.castShadow = m.receiveShadow = true;
       m.add(new Mesh(kind.shape, this.ink));
       m.frustumCulled = m.children[0].frustumCulled = false;

@@ -45,7 +45,7 @@ import type { Act } from './ultimates/show.ts';
 import { reel } from './cinema.ts';
 import type { Lips } from './voice.ts';
 import { within, Wounds, type Blow } from './wounds.ts';
-import type { Matrix4 } from 'three';
+import { Vector3, type Matrix4 } from 'three';
 import type { Drop } from './fx.ts';
 import type { Peek } from './world/inside.ts';
 import type { PlanId } from './world/plans.ts';
@@ -154,6 +154,8 @@ export class FighterView {
     { x: 0, y: 0, z: 0, k: 0 },
     { x: 0, y: 0, z: 0, k: 0 },
   ];
+  /** How far the middles of the near and the far hand of a 3D fighter are from where the pose has them. */
+  readonly palms = [new Vector3(0, 0, 24), new Vector3(0, 0, -10)];
   /** Bent out of shape by a finisher: turned round like a top, in radians, stretched, and the size of the head. */
   warp: Warp = { ...STRAIGHT };
   /** Where a scene has put the head of a 3D fighter, for this frame, and which way that looks. See shown.ts. */
@@ -161,6 +163,8 @@ export class FighterView {
   headFace = 1;
   /** A look at the bones in a 3D fighter, while a scene shows them. */
   peek: Peek | null = null;
+  /** Something has gone right through them, and left a hole. */
+  hollow = false;
   /** Past feeling anything, though they may still be on their feet. */
   spent = false;
   /** The face a scene has asked for. */
@@ -213,7 +217,10 @@ export class FighterView {
       beats = ult?.mine ? ult.act.poses : ult?.act.foe,
       beat = beats?.find(([until]) => ult!.n < until) ?? (s.phase === 'end' ? beats?.at(-1) : undefined);
     if (ult?.mine) this.guise = ult.act.faces?.find(([until]) => ult.n < until)?.[1];
-    else if (ult && this.spent) this.guise = 'dead';
+    else if (ult)
+      this.guise = this.spent
+        ? 'dead'
+        : (ult.act.foeFaces?.find(([until]) => ult.n < until)?.[1] ?? undefined);
     if (beat) return [beat[1], beat[2]];
     if (f.st === 'finish') return this.look.finisher(s.pt);
     if (f.st === 'attack' && f.mv) {
@@ -526,7 +533,10 @@ export class FighterView {
     this.watch(f, s);
     this.aura +=
       ((f.mv === 'super' || f.st === 'finish'
-        ? 1
+        ? // in a cutscene, the light is enough
+          this.look.actor && (f.lock || s.phase === 'finisher')
+          ? 0
+          : 1
         : f.amp
           ? 0.9
           : this.guarded(f)

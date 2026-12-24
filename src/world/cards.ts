@@ -211,7 +211,13 @@ export class FighterBody {
         const by = new Matrix4().makeTranslation(view.jolt, 0, 0);
         for (const b of (actor.object as SkinnedMesh).skeleton.bones) b.matrixWorld.premultiply(by);
       }
+      actor.bore(view.hollow);
       this.bend(actor);
+      view.palms.forEach((p, n) => {
+        const h = n ? view.j.h2 : view.j.h1,
+          at = actor.palm(!n);
+        p.set(at.x - h.x, -at.y - h.y, at.z);
+      });
       const { bones } = (actor.object as SkinnedMesh).skeleton,
         lost = view.warp.head === 0;
       actor.object.visible = !flat && !lost;

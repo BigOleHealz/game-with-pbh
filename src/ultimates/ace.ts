@@ -2,7 +2,7 @@
 import type { MoveId, Ultra } from '../moves.ts';
 import type { Atk, Pose } from '../poses.ts';
 import type { Layer } from '../audio.ts';
-import { between, build, shape, STANCE, type Cue, type Show, snaps } from './show.ts';
+import { aimed, between, build, palm, STANCE, type Cue, type Show, snaps } from './show.ts';
 
 const MOUND = -430,
   /** When each ball leaves his hand, and when it arrives. */
@@ -12,6 +12,8 @@ const MOUND = -430,
     [59, 65],
   ],
   SWING = 96,
+  /** Of the killing: when the head comes down on whatever watches from the sky. */
+  EYE = 122,
   DOWN = 146;
 
 export const ultra: Ultra = {
@@ -103,15 +105,43 @@ export const show = (A: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
       [DOWN + 20, gaze, 0.14],
     ],
     foe: [[200, [-24, -34, -110, -140, 140, 170, 60, -10, 20, -50, 0, 0], 0.3]],
+    foeFaces: [
+      [3, 'terror'],
+      [SWING - 14, null],
+      [SWING, 'terror'],
+      [SWING + 8, null],
+      [DOWN, 'terror'],
+    ],
     shots: [
       { at: 0, zoom: 1.1, orbit: -0.2, on: 0.6, h: 260, ease: 0.2 },
       // over the pitcher's shoulder
       { at: 18, zoom: 1.02, orbit: -0.55, on: 0.55, h: 210, ease: 0.2 },
       { at: 43, zoom: 1.12, orbit: -0.42, on: 0.72, h: 215, ease: 0.08 },
-      { at: 72, zoom: 1.3, orbit: 0.3, on: 0.3, h: 220, ease: 0.14 },
-      { at: SWING - 4, zoom: 1.45, orbit: 0.36, on: 0.4, h: 210, ease: 0.3 },
-      { at: SWING + 1, zoom: 1.05, orbit: 0.2, on: 0.1, h: 330, rise: -200, ease: 0.25 },
-      { at: DOWN - 14, zoom: 0.98, orbit: 0, on: 0.6, ease: 0.3 },
+      {
+        at: 70,
+        zoom: 1.25,
+        orbit: 0.45,
+        on: 0.3,
+        h: 200,
+        rise: -120,
+        cut: true,
+        to: { orbit: 0.3, zoom: 1.4 },
+      },
+      { at: SWING - 3, zoom: 1.5, orbit: 0.36, on: 0.4, h: 215, ease: 0.4 },
+      // all the way up with them, and a look at the bottom
+      {
+        at: SWING + 6,
+        zoom: 1.5,
+        orbit: 0.3,
+        on: 1,
+        look: 'belly',
+        rise: -160,
+        cut: true,
+        ease: 0.7,
+        to: { zoom: 2.1, rise: 120 },
+      },
+      { at: SWING + 24, zoom: 2.4, orbit: 0.4, on: 0, h: 285, rise: -70, cut: true, to: { zoom: 2.6 } },
+      { at: DOWN - 12, zoom: 1.1, orbit: 0.1, on: 0.7, h: 200, rise: -120, cut: true, ease: 0.3 },
     ],
     cues: [
       [
@@ -147,7 +177,6 @@ export const show = (A: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
             [(['wet', 'squish', 'teeth'] as const)[i], 0.7, 0.03],
           ]);
           if (i) q.cry('foe', i > 1 ? 'choke' : 'scream');
-          q.fx.ring(q.gut.x, q.gut.y, 120 + i * 40, '#ff8a1f');
           q.fx.sparks(q.gut.x, q.gut.y, q.dir, 18, ['#ff8a1f', '#ffe14a', '#fff']);
           q.fx.gore.spill(q.gut.x, q.gut.y, q.dir, 2, 1.1, ['tooth', 'meat']);
           if (i === 2) q.hang();
@@ -167,7 +196,6 @@ export const show = (A: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
             ['splat', 0.6, 0.04],
           ]);
           q.snd.cheer();
-          q.fx.ring(q.gut.x, q.gut.y, 280, '#ffffff');
           q.fx.sparks(q.gut.x, q.gut.y, q.dir, 50, ['#fff', '#ffe14a', '#8ff4ff']);
           q.wave(q.gut, 1.6);
         },
@@ -198,19 +226,63 @@ export const show = (A: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
       [44, stance, 0.25],
       [53, load, 0.3],
       [72, swung, 0.9],
-      [120, gaze, 0.1],
-      [210, called, 0.1],
+      [EYE + 6, gaze, 0.1],
+      // that was somebody's eye
+      [EYE + 30, [-18, -6, 70, 150, 64, 146, -16, -14, 18, 0, 0, 200], 0.3],
+      [210, [0, 10, 30, 90, 34, 96, -16, -14, 18, 0, 0, 200], 0.1],
     ],
     foe: [
       [18, [2, -10, -34, -12, 40, 60, 14, -4, -12, -30, 0, 0], 0.4],
       [80, daze, 0.2],
     ],
+    faces: [
+      [44, 'smug'],
+      [72, 'rage'],
+      [EYE, 'smug'],
+      [EYE + 26, 'terror'],
+      [210, 'smug'],
+    ],
+    foeFaces: [
+      [30, null],
+      [54, 'terror'],
+    ],
     shots: [
-      { at: 0, zoom: 1.2, orbit: 0.1, on: 0.7, ease: 0.1 },
-      { at: 26, zoom: 1.7, orbit: 0.36, on: 0.55, h: 250, ease: 0.07 },
-      { at: 54, zoom: 1.0, orbit: 0.2, on: 0.8, h: 330, rise: -120, ease: 0.2 },
-      { at: 96, zoom: 1.15, orbit: 0, on: 0.6, h: 200, ease: 0.05 },
-      { at: 140, zoom: 1.35, orbit: 0.34, on: 0.2, h: 220, rise: -90, ease: 0.03 },
+      {
+        at: 0,
+        zoom: 1.4,
+        orbit: -0.35,
+        on: 0.9,
+        h: 90,
+        rise: -50,
+        cut: true,
+        to: { zoom: 1.6, orbit: -0.1 },
+      },
+      {
+        at: 22,
+        zoom: 1.5,
+        orbit: 0.45,
+        on: 0.4,
+        h: 200,
+        rise: -140,
+        cut: true,
+        to: { orbit: 0.3, zoom: 1.7 },
+      },
+      { at: 37, zoom: 3.8, orbit: 0.4, on: 1, look: 'head', h: -8, cut: true, ease: 0.5, to: { zoom: 4.5 } },
+      {
+        at: 50,
+        zoom: 1.5,
+        orbit: 0.25,
+        on: 0.7,
+        h: 250,
+        rise: -90,
+        cut: true,
+        ease: 0.15,
+        to: { zoom: 1.2 },
+      },
+      { at: 84, zoom: 2.3, orbit: 0.4, on: 0, h: 290, rise: -70, cut: true, to: { zoom: 2.6, orbit: 0.25 } },
+      // it went a long way
+      { at: EYE - 4, zoom: 0.86, orbit: 0, on: 0.5, h: 330, rise: -190, cut: true, to: { zoom: 1 } },
+      { at: EYE + 32, zoom: 2.4, orbit: 0.35, on: 0, h: 280, cut: true, to: { orbit: 0.15, zoom: 2.8 } },
     ],
     cues: [
       [22, (q) => q.cry('foe', 'whimper')],
@@ -228,39 +300,32 @@ export const show = (A: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
           q.cry('foe', null);
           q.blow('wood', 1, layers, q.foe.j.head);
           q.snd.cheer();
-          q.flash(0.5, [0.8, 0.9, 1]);
         },
       ],
+      [
+        EYE,
+        (q) => {
+          q.snd.play([
+            ['splat', 0.7],
+            ['pop', 0.6, 0.02],
+          ]);
+          q.snd.hush(0.8);
+          q.shake(14);
+        },
+      ],
+      ...Array.from({ length: 40 }, (_, i): [number, (q: Cue) => void] => [EYE + 2 + i, (q) => q.stare(1)]),
     ],
   },
-  draw(c, { own, foe, part, n, t }) {
-    const { h1, tip } = own.j;
-    if (part === 'scene') {
-      const ball = PITCHES.find(([out, hit]) => n >= out && n < hit);
-      if (ball) {
-        const at = between(h1, between(foe.j.hip, foe.j.chest, 0.6), (n - ball[0] + 1) / (ball[1] - ball[0]));
-        c.save();
-        c.translate(at.x, at.y);
-        c.scale(own.face * 1.3, 1.3);
-        own.look.drawShot(c, own.pal, t, { mv: 'sp', t: n });
-        c.restore();
-      }
+  set({ own, foe, part, n, t }) {
+    const hand = palm(own);
+    if (part === 'scene' && n < 70) {
+      const pitch = PITCHES.find(([out, hit]) => n >= out - 8 && n < hit);
+      if (!pitch) return [];
+      const k = Math.max(0, (n - pitch[0] + 1) / (pitch[1] - pitch[0])),
+        at = between(hand, between(foe.j.hip, foe.j.chest, 0.6), k);
+      return [{ id: 'ball', ...at, z: hand.z * (1 - k), rz: t * 0.9, ry: t * 0.4, s: 0.95 }];
     }
-    if (part === 'move' || (part === 'scene' && n < 70)) return;
-    const a = Math.atan2(tip.y - h1.y, tip.x - h1.x);
-    c.translate(h1.x, h1.y);
-    c.rotate(a);
-    shape(
-      c,
-      new Path2D(
-        'M-22,-9 L-15,-5 L40,-6 C80,-9 110,-14 158,-14 Q172,0 158,14 C110,14 80,9 40,6 L-15,5 L-22,9 Z',
-      ),
-      '#d9a35a',
-    );
-    c.fillStyle = '#8a4a20';
-    c.fill(new Path2D('M-15,-5 L34,-6 L34,6 L-15,5 Z'));
-    if (part === 'scene' && n < SWING) return;
-    c.fillStyle = '#c4001f';
-    c.fill(new Path2D('M98,-12 Q130,-16 158,-14 Q172,0 158,14 Q132,8 118,13 Q124,0 98,-12 Z'));
+    if (part === 'move') return [];
+    return [{ id: 'bat', ...hand, rz: aimed(own) }];
   },
 });

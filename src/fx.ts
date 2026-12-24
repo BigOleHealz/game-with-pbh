@@ -84,6 +84,8 @@ export class Fx {
   drops: Drop[] = [];
   bits: Bit[] = [];
   lens: Lens[] = [];
+  /** A cutscene is on, so nothing drawn flat goes over the middle of it. */
+  close = false;
   strands: Strand[] = [];
   /** Emptied by whoever paints the floor. */
   stains: Stain[] = [];
@@ -221,9 +223,11 @@ export class Fx {
     }
   }
   ring(x: number, y: number, r: number, c: string) {
+    if (this.close) return;
     this.bits.push({ x, y, vx: 0, vy: 0, t: 0, life: 18, r, c, k: 'ring', a: 0 });
   }
   slash(x: number, y: number, a: number, len: number, c: string, life = 14) {
+    if (this.close) return;
     this.bits.push({ x, y, vx: 0, vy: 0, t: 0, life, r: len, c, k: 'slash', a });
   }
   /** A blocked hit: a curved plate of light on the side it came from. */
@@ -334,6 +338,19 @@ export class Fx {
   }
   /** Blood on the camera. While the fight is `live` it stays small, brief and in the upper corners. */
   splatLens(n: number, big = 1, live = false) {
+    if (this.close) {
+      // a few flecks at the very edge, which run off soon
+      for (let i = 0; i < Math.min(4, n); i++)
+        this.lens.push({
+          x: pick([R(-10, 80), R(1200, 1290)]),
+          y: R(10, 420),
+          r: R(8, 26),
+          t: 110,
+          drip: R(20, 90),
+          seed: R(0, 99),
+        });
+      return;
+    }
     for (let i = 0; i < n; i++)
       this.lens.push(
         live
