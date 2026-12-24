@@ -185,13 +185,14 @@ function add(i: 0 | 1, b: Attack, at: number) {
     lastHit[i] = { b, at, frame };
     if (first && first.b !== b && Math.abs(at - first.at) <= CHORD) {
       lastHit[i] = null;
-      // the first press may still be waiting, or a step may already have taken it
-      const q = [...queue[i]].reverse().find((p) => p.b === first.b);
-      if (q) q.b = 'gr';
+      // on the same frame they are one press; otherwise the first keeps its own step, and sim.ts turns
+      // the attack it started into a lift
+      const q = queue[i].at(-1);
+      if (q?.frame === frame && q.b === first.b) q.b = 'gr';
       else queue[i].push({ b: 'gr', at, frame });
       return;
     }
-  }
+  } else lastHit[i] = null;
   const last = queue[i].at(-1);
   if (last?.frame !== frame) queue[i].push({ b, at, frame });
   else if (last.b !== 'gr' && RANK.indexOf(b) > RANK.indexOf(last.b)) Object.assign(last, { b, at });

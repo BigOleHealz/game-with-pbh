@@ -71,7 +71,7 @@ test('light and heavy together, or a few frames apart, lift on either device', (
     frame(a, b);
     assert.deepEqual([step().press, step().press], ['gr', null]);
     frame(a); frame(b); // both still waiting
-    assert.deepEqual([step().press, step().press], ['gr', null]);
+    assert.deepEqual([step().press, step().press, step().press], [a === 'KeyF' ? 'lp' : 'hp', 'gr', null]);
     clearQueue();
     frame(a); // the first one already went to the fight
     assert.equal(step().press, a === 'KeyF' ? 'lp' : 'hp');
