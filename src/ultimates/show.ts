@@ -7,6 +7,7 @@ import type { FighterView } from '../fighterView.ts';
 import type { Fx } from '../fx.ts';
 import type { Atk, Pose } from '../poses.ts';
 import type { C2, Grapple, Pt } from '../rig.ts';
+import type { Place } from '../shown.ts';
 import type { Fighter } from '../sim.ts';
 import type { Cry } from '../voices.ts';
 import type { Peek, Spot } from '../world/inside.ts';
@@ -81,6 +82,9 @@ export interface Act {
   grips?: Grapple['grips'];
   /** What the attacker's face shows, instead of the usual glee. */
   faces?: [until: number, face: Expr][];
+  /** The victim's, on the frames where it matters that they see it coming, or can't believe it. The rest of the
+   *  time, and where it says null, they feel whatever acting.ts says. */
+  foeFaces?: [until: number, face: Expr | null][];
   shots: Angle[];
   cues: [at: number, go: (q: Cue) => void][];
 }
@@ -94,15 +98,15 @@ export interface Show {
   omen: { pose: Pose; zoom: number; h: number; orbit?: number };
   scene: Act;
   fatal: Act;
+  /** Solid props, for frame p.n. The same n as for draw. */
+  set?(p: Prop): Placed[];
   /** Props, drawn in world units over the fighters. n counts from the start of the move until it connects, then
    *  from the start of the scene. */
   draw?(c: C2, p: Prop): void;
 }
 /** How a finisher looks and sounds. The first of each fighter leaves the poses to their Look. */
-export interface Cut extends Pick<Show, 'dye' | 'wash' | 'kal' | 'draw'> {
+export interface Cut extends Pick<Show, 'dye' | 'wash' | 'kal' | 'draw' | 'set'> {
   act: Act;
-  /** Solid props, for frame p.n. */
-  set?(p: Prop): Placed[];
   /** Called on every frame, for whatever goes on for longer than a cue. */
   each?(q: Cue, n: number): void;
 }
@@ -182,6 +186,47 @@ export function rope(c: C2, from: Pt, to: Pt, [rx, ry]: number[], slack = 0, tur
   cord(c, p, '#d9a860', 5);
   c.restore();
 }
+/** The middle of someone's near or far hand, for whatever they hold. */
+export const palm = (v: FighterView, far = false): Required<Place> => {
+  const h = far ? v.j.h2 : v.j.h1,
+    p = v.palms[far ? 1 : 0];
+  return { x: h.x + p.x, y: h.y + p.y, z: p.z };
+};
+/** Which way someone points what is in their near hand: the angle of a Placed that is made along x. */
+export const aimed = ({ j: { h1, tip } }: FighterView) => -Math.atan2(tip.y - h1.y, tip.x - h1.x);
+
+/** A solid rope through some places. It sags by `slack` in between. */
+export function roped(from: Place, to: Place, slack = 0, n = slack ? 8 : 1): Placed[] {
+  const point = (k: number) => ({
+    x: from.x + (to.x - from.x) * k,
+    y: from.y + (to.y - from.y) * k + Math.sin(k * Math.PI) * slack,
+    z: (from.z ?? 0) + ((to.z ?? 0) - (from.z ?? 0)) * k,
+  });
+  return Array.from({ length: n }, (_, i): Placed => {
+    const a = point(i / n),
+      b = point((i + 1) / n),
+      flat = Math.hypot(b.x - a.x, b.y - a.y),
+      len = Math.hypot(flat, b.z - a.z);
+    return {
+      id: len > 400 ? 'ropes' : 'rope',
+      x: (a.x + b.x) / 2,
+      y: (a.y + b.y) / 2,
+      z: (a.z + b.z) / 2,
+      s: [len / (len > 400 ? 900 : 60), 1, 1],
+      ry: -Math.atan2(b.z - a.z, flat) * (b.x < a.x ? -1 : 1),
+      rz: -Math.atan2(b.y - a.y, b.x - a.x),
+    };
+  });
+}
+/** A loop of it round something, `wide` and `deep`, tilted by `turn` radians. */
+export const loop = (at: Place, wide: number, deep = wide * 0.8, turn = 0): Placed => ({
+  id: 'loop',
+  x: at.x,
+  y: at.y,
+  z: at.z ?? 0,
+  s: [wide / 40, 1, deep / 40],
+  rz: -turn,
+});
 /** Zs drifting off a sleeper's head. */
 export function snore(c: C2, head: Pt, t: number) {
   c.save();

@@ -108,3 +108,42 @@ test('bones only break under a blow, with time to see it before the next look or
   }
   assert.ok(looks > 12, `only ${looks}`);
 });
+
+/** The fighters whose scenes were made for their 3D models. */
+const FILMED = ['dusty', 'ace', 'stache', 'snooze'] as const;
+test('a finisher made for 3D fighters is filmed from at least four places, and close enough to see a face', async () => {
+  for (const ch of FILMED) {
+    const { attacks, poses } = LOOKS.vesna,
+      cuts = CUTS[ch](attacks, poses);
+    for (const [which, { act }] of Object.entries(cuts)) {
+      const cut = act.shots.filter((s, i) => !i || s.cut),
+        name = `${ch} ${which}`;
+      assert.ok(cut.length >= 4, `${name} has ${cut.length} shots`);
+      assert.ok(cut.some((s) => s.look === 'head'), `${name} never shows a face`);
+      assert.ok(cut.some((s) => s.to), `${name} never moves the camera`);
+      assert.deepEqual(act.shots.map((s) => s.at), act.shots.map((s) => s.at).sort((a, b) => a - b), `${name} shots are in order`);
+    }
+  }
+});
+test('whoever is about to die in a 3D scene sees it coming', async () => {
+  for (const ch of FILMED) {
+    const { attacks, poses } = LOOKS.vesna,
+      cuts = CUTS[ch](attacks, poses),
+      { finisher, endings, ultra } = CHARS[ch],
+      { show }: { show: (a: typeof attacks, p: typeof poses) => Show } = await import(`../src/ultimates/${ch}.ts`);
+    for (const [act, kill] of [
+      [cuts.first.act, finisher.kill.at],
+      [cuts.second.act, endings.second.kill.at],
+      [cuts.secret.act, endings.secret.kill.at],
+      [show(attacks, poses).fatal, ultra.fatal.kill.at],
+    ] as const) {
+      let from = 0;
+      const scared = (act.foeFaces ?? []).some(([until, face]) => {
+        const seen = face === 'terror' && from < kill;
+        from = until;
+        return seen;
+      });
+      assert.ok(scared, `${ch}, kill at ${kill}`);
+    }
+  }
+});
