@@ -385,6 +385,8 @@ function moves(game: Game, h: C2) {
       ['RUSH', on((m) => `FORWARD + ${m.sp}`)],
       ['LAUNCHER', on((m) => `${m.d} + ${m.hp}`)],
       ['SWEEP', on((m) => `${m.d} + ${m.lk}`)],
+      ['THROW, OR ESCAPE ONE', on((m) => `${m.lp} + ${m.lk}`)],
+      ['BACK THROW', on((m) => `BACK + ${m.lp} + ${m.lk}`)],
       ['LIFT A BOULDER', on((m) => `${m.lp} + ${m.hp}`)],
       ['BLOCK', 'HOLD BACK'],
       ['DASH', 'DOUBLE TAP LEFT OR RIGHT'],
@@ -394,9 +396,9 @@ function moves(game: Game, h: C2) {
   drip(h, C.name, 640, 62, 74, 70);
   line(h, `◀   ${who(game, i)}   ▶`, 640, 122, 32, P_COL[i]);
   rows.forEach(([name, s], n) => {
-    const y = 172 + n * 42;
-    line(h, name, 610, y, 34, n > 9 ? '#ffec3d' : '#ff7a94', { al: 'right', max: 570 });
-    line(h, s, 650, y, 32, '#fff', { al: 'left', max: 600 });
+    const y = 164 + n * 37;
+    line(h, name, 610, y, 31, n > 11 ? '#ffec3d' : '#ff7a94', { al: 'right', max: 570 });
+    line(h, s, 650, y, 29, '#fff', { al: 'left', max: 600 });
   });
   hints(h, [
     [k.side, 'OTHER FIGHTER'],

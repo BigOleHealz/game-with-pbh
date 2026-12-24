@@ -110,24 +110,29 @@ export class Camera {
     const lim = s.arena.def.half - W / 2 / this.z + (fin || sup || s.phase === 'end' ? 420 : 160),
       was = this.x;
     this.x += (Math.max(-lim, Math.min(lim, cx)) - this.x) * 0.1;
-    this.z += (tz - this.z) * 0.07;
+    // step back to fit someone held overhead
+    const hoisted = s.f.some((f) => f.st === 'held' && f.y < -200) && s.f.some((f) => f.st === 'throw');
+    this.z += ((hoisted ? 0.86 : tz) - this.z) * (hoisted ? 0.12 : 0.07);
     this.shake *= 0.87;
     const topY = Math.min(a.y, b.y);
     this.y += ((topY < -160 ? (-topY - 160) * 0.35 : 0) - this.y) * 0.1;
     this.roll += ((sup ? Math.sin(t * 0.07) * 0.045 : fin ? Math.sin(t * 0.02) * 0.02 : 0) - this.roll) * 0.1;
     // Lean into sideways movement, and swing round the fighters for the big moments
     this.drift += (this.x - was - this.drift) * 0.12;
-    const hero = s.f.find((f) => f.lock > 0) ?? wf,
+    const thrower = s.f.find((f) => f.st === 'throw'),
+      hero = s.f.find((f) => f.lock > 0) ?? wf,
       big =
         s.phase === 'finisher' || sup
           ? -hero.face * 0.3
-          : s.phase === 'end'
-            ? Math.sin(t * 0.006) * 0.3
-            : s.phase === 'dizzy'
-              ? Math.sin(t * 0.012) * 0.2
-              : s.phase === 'intro'
-                ? 0.26 * Math.max(0, 1 - s.pt / 110)
-                : Math.sin(t * 0.004) * 0.03 - this.drift * 0.012;
+          : thrower
+            ? -thrower.face * 0.16
+            : s.phase === 'end'
+              ? Math.sin(t * 0.006) * 0.3
+              : s.phase === 'dizzy'
+                ? Math.sin(t * 0.012) * 0.2
+                : s.phase === 'intro'
+                  ? 0.26 * Math.max(0, 1 - s.pt / 110)
+                  : Math.sin(t * 0.004) * 0.03 - this.drift * 0.012;
     this.orbit += ((calm ? big * 0.3 : big) - this.orbit) * (sup || fin ? 0.045 : 0.06);
     return cx;
   }

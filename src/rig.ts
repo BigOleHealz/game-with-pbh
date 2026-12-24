@@ -174,6 +174,14 @@ export interface Joints {
 }
 
 /** Everything that makes a fighter look like themselves. Nothing here affects the rules of a fight. */
+/** How a throw looks. Frames count from when the hands close. */
+export interface Grapple {
+  /** Poses in order, each with the frame it lasts until and how fast to blend into it. */
+  poses: [until: number, pose: Pose, rate: number][];
+  /** What the hands are on, from one frame until another. The arms bend to reach it whatever the pose says. */
+  grips: [from: number, until: number, on: 'neck' | 'waist' | 'foot', hands: 'both' | 'near' | 'far'][];
+}
+
 export interface Look {
   dim: Dim;
   /** Main colours, and the ones used when both players pick the same fighter. */
@@ -181,6 +189,7 @@ export interface Look {
   /** One per state in sim.ts. idle and walk are needed, and any other that is missing uses idle. */
   poses: Record<string, Pose>;
   attacks: Record<MoveId, Atk>;
+  throws: Record<'fwd' | 'back', Grapple>;
   /** Pose and blend speed on frame t of this fighter's finisher. */
   finisher(t: number): [Pose, number];
   /** Frames of the finisher that leave a weapon trail (both ends excluded). */

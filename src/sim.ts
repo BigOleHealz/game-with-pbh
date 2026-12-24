@@ -1,11 +1,21 @@
 // Pure game simulation: no DOM, no rendering. It emits events that fx/audio react to.
 import { Arena, touches, type Body, type Hazard, type StageEv, type StageObject } from './arena.ts';
 import { blockFeel, COUNTER_HIT, hitFeel, powerOf, type Power } from './impact.ts';
-import { CHARS, type Beat, type CharId, type DiceStyle, type Kind, type Move, type MoveId } from './moves.ts';
+import {
+  CHARS,
+  type Beat,
+  type Blow,
+  type CharId,
+  type DiceStyle,
+  type Kind,
+  type Move,
+  type MoveId,
+} from './moves.ts';
 import { STAGES, type StageDef } from './stages.ts';
 
-/** 'gr' is light and heavy together: pick something up. With nothing in reach it is a heavy. */
-export type Btn = 'lp' | 'hp' | 'lk' | 'sp' | 'su' | 'gr';
+/** 'gr' is light and heavy together: pick something up. With nothing in reach it is a heavy.
+ *  'th' is light and kick together: throw, or escape from one. In the middle of a combo it is a kick. */
+export type Btn = 'lp' | 'hp' | 'lk' | 'sp' | 'su' | 'gr' | 'th';
 export interface Input {
   l: boolean;
   r: boolean;
@@ -37,6 +47,9 @@ export type State =
   | 'carry'
   | 'hurl'
   | 'smash'
+  | 'grab'
+  | 'throw'
+  | 'part'
   | 'hurt'
   | 'block'
   | 'launched'
@@ -78,6 +91,10 @@ export interface Fighter {
   dashT: number;
   /** Lights in a row. */
   lights: number;
+  /** The throw being tried or done. */
+  toss: 'fwd' | 'back';
+  /** Ticks left in which they can't be thrown, after blocking, being hit or getting up. */
+  safe: number;
   /** Hit, and not free to act since. Hits on a reeling fighter are one combo. */
   reel: boolean;
   /** Spiked, so they bounce when they reach the floor. */
@@ -141,6 +158,7 @@ export type Ev =
   | { e: 'finisherStart'; who: 0 | 1 }
   | { e: 'lift'; who: 0 | 1; x: number }
   | { e: 'hurl'; who: 0 | 1; x: number; y: number; slam: boolean }
+  | { e: 'grab' | 'part'; x: number; y: number }
   | { e: 'crush'; vic: 0 | 1; x: number }
   | { e: 'cut'; vic: 0 | 1; x: number; y: number }
   | { e: 'blink'; x0: number; x1: number; y: number }
@@ -176,7 +194,7 @@ const RANK: Record<MoveId, number> = {
   fsp: 3,
   super: 4,
 };
-const POWER: Record<Btn, number> = { lp: 0, lk: 1, hp: 2, gr: 2, sp: 3, su: 4 };
+const POWER: Record<Btn, number> = { lp: 0, lk: 1, th: 1, hp: 2, gr: 2, sp: 3, su: 4 };
 const LIGHTS = 3;
 export const airborne = (mv: MoveId | null) => mv === 'alp' || mv === 'alk' || mv === 'ahp';
 /** Ticks to get an object overhead. A hit before or after makes the fighter drop it. */
@@ -187,6 +205,13 @@ export const HURL = { at: 11, end: 32 };
 export const SMASH = { from: 11, to: 17, end: 46 };
 /** How close the other fighter has to be for an attack button to slam instead of throw. */
 export const SLAM_RANGE = 190;
+/** Grabbing: the ticks between which the hands close, how far they reach past two touching bodies, and
+ *  when the fighter can act again after missing. Slower than a light attack, so those win. */
+export const GRAB = { from: 7, to: 10, reach: 52, end: 34 };
+/** Ticks the victim of a throw has to press the throw buttons too. */
+export const ESCAPE = 14;
+/** Ticks without being thrown after blocking, being hit or getting up. Enough to jump. */
+const SAFE = 6;
 /** Feet stay this far off the floor while stuck to a wall. */
 const SPLAT_LOW = 34;
 const HOLDING: State[] = ['lift', 'carry', 'hurl', 'smash'];
@@ -246,6 +271,8 @@ export class Sim {
       dashDir: 0,
       dashT: 0,
       lights: 0,
+      toss: 'fwd',
+      safe: 0,
       reel: false,
       bounce: false,
       smashed: false,
@@ -285,6 +312,7 @@ export class Sim {
     f.t = 0;
     if (st !== 'attack') f.mv = null;
     if (!REELING.includes(st)) f.reel = f.bounce = f.smashed = false;
+    if (st !== 'held' && st !== 'throw') f.lift = f.rot = 0;
   }
   move(f: Fighter): Move | null {
     return f.mv ? CHARS[f.ch].moves[f.mv] : null;
@@ -327,8 +355,9 @@ export class Sim {
     }
     if (u) f.upT = BUFFER;
     if (!b) return;
-    // a lift takes back the light or heavy that began it, and an ultimate can't wait
+    // a lift or a throw takes back the button that began it, and an ultimate can't wait
     if (b === 'gr') f.buf = f.buf.filter((p) => p.b !== 'lp' && p.b !== 'hp');
+    if (b === 'th') f.buf = f.buf.filter((p) => p.b !== 'lp' && p.b !== 'lk');
     if (b === 'su' && f.meter >= 100) f.buf = [];
     f.buf.push({ b, l, r, d, t: BUFFER });
     if (f.buf.length > 3) f.buf.shift();
@@ -351,6 +380,7 @@ export class Sim {
         stop = Math.max(stop, this.hitstop);
       }
       this.hitstop = stop;
+      if (fighting) this.seize();
     }
     this.tickProj(live);
     if (live) this.tickObjects();
@@ -472,6 +502,7 @@ export class Sim {
     const c = CHARS[f.ch],
       o = this.f[other(f.id)];
     f.t++;
+    if (f.safe > 0) f.safe--;
     f.lag += (f.hp - f.lag) * (o.comboT > 0 ? 0.004 : 0.06);
     if (f.comboT > 0 && !o.reel && --f.comboT === 0) {
       f.combo = 0;
@@ -562,10 +593,21 @@ export class Sim {
         f.vx = 0;
         if (f.t >= (f.st === 'hurl' ? HURL : SMASH).end) this.set(f, 'idle');
         break;
+      case 'grab':
+        f.vx = f.t < GRAB.from ? f.face * 5 : f.vx * 0.7;
+        if (f.t >= GRAB.end) this.set(f, 'idle');
+        break;
+      case 'throw':
+        this.toss(f, o);
+        break;
       case 'hurt':
       case 'block':
+      case 'part':
         f.vx *= 0.86;
-        if (--f.stun <= 0) this.set(f, 'idle');
+        if (--f.stun <= 0) {
+          this.set(f, 'idle');
+          f.safe = SAFE;
+        }
         break;
       case 'splat':
         f.vx = f.vy = 0;
@@ -582,7 +624,10 @@ export class Sim {
         }
         break;
       case 'getup':
-        if (f.t > 20) this.set(f, 'idle');
+        if (f.t > 20) {
+          this.set(f, 'idle');
+          f.safe = SAFE;
+        }
         break;
       case 'dead':
         f.vx *= 0.9;
@@ -593,7 +638,9 @@ export class Sim {
         break;
       case 'held':
         f.vx = 0;
-        if (o.st !== 'attack' && this.phase === 'fight') this.set(f, 'idle');
+        // whoever held them ran out of time
+        if (!['attack', 'throw'].includes(o.st) && !['finisher', 'end'].includes(this.phase))
+          this.set(f, f.y < 0 ? 'jump' : 'idle');
         break;
       default:
         break;
@@ -701,7 +748,7 @@ export class Sim {
     if (n < 0) return;
     const [{ b }] = f.buf.splice(0, n + 1).slice(-1);
     f.st = 'attack';
-    f.mv = b === 'lp' ? 'alp' : b === 'lk' ? 'alk' : 'ahp';
+    f.mv = b === 'lp' ? 'alp' : POWER[b] === 1 ? 'alk' : 'ahp';
     f.t = 0;
     f.landed = false;
     f.face = this.f[other(f.id)].x >= f.x ? 1 : -1;
@@ -722,6 +769,16 @@ export class Sim {
         return true;
       }
       b = 'hp';
+    }
+    if (b === 'th') {
+      if (this.phase === 'fight' && !(f.st === 'attack' && f.landed)) {
+        this.set(f, 'grab');
+        f.toss = (f.face === 1 ? p.l : p.r) ? 'back' : 'fwd';
+        f.low = false;
+        this.ev.push({ e: 'whoosh', ch: f.ch, heavy: false });
+        return true;
+      }
+      b = 'lk';
     }
     let m: MoveId;
     if (b === 'su') {
@@ -781,6 +838,12 @@ export class Sim {
     if (live && lift && f.t < m.s && (f.mv === 'lp' || f.mv === 'hp') && this.reachable(f)) {
       f.buf = [];
       this.start(f, lift);
+      return;
+    }
+    const grab = f.buf.find((p) => p.b === 'th');
+    if (live && grab && f.t < m.s && RANK[f.mv!] < 2 && this.throwable(f, v, 40)) {
+      f.buf = [];
+      this.start(f, grab);
       return;
     }
     if (f.lock > 0) {
@@ -881,6 +944,120 @@ export class Sim {
     }
   }
 
+  /** Whether f's hands could close on v. Jumping gets away, and an ultimate can't be stopped. */
+  private throwable(f: Fighter, v: Fighter, extra = 0) {
+    const free: State[] = [
+      'idle',
+      'walk',
+      'crouch',
+      'dash',
+      'land',
+      'lift',
+      'carry',
+      'hurl',
+      'smash',
+      'grab',
+    ];
+    return (
+      v.y >= 0 &&
+      !v.safe &&
+      !v.hidden &&
+      (free.includes(v.st) || (v.st === 'attack' && v.mv !== 'super')) &&
+      Math.abs(v.x - f.x) <= CHARS[f.ch].half + CHARS[v.ch].half + GRAB.reach + extra
+    );
+  }
+
+  /** Grabs that close this frame. Strikes have already landed, so on the same frame a strike wins. */
+  private seize() {
+    const f = this.f.find((q) => {
+      const v = this.f[other(q.id)];
+      return q.st === 'grab' && q.t >= GRAB.from && q.t < GRAB.to && this.throwable(q, v);
+    });
+    if (!f) return;
+    const v = this.f[other(f.id)];
+    f.face = v.x >= f.x ? 1 : -1;
+    // both going for it is an escape for both
+    if (v.st === 'grab' && v.t < GRAB.to) {
+      this.part(f, v);
+      return;
+    }
+    if (f.face === 1 ? f.prevL : f.prevR) f.toss = 'back';
+    this.set(f, 'throw');
+    this.set(v, 'held');
+    f.vx = v.vx = v.vy = 0;
+    f.buf = [];
+    v.low = false;
+    v.face = f.face === 1 ? -1 : 1;
+    this.hitstop = 4;
+    this.ev.push({ e: 'grab', x: v.x, y: 60 - CHARS[v.ch].height });
+  }
+
+  /** One tick of a throw. The victim goes where the throw's path says. */
+  private toss(f: Fighter, v: Fighter) {
+    const { path, hits, end, turn, done } = CHARS[f.ch].throws[f.toss];
+    f.vx = 0;
+    if (v.st === 'held') {
+      if (f.t <= ESCAPE && v.buf.some((p) => p.b === 'th')) {
+        this.part(f, v);
+        return;
+      }
+      const n = path.findIndex((p) => p.at > f.t),
+        b = path.at(n)!,
+        a = n > 0 ? path[n - 1] : b,
+        q = b === a ? 1 : (f.t - a.at) / (b.at - a.at),
+        k = b.slam ? q * q : q * q * (3 - 2 * q),
+        go = (from = 0, to = 0) => from + (to - from) * k,
+        // paths face the way the throw began, and leave room for wide fighters
+        dir = turn && f.t > turn ? -f.face : f.face,
+        x = f.x + dir * go(a.x, b.x) * (1 + (CHARS[v.ch].half - 32) / 90),
+        inside = this.arena.clamp(x);
+      f.x += inside - x; // against a wall, the thrower gives way
+      v.x += (inside - v.x) * (f.t < ESCAPE ? 0.3 : 1);
+      v.y = go(a.y, b.y);
+      v.rot = go(a.rot, b.rot);
+      f.lift = go(a.up, b.up);
+      for (const h of hits) if (h.at === f.t) this.pummel(f, v, h);
+      if (f.t === end.at) {
+        const away = v.x >= f.x ? 1 : -1;
+        // swung face down by the feet, they land facing away
+        if (Math.abs(v.rot) > 45 && v.rot > 0 && v.rot < 135) v.face = f.face;
+        this.set(v, 'launched');
+        v.juggle = JUGGLE; // nothing more until they get up
+        v.y = Math.min(v.y, -2);
+        v.vy = end.vy;
+        v.vx = away * end.vx;
+        this.pummel(f, v, end);
+      }
+    } else f.lift *= 0.7;
+    if (f.t === turn) f.face = f.face === 1 ? -1 : 1;
+    if (f.t >= done) this.set(f, 'idle');
+  }
+
+  private pummel(f: Fighter, v: Fighter, { dmg, y, gore, kind }: Blow) {
+    this.damage(f, v, dmg, false);
+    const dir = v.x >= f.x ? 1 : -1,
+      power: Power = v.hp <= 0 ? 'kill' : v.st === 'launched' ? 'special' : dmg >= 5 ? 'heavy' : 'light';
+    this.ev.push({ e: 'hit', x: v.x, y, dir, gore, kind, vic: v.id, dmg, power });
+    this.hitstop = hitFeel(power).stop;
+  }
+
+  /** An escaped throw: both are pushed apart, unhurt. */
+  private part(f: Fighter, v: Fighter) {
+    const dir = v.x >= f.x ? 1 : -1;
+    for (const [q, d] of [
+      [f, -dir],
+      [v, dir],
+    ] as const) {
+      this.set(q, 'part');
+      q.stun = 18;
+      q.vx = d * 11;
+      q.y = 0;
+      q.buf = [];
+    }
+    this.hitstop = 7;
+    this.ev.push({ e: 'part', x: (f.x + v.x) / 2, y: -210 });
+  }
+
   /** Every hit of a combo does less than the one before. */
   private scale(a: Fighter) {
     return Math.max(0.35, 1 - a.combo * 0.1);
@@ -892,7 +1069,7 @@ export class Sim {
     const ult = !!a.lock || sup;
     let d = dmg * CHARS[v.ch].dmgTaken * (ult ? a.cut : this.scale(a));
     if (!ult) d = Math.min(d, Math.max(0, COMBO.dmg - a.comboDmg));
-    v.hp = Math.max(sup ? 0 : a.lock ? 0.5 : 0, v.hp - d);
+    v.hp = Math.max(!sup && (a.lock || v.st === 'held') ? 0.5 : 0, v.hp - d);
     a.combo++;
     a.comboT = 55;
     a.comboDmg += d;
@@ -943,6 +1120,7 @@ export class Sim {
   private open(v: Fighter) {
     if (v.st === 'hurl') return v.t < HURL.at;
     if (v.st === 'smash') return v.t <= SMASH.to;
+    if (v.st === 'grab') return v.t < GRAB.to;
     const m = v.st === 'attack' && !v.landed && this.move(v);
     return !!m && v.t < m.s + m.a;
   }
@@ -956,7 +1134,7 @@ export class Sim {
     dir: number,
     counter: boolean,
   ): boolean {
-    if (v.st === 'down' || v.st === 'getup' || v.st === 'held' || v.st === 'dead' || v.hidden) return false;
+    if (['down', 'getup', 'held', 'throw', 'dead'].includes(v.st) || v.hidden) return false;
     if (this.spent(v)) return false;
     f.landed = true;
     const moves = CHARS[f.ch].moves,
@@ -1166,7 +1344,9 @@ export class Sim {
   }
   /** Can be hit by a flying or swinging object right now. */
   private solid(v: Fighter) {
-    return !['down', 'getup', 'held', 'dead'].includes(v.st) && !v.hidden && !v.lock && !this.spent(v);
+    return (
+      !['down', 'getup', 'held', 'throw', 'dead'].includes(v.st) && !v.hidden && !v.lock && !this.spent(v)
+    );
   }
 
   /** Fighter f hits v with object o, which breaks either way. */
@@ -1209,7 +1389,7 @@ export class Sim {
   private tickStage() {
     const body = (v: Fighter): Body => ({
       box: this.hurtbox(v),
-      open: !['down', 'getup', 'held'].includes(v.st) && !v.lock && !this.spent(v),
+      open: !['down', 'getup', 'held', 'throw'].includes(v.st) && !v.lock && !this.spent(v),
       flying: v.st === 'launched' && Math.abs(v.vx) > 4,
     });
     const [a, b] = this.f,

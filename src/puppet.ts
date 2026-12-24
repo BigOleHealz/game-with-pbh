@@ -108,6 +108,8 @@ export interface Shot3 {
   tint: string;
   /** Width of the ink outline, in world units. */
   ink: number;
+  /** What the near and far hands hold: a place in the world (y down), and how firmly from 0 to 1. */
+  hands?: { x: number; y: number; z: number; k: number }[];
 }
 /** One fighter's figure, for a three.js scene. Leave `object` at the root, without a transform of its own. */
 export interface Actor {
@@ -313,6 +315,36 @@ export class Puppet {
     );
     this.place('head', this.follow('neck', 'head'), chain(all, rot(Z, -s * head), facing(o.headTurn)));
 
+    const still = new Quaternion();
+    /** Turns that bring a hand to where it holds someone. The elbow stays on the side the pose has it. */
+    const reach = (
+      n: string,
+      to: { x: number; y: number; z: number; k: number },
+      a: number,
+      b: number,
+      from: string,
+      out: number,
+    ) => {
+      const upper = DOWN.clone().applyQuaternion(chain(all, rot(Z, s * a), rot(X, out))),
+        fore = DOWN.clone().applyQuaternion(chain(all, rot(Z, s * b), rot(X, out * 0.4))),
+        shoulder = this.follow(from, 'uarm' + n),
+        ua = this.length('uarm' + n, 'farm' + n),
+        fa = this.length('farm' + n, 'fing' + n),
+        way = new Vector3(to.x, -to.y, to.z).sub(shoulder),
+        len = Math.max(Math.abs(ua - fa) + 4, Math.min(ua + fa - 1, way.length()));
+      way.normalize();
+      const along = (ua * ua + len * len - fa * fa) / (2 * len),
+        side = upper.clone().addScaledVector(way, -upper.dot(way)).normalize(),
+        elbow = way
+          .clone()
+          .multiplyScalar(along)
+          .addScaledVector(side, Math.sqrt(Math.max(0, ua * ua - along * along))),
+        hand = way.clone().multiplyScalar(len).sub(elbow);
+      return [
+        still.clone().slerp(new Quaternion().setFromUnitVectors(upper, elbow.normalize()), to.k),
+        still.clone().slerp(new Quaternion().setFromUnitVectors(fore, hand.normalize()), to.k),
+      ];
+    };
     const limb = (
       n: string,
       up: string,
@@ -323,14 +355,16 @@ export class Puppet {
       from: string,
       out: number,
       turn: number,
+      hand?: { x: number; y: number; z: number; k: number },
     ) => {
-      const twist = facing(turn);
+      const twist = facing(turn),
+        [fixA, fixB] = hand?.k ? reach(n, hand, a, b, from, out) : [still, still];
       this.place(
         up + n,
         this.follow(from, up + n),
-        chain(all, rot(Z, s * a), rot(X, out), twist, this.hang(up + n, lo + n)),
+        chain(fixA, all, rot(Z, s * a), rot(X, out), twist, this.hang(up + n, lo + n)),
       );
-      const q = chain(all, rot(Z, s * b), rot(X, out * 0.4), twist, this.hang(lo + n, end + n));
+      const q = chain(fixB, all, rot(Z, s * b), rot(X, out * 0.4), twist, this.hang(lo + n, end + n));
       this.place(lo + n, this.follow(up + n, lo + n), q);
       return q;
     };
@@ -338,7 +372,18 @@ export class Puppet {
       [near, 2, -1],
       [far, 4, 1],
     ] as const) {
-      const q = limb(n, 'uarm', 'farm', 'hand', p[i], p[i + 1], 'chest', z * 9, chestTurn);
+      const q = limb(
+        n,
+        'uarm',
+        'farm',
+        'hand',
+        p[i],
+        p[i + 1],
+        'chest',
+        z * 9,
+        chestTurn,
+        o.hands?.[i === 2 ? 0 : 1],
+      );
       const inward = (deg: number) => rot(Z, (n === 'L' ? -1 : 1) * deg * o.fist);
       this.place('hand' + n, this.follow('farm' + n, 'hand' + n), q);
       this.place('fing' + n, this.follow('hand' + n, 'fing' + n), chain(q, inward(80)));

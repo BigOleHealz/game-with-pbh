@@ -59,6 +59,43 @@ export interface Shot {
   hitY?: number;
 }
 
+/** Where a held fighter is on one frame of a throw. In between, they glide from one to the next. */
+export interface Hold {
+  at: number;
+  /** In front of the thrower, or behind if negative, and the height of their lowest point (up is negative). */
+  x: number;
+  y: number;
+  /** Degrees they are turned. Negative tips them over backwards, 180 is upside down. */
+  rot: number;
+  /** How far off the floor the thrower is. */
+  up?: number;
+  /** Speeds up on the way here, for slams. */
+  slam?: boolean;
+}
+/** One hit during a throw. */
+export interface Blow {
+  at: number;
+  dmg: number;
+  /** Height it lands at. */
+  y: number;
+  gore: number;
+  kind: Kind;
+}
+/** A throw, from the frame the hands close. The first ESCAPE frames (src/sim.ts) are a struggle the
+ *  victim can get out of, so nothing should land before then. */
+export interface Throw {
+  name: string;
+  path: Hold[];
+  /** Hits while held. They hurt, but can't kill. */
+  hits: Blow[];
+  /** The last blow, which lets go. vx is away from the thrower. */
+  end: Blow & { vx: number; vy: number };
+  /** The thrower turns round to face someone they threw behind them. */
+  turn?: number;
+  /** The thrower can act again. */
+  done: number;
+}
+
 /** What happens once the super move connects: a string of hits, then a last blow that launches. */
 export interface Ultra {
   name: string;
@@ -108,6 +145,8 @@ export interface CharDef {
   moves: Record<MoveId, Move>;
   /** Known to work on everyone. The CPU uses them, and a test plays them. */
   combos: Record<ComboLevel, Combo>;
+  /** Light + kick up close, and the same while holding back. */
+  throws: Record<'fwd' | 'back', Throw>;
   ultra: Ultra;
   finisher: Finisher;
 }

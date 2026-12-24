@@ -31,9 +31,10 @@ Your browser opens on the title screen. Chrome is the best bet for frame rate.
 - Hold back to block. Crouch-block sweeps, stand to block jump attacks.
 - Double tap a direction to dash.
 - **Boulders:** stand at one and press light + heavy to lift it. Any attack then throws it, or slams it down up close. Block it for a quarter of the damage, duck under a throw, or hit the carrier to make them drop it. If it kills, it flattens.
-- **Wall smashes:** throw someone hard into either end of the arena (a rush, a sweep or a boulder will do it) and they stick to the wall, open to one more hit.
+- **Throws:** light + kick up close, and hold back to throw them behind you. A throw goes straight through a block, but loses to jumps and light attacks. Grabbed? Press light + kick at once to break free.
+- **Wall smashes:** throw someone hard into either end of the arena (a rush, a sweep or a boulder will do it) and they stick to the wall, open to one more hit. After a throw the wall hurts, but there is no extra hit.
 - **Hazards:** the blood lake has a mouth in the middle of the floor. When it opens and 危 appears, get out before it bites. It hurts both players the same, can't be blocked, and can be switched off on the arena screen with up or down. Between bites, the giant eye picks the spot halfway between the fighters, stares at it, and burns it.
-- **Gates:** a wooden gate stands behind each player. Throw someone into it twice, or throw a boulder at it once, and it comes down in pieces. It is back 25 seconds later.
+- **Gates:** a wooden gate stands behind each player. Send someone flying into it twice, or throw a boulder at it once, and it comes down in pieces. It is back 25 seconds later.
 - **Rising blood:** the lake reddens and rises with every bit of damage done in a match, until it covers the floor. The eye turns to look at the worst hits.
 - Down + heavy launches, down + kick sweeps.
 - **Chains:** any attack that connects goes straight into a stronger one: light, kick, heavy, special, ultra. Up to three lights in a row. Press the next button early and it waits its turn.

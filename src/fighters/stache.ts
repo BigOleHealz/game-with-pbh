@@ -35,6 +35,41 @@ export const stache: CharDef = {
     medium: ['chp', 'jump', 'alp', 'alk', 'ahp'],
     hard: ['lp', 'chp', 'jump', 'alk', 'ahp', 'chp', 'jump', 'alk', 'ahp'],
   },
+  throws: {
+    fwd: {
+      name: 'BODY WORK',
+      path: [
+        { at: 0, x: 84, y: 0, rot: 0 },
+        { at: 14, x: 84, y: 0, rot: 0 },
+        { at: 18, x: 90, y: -6, rot: 10 },
+        { at: 21, x: 84, y: 0, rot: 4 },
+        { at: 24, x: 90, y: -8, rot: 12 },
+        { at: 27, x: 84, y: 0, rot: 4 },
+        { at: 30, x: 92, y: -10, rot: 14 },
+        { at: 38, x: 84, y: 0, rot: 0 },
+      ],
+      hits: [
+        { at: 18, dmg: 3, y: -190, gore: 2, kind: 'blunt' },
+        { at: 24, dmg: 3, y: -190, gore: 2, kind: 'blunt' },
+        { at: 30, dmg: 3, y: -190, gore: 3, kind: 'blunt' },
+      ],
+      end: { at: 41, dmg: 7, y: -270, gore: 5, kind: 'blunt', vx: 7, vy: -18 },
+      done: 64,
+    },
+    back: {
+      name: 'CAGE DROP',
+      path: [
+        { at: 0, x: 72, y: 0, rot: 0 },
+        { at: 14, x: 72, y: 0, rot: 0 },
+        { at: 24, x: 40, y: -190, rot: 60 },
+        { at: 30, x: -50, y: -190, rot: 120 },
+        { at: 36, x: -140, y: 0, rot: 185, slam: true },
+      ],
+      hits: [],
+      end: { at: 37, dmg: 14, y: -30, gore: 6, kind: 'blunt', vx: 5, vy: -9 },
+      done: 64,
+    },
+  },
   ultra: { name: 'FIVE ROUND FUNERAL', every: 8, hits: 9, dmg: 2.9, end: 92, endDmg: 14 },
   finisher: {
     name: 'SPLIT DECISION',

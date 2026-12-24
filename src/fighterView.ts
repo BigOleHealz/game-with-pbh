@@ -2,7 +2,7 @@
 // What is particular to each fighter comes from their Look, in src/looks.
 import { LOOKS } from './looks/index.ts';
 import { CHARS, type CharId } from './moves.ts';
-import { HEAVE, PINNED, mix, type Pose } from './poses.ts';
+import { HEAVE, mix, PINNED, wrestle, type Pose } from './poses.ts';
 import {
   clamp,
   hash,
@@ -18,7 +18,13 @@ import {
   type Part,
   type Pt,
 } from './rig.ts';
-import { HURL, LIFT, SMASH, type Fighter, type Sim } from './sim.ts';
+import { GRAB, HURL, LIFT, SMASH, type Fighter, type Sim } from './sim.ts';
+
+export interface Hand extends Pt {
+  /** Towards the viewer. Only 3D fighters have a use for it. */
+  z: number;
+  k: number;
+}
 
 export class FighterView {
   ch: CharId;
@@ -38,6 +44,11 @@ export class FighterView {
   aura = 0;
   bloody = 0;
   shadow = 0;
+  /** Where the near and far hands hold someone, and how firmly, from 0 to 1. */
+  hands: [Hand, Hand] = [
+    { x: 0, y: 0, z: 0, k: 0 },
+    { x: 0, y: 0, z: 0, k: 0 },
+  ];
   /** How far the figure is knocked sideways right now. It rattles during a hit pause. */
   jolt = 0;
 
@@ -68,6 +79,12 @@ export class FighterView {
       if (f.t < m.s + m.a + m.r * 0.45) return [a.follow ?? a.hit, 0.35];
       return [f.y < 0 ? P.jump : P.idle, 0.2];
     }
+    if (f.st === 'throw') {
+      const beat = this.look.throws[f.toss].poses.find(([until]) => f.t < until);
+      return beat ? [beat[1], beat[2]] : [P.idle, 0.2];
+    }
+    if (f.st === 'grab') return [wrestle(P.idle.slice(6, 10), P.idle[11]).reach, f.t < GRAB.to ? 0.4 : 0.15];
+    if (f.st === 'part') return [P.hurt, 0.4];
     if (f.st === 'land') return [P.crouch, f.stun > 3 ? 0.4 : 0.25];
     if (f.flat && f.st === 'dead') return [HEAVE.flat, 1];
     if (f.st === 'splat') return [PINNED, 0.75];
@@ -150,6 +167,11 @@ export class FighterView {
   update(f: Fighter, s: Sim) {
     this.time++;
     const [t, k] = this.target(f, s);
+    // let go of upside down, they go on turning the shorter way. Swung face down, they landed facing away
+    if (!f.rot) {
+      if (f.st === 'launched' && f.t < 2 && this.face !== f.face) this.pose[10] *= -1;
+      this.pose[10] -= 360 * Math.round((this.pose[10] - t[10]) / 360);
+    }
     this.pose = mix(this.pose, t, k);
     if (f.rot) this.pose[10] = f.rot;
     this.face = f.face;
@@ -165,7 +187,12 @@ export class FighterView {
             f.st === 'dizzy' ||
             f.st === 'down'
           ? 'hurt'
-          : f.st === 'finish' || f.st === 'win' || f.st === 'hurl' || f.st === 'smash' || f.mv === 'super'
+          : f.st === 'finish' ||
+              f.st === 'win' ||
+              f.st === 'hurl' ||
+              f.st === 'smash' ||
+              f.st === 'throw' ||
+              f.mv === 'super'
             ? 'rage'
             : 'cool';
     this.aura += ((f.mv === 'super' || f.st === 'finish' ? 1 : f.meter >= 100 ? 0.45 : 0) - this.aura) * 0.1;
@@ -182,7 +209,66 @@ export class FighterView {
       (f.st === 'finish' && !!swing && s.pt > swing[0] && s.pt < swing[1]);
     this.trail.push({ ...this.look.trail(this.j), on });
     if (this.trail.length > 9) this.trail.shift();
-    this.cloth();
+  }
+
+  /** Bend the arms to where a throw's hands should be, and bring the victim along if they fall short.
+   *  Call once both fighters have been updated, and before their cloth. */
+  hold(f: Fighter, foe: FighterView) {
+    const grips = f.st === 'throw' ? this.look.throws[f.toss].grips : [],
+      { ua, fa } = this.look.dim,
+      p = this.pose,
+      cos = Math.cos(p[10] * rad),
+      sin = Math.sin(p[10] * rad);
+    let any = false;
+    this.hands.forEach((h, n) => {
+      const g = grips.find(
+        ([from, until, , on]) => f.t >= from && f.t < until && (on === 'both' || on === (n ? 'far' : 'near')),
+      );
+      h.k = g ? h.k + (1 - h.k) * 0.4 : 0;
+      if (!g) return;
+      any = true;
+      Object.assign(h, foe.handle(g[2], n));
+      const from = n ? this.j.s2 : this.j.s1,
+        dx = (h.x - from.x) * this.face,
+        dy = h.y - from.y,
+        far = Math.hypot(dx, dy) || 1,
+        len = Math.max(Math.abs(ua - fa) + 4, Math.min(ua + fa - 2, far)),
+        x = ((dx * cos + dy * sin) / far) * len,
+        y = ((dy * cos - dx * sin) / far) * len,
+        upper = Math.atan2(x, y) - Math.acos((ua * ua + len * len - fa * fa) / (2 * ua * len)),
+        fore = Math.atan2(x - Math.sin(upper) * ua, y - Math.cos(upper) * ua);
+      [upper, fore].forEach((a, i) => {
+        const at = n * 2 + 2 + i,
+          turn = a / rad - p[at];
+        p[at] += (turn - 360 * Math.round(turn / 360)) * h.k;
+      });
+    });
+    if (!any) return;
+    this.solve(f);
+    const on = this.hands.filter((h) => h.k),
+      short = (of: 'x' | 'y') =>
+        on.reduce((sum, h) => sum + (this.j[h === this.hands[0] ? 'h1' : 'h2'][of] - h[of]) * h.k, 0) /
+        on.length,
+      dx = short('x'),
+      dy = short('y');
+    for (const q of new Set(Object.values(foe.j) as Pt[])) {
+      q.x += dx;
+      q.y += dy;
+    }
+    for (const h of on) {
+      h.x += dx;
+      h.y += dy;
+    }
+  }
+
+  /** Where on this fighter a hand takes hold. The near hand goes on the near side. */
+  private handle(on: 'neck' | 'waist' | 'foot', n: number): Omit<Hand, 'k'> {
+    const { hip, chest, head, f1 } = this.j,
+      side = n ? -1 : 1,
+      between = (a: Pt, b: Pt, k: number) => ({ x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k });
+    if (on === 'foot') return { ...f1, z: side * 8 };
+    if (on === 'waist') return { ...between(hip, chest, 0.3 + n * 0.15), z: side * 26 };
+    return { ...between(chest, head, 0.25), z: side * 13 };
   }
 
   private solve(f: Fighter) {
@@ -261,7 +347,8 @@ export class FighterView {
     this.j = j;
   }
 
-  private cloth() {
+  /** Move hair and cloth, once the body is where it will be drawn. */
+  cloth() {
     const { j, face: s } = this,
       t = this.time,
       wind = -s * 0.22 + Math.sin(t * 0.045) * 0.16 + Math.sin(t * 0.13) * 0.07;
