@@ -10,11 +10,12 @@ export const stache: CharDef = {
   jump: 18,
   half: 42,
   height: 320,
-  dmgTaken: 0.676,
+  dmgTaken: 0.715,
   moves: {
     ...brawler,
     lp: { ...brawler.lp, s: 6, dmg: 5 },
     hp: { ...brawler.hp, s: 14, dmg: 14, kb: 15, hs: 26 },
+    ahp: { ...brawler.ahp, s: 9, dmg: 11.5, spike: 18 },
     chp: { ...brawler.chp, s: 10, dmg: 12, up: 18 },
     sp: {
       ...brawler.sp,
@@ -28,6 +29,11 @@ export const stache: CharDef = {
       proj: { y: 0, speed: 11, box: [-36, -80, 72, 80], hitY: -80 },
     },
     fsp: { ...brawler.fsp, s: 13, dmg: 14, adv: 18 },
+  },
+  combos: {
+    easy: ['lp', 'lk', 'hp'],
+    medium: ['chp', 'jump', 'alp', 'alk', 'ahp'],
+    hard: ['lp', 'chp', 'jump', 'alk', 'ahp', 'chp', 'jump', 'alk', 'ahp'],
   },
   ultra: { name: 'FIVE ROUND FUNERAL', every: 8, hits: 9, dmg: 2.9, end: 92, endDmg: 14 },
   finisher: {

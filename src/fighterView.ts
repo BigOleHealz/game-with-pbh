@@ -64,8 +64,9 @@ export class FighterView {
       if (f.t < m.s - 2) return [a.wind, 0.45];
       if (f.t < m.s + m.a) return [a.hit, 0.62];
       if (f.t < m.s + m.a + m.r * 0.45) return [a.follow ?? a.hit, 0.35];
-      return [P.idle, 0.2];
+      return [f.y < 0 ? P.jump : P.idle, 0.2];
     }
+    if (f.st === 'land') return [P.crouch, f.stun > 3 ? 0.4 : 0.25];
     if (f.flat && f.st === 'dead') return [HEAVE.flat, 1];
     if (f.st === 'lift') return f.t < LIFT * 0.35 ? [HEAVE.grab, 0.4] : [HEAVE.carry, 0.22];
     if (f.st === 'hurl') return f.t < HURL.at - 1 ? [HEAVE.wind, 0.35] : [HEAVE.hurl, 0.5];
@@ -165,7 +166,11 @@ export class FighterView {
     const a = f.st === 'attack' && f.mv ? CHARS[this.ch].moves[f.mv] : null;
     const swing = this.look.finisherTrail;
     const on =
-      (!!a && f.mv !== 'lk' && f.mv !== 'clk' && (f.lock > 0 || (f.t > a.s * 0.55 && f.t < a.s + a.a + 5))) ||
+      (!!a &&
+        f.mv !== 'lk' &&
+        f.mv !== 'clk' &&
+        f.mv !== 'alk' &&
+        (f.lock > 0 || (f.t > a.s * 0.55 && f.t < a.s + a.a + 5))) ||
       (f.st === 'finish' && !!swing && s.pt > swing[0] && s.pt < swing[1]);
     this.trail.push({ ...this.look.trail(this.j), on });
     if (this.trail.length > 9) this.trail.shift();
