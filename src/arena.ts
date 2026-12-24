@@ -17,10 +17,24 @@ export interface StageObject {
   by: 0 | 1 | null;
   /** Who threw it, until it first touches the floor. Only then can it hurt the other fighter. */
   hot: 0 | 1 | null;
+  /** Who it is stuck to. */
+  on: 0 | 1 | null;
+  /** Bounces it has left, or while it is stuck, ticks. */
+  left: number;
+  /** How high it was when it was picked up. */
+  low: number;
   vx: number;
   vy: number;
+  /** The way whoever held it last was facing. */
+  face: 1 | -1;
   /** Radians. */
   rot: number;
+}
+/** A patch of floor that is on fire. */
+export interface Fire {
+  x: number;
+  /** Ticks left. */
+  t: number;
 }
 export interface Hazard {
   spec: HazardSpec;
@@ -47,7 +61,13 @@ export interface Body {
   flying: boolean;
 }
 export type StageEv =
-  | { e: 'object'; kind: string; st: 'crack' | 'break' | 'return' | 'land'; x: number; y: number }
+  | {
+      e: 'object';
+      kind: string;
+      st: 'crack' | 'break' | 'return' | 'land' | 'bounce' | 'stick';
+      x: number;
+      y: number;
+    }
   | { e: 'hazard'; kind: string; st: 'warn' | 'on' | 'off'; x: number };
 
 /** Where events go: the fight's own list. */
@@ -63,10 +83,19 @@ export const touches = (
   [a, b, w, h]: Body['box'],
 ) => a < x + s.half && a + w > x - s.half && b < y && b + h > y - s.height;
 
+/** How big an object is right now. Some are held another way than they stand. */
+export const sizeOf = ({ spec, by, hot }: StageObject) =>
+  ((by !== null || hot !== null) && spec.lift?.air) || spec;
+export const boxOf = (o: StageObject): Body['box'] => {
+  const { half, height } = sizeOf(o);
+  return [o.x - half, o.y - height, half * 2, height];
+};
+
 export class Arena {
   def: StageDef;
   objects: StageObject[] = [];
   hazards: Hazard[] = [];
+  fires: Fire[] = [];
   /** Left and right. */
   walls: [Wall, Wall] = [
     { hits: 0, y: 0 },
@@ -84,6 +113,7 @@ export class Arena {
   /** Everything whole, in its place and at the start of its timing. Called at the start of every round. */
   reset() {
     this.objects = this.def.objects.map((spec) => this.place(spec));
+    this.fires = [];
     this.hazards = (this.armed ? this.def.hazards : []).map((spec) => ({
       spec,
       x: spec.x ?? 0,
@@ -103,14 +133,21 @@ export class Arena {
       age: GROW,
       by: null,
       hot: null,
+      on: null,
+      left: 0,
+      low: 0,
       vx: 0,
       vy: 0,
+      face: 1,
       rot: 0,
     };
   }
 
-  /** The closest object that a fighter standing at x, `half` wide, could pick up. */
-  near(x: number, half: number): StageObject | null {
+  /** What fighter `who`, standing at x and `half` wide, could pick up: whatever is stuck to them, or else the
+   *  closest object. */
+  near(x: number, half: number, who?: 0 | 1): StageObject | null {
+    const mine = who !== undefined && this.stuck(who);
+    if (mine) return mine;
     const far = (o: StageObject) => Math.abs(o.x - x) - o.spec.half - half;
     const can = this.objects.filter(
       (o) => o.spec.lift && !o.gone && o.age >= GROW && this.still(o) && far(o) < 30,
@@ -118,29 +155,44 @@ export class Arena {
     return can.sort((a, b) => far(a) - far(b))[0] ?? null;
   }
   private still(o: StageObject) {
-    return o.by === null && o.y === 0 && o.vx === 0;
+    return o.by === null && o.on === null && o.y === 0 && o.vx === 0;
+  }
+  stuck(on: 0 | 1): StageObject | null {
+    return this.objects.find((o) => o.on === on) ?? null;
   }
   held(by: 0 | 1): StageObject | null {
     return this.objects.find((o) => o.by === by) ?? null;
   }
 
-  /** Move whatever is in the air or rolling. */
-  fly(ev: Out) {
+  /** Move whatever is in the air or rolling, and let fires burn down. `at` is where the fighters are. */
+  fly(ev: Out, at: [number, number]) {
+    for (const q of this.fires) q.t--;
+    this.fires = this.fires.filter((q) => q.t > 0);
     for (const o of this.objects) {
       if (o.gone) continue;
       if (o.age < GROW) o.age++;
-      if (o.by !== null || this.still(o)) continue;
+      if (o.by !== null || o.on !== null || this.still(o)) continue;
+      const { bounces, hunts } = o.spec.lift ?? {};
       const edge = this.def.half - o.spec.half;
       o.x += o.vx;
       o.rot += o.vx / o.spec.half;
       if (Math.abs(o.x) > edge) {
         o.x = Math.sign(o.x) * edge;
-        o.vx *= -0.35;
+        o.vx *= bounces ? -0.85 : -0.35;
       }
       if (o.y < 0) {
         o.vy += 0.8;
         o.y = Math.min(0, o.y + o.vy);
         if (o.y < 0) continue;
+        if (o.hot !== null && o.left > 0) {
+          o.left--;
+          o.vy = -Math.max(9, o.vy * 0.8);
+          o.y = -0.01;
+          // it leaves the floor for about 22 ticks, which is what it has to get there
+          if (hunts) o.vx = Math.max(-9, Math.min(9, (at[o.hot ? 0 : 1] - o.x) / 22));
+          ev.push({ e: 'object', kind: o.spec.kind, st: 'bounce', x: o.x, y: 0 });
+          continue;
+        }
         ev.push({ e: 'object', kind: o.spec.kind, st: 'land', x: o.x, y: 0 });
         const thrown = o.hot !== null;
         o.hot = null;
@@ -157,13 +209,14 @@ export class Arena {
 
   /** Let go of an object. It falls without hurting anyone. */
   drop(o: StageObject) {
-    o.by = o.hot = null;
+    o.by = o.hot = o.on = null;
     o.vx = o.vy = 0;
     o.y = Math.min(o.y, -0.01);
   }
   shatter(o: StageObject, ev: Out) {
     o.gone = o.spec.back;
-    o.by = o.hot = null;
+    o.by = o.hot = o.on = null;
+    if (o.spec.fire) this.fires.push({ x: o.x, t: o.spec.fire });
     ev.push({ e: 'object', kind: o.spec.kind, st: 'break', x: o.x, y: o.y });
   }
 
@@ -181,8 +234,8 @@ export class Arena {
 
   /** Something thrown knocks down whatever stands in its way and can't be picked up itself. */
   plough(o: StageObject, ev: Out) {
-    const { half, height } = o.spec,
-      box: Body['box'] = [o.x - half, o.y - height, half * 2, height];
+    if (o.spec.lift?.light) return;
+    const box = boxOf(o);
     for (const q of this.objects)
       if (!q.spec.lift && q.spec.hp && !q.gone && q.age >= GROW && touches(q.spec, q.x, q.y, box))
         this.shatter(q, ev);
@@ -195,7 +248,7 @@ export class Arena {
 
   /** One tick of a live round. Returns the hazard that hurts each fighter on this tick, if any. */
   step(bodies: [Body, Body], ev: Out): [Hazard | null, Hazard | null] {
-    for (const o of this.objects) this.tickObject(o, bodies, ev);
+    this.wreck(bodies, ev);
     const hits: [Hazard | null, Hazard | null] = [null, null];
     for (const h of this.hazards) {
       this.tickHazard(h, bodies, ev);
@@ -208,6 +261,11 @@ export class Arena {
       }
     }
     return hits;
+  }
+
+  /** Thrown bodies crack and break what they hit, and what is broken comes back in time. */
+  wreck(bodies: Body[], ev: Out) {
+    for (const o of this.objects) this.tickObject(o, bodies, ev);
   }
 
   private tickObject(o: StageObject, bodies: Body[], ev: Out) {

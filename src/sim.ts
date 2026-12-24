@@ -1,5 +1,14 @@
 // Pure game simulation: no DOM, no rendering. It emits events that fx/audio react to.
-import { Arena, touches, type Body, type Hazard, type StageEv, type StageObject } from './arena.ts';
+import {
+  Arena,
+  boxOf,
+  sizeOf,
+  touches,
+  type Body,
+  type Hazard,
+  type StageEv,
+  type StageObject,
+} from './arena.ts';
 import { blockFeel, COUNTER_HIT, hitFeel, powerOf, type Power } from './impact.ts';
 import {
   CHARS,
@@ -21,6 +30,7 @@ import {
   type Spot,
 } from './moves.ts';
 import { STAGES, type StageDef } from './stages.ts';
+import { FIRE } from './things.ts';
 
 /** 'gr' is light and heavy together: pick something up. With nothing in reach it is a heavy.
  *  'th' is light and kick together: throw, or break out of a throw or a combo. In the middle of a combo of
@@ -127,6 +137,8 @@ export interface Fighter {
   hidden: boolean;
   /** Killed by something heavy, and squashed under it. */
   flat: boolean;
+  /** Under a bell, and good for nothing until it stops ringing. */
+  rung: boolean;
   wins: number;
   lock: number;
   tapDir: number;
@@ -190,6 +202,11 @@ export type Ev =
   | { e: 'finisherStart'; who: 0 | 1 }
   | { e: 'lift'; who: 0 | 1; x: number }
   | { e: 'hurl'; who: 0 | 1; x: number; y: number; slam: boolean }
+  /** Something stuck to `vic` hurts them, or `who` pulls it off themselves. */
+  | { e: 'gnaw'; vic: 0 | 1; kind: string; x: number; y: number }
+  | { e: 'pull'; who: 0 | 1; kind: string; x: number; y: number }
+  /** Standing in a fire. */
+  | { e: 'scorch'; vic: 0 | 1; x: number }
   | { e: 'grab' | 'part'; x: number; y: number }
   /** A block at the last moment, which leaves the attacker open. dir is the way the attack was going. */
   | { e: 'deflect'; who: 0 | 1; x: number; y: number; dir: number }
@@ -389,6 +406,7 @@ export class Sim {
       low: false,
       hidden: false,
       flat: false,
+      rung: false,
       wins: 0,
       lock: 0,
       tapDir: 0,
@@ -425,6 +443,7 @@ export class Sim {
     if (this.move(f)?.blink) f.hidden = false;
     f.st = st;
     f.t = 0;
+    f.rung = false;
     if (st !== 'attack') {
       f.mv = null;
       f.amp = false;
@@ -457,9 +476,11 @@ export class Sim {
     for (const f of both ? [this.f[1], this.f[0]] : this.f) this.tick(f, live ? inp[f.id] : noInput(), live);
     this.push();
     this.hands();
-    this.arena.fly(this.ev);
+    this.arena.fly(this.ev, [this.f[0].x, this.f[1].x]);
+    this.cling();
     this.contact(live);
     if (this.phase === 'fight') this.tickStage();
+    else if (this.phase === 'ko') this.arena.wreck(this.bodies(), this.ev); // the last blow breaks things too
     for (const f of this.f) if (this.breakable(f) && f.buf.some((p) => p.b === 'th')) this.breakOut(f);
     this.flow();
   }
@@ -695,7 +716,7 @@ export class Sim {
         if (live && this.tryAttack(f)) break;
         if (f.dashT > 0) {
           this.set(f, 'dash');
-          f.vx = f.dashDir * c.speed * 2.9;
+          f.vx = f.dashDir * c.speed * 2.9 * this.pace(f);
           f.dashT = 0;
           this.ev.push({ e: 'dash', x: f.x, dir: f.dashDir });
           break;
@@ -706,7 +727,7 @@ export class Sim {
         }
         const st: State = i.d ? 'crouch' : fwd !== back ? 'walk' : 'idle';
         if (st !== f.st) this.set(f, st);
-        f.vx = st === 'walk' ? (fwd ? f.face * c.speed : -f.face * c.speed * 0.78) : 0;
+        f.vx = st === 'walk' ? (fwd ? f.face * c.speed : -f.face * c.speed * 0.78) * this.pace(f) : 0;
         f.phase += f.vx * f.face * 0.032;
         break;
       }
@@ -892,7 +913,11 @@ export class Sim {
   /** What this fighter would pick up by pressing light + heavy now. */
   reachable(f: Fighter): StageObject | null {
     if (f.y < 0 || !(this.phase === 'fight' || this.phase === 'dizzy')) return null;
-    return this.arena.near(f.x, CHARS[f.ch].half);
+    return this.arena.near(f.x, CHARS[f.ch].half, f.id);
+  }
+  /** How fast f can go with whatever is sticking out of them. */
+  private pace(f: Fighter) {
+    return this.arena.stuck(f.id)?.spec.lift?.stick?.pace ?? 1;
   }
 
   private leap(f: Fighter, vx: number) {
@@ -945,6 +970,10 @@ export class Sim {
     if (b === 'gr') {
       const thing = this.reachable(f);
       if (thing) {
+        const { kind } = thing.spec;
+        if (thing.on !== null) this.ev.push({ e: 'pull', who: f.id, kind, x: thing.x, y: thing.y });
+        thing.on = null;
+        thing.low = thing.y;
         thing.by = f.id;
         this.set(f, 'lift');
         f.vx = 0;
@@ -1029,6 +1058,7 @@ export class Sim {
     f.face = o.x >= f.x ? 1 : -1;
     this.set(f, 'finish');
     this.set(o, 'held');
+    for (const q of this.arena.objects) if (q.on !== null) this.arena.shatter(q, this.ev);
     o.vx = f.vx = 0;
     o.face = f.face === 1 ? -1 : 1;
     if (this.ending) this.stake(f, o, CHARS[f.ch].endings[this.ending].room);
@@ -1723,9 +1753,10 @@ export class Sim {
         this.arena.drop(o);
         continue;
       }
+      o.face = f.face;
       if (f.st === 'lift') {
         const k = Math.max(0, f.t / LIFT - 0.25) / 0.75;
-        o.y = top * k * k * (3 - 2 * k);
+        o.y = o.low + (top - o.low) * k * k * (3 - 2 * k);
         o.x += (f.x + f.face * 95 * (1 - k) - o.x) * 0.3;
       } else if (f.st === 'smash' && f.t >= SMASH.from) {
         const a = (Math.min(1, (f.t - SMASH.from) / (SMASH.to - SMASH.from)) * Math.PI) / 2;
@@ -1740,34 +1771,57 @@ export class Sim {
       if (f.st === 'hurl' && f.t === HURL.at) {
         o.by = null;
         o.hot = f.id;
-        o.vx = f.face * o.spec.lift!.speed;
-        o.vy = -7;
+        const { speed, rise = 7, bounces = 0 } = o.spec.lift!;
+        o.vx = f.face * speed;
+        o.vy = -rise;
+        o.left = bounces;
         this.ev.push({ e: 'hurl', who: f.id, x: o.x, y: o.y, slam: false });
+      }
+    }
+  }
+
+  /** Keep things that are stuck to a fighter where they stick, for as long as they do. */
+  private cling() {
+    for (const o of this.arena.objects) {
+      if (o.on === null) continue;
+      const v = this.f[o.on],
+        { on, dmg, every } = o.spec.lift!.stick!;
+      // nothing gets in the way of a throw or an ultimate
+      if (v.hidden || v.flat || v.st === 'held' || v.lock) {
+        this.arena.shatter(o, this.ev);
+        continue;
+      }
+      const lying = ['down', 'dead', 'roll'].includes(v.st);
+      o.x = v.x;
+      o.y = Math.min(-1, lying ? -20 : v.y - CHARS[v.ch].height * (on === 'head' ? 0.62 : 0.5));
+      if (this.phase !== 'fight') continue;
+      if (o.spec.lift!.stun && !v.rung && v.reel)
+        this.arena.shatter(o, this.ev); // struck like a gong
+      else if (--o.left <= 0 || (o.spec.lift!.stun && !v.rung)) {
+        this.arena.drop(o);
+        this.arena.damage(o, this.ev);
+      } else if (dmg && o.left % every === 0) {
+        v.hp = Math.min(v.hp, Math.max(1, v.hp - dmg * CHARS[v.ch].dmgTaken));
+        this.ev.push({ e: 'gnaw', vic: v.id, kind: o.spec.kind, x: o.x, y: o.y });
       }
     }
   }
 
   /** Thrown and slammed objects against fighters, projectiles and each other. */
   private tickObjects() {
-    const { objects } = this.arena,
-      box = (o: StageObject): Body['box'] => [
-        o.x - o.spec.half,
-        o.y - o.spec.height,
-        o.spec.half * 2,
-        o.spec.height,
-      ];
+    const { objects } = this.arena;
     const thrown = objects.filter((o) => o.hot !== null);
     for (const o of thrown) this.arena.plough(o, this.ev);
     for (const o of thrown)
       for (const p of this.proj) {
         const [, top, w, h] = moveOf(p.ch, p.mv, p.amp).proj!.box;
-        if (p.owner === o.hot || p.dead || !touches(o.spec, o.x, o.y, [p.x - w / 2, p.y + top, w, h]))
+        if (p.owner === o.hot || p.dead || !touches(sizeOf(o), o.x, o.y, [p.x - w / 2, p.y + top, w, h]))
           continue;
         p.dead = true;
         this.ev.push({ e: 'block', x: p.x, y: p.y + top / 2, dir: Math.sign(p.vx), power: 'special' });
       }
-    const [a, b] = thrown;
-    if (a && b && a.hot !== b.hot && touches(a.spec, a.x, a.y, box(b))) {
+    const [a, b] = [0, 1].map((who) => thrown.find((o) => o.hot === who));
+    if (a && b && touches(sizeOf(a), a.x, a.y, boxOf(b))) {
       this.arena.shatter(a, this.ev);
       this.arena.shatter(b, this.ev);
       this.hitstop = 8;
@@ -1780,9 +1834,10 @@ export class Sim {
     };
     const hits = objects.flatMap((o) => {
       const f = o.hot !== null ? this.f[o.hot] : swung(o);
-      if (!f) return [];
+      // what bounces off someone needs a moment before it can hit them again
+      if (!f || (o.hot !== null && o.spec.lift!.bounces && o.cool)) return [];
       const v = this.f[other(f.id)];
-      return this.solid(v) && touches(o.spec, o.x, o.y, this.hurtbox(v)) ? [{ o, f, v }] : [];
+      return this.solid(v) && touches(sizeOf(o), o.x, o.y, this.hurtbox(v)) ? [{ o, f, v }] : [];
     });
     for (const o of objects) {
       const f = swung(o);
@@ -1800,16 +1855,49 @@ export class Sim {
     );
   }
 
-  /** Fighter f hits v with object o, which breaks either way. */
+  /** What becomes of object o after it has hit v, or v's guard. */
+  private rebound(o: StageObject, v: Fighter, dir: number, blocked: boolean) {
+    const { stick, stun, bounces } = o.spec.lift!;
+    // a bell only fits over someone who is on their feet
+    if (stick && !blocked && !(stun && !v.rung)) {
+      o.by = o.hot = null;
+      o.on = v.id;
+      o.left = stick.for;
+      o.vx = o.vy = o.rot = 0;
+      this.ev.push({
+        e: 'object',
+        kind: o.spec.kind,
+        st: 'stick',
+        x: v.x,
+        y: v.y - CHARS[v.ch].height * 0.6,
+      });
+    } else if (bounces) {
+      if (o.by !== null) {
+        o.hot = o.by;
+        o.by = null;
+        o.left = bounces;
+      }
+      o.left--;
+      // up off their head and down again a little further on, or back off a guard
+      o.vx = blocked ? -dir * 6 : dir * 3;
+      o.vy = -13;
+      o.y = Math.min(o.y, -60);
+      o.cool = 16;
+      if (o.left < 0 || blocked) o.hot = null;
+      this.ev.push({ e: 'object', kind: o.spec.kind, st: 'bounce', x: o.x, y: o.y });
+    } else this.arena.shatter(o, this.ev);
+  }
+
+  /** Fighter f hits v with object o. Most break either way. */
   private batter(f: Fighter, v: Fighter, o: StageObject) {
     const slam = o.by !== null,
-      { dmg: far, slam: close, kb } = o.spec.lift!,
+      { dmg: far, slam: close, kb, light, stun, bounces } = o.spec.lift!,
       dmg = slam ? close : far,
       dir = slam ? f.face : Math.sign(o.vx) || f.face,
       x = (o.x + v.x) / 2,
-      y = Math.max(-CHARS[v.ch].height + 40, Math.min(-50, o.y - o.spec.height / 2));
-    this.arena.shatter(o, this.ev);
+      y = Math.max(-CHARS[v.ch].height + 40, Math.min(-50, o.y - sizeOf(o).height / 2));
     if (this.phase === 'fight' && this.canBlock(v, {}, v.face === 1 ? v.prevL : v.prevR, v.low)) {
+      this.rebound(o, v, dir, true);
       this.set(v, 'block');
       if (this.parried(v, x, y, dir)) return;
       v.stun = 24;
@@ -1822,30 +1910,76 @@ export class Sim {
     }
     const counter = this.open(v),
       hit = (power: Power) =>
-        this.ev.push({ e: 'hit', x, y, dir, gore: 7, kind: 'blunt', vic: v.id, dmg, power, counter });
+        this.ev.push({
+          e: 'hit',
+          x,
+          y,
+          dir,
+          gore: light ? 5 : 7,
+          kind: 'blunt',
+          vic: v.id,
+          dmg,
+          power,
+          counter,
+        });
     if (this.phase === 'dizzy') {
       hit('kill');
-      this.crush(v);
+      if (light) {
+        this.rebound(o, v, dir, false);
+        this.hitstop = hitFeel('kill').stop;
+        this.collapse(v);
+        this.set(v, 'launched');
+        v.y = -8;
+        v.vy = -13;
+        v.vx = dir * 9;
+      } else {
+        this.arena.shatter(o, this.ev);
+        this.crush(v);
+      }
       return;
     }
-    this.hitstop = hitFeel('special', counter).stop + 3;
-    this.juggle(v);
-    v.vy = slam ? -15 : -10;
-    v.vx = dir * kb * (slam ? 0.5 : 0.85);
-    v.y = Math.min(v.y, -2);
+    this.hitstop = hitFeel(light ? 'heavy' : 'special', counter).stop + 3;
+    // a bell, a head or a fish leaves them standing
+    if ((stun || bounces) && v.y >= 0 && v.st !== 'launched' && v.st !== 'splat') {
+      this.set(v, 'hurt');
+      v.rung = !!stun;
+      v.stun = stun ?? 22;
+      v.vx = dir * kb;
+      v.vy = 0;
+    } else {
+      this.juggle(v);
+      v.vy = slam ? -15 : -10;
+      v.vx = dir * kb * (slam ? 0.5 : 0.85);
+      v.y = Math.min(v.y, -2);
+    }
     this.damage(f, v, dmg * (counter ? COUNTER_HIT.dmg : 1), false);
-    v.flat = v.hp <= 0;
-    hit(v.flat ? 'kill' : 'special');
+    v.flat = v.hp <= 0 && !light;
+    if (v.flat) this.arena.shatter(o, this.ev);
+    else this.rebound(o, v, dir, false);
+    hit(v.hp <= 0 ? 'kill' : light ? 'heavy' : 'special');
   }
 
-  private tickStage() {
+  private bodies() {
     const body = (v: Fighter): Body => ({
       box: this.hurtbox(v),
       open: !this.floored(v) && !['held', 'throw'].includes(v.st) && !v.hidden && !v.lock && !this.spent(v),
       flying: v.st === 'launched' && Math.abs(v.vx) > 4,
     });
-    const [a, b] = this.f,
-      hits = this.arena.step([body(a), body(b)], this.ev);
+    return [body(this.f[0]), body(this.f[1])] as [Body, Body];
+  }
+
+  private tickStage() {
+    const bodies = this.bodies(),
+      hits = this.arena.step(bodies, this.ev);
+    for (const q of this.arena.fires) {
+      if (q.t % FIRE.every) continue;
+      for (const v of this.f) {
+        const near = Math.abs(v.x - q.x) < FIRE.half + CHARS[v.ch].half * 0.5;
+        if (!near || v.y < -30 || !bodies[v.id].open) continue;
+        v.hp = Math.min(v.hp, Math.max(1, v.hp - FIRE.dmg * CHARS[v.ch].dmgTaken));
+        this.ev.push({ e: 'scorch', vic: v.id, x: v.x });
+      }
+    }
     const hurt = this.f.flatMap((v) => {
       const h = hits[v.id];
       return h ? [{ v, h, dmg: h.spec.dmg * CHARS[v.ch].dmgTaken }] : [];

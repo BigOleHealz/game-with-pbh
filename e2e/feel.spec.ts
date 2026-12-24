@@ -188,3 +188,34 @@ test('the slaughterhouse draws its saws, cleaver, carcasses and finisher without
   expect([r.fed, r.end]).toEqual(['finisher', 'end']);
   expect(errors).toEqual([]);
 });
+
+test('everything that can be thrown draws in the hands, in the air, stuck to someone and broken, with no words', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('pageerror', (e) => errors.push(e.message));
+  await setup(page);
+  const r = await run(page, (w) => {
+    const g = w.g, out: Record<string, { hurt: boolean; stuck: boolean; said: boolean }> = {};
+    let press: string | null = null;
+    g.inputs = () => { const i = { ...w.noInput(), press }; press = null; return [i, w.noInput()]; };
+    for (const [stage, kinds] of [['lake', ['bell', 'pole', 'lantern']], ['abattoir', ['head', 'fish']]] as const)
+      for (const kind of kinds) {
+        g.hazards = false;
+        g.begin('vesna', 'gozan', '2p', stage);
+        w.step(200);
+        const { arena, f: [a, b] } = g.sim, o = arena.objects.find((q: any) => q.spec.kind === kind && q.x < 0);
+        a.x = o.x; b.x = o.x + 400;
+        w.step(30); press = 'gr'; w.step(40); g.draw();
+        press = 'hp'; w.step(18); g.draw();
+        let stuck = false;
+        for (let i = 0; i < 90; i++) { w.step(); stuck ||= o.on === 1; if (i % 30 === 0) g.draw(); }
+        out[kind] = { hurt: b.hp < 100, stuck, said: !!g.hud.call };
+        if (!o.gone) arena.shatter(o, g.sim.ev);
+        w.step(3); g.draw();
+      }
+    return out;
+  });
+  const stuck = { bell: true, pole: true, lantern: false, head: false, fish: true };
+  for (const [k, v] of Object.entries(stuck)) expect(r[k], k).toEqual({ hurt: true, stuck: v, said: false });
+  expect(errors).toEqual([]);
+});

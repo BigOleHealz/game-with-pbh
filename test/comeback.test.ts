@@ -266,7 +266,7 @@ test('the CPU uses all three, and good players more than weak ones', () => {
     const n = { breaker: 0, deflect: 0, roll: 0, block: 0 };
     // everyone fights: a single pairing has too few parries to tell luck from skill
     const pairs = [['dusty', 'stache'], ['vesna', 'gozan'], ['ace', 'snooze'], ['stache', 'ace'], ['gozan', 'dusty'], ['snooze', 'vesna']] as const;
-    for (let seed = 1; seed <= 36; seed++) {
+    for (let seed = 1; seed <= 120; seed++) {
       const [a, b] = pairs[seed % pairs.length], s = new Sim(a, b, seed), ais = [new AI(0, skill), new AI(1, skill)] as const;
       for (let i = 0; i < 40000 && s.phase !== 'end'; i++) {
         s.step([ais[0].think(s), ais[1].think(s)]);

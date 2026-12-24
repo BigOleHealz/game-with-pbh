@@ -2,6 +2,7 @@
 import { feast } from './finishers/lake.ts';
 import type { Finisher, Kind } from './moves.ts';
 import type { TrackId } from './music.ts';
+import { pair } from './things.ts';
 
 /** Something that stands in the arena. Sizes are world units, times are ticks (60 a second). */
 export interface ObjectSpec {
@@ -16,6 +17,8 @@ export interface ObjectSpec {
   back: number;
   /** Fighters can pick it up and hit each other with it. */
   lift?: Lift;
+  /** Ticks that the floor burns where it breaks. */
+  fire?: number;
 }
 export interface Lift {
   /** Damage when thrown, and when slammed down at close range. */
@@ -24,6 +27,30 @@ export interface Lift {
   /** Speed it is thrown at, and how far it knocks whoever it hits. */
   speed: number;
   kb: number;
+  /** How fast it goes up as it is thrown. 7 unless given. */
+  rise?: number;
+  /** Its size in the hands and in the air, if it is held another way than it stands. */
+  air?: { half: number; height: number };
+  /** It doesn't squash whoever it kills, or knock down scenery. */
+  light?: boolean;
+  /** Leaves whoever it hits standing there, helpless, for this many ticks. */
+  stun?: number;
+  /** Stays on whoever it hits. They can pull it off with the buttons that lift, and throw it back. */
+  stick?: Stick;
+  /** Goes on this many times after the floor, and off fighters and walls, and can still hit. */
+  bounces?: number;
+  /** Its bounces go after the other fighter. */
+  hunts?: boolean;
+}
+export interface Stick {
+  on: 'head' | 'chest';
+  /** Ticks until it comes off by itself. */
+  for: number;
+  /** Damage each time, and the ticks between. It never takes the last of someone's health. */
+  dmg: number;
+  every: number;
+  /** How fast they walk and dash with it, 0 to 1. */
+  pace: number;
 }
 
 /** A patch of floor that warns, hurts whoever stands in it, then rests, over and over. */
@@ -90,6 +117,9 @@ export const STAGES = {
         lift: { dmg: 24, slam: 28, speed: 19, kb: 17 },
       })),
       ...[-745, 745].map((x) => ({ kind: 'gate', x, half: 130, height: 380, hp: 2, back: 1500 })),
+      ...pair('pole', 585),
+      ...pair('bell', 745),
+      ...pair('lantern', 920),
     ],
     // Both are as far from one player as from the other. They take the same time to come round, half of it
     // apart, so they never strike together.
@@ -156,6 +186,8 @@ export const STAGES = {
         back: 1000,
         lift: { dmg: 26, slam: 30, speed: 16, kb: 15 },
       })),
+      ...pair('head', 535),
+      ...pair('fish', 775),
     ],
     hazards: [
       // a saw from each end, to be jumped. They pass each other in the middle
