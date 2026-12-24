@@ -1,5 +1,6 @@
 import { PerspectiveCamera, Vector3 } from 'three';
 import { CHARS } from './moves.ts';
+import type { Pt } from './rig.ts';
 import type { Sim } from './sim.ts';
 
 /** The game's logical screen size, and where the floor sits on it. */
@@ -8,10 +9,16 @@ export const W = 1280,
   GROUND = 596;
 
 /** Field of view, and how far back the eye stands at zoom 1. World units are pixels at the fight line then. */
-const FOV = 36,
+export const FOV = 36,
+  /** Also how far the eye is from the fight line. */
   DIST = H / 2 / Math.tan((FOV * Math.PI) / 360);
 /** How far the eye is above what it looks at, so that the floor reads as a floor. */
 const RISE = 62;
+
+/** Height of the eye over the floor when the camera is at rest. */
+export const REST = GROUND - H / 2 + RISE;
+/** How far in front of the fight line the floor is, `down` units below it on screen. */
+const floorDepth = (down: number) => (down * DIST) / (REST + down);
 
 export class Camera {
   x = 0;
@@ -46,6 +53,15 @@ export class Camera {
     eye.lookAt(x, y, 0);
     eye.updateMatrixWorld();
   }
+
+  /** Things on the floor are kept as x, and how far below the fight line they look from a camera at rest.
+   *  This says where on the fight line's plane they look from here. */
+  lay = (q: Pt): Pt => {
+    if (q.y <= 0) return q;
+    const { x, y, z } = this.eye.position,
+      k = z / (z - floorDepth(q.y));
+    return { x: x + (q.x - x) * k, y: y * (k - 1) };
+  };
 
   /** The part of the fight line that is on screen: left, top, right, bottom, with y down. */
   view(): [number, number, number, number] {
@@ -90,7 +106,8 @@ export class Camera {
         : sup || fin
           ? 1.3
           : Math.max(0.82, Math.min(1.24, 760 / (d + 330)));
-    const lim = s.arena.def.half - W / 2 / this.z + 90,
+    // the scenery goes on past the ends of the arena, so the big moments can always be centred
+    const lim = s.arena.def.half - W / 2 / this.z + (fin || sup || s.phase === 'end' ? 420 : 160),
       was = this.x;
     this.x += (Math.max(-lim, Math.min(lim, cx)) - this.x) * 0.1;
     this.z += (tz - this.z) * 0.07;

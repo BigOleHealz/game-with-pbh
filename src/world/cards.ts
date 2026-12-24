@@ -14,7 +14,6 @@ import {
   PlaneGeometry,
   ShaderMaterial,
   SkinnedMesh,
-  Vector2,
 } from 'three';
 import type { Camera } from '../camera.ts';
 import type { FighterView } from '../fighterView.ts';
@@ -31,6 +30,11 @@ const over = {
   blendSrc: OneFactor,
   blendDst: OneMinusSrcAlphaFactor,
 } as const;
+/** Draws a card as if it stood `lead` units nearer, so that its feet aren't lost in the floor. */
+const LEAD = /* glsl */ `uniform float lead;
+  varying vec2 vUv; varying vec3 vAt;
+  void main() { vUv = uv; vec4 w = modelMatrix * vec4(position, 1.); vAt = w.xyz; vec4 v = viewMatrix * w; gl_Position = projectionMatrix * v;
+    vec4 n = projectionMatrix * (v + vec4(0., 0., lead, 0.)); gl_Position.z = n.z / n.w * gl_Position.w; }`;
 const VERTEX = /* glsl */ `varying vec2 vUv; varying vec3 vAt;
   void main() { vUv = uv; vec4 w = modelMatrix * vec4(position, 1.); vAt = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
 /** Canvas pixels are premultiplied and gamma-encoded. This undoes both, so that blending happens in linear light. */
@@ -131,20 +135,16 @@ export class FighterBody {
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = 1100;
     const tex = canvasTexture(canvas, true),
-      u = {
-        map: { value: tex },
-        face: { value: 1 },
-        dim: { value: 1 },
-        texel: { value: new Vector2(1 / 1100, 1 / 1100) },
-      },
+      u = { map: { value: tex }, lead: { value: 0 } },
       mesh = new Mesh(
         plane,
         new ShaderMaterial({
           ...over,
           uniforms: u,
-          vertexShader: VERTEX,
+          depthTest: true,
+          vertexShader: LEAD,
           // a blurred outline gives the flat drawing a rounded front for the scene's lights to fall on
-          fragmentShader: `uniform sampler2D map; uniform float face, dim; varying vec2 vUv; varying vec3 vAt; ${READ}
+          fragmentShader: `uniform sampler2D map; varying vec2 vUv; varying vec3 vAt; ${READ}
             float puff(vec2 p) { return textureLod(map, p, 3.).a * .4 + textureLod(map, p, 4.5).a * .35 + textureLod(map, p, 5.7).a * .25; }
             void main() {
               vec4 c = pick(texture2D(map, vUv)); if (c.a < .01) discard;
@@ -155,7 +155,7 @@ export class FighterBody {
               vec3 l = mix(vec3(.30, .20, .46), vec3(1.12, 1.03, .98), smoothstep(-.15, .75, key));
               l *= mix(vec3(.74, .42, .52), vec3(1.), smoothstep(-10., 150., vAt.y));
               float edge = smoothstep(.95, .35, h), eye = max(0., dot(n, normalize(vec3(-.25, .62, -.35))) + .25);
-              vec3 q = c.rgb * l * dim + vec3(1., .13, .26) * edge * eye * 1.25 * (.25 + c.rgb);
+              vec3 q = c.rgb * l + vec3(1., .13, .26) * edge * eye * 1.25 * (.25 + c.rgb);
               gl_FragColor = vec4(q * c.a, c.a);
             }`,
         }),
@@ -193,7 +193,7 @@ export class FighterBody {
     c.setTransform(k, 0, 0, k, N / 2 - x * k, N / 2 - y * k);
     view.drawBody(c);
     card.tex.needsUpdate = true;
-    card.u.face.value = view.face;
+    card.u.lead.value = 10 + order * 6;
     mesh.renderOrder = order;
     mesh.scale.set(half * 2, half * 2, 1);
     mesh.rotation.x = flat ? TIP : 0;
