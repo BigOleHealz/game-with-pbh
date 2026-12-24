@@ -96,7 +96,14 @@ export function select(game: Game, h: C2) {
     k = menuKeys(game),
     solo = game.mode !== '2p';
   shade(h, 0.66);
-  drip(h, solo && game.locked[0] ? 'CHOOSE YOUR VICTIM' : 'CHOOSE YOUR BUTCHER', 640, 58, 74, game.t);
+  drip(
+    h,
+    game.mode === '1p' && game.locked[0] ? 'CHOOSE YOUR VICTIM' : 'CHOOSE YOUR BUTCHER',
+    640,
+    58,
+    74,
+    game.t,
+  );
   for (const i of [0, 1] as const) panel(game, h, i);
   const cw = Math.min(150, 540 / cols),
     ch = Math.min(170, 420 / rows);
@@ -153,14 +160,18 @@ function tile(game: Game, h: C2, p: Pick, x: number, y: number, w: number, t: nu
     h.beginPath();
     h.roundRect(-w / 2 - m, -t / 2 - m, w + m * 2, t + m * 2, 10);
     h.stroke();
-    text(h, who(game, i), i ? w / 2 - 6 : -w / 2 + 6, -t / 2 + 8, 32, P_COL[i], {
+  });
+  for (const i of on)
+    text(h, who(game, i), i ? w / 2 - 6 : -w / 2 + 6, -t / 2 + 8, game.mode === 'demo' ? 26 : 32, P_COL[i], {
       al: i ? 'right' : 'left',
       skew: 0,
     });
-  });
   h.restore();
 }
-const who = (game: Game, i: 0 | 1) => (i && game.mode !== '2p' ? 'CPU' : `P${i + 1}`);
+function who(game: Game, i: 0 | 1) {
+  if (game.mode === 'demo') return `CPU ${i + 1}`;
+  return i && game.mode === '1p' ? 'CPU' : `P${i + 1}`;
+}
 
 /** One side of fighter select: who that player has, large, and what to press. */
 function panel(game: Game, h: C2, i: 0 | 1) {
@@ -194,7 +205,7 @@ function panel(game: Game, h: C2, i: 0 | 1) {
   h.strokeStyle = here ? P_COL[i] : '#8b7f9c';
   h.stroke(box);
   text(h, who(game, i), i ? 150 : -150, 30, 54 + game.lit[i], P_COL[i], { al: i ? 'right' : 'left' });
-  if (ready) text(h, 'READY', 0, 340, 78, '#fff', { al: 'center', ink: '#c4002a' });
+  if (ready) text(h, 'READY', 0, 366, 66, '#fff', { al: 'center', ink: '#c4002a' });
   if (here) {
     line(h, p === 'random' ? 'RANDOM' : CHARS[p].name, 0, 436, 50, '#fff', { max: 330 });
     line(h, p === 'random' ? 'LEAVE IT TO FATE' : CHARS[p].title, 0, 478, 28, '#ffb3d0', { max: 330 });
@@ -332,6 +343,7 @@ function moves(game: Game, h: C2) {
       ['RUSH', on((m) => `FORWARD + ${m.sp}`)],
       ['LAUNCHER', on((m) => `${m.d} + ${m.hp}`)],
       ['SWEEP', on((m) => `${m.d} + ${m.lk}`)],
+      ['LIFT A BOULDER', on((m) => `${m.lp} + ${m.hp}`)],
       ['BLOCK', 'HOLD BACK'],
       ['DASH', 'DOUBLE TAP LEFT OR RIGHT'],
       [`ULTRA: ${C.ultra.name}`, `FULL METER, ${on((m) => m.su)}`],
@@ -340,8 +352,8 @@ function moves(game: Game, h: C2) {
   drip(h, C.name, 640, 62, 74, 70);
   line(h, `◀   ${who(game, i)}   ▶`, 640, 122, 32, P_COL[i]);
   rows.forEach(([name, s], n) => {
-    const y = 176 + n * 45;
-    line(h, name, 610, y, 34, n > 8 ? '#ffec3d' : '#ff7a94', { al: 'right', max: 570 });
+    const y = 172 + n * 42;
+    line(h, name, 610, y, 34, n > 9 ? '#ffec3d' : '#ff7a94', { al: 'right', max: 570 });
     line(h, s, 650, y, 32, '#fff', { al: 'left', max: 600 });
   });
   hints(h, [

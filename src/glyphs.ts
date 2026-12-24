@@ -1,9 +1,8 @@
 // Lines of menu text with controller buttons and keyboard keys drawn in them.
 import { H, W } from './camera.ts';
 import { text } from './hud.ts';
-import { keysFor } from './input.ts';
+import { keysFor, type Attack } from './input.ts';
 import type { Game } from './main.ts';
-import type { Btn } from './sim.ts';
 
 type C2 = CanvasRenderingContext2D;
 const FACE: Record<string, string> = { a: '#3fae2a', b: '#e0322b', x: '#1f77e0', y: '#f0b400' };
@@ -62,7 +61,12 @@ function keycap(c: C2, s: string, x: number, y: number, w: number, size: number)
     c.stroke();
     c.fill();
   }
-  text(c, s, x, y - size * 0.02, size * 0.78, '#14001f', { al: 'center', skew: 0, ink: '#fff', w: 0.01 });
+  text(c, s, x, y - size * 0.02, size * 0.78, '#14001f', {
+    al: 'center',
+    skew: 0,
+    ink: '#14001f',
+    w: size * 0.05,
+  });
 }
 
 function button(c: C2, s: string, x: number, y: number, size: number) {
@@ -124,9 +128,9 @@ export function menuKeys(game: Game) {
     : { ok: '[ENTER]', back: '[ESC]', go: '[SPACE]', move: '[↑] [↓]', side: '[←] [→]' };
 }
 
-const PAD_BTN: Record<Btn, string> = { lp: '{x}', hp: '{y}', lk: '{a}', sp: '{b}', su: '{rb}' };
+const PAD_BTN: Record<Attack, string> = { lp: '{x}', hp: '{y}', lk: '{a}', sp: '{b}', su: '{rb}' };
 const ARROW: Record<string, string> = { ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→' };
-export type FightKeys = Record<Btn | 'u' | 'd', string>;
+export type FightKeys = Record<Attack | 'u' | 'd', string>;
 /** Buttons player i fights with. Someone with the whole keyboard can use either half, so they get two sets. */
 export function fightKeys(game: Game, i: 0 | 1): FightKeys[] {
   // the CPU holds nothing, so show it with player 1's buttons

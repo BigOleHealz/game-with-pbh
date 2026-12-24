@@ -2,7 +2,7 @@
 // What is particular to each fighter comes from their Look, in src/looks.
 import { LOOKS } from './looks/index.ts';
 import { CHARS, type CharId } from './moves.ts';
-import { mix, type Pose } from './poses.ts';
+import { HEAVE, mix, type Pose } from './poses.ts';
 import {
   clamp,
   hash,
@@ -18,7 +18,7 @@ import {
   type Part,
   type Pt,
 } from './rig.ts';
-import type { Fighter, Sim } from './sim.ts';
+import { HURL, LIFT, SMASH, type Fighter, type Sim } from './sim.ts';
 
 export class FighterView {
   ch: CharId;
@@ -66,10 +66,15 @@ export class FighterView {
       if (f.t < m.s + m.a + m.r * 0.45) return [a.follow ?? a.hit, 0.35];
       return [P.idle, 0.2];
     }
+    if (f.flat && f.st === 'dead') return [HEAVE.flat, 1];
+    if (f.st === 'lift') return f.t < LIFT * 0.35 ? [HEAVE.grab, 0.4] : [HEAVE.carry, 0.22];
+    if (f.st === 'hurl') return f.t < HURL.at - 1 ? [HEAVE.wind, 0.35] : [HEAVE.hurl, 0.5];
+    if (f.st === 'smash') return f.t < SMASH.from ? [HEAVE.wind, 0.35] : [HEAVE.smash, 0.45];
+    if (f.st === 'carry' && !f.vx) return [HEAVE.carry, 0.3];
     const breathe = Math.sin(t * 0.08);
-    if (f.st === 'walk') {
+    if (f.st === 'walk' || f.st === 'carry') {
       const p = f.phase,
-        q = [...P.walk];
+        q = [...(f.st === 'carry' ? HEAVE.carry : P.walk)];
       q[6] = 6 + 34 * Math.sin(p);
       q[7] = q[6] - 14 - 38 * Math.max(0, Math.cos(p));
       q[8] = 6 - 34 * Math.sin(p);
@@ -151,7 +156,7 @@ export class FighterView {
         ? 'dead'
         : f.st === 'hurt' || f.st === 'launched' || f.st === 'held' || f.st === 'dizzy' || f.st === 'down'
           ? 'hurt'
-          : f.st === 'finish' || f.st === 'win' || f.mv === 'super'
+          : f.st === 'finish' || f.st === 'win' || f.st === 'hurl' || f.st === 'smash' || f.mv === 'super'
             ? 'rage'
             : 'cool';
     this.aura += ((f.mv === 'super' || f.st === 'finish' ? 1 : f.meter >= 100 ? 0.45 : 0) - this.aura) * 0.1;
@@ -373,7 +378,12 @@ export class FighterView {
     c.restore();
   }
 
+  /** Everything, aura included. */
   draw(c: C2) {
+    this.drawAura(c);
+    this.drawBody(c);
+  }
+  drawAura(c: C2) {
     const { j, look, pal: P } = this;
     if (this.aura > 0.02) {
       c.save();
@@ -394,6 +404,10 @@ export class FighterView {
       }
       c.restore();
     }
+  }
+  drawBody(c: C2) {
+    const { j, look, pal: P } = this;
+    if (look.drawBody) return look.drawBody(this, c);
     look.drawBack(this, c);
     this.paint(
       c,

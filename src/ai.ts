@@ -1,5 +1,6 @@
 import { CHARS } from './moves.ts';
-import { noInput, type Btn, type Input, type Sim } from './sim.ts';
+import type { StageObject } from './arena.ts';
+import { noInput, SLAM_RANGE, type Btn, type Fighter, type Input, type Sim } from './sim.ts';
 
 /** CPU player: picks a short plan based on range, reacts to attacks with some probability. */
 export class AI {
@@ -28,6 +29,7 @@ export class AI {
       }
       return i;
     }
+    if (f.st === 'lift' || f.st === 'hurl' || f.st === 'smash') return noInput();
     if (--this.t > 0) {
       const p = { ...this.plan };
       this.plan.press = null;
@@ -45,8 +47,18 @@ export class AI {
       this.plan = { ...i, press: null };
       return i;
     }
+    if (f.st === 'carry') {
+      if (d < SLAM_RANGE - 20 || (d < 620 && r() < 0.45)) i.press = 'gr';
+      else i[fwd] = true;
+      this.plan = { ...i, press: null };
+      return i;
+    }
+    const rock = s.arena.objects.find((q) => q.hot === o.id);
+    const crush =
+      (rock && Math.abs(rock.x - f.x) < 330) || (o.st === 'smash' && d < 240) || (o.st === 'hurl' && d < 330);
     const m = o.mv ? CHARS[o.ch].moves[o.mv] : null;
     const danger =
+      crush ||
       (o.st === 'attack' && m && o.t < m.s + m.a && d < 290) ||
       s.proj.some((p) => p.owner !== this.id && Math.abs(p.x - f.x) < 260);
     if (danger && r() < this.skill) {
@@ -57,7 +69,11 @@ export class AI {
       i.d = true;
       i.press = 'hp';
     } else if (f.meter >= 100 && d < 330 && r() < 0.4) i.press = 'su';
-    else if (d > 480) {
+    else if (d > 260 && s.reachable(f) && r() < 0.6) i.press = 'gr';
+    else if (d > 260 && this.fetch(s, f, d) && r() < 0.35) {
+      i[this.fetch(s, f, d)!.x > f.x ? 'r' : 'l'] = true;
+      this.t += 12;
+    } else if (d > 480) {
       if (r() < 0.3) i.press = 'sp';
       else {
         i[fwd] = true;
@@ -96,5 +112,12 @@ export class AI {
     }
     this.plan = { ...i, press: null };
     return i;
+  }
+
+  /** Something to pick up that is closer than the opponent. */
+  private fetch(s: Sim, f: Fighter, d: number): StageObject | undefined {
+    return s.arena.objects.find(
+      (q) => q.spec.lift && !q.gone && q.by === null && q.y === 0 && Math.abs(q.x - f.x) < Math.min(380, d),
+    );
   }
 }

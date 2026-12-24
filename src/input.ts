@@ -3,12 +3,14 @@ import type { Btn, Input } from './sim.ts';
 
 export const held = new Set<string>();
 export const pressed: string[] = [];
+/** Everything with a button of its own. 'gr' is light and heavy together. */
+export type Attack = Exclude<Btn, 'gr'>;
 interface Map_ {
   l: string[];
   r: string[];
   u: string[];
   d: string[];
-  b: Record<Btn, string[]>;
+  b: Record<Attack, string[]>;
 }
 export const LEFT: Map_ = {
   l: ['KeyA'],
@@ -30,8 +32,8 @@ export const SOLO: Map_ = {
   u: [...LEFT.u, ...RIGHT.u],
   d: [...LEFT.d, ...RIGHT.d],
   b: Object.fromEntries(
-    (['lp', 'hp', 'lk', 'sp', 'su'] as Btn[]).map((k) => [k, [...LEFT.b[k], ...RIGHT.b[k]]]),
-  ) as Record<Btn, string[]>,
+    (['lp', 'hp', 'lk', 'sp', 'su'] as Attack[]).map((k) => [k, [...LEFT.b[k], ...RIGHT.b[k]]]),
+  ) as Record<Attack, string[]>,
 };
 const NONE: Map_ = { l: [], r: [], u: [], d: [], b: { lp: [], hp: [], lk: [], sp: [], su: [] } };
 const padPrev = new Map<number, boolean[]>();
@@ -45,7 +47,7 @@ export interface Dirs {
 }
 const noDirs = (): Dirs => ({ l: false, r: false, u: false, d: false });
 /** Weakest to strongest. Of two attacks pressed on the same frame, the stronger one counts. */
-const RANK: Btn[] = ['lp', 'lk', 'hp', 'sp', 'su'];
+const RANK: Attack[] = ['lp', 'lk', 'hp', 'sp', 'su'];
 interface Press {
   b: Btn;
   /** When it was pressed, on the performance.now() clock. */
@@ -58,6 +60,10 @@ const queue: [Press[], Press[]] = [[], []];
 const taps: [Dirs, Dirs] = [noDirs(), noDirs()];
 /** The last attacks each player's fighter received, and how many ms each took to get there. */
 export const recent: [{ b: Btn; ms: number }[], { b: Btn; ms: number }[]] = [[], []];
+/** Light and heavy pressed within this many ms of each other count as together. */
+const CHORD = 70;
+/** Each player's last light or heavy press. */
+const lastHit: [Press | null, Press | null] = [null, null];
 const keyAt = new Map<string, number>();
 let frame = 0;
 
@@ -88,7 +94,7 @@ export interface Pad extends PadId, Dirs {
 export const DIR = { l: 17, r: 18, u: 19, d: 20 };
 export const PAD = { a: 0, b: 1, view: 8, menu: 9 };
 /** Xbox layout: X light, Y heavy, A kick, B special, RB/RT ultra. */
-const PAD_BTN: Record<number, Btn> = { 0: 'lk', 1: 'sp', 2: 'lp', 3: 'hp', 5: 'su', 7: 'su' };
+const PAD_BTN: Record<number, Attack> = { 0: 'lk', 1: 'sp', 2: 'lp', 3: 'hp', 5: 'su', 7: 'su' };
 // in menus, when several go down at once the last one counts. Menu comes after all the attacks.
 const ORDER = [4, 6, 8, 10, 11, 12, 13, 14, 15, 16, 1, 0, 3, 2, 7, 5, PAD.menu, 17, 18, 19, 20];
 
@@ -161,15 +167,29 @@ export function readPlayer(seats: Seats, mode: Mode, i: 0 | 1, pads: Pad[]): Inp
 export function clearQueue() {
   for (const i of [0, 1] as const) {
     queue[i] = [];
+    lastHit[i] = null;
     taps[i] = noDirs();
   }
 }
 /** Hold an attack until the next step. Presses on different frames each get a step, in order, even if
  *  several frames pass between steps (fast screens, slow motion). On the same frame the stronger wins. */
-function add(i: 0 | 1, b: Btn, at: number) {
+function add(i: 0 | 1, b: Attack, at: number) {
+  if (b === 'lp' || b === 'hp') {
+    const first = lastHit[i];
+    lastHit[i] = { b, at, frame };
+    if (first && first.b !== b && Math.abs(at - first.at) <= CHORD) {
+      lastHit[i] = null;
+      // on the same frame they are one press; otherwise the first keeps its own step, and sim.ts turns
+      // the attack it started into a lift
+      const q = queue[i].at(-1);
+      if (q?.frame === frame && q.b === first.b) q.b = 'gr';
+      else queue[i].push({ b: 'gr', at, frame });
+      return;
+    }
+  } else lastHit[i] = null;
   const last = queue[i].at(-1);
   if (last?.frame !== frame) queue[i].push({ b, at, frame });
-  else if (RANK.indexOf(b) > RANK.indexOf(last.b)) Object.assign(last, { b, at });
+  else if (last.b !== 'gr' && RANK.indexOf(b) > RANK.indexOf(last.b)) Object.assign(last, { b, at });
 }
 /** Pass on key k to each player it belongs to, if any. */
 export function queueKey(k: string, seats: Seats, mode: Mode) {

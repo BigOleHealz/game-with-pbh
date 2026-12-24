@@ -1,9 +1,10 @@
 // Pure game simulation: no DOM, no rendering. It emits events that fx/audio react to.
-import { Arena, type Body, type StageEv } from './arena.ts';
+import { Arena, touches, type Body, type StageEv, type StageObject } from './arena.ts';
 import { CHARS, type Beat, type CharId, type DiceStyle, type Kind, type Move, type MoveId } from './moves.ts';
 import { STAGES, type HazardSpec, type StageDef } from './stages.ts';
 
-export type Btn = 'lp' | 'hp' | 'lk' | 'sp' | 'su';
+/** 'gr' is light and heavy together: pick something up. With nothing in reach it is a heavy. */
+export type Btn = 'lp' | 'hp' | 'lk' | 'sp' | 'su' | 'gr';
 export interface Input {
   l: boolean;
   r: boolean;
@@ -20,6 +21,10 @@ export type State =
   | 'jump'
   | 'dash'
   | 'attack'
+  | 'lift'
+  | 'carry'
+  | 'hurl'
+  | 'smash'
   | 'hurt'
   | 'block'
   | 'launched'
@@ -55,6 +60,8 @@ export interface Fighter {
   bufT: number;
   low: boolean;
   hidden: boolean;
+  /** Killed by something heavy, and squashed under it. */
+  flat: boolean;
   wins: number;
   lock: number;
   tapDir: number;
@@ -99,6 +106,9 @@ export type Ev =
   | { e: 'round'; n: number }
   | { e: 'fight' | 'ko' | 'finishThem' }
   | { e: 'finisherStart'; who: 0 | 1 }
+  | { e: 'lift'; who: 0 | 1; x: number }
+  | { e: 'hurl'; who: 0 | 1; x: number; y: number; slam: boolean }
+  | { e: 'crush'; vic: 0 | 1; x: number }
   | { e: 'cut'; vic: 0 | 1; x: number; y: number }
   | { e: 'blink'; x0: number; x1: number; y: number }
   | { e: 'dice'; vic: 0 | 1; style: DiceStyle }
@@ -106,6 +116,15 @@ export type Ev =
   | { e: 'win'; who: 0 | 1; perfect: boolean; gore: boolean };
 
 const HP = 100;
+/** Ticks to get an object overhead. A hit before or after makes the fighter drop it. */
+export const LIFT = 26;
+/** Throwing: ticks until it leaves the hands, then until the fighter can act again. */
+export const HURL = { at: 11, end: 32 };
+/** Slamming: the ticks between which it swings down, then as above. */
+export const SMASH = { from: 11, to: 17, end: 46 };
+/** How close the other fighter has to be for an attack button to slam instead of throw. */
+export const SLAM_RANGE = 190;
+const HOLDING: State[] = ['lift', 'carry', 'hurl', 'smash'];
 const other = (i: 0 | 1): 0 | 1 => (i === 0 ? 1 : 0);
 
 export class Sim {
@@ -161,6 +180,7 @@ export class Sim {
       bufT: 0,
       low: false,
       hidden: false,
+      flat: false,
       wins: 0,
       lock: 0,
       tapDir: 0,
@@ -219,12 +239,50 @@ export class Sim {
       return;
     }
     const live = this.phase === 'fight' || this.phase === 'dizzy';
-    for (const f of this.f) this.tick(f, live ? inp[f.id] : noInput(), live);
+    // if both reach for something on the same frame, chance decides who gets it
+    const both = this.f.every((f) => f.buf === 'gr') && this.rnd() < 0.5;
+    for (const f of both ? [this.f[1], this.f[0]] : this.f) this.tick(f, live ? inp[f.id] : noInput(), live);
     this.push();
-    if (live) for (const f of this.f) this.strike(f);
-    this.tickProj(live);
+    this.hands();
+    this.arena.fly(this.ev);
+    this.contact(live);
     if (this.phase === 'fight') this.tickStage();
     this.flow();
+  }
+
+  /**
+   * Strikes, then projectiles. Both players' hits are found before either lands, so hits on the
+   * same frame trade instead of going to player 1, and knockouts are judged after all of them.
+   */
+  private contact(live: boolean) {
+    const fighting = this.phase === 'fight';
+    if (live) {
+      let hits = this.f.map((f) => this.reach(f)).filter((h) => h !== null);
+      // an ultimate beats a normal hit; of two ultimates, chance picks one
+      const supers = hits.filter((h) => h.f.mv === 'super');
+      if (hits.length > 1 && supers.length) hits = [supers[supers.length > 1 && this.rnd() < 0.5 ? 1 : 0]];
+      let stop = this.hitstop;
+      for (const h of hits) {
+        this.connect(h.f, h.v, h.m, h.x, h.y, h.f.face);
+        stop = Math.max(stop, this.hitstop);
+      }
+      this.hitstop = stop;
+    }
+    this.tickProj(live);
+    if (live) this.tickObjects();
+    if (fighting) this.judge();
+  }
+
+  /** Ends the round if someone is out of health. A double knockout goes to one side by chance. */
+  private judge() {
+    const out = this.f.filter((f) => f.hp <= 0);
+    if (!out.length || this.phase !== 'fight') return;
+    let loser = out[0];
+    if (out.length > 1) {
+      loser = out[this.rnd() < 0.5 ? 0 : 1];
+      this.f[other(loser.id)].hp = 0.5;
+    }
+    this.kill(loser, false);
   }
 
   private flow() {
@@ -247,7 +305,7 @@ export class Sim {
     } else if (this.phase === 'dizzy') {
       if (this.pt > 420) this.collapse(this.f[other(this.winner)]);
     } else if (this.phase === 'ko' && this.pt > 170) {
-      if (this.f[this.winner].wins >= 2) this.finish(false);
+      if (this.f[this.winner].wins >= 2) this.finish(this.f[other(this.winner)].flat);
       else {
         this.round++;
         this.startRound();
@@ -276,6 +334,11 @@ export class Sim {
     this.winner = w.id;
     w.wins++;
     this.proj = [];
+    w.flat = false;
+    if (v.flat) {
+      this.crush(v);
+      return;
+    }
     if (w.wins >= 2 && bySuper) {
       this.phase = 'finisher';
       this.pt = 1000; // straight to pieces
@@ -305,6 +368,17 @@ export class Sim {
     this.ev.push({ e: 'ko' });
   }
 
+  /** Flattened. On the last round this takes the place of a finisher. */
+  private crush(v: Fighter) {
+    this.phase = 'ko';
+    this.pt = 0;
+    this.set(v, 'dead');
+    v.flat = true;
+    v.hp = v.y = v.vx = v.vy = 0;
+    this.hitstop = 26;
+    this.ev.push({ e: 'ko' }, { e: 'crush', vic: v.id, x: v.x });
+  }
+
   private neutral(f: Fighter) {
     return f.st === 'idle' || f.st === 'walk' || f.st === 'crouch';
   }
@@ -318,7 +392,7 @@ export class Sim {
       f.combo = 0;
       f.comboDmg = 0;
     }
-    if (this.neutral(f)) f.face = o.x >= f.x ? 1 : -1;
+    if (this.neutral(f) || f.st === 'carry') f.face = o.x >= f.x ? 1 : -1;
     const fwd = f.face === 1 ? i.r : i.l,
       back = f.face === 1 ? i.l : i.r;
 
@@ -382,6 +456,24 @@ export class Sim {
       case 'attack':
         this.tickAttack(f, i, fwd, live);
         break;
+      case 'lift':
+        f.vx = 0;
+        if (f.t >= LIFT) this.set(f, 'carry');
+        break;
+      case 'carry':
+        f.vx = fwd === back ? 0 : f.face * c.speed * (fwd ? 0.55 : -0.45);
+        f.phase += f.vx * f.face * 0.04;
+        if (live && f.buf) {
+          f.buf = null;
+          f.vx = 0;
+          this.set(f, Math.abs(o.x - f.x) < SLAM_RANGE && o.y > -200 ? 'smash' : 'hurl');
+        }
+        break;
+      case 'hurl':
+      case 'smash':
+        f.vx = 0;
+        if (f.t >= (f.st === 'hurl' ? HURL : SMASH).end) this.set(f, 'idle');
+        break;
       case 'hurt':
       case 'block':
         f.vx *= 0.86;
@@ -430,11 +522,29 @@ export class Sim {
     f.x = this.arena.clamp(f.x + f.vx);
   }
 
+  /** What this fighter would pick up by pressing light + heavy now. */
+  reachable(f: Fighter): StageObject | null {
+    if (f.y < 0 || !(this.phase === 'fight' || this.phase === 'dizzy')) return null;
+    return this.arena.near(f.x, CHARS[f.ch].half);
+  }
+
   private tryAttack(f: Fighter, i: Input, fwd: boolean): boolean {
-    const b = f.buf;
+    let b = f.buf;
     f.buf = null;
     f.bufT = 0;
     if (!b) return false;
+    if (b === 'gr') {
+      const thing = this.reachable(f);
+      if (thing) {
+        thing.by = f.id;
+        this.set(f, 'lift');
+        f.vx = 0;
+        f.low = false;
+        this.ev.push({ e: 'lift', who: f.id, x: thing.x });
+        return true;
+      }
+      b = 'hp';
+    }
     let m: MoveId;
     if (b === 'su') {
       if (f.meter < 100 || this.phase !== 'fight') return false;
@@ -481,6 +591,11 @@ export class Sim {
   private tickAttack(f: Fighter, i: Input, fwd: boolean, live: boolean) {
     const m = this.move(f)!;
     if (f.mv === 'air') return;
+    // the two buttons rarely go down on the same frame, so the first one may have started an attack
+    if (live && f.buf === 'gr' && f.t < m.s && (f.mv === 'lp' || f.mv === 'hp') && this.reachable(f)) {
+      this.tryAttack(f, i, fwd);
+      return;
+    }
     if (f.lock > 0) {
       this.superLock(f);
       return;
@@ -587,11 +702,12 @@ export class Sim {
     a.comboDmg += d;
     if (a.mv !== 'super') a.meter = Math.min(100, a.meter + d * 1.7);
     v.meter = Math.min(100, v.meter + d * 1.1);
-    if (v.hp <= 0 && this.phase === 'fight') this.kill(v, sup);
+    // ordinary hits are judged together in contact(); an ultimate has the opponent to itself
+    if (sup && v.hp <= 0 && this.phase === 'fight') this.kill(v, true);
     return d;
   }
 
-  private canBlock(v: Fighter, m: Move, inpBack: boolean, crouch: boolean) {
+  private canBlock(v: Fighter, m: Pick<Move, 'lvl'>, inpBack: boolean, crouch: boolean) {
     if (!(this.neutral(v) || v.st === 'block') || v.y < 0 || !inpBack) return false;
     if (m.lvl === 'low' && !crouch) return false;
     if (m.lvl === 'over' && crouch) return false;
@@ -609,14 +725,15 @@ export class Sim {
     return x < a + c && x + w > a && y < b + d && y + h > b;
   }
 
-  private strike(f: Fighter) {
+  /** Where this fighter's current strike would land this frame, if it reaches. */
+  private reach(f: Fighter) {
     const m = this.move(f);
-    if (!m || m.proj || f.st !== 'attack' || f.landed || f.lock || f.t < m.s || f.t >= m.s + m.a) return;
+    if (!m || m.proj || f.st !== 'attack' || f.landed || f.lock || f.t < m.s || f.t >= m.s + m.a) return null;
     const v = this.f[other(f.id)];
     const [bx, by, bw, bh] = m.box;
     const x = f.face === 1 ? f.x + bx : f.x - bx - bw;
-    if (!this.overlap(x, f.y + by, bw, bh, v)) return;
-    this.connect(f, v, m, Math.max(x, Math.min(x + bw, v.x - f.face * 12)), f.y + by + bh * 0.4, f.face);
+    if (!this.overlap(x, f.y + by, bw, bh, v)) return null;
+    return { f, v, m, x: Math.max(x, Math.min(x + bw, v.x - f.face * 12)), y: f.y + by + bh * 0.4 };
   }
 
   private connect(f: Fighter, v: Fighter, m: Move, x: number, y: number, dir: number): boolean {
@@ -710,6 +827,129 @@ export class Sim {
       this.ev.push({ e: 'block', x: a.x, y: -150, dir: 1 });
     }
     this.proj = this.proj.filter((p) => !p.dead);
+  }
+
+  /** Keep held objects in their holder's hands, throw them, or drop them if the holder was hit. */
+  private hands() {
+    for (const o of this.arena.objects) {
+      if (o.by === null) continue;
+      const f = this.f[o.by],
+        top = -CHARS[f.ch].height;
+      if (!HOLDING.includes(f.st)) {
+        this.arena.drop(o);
+        continue;
+      }
+      if (f.st === 'lift') {
+        const k = Math.max(0, f.t / LIFT - 0.25) / 0.75;
+        o.y = top * k * k * (3 - 2 * k);
+        o.x += (f.x + f.face * 95 * (1 - k) - o.x) * 0.3;
+      } else if (f.st === 'smash' && f.t >= SMASH.from) {
+        const a = (Math.min(1, (f.t - SMASH.from) / (SMASH.to - SMASH.from)) * Math.PI) / 2;
+        o.x = f.x + f.face * 125 * Math.sin(a);
+        o.y = top * Math.cos(a);
+        if (f.t === SMASH.from) this.ev.push({ e: 'hurl', who: f.id, x: o.x, y: o.y, slam: true });
+      } else {
+        const back = f.st === 'carry' ? 0 : Math.min(1, f.t / 9);
+        o.x += (f.x - f.face * 34 * back - o.x) * 0.5;
+        o.y = top - 14 * back;
+      }
+      if (f.st === 'hurl' && f.t === HURL.at) {
+        o.by = null;
+        o.hot = f.id;
+        o.vx = f.face * o.spec.lift!.speed;
+        o.vy = -7;
+        this.ev.push({ e: 'hurl', who: f.id, x: o.x, y: o.y, slam: false });
+      }
+    }
+  }
+
+  /** Thrown and slammed objects against fighters, projectiles and each other. */
+  private tickObjects() {
+    const { objects } = this.arena,
+      box = (o: StageObject): Body['box'] => [
+        o.x - o.spec.half,
+        o.y - o.spec.height,
+        o.spec.half * 2,
+        o.spec.height,
+      ];
+    const thrown = objects.filter((o) => o.hot !== null);
+    for (const o of thrown)
+      for (const p of this.proj) {
+        const [, top, w, h] = CHARS[p.ch].moves[p.mv].proj!.box;
+        if (p.owner === o.hot || p.dead || !touches(o.spec, o.x, o.y, [p.x - w / 2, p.y + top, w, h]))
+          continue;
+        p.dead = true;
+        this.ev.push({ e: 'block', x: p.x, y: p.y + top / 2, dir: Math.sign(p.vx) });
+      }
+    const [a, b] = thrown;
+    if (a && b && a.hot !== b.hot && touches(a.spec, a.x, a.y, box(b))) {
+      this.arena.shatter(a, this.ev);
+      this.arena.shatter(b, this.ev);
+      this.hitstop = 8;
+      return;
+    }
+    // as with strikes, find every hit before any of them lands
+    const swung = (o: StageObject) => {
+      const f = o.by !== null && this.f[o.by];
+      return f && f.st === 'smash' && f.t >= SMASH.from && f.t <= SMASH.to ? f : null;
+    };
+    const hits = objects.flatMap((o) => {
+      const f = o.hot !== null ? this.f[o.hot] : swung(o);
+      if (!f) return [];
+      const v = this.f[other(f.id)];
+      return this.solid(v) && touches(o.spec, o.x, o.y, this.hurtbox(v)) ? [{ o, f, v }] : [];
+    });
+    for (const o of objects) {
+      const f = swung(o);
+      if (!f || f.t !== SMASH.to || hits.some((h) => h.o === o)) continue;
+      this.arena.drop(o); // slammed into the floor
+      this.ev.push({ e: 'slam', x: o.x, dir: f.face });
+      this.arena.damage(o, this.ev);
+    }
+    for (const { o, f, v } of hits) this.batter(f, v, o);
+  }
+  /** Can be hit by a flying or swinging object right now. */
+  private solid(v: Fighter) {
+    return (
+      !['down', 'getup', 'held', 'dead'].includes(v.st) &&
+      !v.hidden &&
+      !v.lock &&
+      !(v.st === 'launched' && v.juggle >= 4)
+    );
+  }
+
+  /** Fighter f hits v with object o, which breaks either way. */
+  private batter(f: Fighter, v: Fighter, o: StageObject) {
+    const slam = o.by !== null,
+      { dmg: far, slam: close, kb } = o.spec.lift!,
+      dmg = slam ? close : far,
+      dir = slam ? f.face : Math.sign(o.vx) || f.face,
+      x = (o.x + v.x) / 2,
+      y = Math.max(-CHARS[v.ch].height + 40, Math.min(-50, o.y - o.spec.height / 2));
+    this.arena.shatter(o, this.ev);
+    if (this.phase === 'fight' && this.canBlock(v, {}, v.face === 1 ? v.prevL : v.prevR, v.low)) {
+      this.set(v, 'block');
+      v.stun = 24;
+      v.vx = dir * kb;
+      v.hp = Math.max(1, v.hp - dmg * CHARS[v.ch].dmgTaken * 0.25);
+      f.meter = Math.min(100, f.meter + 5);
+      this.hitstop = 9;
+      this.ev.push({ e: 'block', x, y, dir });
+      return;
+    }
+    this.ev.push({ e: 'hit', x, y, dir, gore: 7, kind: 'blunt', vic: v.id, dmg, heavy: true });
+    if (this.phase === 'dizzy') {
+      this.crush(v);
+      return;
+    }
+    this.hitstop = 18;
+    v.juggle = v.st === 'launched' ? v.juggle + 1 : 1;
+    this.set(v, 'launched');
+    v.vy = slam ? -15 : -10;
+    v.vx = dir * kb * (slam ? 0.5 : 0.85);
+    v.y = Math.min(v.y, -2);
+    this.damage(f, v, dmg, false);
+    v.flat = v.hp <= 0;
   }
 
   private tickStage() {

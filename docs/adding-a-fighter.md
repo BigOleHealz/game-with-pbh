@@ -83,3 +83,17 @@ Nothing in `src/fighters` depends on this file, so the drawing can change comple
 - `npm test` checks that the numbers make sense, for example that every beat ends before the kill.
 - `npm run dev`, then **WATCH A SLAUGHTER** or a two player fight. For a closer look, add `?debug` to the URL and run `g.start('nova', 'gozan', 'demo'); g.screen = 'fight'` in the console.
 - Vesna and Gozan's recorded fights in `test/replays.json` should not change. If you changed them or the rules on purpose, run `npm run test:record` and commit the result.
+
+## 3D fighters
+
+Dusty, Ace, Stache and Snooze are 3D models instead of drawings. Their moves work the same way, but their looks are entries in `src/looks/models.ts`. `src/looks/model.ts` holds the poses they share, and `src/puppet.ts` does the 3D drawing.
+
+The models are likenesses of real people, so they are not in this repository. They belong in `models/`, which git ignores. Without its model, or with one from an older version of the tool below, a fighter is left off fighter select and the game says so. The rest of the game runs as usual. A published game without any models says nothing.
+
+To add one, export a textured GLB from Meshy in the A-pose (no rigging needed), then reduce and rig it with [Blender](https://www.blender.org):
+
+```bash
+/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P tools/rig-model.py -- character.glb models/nova.glb
+```
+
+Then add `nova` to `src/fighters` and the roster as above, and to `MODELS` in `src/looks/models.ts`.

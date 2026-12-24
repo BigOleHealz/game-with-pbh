@@ -2,7 +2,7 @@
 
 A one-on-one anime fighting game with Mortal Kombat levels of violence, set on a blood lake under a giant eye. It runs in the browser.
 
-Contains extreme cartoon gore and flashing lights. The title screen has a **Flashing effects: Reduced** option.
+Contains extreme cartoon gore and flashing lights. **Settings**, on the title and pause menus, has a **Flashing effects: Reduced** option.
 
 ## Run it
 
@@ -26,14 +26,17 @@ Your browser opens on the title screen. Chrome is the best bet for frame rate.
 
 - Hold back to block. Crouch-block sweeps, stand to block jump attacks.
 - Double tap a direction to dash.
+- **Boulders:** stand at one and press light + heavy to lift it. Any attack then throws it, or slams it down up close. Block it for a quarter of the damage, duck under a throw, or hit the carrier to make them drop it. If it kills, it flattens.
 - Down + heavy launches, down + kick sweeps.
 - Lights chain into anything on hit. Heavies and kicks chain into specials and ultras.
 - **Finisher:** when END THEM appears, get close and press heavy.
-- `P` or `Esc` pauses, `M` mutes.
+- `P` or `Esc` pauses, for the move list, settings, restart and quit. `M` mutes.
 - Two attacks pressed on the same frame: the stronger one comes out (ultra, special, heavy, kick, light).
 - `` ` `` (above Tab) shows the input overlay: what each player holds, the buffered attack, the current move and frame, and how long each press took to reach the fight.
 
 **Xbox controllers** (one or two): stick or d-pad moves, `X` light, `Y` heavy, `A` kick, `B` special, `RB`/`RT` ultra, `Menu` pauses. In menus, `A` confirms and `B` goes back.
+
+**Quick start:** on fighter select, `Space` or `Menu` starts a solo fight at once, with whoever is highlighted.
 
 - **Two players:** each player presses `A` on a controller (or `F` / `J` on the keyboard) to join. The screen shows who is P1 and P2, and your controller shakes when it joins. Any mix of controllers and keyboard works. Facing a controller, the keyboard player can use either half.
 - A controller stays with its player until they press `B` on the character screen to leave.
@@ -48,33 +51,38 @@ Your browser opens on the title screen. Chrome is the best bet for frame rate.
 
 ## How it is built
 
-TypeScript and Vite, with no runtime dependencies and no asset files. All art, animation, sound and music is generated in code. `npm run format` formats `src` with Prettier.
+TypeScript, Vite and three.js, with no asset files. All art, animation, sound and music is generated in code. `npm run format` formats `src` and `scripts` with Prettier.
 
 | File | What it does |
 |---|---|
 | `src/main.ts` | The game itself: rounds, reactions to hits, the main loop |
 | `src/input.ts`, `src/seats.ts` | Keyboard and controllers, and which player holds which |
 | `src/overlay.ts` | The input overlay |
-| `src/menus.ts` | Title, character select, pause and results screens, and their keys |
+| `src/menus.ts`, `src/screens.ts` | What each button does on the title, fighter, arena, pause and results screens, and how those look |
+| `src/glyphs.ts` | Controller button and key icons in menu text |
 | `src/camera.ts`, `src/render.ts` | Camera movement, and drawing each frame |
+| `src/world/` | The 3D scene: lights, shadows, the mirror in the floor, materials, and how 2D drawings stand in it |
 | `src/sim.ts`, `src/moves.ts`, `src/ai.ts` | Fight rules, frame data and CPU player. No rendering, so it can be tested in Node |
 | `src/stages.ts`, `src/arena.ts` | Each arena as data, and the rules for its objects and hazards. No rendering here either |
 | `src/fighters/` | Each fighter's moves, projectile, ultimate and finisher, as data |
 | `src/looks/` | Each fighter's colours, poses and drawing |
 | `src/fighterView.ts`, `src/rig.ts`, `src/poses.ts` | What all fighters share: skeleton, cel shading, hair and cloth physics |
 | `src/fx.ts` | Blood, dismemberment, sparks, manga lettering |
-| `src/post.ts` | WebGL2 shaders: feedback trails, kaleidoscope, bloom, impact frames |
-| `src/stage.ts`, `src/backdrops.ts`, `src/lake.ts` | Draws the current arena, the list of arena art, and the art for the blood lake |
+| `src/gore.ts`, `src/goreArt.ts` | Organs, bones, severed parts and intestines: how they move (no drawing), and how they look |
+| `src/post.ts` | Full-screen shaders: the sky, feedback trails, kaleidoscope, bloom, impact frames |
+| `src/stage.ts`, `src/backdrops.ts`, `src/lake.ts` | Builds the current arena, the list of arena scenery, and the scenery of the blood lake |
 | `src/hud.ts`, `src/audio.ts` | Interface, synthesised sound |
 
 ### Adding an arena
 
 1. Describe it in `src/stages.ts`: size, floor, light, music, objects and hazards.
-2. Draw it in a file of its own, like `src/lake.ts`, and list that in `src/backdrops.ts`. It needs a sky shader, some scenery layers, and one drawing for each kind of object and hazard it uses.
+2. Build it in a file of its own, like `src/lake.ts`, and list that in `src/backdrops.ts`. It needs a sky shader, 3D scenery, and one 3D model for each kind of object and hazard it uses. World units are the ones the fight rules use, with y up, the floor at 0 and the fight at z = 0.
 
-Objects break when fighters are thrown into them, and return on a timer. Hazards warn, hurt anyone standing in them, then rest. Every round starts with the arena whole again, but the blood on the floor stays.
+Objects break when fighters are thrown into them, and return on a timer. Give one `lift` numbers and fighters can pick it up and hit each other with it. Hazards warn, hurt anyone standing in them, then rest. Every round starts with the arena whole again, but the blood on the floor stays.
 
 `npm test` runs the fight logic tests. `npm run build` type-checks and builds to `dist/`. Adding `?debug` to the URL exposes `g` (the game) and `sheet(frames, every)` in the console.
+
+`npm run balance` plays every pairing 4000 times, CPU against CPU, and prints win rates, round length, ultimates per round and the most used moves. With six fighters it takes about 90 seconds on 12 cores; run it after changing a move, with `-- --matches 500` for a quick look. It exits with an error if player 1 wins a mirror match less than 47% or more than 53% of the time, or if a fighter wins under 45% against another. `npm run balance -- --matches 500 --skill 0.42` changes the number of matches and the CPU level.
 
 `npm run ci` runs everything GitHub Actions runs on each push and pull request: type checks, tests, the build and a browser smoke test that starts a fight (first time only: `npx playwright install chromium`, or set `PW_CHANNEL=chrome` to use your own Chrome).
 

@@ -2,7 +2,7 @@
 import { clearQueue, DIR, PAD, queueKey, queuePad, rumble, type Pad } from './input.ts';
 import type { Game } from './main.ts';
 import { ROSTER, type CharId } from './moves.ts';
-import type { PadId } from './seats.ts';
+import type { Mode, PadId } from './seats.ts';
 import type { StageId } from './stages.ts';
 
 /** What the cursor can sit on: a fighter, or the dice. */
@@ -35,7 +35,7 @@ export function items(game: Game): Item[] {
     return [
       { name: 'FIGHT THE CPU', go: (pad) => choose(game, '1p', pad) },
       { name: 'TWO PLAYERS', go: (pad) => choose(game, '2p', pad) },
-      { name: 'WATCH A SLAUGHTER', go: () => watch(game) },
+      { name: 'WATCH A SLAUGHTER', go: () => choose(game, 'demo') },
       { name: 'SETTINGS', go: () => open(game, 'settings') },
     ];
   if (game.screen !== 'fight') return [];
@@ -48,7 +48,6 @@ export function items(game: Game): Item[] {
       { name: 'QUIT', go: () => game.home() },
     ];
   if (game.sim.phase !== 'end') return [];
-  if (game.mode === 'demo') return [{ name: 'WATCH ANOTHER', go: () => watch(game) }, home];
   return [
     { name: 'REMATCH', go: () => game.again() },
     { name: 'CHANGE FIGHTERS', go: () => reselect(game) },
@@ -70,15 +69,14 @@ function pause(game: Game, on: boolean) {
   game.menu = 0;
   clearQueue();
 }
-function watch(game: Game) {
-  const a = any(ROSTER);
-  game.begin(a, rival(a), 'demo', any(game.arenas));
-}
-function choose(game: Game, mode: '1p' | '2p', pad?: PadId) {
+function choose(game: Game, mode: Mode, pad?: PadId) {
   game.mode = mode;
   reselect(game);
-  if (mode === '1p') game.seats.takeSolo(pad);
-  else {
+  if (mode === '1p') {
+    game.seats.takeSolo(pad);
+    game.pick[1] = 'random';
+  } else if (game.pick[1] === 'random') game.pick[1] = ROSTER[1];
+  if (mode === '2p') {
     game.seats.freeKeys();
     if (pad) join(game, pad);
   }
@@ -159,7 +157,7 @@ export function padPress(game: Game, pad: Pad, n: number) {
     button = n < DIR.l,
     asKey = PAD_KEY[n] ?? '';
   game.device = 'pad';
-  if (game.screen === 'title' || (mode === '1p' && game.screen !== 'fight')) {
+  if (game.screen === 'title' || (mode !== '2p' && game.screen !== 'fight')) {
     if (asKey) key(game, asKey, pad);
     return;
   }
@@ -218,7 +216,7 @@ export function key(game: Game, k: string, pad?: PadId) {
     game.showInput = !game.showInput;
     return;
   }
-  if (game.screen === 'select') return game.mode === '1p' ? soloKey(game, k, pad) : duoKey(game, k);
+  if (game.screen === 'select') return game.mode === '2p' ? duoKey(game, k) : soloKey(game, k, pad);
   if (game.screen === 'arena') return arenaKey(game, k, pad);
   if (game.screen === 'fight') {
     const over = game.sim.phase === 'end';
@@ -252,7 +250,6 @@ function listKey(game: Game, k: string, pad?: PadId) {
     if (game.page) open(game, null);
     else if (game.screen === 'title') return;
     else if (game.paused) pause(game, false);
-    else if (game.mode === 'demo') game.home();
     else reselect(game);
   } else if (game.page === 'moves') {
     if (!step?.[0]) return;
@@ -263,14 +260,14 @@ function listKey(game: Game, k: string, pad?: PadId) {
   game.snd.ui();
 }
 
-/** Fighter select against the CPU: pick yourself, then who to fight. */
+/** Fighter select for one person: yourself and then who to fight, or both when only watching. */
 function soloKey(game: Game, k: string, pad?: PadId) {
   const i = game.locked[0] ? 1 : 0,
     step = STEP[k],
     now = k === 'Space';
   if (step) move(game, i, step);
   else if (now || k === 'Enter' || k === 'KeyF' || k === 'KeyJ') {
-    game.seats.takeSolo(pad);
+    if (game.mode === '1p') game.seats.takeSolo(pad);
     if (now) fight(game);
     else lock(game, i);
   } else if (k === 'Escape') {

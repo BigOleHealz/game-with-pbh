@@ -116,6 +116,19 @@ export class Sound {
     }
     this.squelch(h ? 0.7 : 0.35);
   }
+  /** Stone breaking. */
+  crash() {
+    this.tone('sine', [95, 28], 1.2, 0.5);
+    this.hiss('lowpass', 2600, 120, 1, 1.1, 0.45);
+    const t = this.ctx?.currentTime ?? 0;
+    for (let i = 0; i < 9; i++)
+      this.hiss('bandpass', 700 + Math.random() * 1800, 300, 5, 1.1, 0.06, t + 0.05 + i * 0.045);
+  }
+  /** Stone dragged off the floor. */
+  scrape() {
+    this.hiss('bandpass', 220, 620, 3, 1.1, 0.4);
+    this.tone('sawtooth', [48, 85], 0.25, 0.4);
+  }
   block() {
     this.tone('square', [1500, 700], 0.14, 0.12);
     this.tone('triangle', [2900, 2300], 0.22, 0.3);

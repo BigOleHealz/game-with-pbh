@@ -47,7 +47,7 @@ const finisher = (a: CharId) => {
 test('the core rules name no fighter', () => {
   for (const file of ['sim', 'ai']) {
     const code = readFileSync(new URL(`../src/${file}.ts`, import.meta.url), 'utf8').toLowerCase();
-    for (const id of ROSTER) assert.ok(!code.includes(id), `${file}.ts mentions ${id}`);
+    for (const id of ROSTER) assert.ok(!new RegExp(`\\b${id}\\b`).test(code), `${file}.ts mentions ${id}`);
   }
 });
 

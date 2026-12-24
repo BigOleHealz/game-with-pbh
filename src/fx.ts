@@ -1,5 +1,7 @@
-// Gore, sparks, manga lettering and dismemberment.
+// Blood, sparks, manga lettering and dismemberment. The solid gore lives in gore.ts.
 import type { FighterView } from './fighterView.ts';
+import { Gore, INNARDS, type Anchor, type Piece } from './gore.ts';
+import { drawPiece, drawRope } from './goreArt.ts';
 import type { DiceStyle } from './moves.ts';
 import type { Pt } from './rig.ts';
 import type { StageDef } from './stages.ts';
@@ -7,6 +9,7 @@ type C2 = CanvasRenderingContext2D;
 const R = (a: number, b: number) => a + Math.random() * (b - a);
 const pick = <T>(a: readonly T[]) => a[Math.floor(Math.random() * a.length)];
 const INK = '#1a0008';
+const MAX_DROPS = 620;
 const hash = (n: number) => {
   const s = Math.sin(n * 127.1) * 43758.5453;
   return s - Math.floor(s);
@@ -32,23 +35,6 @@ interface Bit {
   c: string;
   k: 'spark' | 'mist' | 'ring' | 'splash' | 'petal' | 'slash';
   a: number;
-}
-interface Gib {
-  img?: HTMLCanvasElement;
-  kind: number;
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  rot: number;
-  vr: number;
-  fl: number;
-  wait: number;
-  rest: boolean;
-  s: number;
-  bleed: number;
-  sx: number;
-  sy: number;
 }
 interface Word {
   s: string;
@@ -77,12 +63,6 @@ interface Lens {
   drip: number;
   seed: number;
 }
-interface Gut {
-  p: { x: number; y: number; ox: number; oy: number }[];
-  a: Gib;
-  b: Gib;
-}
-
 const SFX = {
   slash: ['ザシュッ', 'ズバァ', 'ザクッ', '斬'],
   blunt: ['ドゴォ', 'バキッ', 'グシャ', '破'],
@@ -93,11 +73,30 @@ const SFX = {
 export class Fx {
   drops: Drop[] = [];
   bits: Bit[] = [];
-  gibs: Gib[] = [];
   words: Word[] = [];
   lens: Lens[] = [];
-  guts: Gut[] = [];
   bursts: Burst[] = [];
+  /** Organs, bones, severed parts and intestines. */
+  gore = new Gore({
+    stain: (x, fl, r) => this.splat(x, fl, r),
+    drip: (x, y, vx, vy, fl) => {
+      if (this.drops.length < MAX_DROPS) this.drops.push({ x, y, vx, vy, r: R(2, 6), fl, hi: false });
+    },
+    smack: (p) => {
+      if (p.wait === 0 && p.y < p.fl - 40) this.blood(p.x, p.y, Math.sign(p.vx) || 1, 6);
+      else this.blood(p.x, p.fl - 6, 1, p.img ? 6 : 2, 0.45, 3);
+    },
+    settle: (p, r) => {
+      // pressed into the floor picture, which outlives the round and costs nothing to keep
+      const c = this.fc;
+      c.save();
+      c.lineCap = c.lineJoin = 'round';
+      c.translate(this.reach, 6 + Math.max(0, 24 - (p ?? r)!.fl));
+      if (r) drawRope(c, r);
+      else if (p && !p.img) drawPiece(c, p);
+      c.restore();
+    },
+  });
   fountains: { x: number; y: number; t: number; dir: number }[] = [];
   floor: HTMLCanvasElement;
   fc: C2;
@@ -127,10 +126,9 @@ export class Fx {
     this.splashes = stage.floor.splash;
   }
 
-  /** Between rounds, blood stains on the floor stay. `all` wipes those too. */
+  /** Between rounds, the blood and guts on the floor stay. `all` wipes those too. */
   clear(all = false) {
-    this.gibs = [];
-    this.guts = [];
+    this.gore.clear(all);
     this.words = [];
     this.fountains = [];
     this.bursts = [];
@@ -143,7 +141,7 @@ export class Fx {
   }
 
   blood(x: number, y: number, dir: number, n: number, pow = 1, spread = 1) {
-    for (let i = 0; i < n && this.drops.length < 1100; i++) {
+    for (let i = 0; i < n && this.drops.length < MAX_DROPS; i++) {
       const a = R(-0.75, 0.6) * spread,
         v = R(3, 21) * pow,
         big = Math.random() < 0.16;
@@ -214,6 +212,58 @@ export class Fx {
         k: 'splash',
         a: 0,
       });
+  }
+  /** Chunks of broken stone, which stay on the floor until the next round. */
+  rubble(x: number, y: number, n: number) {
+    for (let i = 0; i < n; i++)
+      this.gore.add('stone', x + R(-35, 35), y - R(10, 100), R(-13, 13), -R(4, 17), {
+        fl: R(6, 85),
+        s: R(0.5, 1.7),
+        bleed: 0,
+      });
+  }
+  /** Someone has been squashed flat at x: eyes pop out, blood goes everywhere. */
+  crush(x: number) {
+    const { gore } = this;
+    for (const s of [1, -1]) {
+      gore.add('eye', x, -20, s * 5, -22, { s: 1.9 });
+      gore.spill(x, -20, s, 9, 1.35);
+      gore.rope(x, -16, 20, s * R(11, 16), -R(5, 9));
+      gore.rope(x, -16, 14, s * R(5, 9), -R(9, 13));
+    }
+    gore.add('brain', x, -20, R(-3, 3), -19, { s: 1.4 });
+    gore.add('jaw', x, -20, R(-7, 7), -15);
+    for (let i = 0; i < 7; i++) gore.add('tooth', x, -20, R(-10, 10), -R(8, 20), { bleed: 0 });
+    for (const d of [1, -1]) {
+      this.blood(x, -20, d, 80, 1.2, 1.3);
+      this.burst(x, -20, d, 380);
+      this.burst(x, -40, d, 260);
+    }
+    for (let i = 0; i < 26; i++) this.splat(x + R(-170, 170), R(4, 60), R(14, 34));
+    this.mist(x, -60, 14, 2);
+    this.splatLens(11, 1.2);
+    this.fountains.push({ x, y: -10, t: 45, dir: 0 });
+    this.word('kill', x, -120, 130);
+  }
+  /**
+   * Solid gore for a hit. `g` is how gory the move is: light hits cost a scrap of meat,
+   * heavy ones bring out teeth, bone and organs.
+   */
+  gutHit(x: number, y: number, dir: number, g: number) {
+    if (g < 2) return;
+    this.gore.spill(x, y, dir, Math.min(4, g >> 1), 0.75, ['meat', 'strip']);
+    if (g > 2) this.gore.spill(x, y, dir, 1 + (g >> 2), 0.9, [pick(['tooth', 'bone', 'eye']), 'tooth']);
+    if (g > 4) this.gore.spill(x, y, dir, g - 3, 0.95, [pick(INNARDS), pick(INNARDS), pick(INNARDS)]);
+    if (g > 5) this.gore.rope(x, y, 13, dir * R(6, 11), -R(5, 9));
+  }
+  /** A belly opens: organs and a long coil or two pour out. */
+  gutSpill(x: number, y: number, dir: number, coils: number) {
+    this.gore.spill(x, y, dir, 4 + coils * 2, 0.7);
+    for (let i = 0; i < coils; i++) this.gore.rope(x, y, 18, dir * R(2, 8), -R(2, 8));
+  }
+  /** Guts hang out of a living fighter until `gore.drop`. */
+  hang(who: number, a: Anchor) {
+    this.gore.hang(who, a);
   }
   petals(x: number, y: number, n: number) {
     for (let i = 0; i < n; i++)
@@ -303,7 +353,7 @@ export class Fx {
     }
     for (const [o, a] of cuts) polys = polys.flatMap((p) => split(p, o, { x: Math.cos(a), y: Math.sin(a) }));
     polys = polys.map(ragged);
-    const made: Gib[] = [];
+    const made: Piece[] = [];
     for (const p of polys) {
       const xs = p.map((q) => q.x),
         ys = p.map((q) => q.y),
@@ -354,25 +404,23 @@ export class Fx {
       }
       g.setLineDash([]);
       g.globalCompositeOperation = 'source-over';
+      // getImageData moved this picture off the graphics card; a fresh copy is quicker to draw every frame
+      const img = document.createElement('canvas');
+      img.width = w;
+      img.height = h;
+      img.getContext('2d')!.drawImage(m, 0, 0);
       const wx = ctr.x + (x0 + sx - W / 2) / S,
         wy = ctr.y + (y0 + sy - H / 2) / S;
-      const G: Gib = {
-        img: m,
-        kind: 0,
-        x: wx,
-        y: wy,
-        vx: 0,
-        vy: 0,
+      const G = this.gore.add('body', wx, wy, 0, 0, {
+        img,
         rot: 0,
         vr: 0,
         fl: R(6, 70),
-        wait: 0,
-        rest: false,
         s: 1 / S,
         bleed: R(60, 130),
         sx,
         sy,
-      };
+      });
       const out = (wx - ctr.x) * 0.05,
         up = (ctr.y - wy) * 0.03;
       if (style === 'petals') {
@@ -393,40 +441,28 @@ export class Fx {
       }
       made.push(G);
     }
-    this.gibs.push(...made);
-    if (style === 'tear' && made.length >= 2) {
-      const [a, b] = made;
-      for (let k = 0; k < 3; k++)
-        this.guts.push({
-          a,
-          b,
-          p: Array.from({ length: 22 }, (_, i) => ({
-            x: ctr.x + R(-9, 9),
-            y: ctr.y + i,
-            ox: ctr.x + R(-3, 3),
-            oy: ctr.y + i,
-          })),
-        });
-    }
-    const organs = style === 'burst' ? 20 : 11;
-    for (let i = 0; i < organs; i++)
-      this.gibs.push({
-        kind: 1 + (i % 6),
-        x: ctr.x + R(-20, 20),
-        y: ctr.y + R(-60, 60),
-        vx: R(-10, 10) + (style === 'burst' ? dir * 5 : 0),
-        vy: -R(5, 20),
-        rot: R(0, 6),
-        vr: R(-0.3, 0.3),
-        fl: R(6, 95),
-        wait: style === 'petals' ? 20 : 0,
-        rest: false,
-        s: R(0.8, 1.35),
-        bleed: 26,
-        sx: 0,
-        sy: 0,
-      });
-    const boom = style === 'petals' ? 170 : 330;
+    const { gore } = this,
+      late = style === 'petals' ? 20 : 0,
+      [a, b] = made;
+    if (style === 'tear' && b)
+      // the halves stay tied together by the guts until those snap
+      for (let k = 0; k < 4; k++)
+        gore.rope(ctr.x, ctr.y, 22 + k * 3, 0, 0, { a: () => a, b: () => b, fl: 24 + k * 16 });
+    else
+      for (let k = 0; k < 4; k++)
+        gore.rope(ctr.x, ctr.y + R(-20, 20), 18 + k * 2, (k % 2 ? 1 : -1) * R(3, 12), -R(6, 15));
+    const kinds = [...INNARDS, 'brain', 'eye', 'eye', 'jaw'] as const,
+      n = style === 'burst' ? 30 : 22;
+    for (let i = 0; i < n; i++)
+      gore.add(
+        kinds[i % kinds.length],
+        ctr.x + R(-20, 20),
+        ctr.y + R(-60, 60),
+        R(-10, 10) + (style === 'burst' ? dir * 5 : 0),
+        -R(5, 20),
+        { wait: late },
+      );
+    const boom = style === 'petals' ? 110 : 200;
     this.blood(ctr.x, ctr.y, 1, boom / 2, 1.25, 2.4);
     this.blood(ctr.x, ctr.y, -1, boom / 2, 1.25, 2.4);
     for (const s of [1, -1, 1, -1]) this.burst(ctr.x, ctr.y + R(-60, 60), s, R(260, 420));
@@ -446,8 +482,8 @@ export class Fx {
     for (const f of this.fountains) {
       f.t--;
       const k = 0.55 + 0.45 * Math.sin(f.t * 0.7);
-      for (let i = 0; i < 7; i++)
-        if (this.drops.length < 1200)
+      for (let i = 0; i < 4; i++)
+        if (this.drops.length < MAX_DROPS)
           this.drops.push({
             x: f.x + R(-14, 14),
             y: f.y,
@@ -486,79 +522,7 @@ export class Fx {
       }
       return b.t < b.life;
     });
-    for (const g of this.gibs) {
-      if (g.wait > 0) {
-        g.wait--;
-        if (g.img && g.wait < 14) {
-          g.x += Math.sign(g.vx) * 0.9;
-          g.y += 0.3;
-        }
-        if (g.wait === 0 && g.img) this.blood(g.x, g.y, Math.sign(g.vx) || 1, 9);
-        continue;
-      }
-      if (g.rest) {
-        if (g.bleed > 0 && --g.bleed % 7 === 0) this.splat(g.x + R(-30, 30), g.fl + R(-3, 6), R(4, 9));
-        continue;
-      }
-      g.vy += 0.6;
-      g.x += g.vx;
-      g.y += g.vy;
-      g.rot += g.vr;
-      if (g.bleed > 0) {
-        g.bleed--;
-        if (Math.random() < 0.55)
-          this.drops.push({
-            x: g.x,
-            y: g.y,
-            vx: g.vx * 0.3 + R(-2, 2),
-            vy: g.vy * 0.3 - R(0, 3),
-            r: R(2, 6),
-            fl: g.fl,
-            hi: false,
-          });
-      }
-      const h = g.img ? 14 : 5;
-      if (g.y > g.fl - h) {
-        g.y = g.fl - h;
-        if (Math.abs(g.vy) > 5) this.blood(g.x, g.fl - 6, 1, g.img ? 8 : 2, 0.45, 3);
-        g.vy *= -0.32;
-        g.vx *= 0.62;
-        g.vr *= 0.5;
-        if (Math.abs(g.vy) < 1.6) g.rest = true;
-      }
-    }
-    for (const r of this.guts) {
-      const n = r.p.length;
-      for (const q of r.p) {
-        const vx = (q.x - q.ox) * 0.96,
-          vy = (q.y - q.oy) * 0.96;
-        q.ox = q.x;
-        q.oy = q.y;
-        q.x += vx;
-        q.y += vy + 0.6;
-      }
-      for (let k = 0; k < 5; k++) {
-        r.p[0].x = r.a.x;
-        r.p[0].y = r.a.y;
-        if (Math.hypot(r.a.x - r.b.x, r.a.y - r.b.y) < 330) {
-          r.p[n - 1].x = r.b.x;
-          r.p[n - 1].y = r.b.y;
-        }
-        for (let i = 1; i < n; i++) {
-          const a = r.p[i - 1],
-            b = r.p[i],
-            dx = b.x - a.x,
-            dy = b.y - a.y,
-            d = Math.hypot(dx, dy) || 1,
-            e = (d - 15) / d / 2;
-          a.x += dx * e;
-          a.y += dy * e;
-          b.x -= dx * e;
-          b.y -= dy * e;
-          if (b.y > 34) b.y = 34;
-        }
-      }
-    }
+    this.gore.update();
     this.words = this.words.filter((w) => ++w.t < 38);
     this.lens = this.lens.filter((l) => ++l.t < 260);
   }
@@ -572,30 +536,8 @@ export class Fx {
   drawGibs(c: C2) {
     c.lineCap = 'round';
     c.lineJoin = 'round';
-    for (const g of this.guts)
-      for (const [w, col] of [
-        [17, INK],
-        [11, '#c43a56'],
-        [4, '#ff9aa8'],
-      ] as const) {
-        c.strokeStyle = col;
-        c.lineWidth = w;
-        c.beginPath();
-        g.p.forEach((q, i) => {
-          const a = g.p[Math.max(0, i - 1)];
-          c.quadraticCurveTo(a.x, a.y, (a.x + q.x) / 2, (a.y + q.y) / 2);
-        });
-        c.stroke();
-      }
-    for (const g of this.gibs) {
-      c.save();
-      c.translate(g.x, g.y);
-      c.rotate(g.rot);
-      c.scale(g.s, g.s);
-      if (g.img) c.drawImage(g.img, -g.sx, -g.sy);
-      else organ(c, g.kind);
-      c.restore();
-    }
+    for (const r of this.gore.ropes) if (r.who === undefined) drawRope(c, r);
+    for (const p of this.gore.pieces) if (p.rest || p.img || p.kind === 'stone') drawPiece(c, p);
   }
 
   drawBlood(c: C2) {
@@ -639,6 +581,10 @@ export class Fx {
     pass('#9c0020', 0, 1, 0, 0);
     pass('#e8062f', 0, 0.78, -0.8, -1.2);
     pass('#ff8a98', 0, 0.24, -2, -3, true);
+    // guts hanging from a fighter, and organs in the air, go in front so the blood can't hide them
+    for (const r of this.gore.ropes) if (r.who !== undefined) drawRope(c, r);
+    for (const p of this.gore.pieces)
+      if (!p.rest && !p.img && p.kind !== 'stone' && p.wait === 0) drawPiece(c, p);
   }
 
   /** The hand-drawn looking sheet of blood that follows a cut. */
@@ -862,68 +808,4 @@ function split(p: Pt[], o: Pt, d: Pt): Pt[][] {
     }
   });
   return [A, B].filter((q) => q.length > 2);
-}
-
-function organ(c: C2, k: number) {
-  const s = (d: string, f: string, w = 5) => {
-    const p = new Path2D(d);
-    c.strokeStyle = INK;
-    c.lineWidth = w;
-    c.stroke(p);
-    c.fillStyle = f;
-    c.fill(p);
-  };
-  if (k === 1) {
-    s(
-      'M-26,-5 C-36,-14 -20,-20 -18,-8 L18,-6 C22,-18 36,-10 26,-1 C36,8 22,16 18,6 L-18,5 C-22,16 -36,10 -26,-5 Z',
-      '#f6e8d2',
-    );
-    s('M12,-4 L20,-4 L20,4 L12,4 Z', '#c8102e', 1);
-  } else if (k === 2) {
-    s('M0,14 C-22,0 -16,-16 -4,-10 C2,-20 20,-12 14,2 C12,8 6,12 0,14 Z', '#b0102c');
-    s('M-2,-10 L-4,-20 L4,-20 L5,-11 Z', '#6a1a50', 3);
-    c.fillStyle = '#ff7a8c';
-    c.beginPath();
-    c.ellipse(-6, -3, 3, 5, 0.5, 0, 7);
-    c.fill();
-  } else if (k === 3) {
-    c.fillStyle = INK;
-    c.beginPath();
-    c.arc(0, 0, 11, 0, 7);
-    c.fill();
-    c.fillStyle = '#fff4ee';
-    c.beginPath();
-    c.arc(0, 0, 8.5, 0, 7);
-    c.fill();
-    c.fillStyle = '#ff2f5a';
-    c.beginPath();
-    c.arc(3, 0, 4.5, 0, 7);
-    c.fill();
-    c.fillStyle = '#000';
-    c.beginPath();
-    c.arc(4, 0, 2, 0, 7);
-    c.fill();
-    c.strokeStyle = '#d00028';
-    c.lineWidth = 3;
-    c.beginPath();
-    c.moveTo(-9, 0);
-    c.quadraticCurveTo(-20, 5, -26, -4);
-    c.stroke();
-  } else if (k === 4) {
-    for (let i = 0; i < 4; i++) {
-      c.strokeStyle = INK;
-      c.lineWidth = 9;
-      c.beginPath();
-      c.arc(0, i * 11 - 16, 17, 0.4, 2.7);
-      c.stroke();
-      c.strokeStyle = '#f3e2c8';
-      c.lineWidth = 4.5;
-      c.stroke();
-    }
-    s('M-4,-14 L4,-14 L4,34 L-4,34 Z', '#e0c8a8', 4);
-  } else
-    s(
-      'M-14,-6 C-8,-18 12,-14 16,-2 C18,10 -2,14 -12,8 C-20,4 -18,-2 -14,-6 Z',
-      k === 5 ? '#8a1030' : '#d23a50',
-    );
 }

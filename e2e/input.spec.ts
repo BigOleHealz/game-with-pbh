@@ -20,7 +20,7 @@ for (const hz of [60, 120])
         g.render = () => {};
         g.mode = '2p';
         g.seats.duo = [{ pad: 0, id: 'Xbox', lost: false }, 'keys'];
-        g.begin();
+        g.begin('vesna', 'gozan', g.mode);
         while (g.sim.phase === 'intro') g.tick();
         // frame lengths wobble like a real screen's
         let n = 0;
@@ -31,7 +31,7 @@ for (const hz of [60, 120])
         g.inputs = () => {
           const i = read();
           i.forEach((p: any, k: number) => {
-            if (p.press) got[k].push(p.press);
+            if (p.press) got[k].push(p.press === 'gr' ? 'hp' : p.press); // a heavy right after a light also lifts
             else if (got[k].length < sent[k].length) late++; // a step ran without a press that was waiting
           });
           return i;
@@ -86,7 +86,7 @@ test('the input overlay shows holds, buffer, move and frame', async ({ page }) =
     const g = (window as any).g, seen: string[] = [], draw = g.hudC.fillText.bind(g.hudC);
     const key = (code: string) => dispatchEvent(new KeyboardEvent('keydown', { code }));
     g.mode = '1p';
-    g.begin();
+    g.begin('vesna', 'gozan', g.mode);
     while (g.sim.phase === 'intro') g.tick();
     key('Backquote'); key('KeyS'); key('KeyG');
     g.frame(17);
