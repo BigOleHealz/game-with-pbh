@@ -177,10 +177,8 @@ test('the slaughterhouse draws its saws, cleaver, carcasses and finisher without
       if (g.sim.phase === 'fight') { b.hp = 1; a.x = b.x - 100; if (i % 30 === 0) press = 'lp'; }
       w.step();
     }
-    w.step(60);
-    a.x = b.x - 120;
-    press = 'th';
-    w.step(3);
+    // slow motion skips frames, so one press may fall on a frame that doesn't count
+    for (let i = 0; i < 300 && g.sim.phase === 'dizzy'; i++) { a.x = b.x - 120; if (i % 20 === 0) press = 'th'; w.step(); }
     const fed = g.sim.fed && g.sim.phase;
     for (let i = 0; i < 1500 && g.sim.phase !== 'end'; i++) { w.step(); if (i % 40 === 0) g.draw(); }
     return { seen, gore, fed, end: g.sim.phase };
