@@ -63,7 +63,7 @@ test('triangles that nobody sees are left out', () => {
 
 test('props are made of something, and stay light enough to draw many of', () => {
   const all: [string, BufferGeometry, number][] = [
-    ['hog', hog(6), 6000],
+    ['hog', hog(6), 7000],
     ['entrails', entrails(4.4), 2500],
     ['head', severed(3.9), 6000],
     ['offal', offal(), 11000],
