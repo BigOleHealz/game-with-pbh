@@ -22,6 +22,7 @@ import { $, mk, render } from './render.ts';
 import { PRIZE_AT } from './screens.ts';
 import { Seats, type Mode } from './seats.ts';
 import { save, settings, type Action } from './settings.ts';
+import { gnaw, mess, pull, scorch, type Mess } from './mess.ts';
 import { noInput, OMEN, Sim, SPLAT, type Ev, type Input } from './sim.ts';
 import { Speaker } from './speaker.ts';
 import { Stage } from './stage.ts';
@@ -684,7 +685,25 @@ export class Game {
         this.wave(e.x, -40, 2);
         this.shock(e.x, 1, 40);
         break;
+      case 'gnaw': {
+        const { chest, head } = this.views[e.vic].j,
+          at = e.kind === 'fish' ? head : chest;
+        gnaw(this.tools, e.kind, at.x, at.y);
+        this.views[e.vic].wound({ x: at.x, y: at.y, dir: 1, force: 0.3, slash: true });
+        break;
+      }
+      case 'pull':
+        pull(this.tools, e.x, this.views[e.who].j.chest.y);
+        this.gut(e.who);
+        break;
+      case 'scorch':
+        scorch(this.tools, e.x);
+        break;
       case 'object':
+        if (mess(this.tools, e)) {
+          if (e.st === 'break') this.shock(e.x, 0.6);
+          break;
+        }
         if (e.st === 'land') {
           fx.splash(e.x, 30, 1.6);
           fx.gore.jolt(e.x, 420, 12);
@@ -1087,6 +1106,11 @@ export class Game {
         at = (a: number, b: number) => a + (b - a) * 0.42;
       return f.hidden ? null : { x: at(hip.x, chest.x) + v.face * out, y: at(hip.y, chest.y), z };
     });
+  }
+
+  private get tools(): Mess {
+    const { fx, snd, cam } = this;
+    return { fx, snd, shake: (k) => (cam.shake = Math.max(cam.shake, k)) };
   }
 
   /** What the fighters and players feel of a hit on `vic`: the rattle, and both controllers. */

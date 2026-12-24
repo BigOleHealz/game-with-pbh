@@ -12,7 +12,7 @@ const FILE = new URL('./replays.json', import.meta.url);
 const PAIRS: [CharId, CharId][] = [
   ['vesna', 'gozan'], ['gozan', 'vesna'], ['vesna', 'vesna'], ['gozan', 'gozan'],
   ['dusty', 'ace'], ['ace', 'stache'], ['stache', 'snooze'], ['snooze', 'dusty']];
-const SEEDS = 5;
+const SEEDS = 8;
 
 function replay(a: CharId, b: CharId, seed: number) {
   const s = new Sim(a, b, seed), ais = [new AI(0), new AI(1)] as const, hash = createHash('sha256');

@@ -10,6 +10,7 @@ import type { Solid } from './fx.ts';
 import type { StageDef } from './stages.ts';
 import type { Splashes } from './world/blood.ts';
 import type { Shared } from './world/materials.ts';
+import { Flames, LOOKS } from './world/things.ts';
 
 export class Stage {
   def: StageDef;
@@ -19,6 +20,7 @@ export class Stage {
   private props: Prop<unknown>[];
   private walls: Prop<Wall>[];
   private finisher?: Prop<Feast>;
+  private flames?: Flames;
 
   constructor(def: StageDef, shared: Shared) {
     this.def = def;
@@ -29,7 +31,10 @@ export class Stage {
         return art[kind](shared) as Prop<unknown>;
       });
     this.scenery = this.art.build(shared);
-    this.props = [...make(def.objects, this.art.objects), ...make(def.hazards, this.art.hazards)];
+    this.props = [
+      ...make(def.objects, { ...LOOKS, ...this.art.objects }),
+      ...make(def.hazards, this.art.hazards),
+    ];
     this.walls = [-1, 1].map((side) => {
       const w = this.art.wall(shared);
       w.object.position.x = side * def.half;
@@ -38,6 +43,7 @@ export class Stage {
     });
     this.finisher = this.art.finisher?.(shared);
     if (this.finisher) this.root.add(this.finisher.object);
+    if (def.objects.some((o) => o.fire)) this.root.add((this.flames = new Flames(shared)).object);
     this.root.add(this.scenery.object, ...[...this.props, ...this.walls].map((p) => p.object));
   }
 
@@ -79,9 +85,25 @@ export class Stage {
       q.object.visible = !o.gone;
       // carried and thrown things pass in front of the fighters, the rest stand behind them
       const z = o.by !== null || o.y < 0 ? 45 : -75;
-      q.object.position.set(o.x, -o.y, z + (q.object.position.z - z) * 0.75);
+      if (o.on !== null) {
+        // in the chest or on the head of whoever has it, wherever that is, and leaning with them
+        const { look, j } = views[o.on],
+          { chest, hip, head } = j,
+          at =
+            o.spec.lift!.stick!.on === 'head'
+              ? head
+              : { x: chest.x + (hip.x - chest.x) * 0.4, y: chest.y + (hip.y - chest.y) * 0.4 };
+        q.object.visible = !sim.f[o.on].hidden;
+        q.object.rotation.z = Math.atan2(chest.x - head.x, chest.y - head.y);
+        // through a model, but in front of a drawing, which would hide all of it
+        q.object.position.set(at.x, Math.max(14, -at.y), look.actor ? 0 : 24);
+      } else {
+        q.object.rotation.z = 0;
+        q.object.position.set(o.x, -o.y, z + (q.object.position.z - z) * 0.75);
+      }
       q.update(o, t);
     });
+    this.flames?.update(arena.fires);
     if (this.finisher && arena.def.finisher) {
       const { winner, phase, fed, pt } = sim;
       this.finisher.update(

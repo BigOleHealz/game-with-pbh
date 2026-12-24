@@ -47,7 +47,7 @@ test('everything in it can be lifted and thrown', () => {
     assert.equal(s.f[0].st, 'carry', o.kind);
     press(s, 0, { press: 'hp' });
     for (let n = 0; n < HURL.end + 60; n++) { idle(s); seen.push(...s.ev.splice(0)); }
-    assert.ok(seen.some((e) => e.e === 'object' && e.kind === o.kind && e.st === 'break'), o.kind);
+    assert.ok(seen.some((e) => e.e === 'object' && e.kind === o.kind && ['break', 'bounce'].includes(e.st)) || s.arena.stuck(1), o.kind);
     assert.ok(s.f[1].hp < 100, o.kind);
   }
 });

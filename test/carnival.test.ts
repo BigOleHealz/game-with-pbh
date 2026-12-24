@@ -29,6 +29,7 @@ test('it is the same for both players', () => {
 
 test('horses and popcorn can be lifted and thrown, and come back', () => {
   for (const [i, o] of STAGE.objects.entries()) {
+    if (o.kind === 'head') continue; // things.test.ts has those
     const s = start(), thing = s.arena.objects[i];
     s.arena.hazards.splice(0);
     s.f[0].x = o.x;
