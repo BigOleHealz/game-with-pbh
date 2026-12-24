@@ -14,20 +14,22 @@ const at = (deg: number, size = 1) => dirs(Math.cos((deg * Math.PI) / 180) * siz
 beforeEach(() => { clearQueue(); held.clear(); });
 
 test('presses on separate frames between two steps all arrive, in order', () => {
-  frame('KeyF'); frame('KeyG'); frame(); frame('KeyF');
-  assert.deepEqual([step(), step(), step(), step()].map((i) => i.press), ['lp', 'hp', 'lp', null]);
+  frame('KeyF'); frame('KeyH'); frame(); frame('KeyF');
+  assert.deepEqual([step(), step(), step(), step()].map((i) => i.press), ['lp', 'lk', 'lp', null]);
 });
 
 test('of attacks pressed on the same frame the stronger wins, in any order and on any device', () => {
   const rank = [['KeyF', 2, 'lp'], ['KeyH', 0, 'lk'], ['KeyG', 3, 'hp'], ['KeyR', 1, 'sp'], ['KeyT', 5, 'su']] as const;
   for (const [n, weak] of rank.entries())
-    for (const strong of rank.slice(n + 1))
+    for (const strong of rank.slice(n + 1)) {
+      if (weak[2] === 'lp' && strong[2] === 'hp') continue; // together these lift
       for (const [a, b] of [[weak, strong], [strong, weak]]) {
         frame(a[0], b[0]);
         assert.deepEqual([step().press, step().press], [strong[2], null]);
         frame(); queuePad(a[1], 0, 0); queuePad(b[1], 0, 0);
         assert.deepEqual([step().press, step().press], [strong[2], null]);
       }
+    }
 });
 
 test('both players pressing on the same frame do not affect each other', () => {
@@ -62,4 +64,23 @@ test('stick: resting on the edge does not flicker', () => {
   assert.equal(dirs(0.35, 0), '');
   assert.equal(dirs(-0.35, 0, r), '', 'a stick springing back past the centre is not a press');
   assert.equal(dirs(-0.45, 0, r), 'l');
+});
+
+test('light and heavy together, or a few frames apart, lift on either device', () => {
+  for (const [a, b] of [['KeyF', 'KeyG'], ['KeyG', 'KeyF']]) {
+    frame(a, b);
+    assert.deepEqual([step().press, step().press], ['gr', null]);
+    frame(a); frame(b); // both still waiting
+    assert.deepEqual([step().press, step().press], ['gr', null]);
+    clearQueue();
+    frame(a); // the first one already went to the fight
+    assert.equal(step().press, a === 'KeyF' ? 'lp' : 'hp');
+    frame(b);
+    assert.equal(step().press, 'gr');
+  }
+  clearQueue();
+  frame(); queuePad(2, 0, 1000); queuePad(3, 0, 1060);
+  assert.equal(step().press, 'gr');
+  frame(); queuePad(2, 0, 2000); frame(); queuePad(3, 0, 2200);
+  assert.deepEqual([step().press, step().press], ['lp', 'hp']);
 });

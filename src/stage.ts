@@ -1,5 +1,5 @@
 // Draws whichever stage it is given: scenery behind the fighters, and the objects and hazards among them.
-import type { Arena } from './arena.ts';
+import type { Arena, StageObject } from './arena.ts';
 import { BACKDROPS, type Backdrop, type C2, type Layer } from './backdrops.ts';
 import type { StageDef } from './stages.ts';
 
@@ -54,7 +54,15 @@ export class Stage {
   drawThings(c: C2, arena: Arena, t: number) {
     for (const h of arena.hazards) this.at(c, h.spec.x, 0, () => this.art.hazards[h.spec.kind](c, h, t));
     for (const o of arena.objects)
-      if (!o.gone) this.at(c, o.x, o.y, () => this.art.objects[o.spec.kind](c, o, t));
+      if (!o.gone && !this.moving(o)) this.at(c, o.x, o.y, () => this.art.objects[o.spec.kind](c, o, t));
+  }
+  /** Objects being carried, swung or thrown, which pass in front of the fighters. */
+  drawMoving(c: C2, arena: Arena, t: number) {
+    for (const o of arena.objects)
+      if (!o.gone && this.moving(o)) this.at(c, o.x, o.y, () => this.art.objects[o.spec.kind](c, o, t));
+  }
+  private moving(o: StageObject) {
+    return o.by !== null || o.y < 0;
   }
   private at(c: C2, x: number, y: number, draw: () => void) {
     c.save();

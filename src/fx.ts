@@ -215,6 +215,56 @@ export class Fx {
         a: 0,
       });
   }
+  /** Chunks of broken stone, which stay on the floor until the next round. */
+  rubble(x: number, y: number, n: number) {
+    for (let i = 0; i < n; i++)
+      this.gibs.push({
+        kind: 7,
+        x: x + R(-35, 35),
+        y: y - R(10, 100),
+        vx: R(-13, 13),
+        vy: -R(4, 17),
+        rot: R(0, 6),
+        vr: R(-0.35, 0.35),
+        fl: R(6, 85),
+        wait: 0,
+        rest: false,
+        s: R(0.5, 1.7),
+        bleed: 0,
+        sx: 0,
+        sy: 0,
+      });
+  }
+  /** Someone has been squashed flat at x: eyes pop out, blood goes everywhere. */
+  crush(x: number) {
+    for (let i = 0; i < 12; i++)
+      this.gibs.push({
+        kind: i < 2 ? 3 : 1 + (i % 6),
+        x: x + R(-30, 30),
+        y: -20,
+        vx: i < 2 ? (i ? 5 : -5) : R(-12, 12),
+        vy: i < 2 ? -22 : -R(6, 18),
+        rot: R(0, 6),
+        vr: R(-0.3, 0.3),
+        fl: R(6, 95),
+        wait: 0,
+        rest: false,
+        s: i < 2 ? 1.9 : R(0.8, 1.3),
+        bleed: 30,
+        sx: 0,
+        sy: 0,
+      });
+    for (const d of [1, -1]) {
+      this.blood(x, -20, d, 130, 1.2, 1.3);
+      this.burst(x, -20, d, 380);
+      this.burst(x, -40, d, 260);
+    }
+    for (let i = 0; i < 26; i++) this.splat(x + R(-170, 170), R(4, 60), R(14, 34));
+    this.mist(x, -60, 14, 2);
+    this.splatLens(11, 1.2);
+    this.fountains.push({ x, y: -10, t: 45, dir: 0 });
+    this.word('kill', x, -120, 130);
+  }
   petals(x: number, y: number, n: number) {
     for (let i = 0; i < n; i++)
       this.bits.push({
@@ -520,7 +570,7 @@ export class Fx {
       const h = g.img ? 14 : 5;
       if (g.y > g.fl - h) {
         g.y = g.fl - h;
-        if (Math.abs(g.vy) > 5) this.blood(g.x, g.fl - 6, 1, g.img ? 8 : 2, 0.45, 3);
+        if (Math.abs(g.vy) > 5 && g.kind < 7) this.blood(g.x, g.fl - 6, 1, g.img ? 8 : 2, 0.45, 3);
         g.vy *= -0.32;
         g.vx *= 0.62;
         g.vr *= 0.5;
@@ -873,7 +923,10 @@ function organ(c: C2, k: number) {
     c.fillStyle = f;
     c.fill(p);
   };
-  if (k === 1) {
+  if (k === 7) {
+    s('M-15,4 L-9,-12 L6,-14 L16,-2 L11,11 L-6,13 Z', '#6f5a80');
+    s('M-9,-10 L5,-12 L1,-3 L-9,0 Z', '#a58fb4', 0.1);
+  } else if (k === 1) {
     s(
       'M-26,-5 C-36,-14 -20,-20 -18,-8 L18,-6 C22,-18 36,-10 26,-1 C36,8 22,16 18,6 L-18,5 C-22,16 -36,10 -26,-5 Z',
       '#f6e8d2',

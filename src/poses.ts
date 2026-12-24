@@ -7,4 +7,15 @@ export type Atk = { wind: Pose; hit: Pose; follow?: Pose };
 /** Both legs folded, for crouching poses. */
 export const CROUCH = [85, -30, 40, -78];
 
+/** Lifting, carrying, throwing and slamming something heavy, and lying squashed. Shared by every look. */
+const UP = [168, 178, -168, -178];
+export const HEAVE: Record<'grab' | 'carry' | 'wind' | 'hurl' | 'smash' | 'flat', Pose> = {
+  grab: [62, 10, 40, 30, 30, 20, 88, -38, 30, -70, 0, 60],
+  carry: [-4, -8, ...UP, 26, -12, -24, -34, 0, 180],
+  wind: [-26, -14, 195, 205, -145, -150, 34, -18, -34, -46, 0, 200],
+  hurl: [42, -10, 88, 80, 74, 66, 62, -6, -44, -58, 0, 70],
+  smash: [66, -4, 58, 40, 48, 34, 74, -14, -38, -66, 0, 40],
+  flat: [0, 20, 112, 100, -112, -100, 44, 34, -44, -34, 0, 95],
+};
+
 export const mix = (a: Pose, b: Pose, k: number): Pose => a.map((v, i) => v + (b[i] - v) * k);

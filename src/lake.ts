@@ -1,4 +1,5 @@
 // Art for the blood lake: the giant eye, its reflection, and silhouettes standing in the water.
+import { GROW, type StageObject } from './arena.ts';
 import type { Backdrop, C2 } from './backdrops.ts';
 
 const r = (n: number) => {
@@ -69,6 +70,79 @@ function pagoda(c: C2, x: number, w: number, n: number, col: string, win: string
   }
   c.fillStyle = col;
   c.fillRect(-3, -y - 80, 6, 80);
+  c.restore();
+}
+
+/** Outline of the boulder around its own middle, as angle steps with a radius each. */
+const CRAGS = [60, 55, 62, 57, 64, 56, 61, 54, 63, 58, 60, 55];
+/** A sacred stone, tied with a rope, that has opened one eye about being picked up. */
+function boulder(c: C2, o: StageObject, t: number) {
+  const rise = o.age / GROW;
+  c.translate(0, -o.spec.height / 2 + (1 - rise) * 40);
+  c.scale(0.4 + rise * 0.6, rise);
+  c.rotate(o.rot);
+  c.lineJoin = c.lineCap = 'round';
+  const p = new Path2D();
+  CRAGS.forEach((q, i) => {
+    const a = (i / CRAGS.length) * Math.PI * 2;
+    p.lineTo(Math.cos(a) * q, Math.sin(a) * q);
+  });
+  p.closePath();
+  c.strokeStyle = '#07020f';
+  c.lineWidth = 11;
+  c.stroke(p);
+  c.fillStyle = '#6f5a80';
+  c.fill(p);
+  c.save();
+  c.clip(p);
+  const blob = (x: number, y: number, a: number, b: number, col: string) => {
+    c.fillStyle = col;
+    c.beginPath();
+    c.ellipse(x, y, a, b, 0.3, 0, 7);
+    c.fill();
+  };
+  // lit from above whichever way it has rolled
+  c.save();
+  c.rotate(-o.rot);
+  blob(14, 34, 78, 42, '#43305c');
+  blob(-18, -40, 40, 20, '#a58fb4');
+  c.restore();
+  blob(-34, 22, 13, 9, '#352448');
+  blob(38, -30, 9, 7, '#352448');
+  // eye: shut at rest, wide open once someone touches it
+  const awake = o.by !== null || o.y < 0,
+    open = awake ? 15 : 2;
+  c.fillStyle = '#07020f';
+  c.beginPath();
+  c.ellipse(4, -22, 25, open + 4, 0, 0, 7);
+  c.fill();
+  if (awake) {
+    blob(4, -22, 20, 14, '#fff0e6');
+    blob(4 + Math.sin(t * 0.9) * 5, -22, 8, 8, '#e3002f');
+    blob(4 + Math.sin(t * 0.9) * 5, -22, 3, 5, '#000');
+  }
+  // rope and paper charms
+  for (const [w, col] of [
+    [19, '#07020f'],
+    [12, '#e9d3a0'],
+  ] as const) {
+    c.strokeStyle = col;
+    c.lineWidth = w;
+    c.beginPath();
+    c.moveTo(-70, 6);
+    c.quadraticCurveTo(0, 28, 70, 6);
+    c.stroke();
+  }
+  for (const x of [-30, 2, 34]) {
+    c.fillStyle = '#fff';
+    c.fillRect(x - 6, 22, 11, 14);
+    c.fillRect(x - 1, 34, 11, 13);
+  }
+  if (o.hp < (o.spec.hp ?? 0)) {
+    c.strokeStyle = '#07020f';
+    c.lineWidth = 5;
+    c.stroke(new Path2D('M-10,-64 L4,-44 L-14,-30 L-30,-2 L-20,20 L-38,50 M-14,-30 L-44,-34 M4,-44 L34,-50'));
+  }
   c.restore();
 }
 
@@ -172,6 +246,6 @@ export const lake: Backdrop = {
       },
     },
   ],
-  objects: {},
+  objects: { boulder },
   hazards: {},
 };

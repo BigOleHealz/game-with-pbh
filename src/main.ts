@@ -319,7 +319,38 @@ export class Game {
       case 'win':
         snd.gong();
         break;
+      case 'lift':
+        snd.scrape();
+        fx.splash(e.x, 24, 1.3);
+        break;
+      case 'hurl':
+        snd.whoosh(true);
+        this.cam.shake = Math.max(this.cam.shake, 6);
+        break;
+      case 'crush':
+        hud.say('FLATTENED', 110, 110, 'blood', undefined, -130);
+        fx.crush(e.x);
+        snd.gore();
+        this.impact([1, 1, 2, 2, 3, 3, 1, 2]);
+        this.slow = 70;
+        this.cam.shake = 34;
+        this.p.ca = 2;
+        this.p.gore = 1;
+        this.tripKick = 1;
+        this.wave(e.x, -40, 2);
+        break;
       case 'object':
+        if (e.st === 'land') {
+          fx.splash(e.x, 30, 1.6);
+          fx.ring(e.x, 0, 110, '#ff5a8a');
+          this.cam.shake = Math.max(this.cam.shake, 12);
+          snd.crash();
+          break;
+        }
+        if (e.st === 'break') {
+          fx.rubble(e.x, e.y, 14);
+          snd.crash();
+        }
         if (e.st === 'return') {
           fx.splash(e.x, 14);
           break;

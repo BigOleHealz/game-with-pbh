@@ -26,6 +26,7 @@ Your browser opens on the title screen. Chrome is the best bet for frame rate.
 
 - Hold back to block. Crouch-block sweeps, stand to block jump attacks.
 - Double tap a direction to dash.
+- **Boulders:** stand at one and press light + heavy to lift it. Any attack then throws it, or slams it down up close. Block it for a quarter of the damage, duck under a throw, or hit the carrier to make them drop it. If it kills, it flattens.
 - Down + heavy launches, down + kick sweeps.
 - Lights chain into anything on hit. Heavies and kicks chain into specials and ultras.
 - **Finisher:** when END THEM appears, get close and press heavy.
@@ -72,7 +73,7 @@ TypeScript and Vite, with no runtime dependencies and no asset files. All art, a
 1. Describe it in `src/stages.ts`: size, floor, light, music, objects and hazards.
 2. Draw it in a file of its own, like `src/lake.ts`, and list that in `src/backdrops.ts`. It needs a sky shader, some scenery layers, and one drawing for each kind of object and hazard it uses.
 
-Objects break when fighters are thrown into them, and return on a timer. Hazards warn, hurt anyone standing in them, then rest. Every round starts with the arena whole again, but the blood on the floor stays.
+Objects break when fighters are thrown into them, and return on a timer. Give one `lift` numbers and fighters can pick it up and hit each other with it. Hazards warn, hurt anyone standing in them, then rest. Every round starts with the arena whole again, but the blood on the floor stays.
 
 `npm test` runs the fight logic tests. `npm run build` type-checks and builds to `dist/`. Adding `?debug` to the URL exposes `g` (the game) and `sheet(frames, every)` in the console.
 
