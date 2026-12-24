@@ -211,12 +211,13 @@ export class Hud {
     c.fillRect(mx + (d * mw * BREAKER.cost) / 100 - 1.5, my + 3, 3, 3);
   }
 
-  draw(c: C2, s: Sim, t: number) {
+  /** `endless` is for practice, where the clock never moves. */
+  draw(c: C2, s: Sim, t: number, endless = false) {
     if (s.phase !== 'finisher' && s.phase !== 'end') {
       this.bar(c, s, s.f[0], t);
       this.bar(c, s, s.f[1], t);
       const n = Math.ceil(s.clock / 60);
-      text(c, String(n).padStart(2, '0'), 640, 20, 28, n < 11 ? '#ff1f4b' : '#fff', {
+      text(c, endless ? '∞' : String(n).padStart(2, '0'), 640, 20, 28, n < 11 ? '#ff1f4b' : '#fff', {
         al: 'center',
         skew: 0,
         w: 6,
