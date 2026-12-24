@@ -134,3 +134,18 @@ test('a solo fight can move from keyboard to controller and back', async ({ page
   expect(await run(page, (w) => { w.unplug(1); w.step(); return w.look(); })).toMatchObject({ paused: true, missing: [0] });
   expect(await run(page, (w) => { w.key('Enter'); w.key('KeyP'); return w.look(); })).toMatchObject({ paused: false, missing: [] });
 });
+
+test('watching a fight lets one controller pick both fighters', async ({ page }) => {
+  await setup(page);
+  const see = () => run(page, (w) => [w.g.screen, w.g.mode, w.g.pick, w.g.locked]);
+  await run(page, (w) => { w.plug(0); w.step(); w.tap(0, 13); w.tap(0, 13); w.tap(0, 0); }); // WATCH A SLAUGHTER
+  expect(await see()).toEqual(['select', 'demo', ['vesna', 'gozan'], [false, false]]);
+  await run(page, (w) => { w.tap(0, 15); w.tap(0, 0); w.tap(0, 14); });
+  expect(await see()).toEqual(['select', 'demo', ['gozan', 'vesna'], [true, false]]);
+  // B takes back the first pick, and then leaves
+  await run(page, (w) => w.tap(0, 1));
+  expect(await see()).toEqual(['select', 'demo', ['gozan', 'vesna'], [false, false]]);
+  await run(page, (w) => { w.tap(0, 0); w.tap(0, 0); });
+  expect(await see()).toEqual(['fight', 'demo', ['gozan', 'vesna'], [true, true]]);
+  expect(await run(page, (w) => w.g.sim.f.map((f: any) => f.ch))).toEqual(['gozan', 'vesna']);
+});
