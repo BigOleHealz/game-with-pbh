@@ -52,7 +52,7 @@ export function render(game: Game) {
     cam,
     fx.gore.pieces.length || fx.gore.ropes.length || aura
       ? (c) => {
-          fx.drawGibs(c);
+          fx.drawGibs(c, cam.lay);
           for (const i of seen) game.views[i].drawAura(c);
         }
       : null,
@@ -60,7 +60,7 @@ export function render(game: Game) {
   world.front.paint(cam, (c) => {
     for (const i of seen) game.views[i].drawTrail(c);
     projectiles(game, c);
-    fx.drawBlood(c);
+    fx.drawBlood(c, cam.lay);
     fx.drawBits(c);
   });
   world.render(

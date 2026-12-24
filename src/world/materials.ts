@@ -182,7 +182,7 @@ export function painted(w: number, h: number, draw: (c: CanvasRenderingContext2D
 }
 
 /** How strongly the picture's alpha protects scenery from the smearing, trippy trails in post.ts. Fighters are 1. */
-const SCENERY = 0.55;
+const SCENERY = 0.75;
 const keep = (glsl: string, a: number) =>
   glsl.replace('#include <dithering_fragment>', `gl_FragColor.a = ${a.toFixed(2)};`);
 
@@ -238,7 +238,7 @@ export function floorMaterial(s: Shared, tex: Rock, mirror: number, ripple: stri
         `#include <project_vertex>
         vAt = (modelMatrix * vec4(transformed, 1.)).xyz; vMirror = mirrorAt * vec4(vAt, 1.);`,
       );
-    q.fragmentShader = keep(q.fragmentShader, 0.35)
+    q.fragmentShader = keep(q.fragmentShader, 0.6)
       .replace(
         '#include <common>',
         `#include <common>

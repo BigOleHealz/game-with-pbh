@@ -222,14 +222,19 @@ export function picture(k: Exclude<PieceKind, 'body'>): HTMLCanvasElement {
   return m;
 }
 
-export function drawPiece(c: C2, p: Piece) {
+/** Where on the sheet to draw something, given its place in the fight. */
+export type Place = (q: Pt) => Pt;
+const same: Place = (q) => q;
+
+export function drawPiece(c: C2, p: Piece, place = same) {
+  const { x, y } = place(p);
   c.save();
   if (p.sq) {
     // squash toward the floor, whichever way up it is
     const r = KINDS[p.kind].r * p.s;
-    c.translate(p.x, p.y + r * p.sq);
+    c.translate(x, y + r * p.sq);
     c.scale(1 + p.sq * 0.8, 1 - p.sq);
-  } else c.translate(p.x, p.y);
+  } else c.translate(x, y);
   c.rotate(p.rot);
   c.scale(p.s, p.s);
   if (p.img) c.drawImage(p.img, -p.sx, -p.sy);
@@ -238,11 +243,12 @@ export function drawPiece(c: C2, p: Piece) {
 }
 
 /** The rope's line with its loops added: they pull straight as it stretches. */
-function coils(r: Rope): Pt[] {
-  const n = r.p.length;
-  return r.p.map((q, i) => {
-    const a = r.p[Math.max(0, i - 1)],
-      b = r.p[Math.min(n - 1, i + 1)],
+function coils(r: Rope, place: Place): Pt[] {
+  const n = r.p.length,
+    at = r.p.map(place);
+  return at.map((q, i) => {
+    const a = at[Math.max(0, i - 1)],
+      b = at[Math.min(n - 1, i + 1)],
       dx = b.x - a.x,
       dy = b.y - a.y,
       d = Math.hypot(dx, dy) || 1,
@@ -254,9 +260,9 @@ function coils(r: Rope): Pt[] {
 }
 
 /** Bulging coils: overlapping beads along the rope, each layer painted in one go. */
-export function drawRope(c: C2, r: Rope) {
+export function drawRope(c: C2, r: Rope, place = same) {
   if (r.hidden) return;
-  const p = coils(r),
+  const p = coils(r, place),
     n = p.length,
     beads: [number, number, number][] = [];
   for (let i = 0; i < n; i++) {

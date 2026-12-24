@@ -1,7 +1,7 @@
 // Blood, sparks, manga lettering and dismemberment. The solid gore lives in gore.ts.
 import type { FighterView } from './fighterView.ts';
 import { Gore, INNARDS, type Anchor, type Piece } from './gore.ts';
-import { drawPiece, drawRope } from './goreArt.ts';
+import { drawPiece, drawRope, type Place } from './goreArt.ts';
 import type { DiceStyle } from './moves.ts';
 import type { Pt } from './rig.ts';
 import type { StageDef } from './stages.ts';
@@ -533,14 +533,15 @@ export class Fx {
     c.globalAlpha = 1;
   }
 
-  drawGibs(c: C2) {
+  /** `place` keeps what lies on the floor on its blood stains, wherever the camera is. */
+  drawGibs(c: C2, place: Place) {
     c.lineCap = 'round';
     c.lineJoin = 'round';
-    for (const r of this.gore.ropes) if (r.who === undefined) drawRope(c, r);
-    for (const p of this.gore.pieces) if (p.rest || p.img || p.kind === 'stone') drawPiece(c, p);
+    for (const r of this.gore.ropes) if (r.who === undefined) drawRope(c, r, place);
+    for (const p of this.gore.pieces) if (p.rest || p.img || p.kind === 'stone') drawPiece(c, p, place);
   }
 
-  drawBlood(c: C2) {
+  drawBlood(c: C2, place: Place) {
     for (const b of this.bits)
       if (b.k === 'mist') {
         const k = b.t / b.life,
@@ -582,9 +583,9 @@ export class Fx {
     pass('#e8062f', 0, 0.78, -0.8, -1.2);
     pass('#ff8a98', 0, 0.24, -2, -3, true);
     // guts hanging from a fighter, and organs in the air, go in front so the blood can't hide them
-    for (const r of this.gore.ropes) if (r.who !== undefined) drawRope(c, r);
+    for (const r of this.gore.ropes) if (r.who !== undefined) drawRope(c, r, place);
     for (const p of this.gore.pieces)
-      if (!p.rest && !p.img && p.kind !== 'stone' && p.wait === 0) drawPiece(c, p);
+      if (!p.rest && !p.img && p.kind !== 'stone' && p.wait === 0) drawPiece(c, p, place);
   }
 
   /** The hand-drawn looking sheet of blood that follows a cut. */
