@@ -167,6 +167,7 @@ export class World {
   /** Load every modelled fighter onto the graphics card now, so that the first fight doesn't stutter. */
   warm(ids: CharId[]) {
     const all = ids.flatMap((id) => LOOKS[id].actor?.().object ?? []);
+    if (!all.length) return;
     this.props.set([{ id: 'bone', x: 0, y: -100, z: 0 }]);
     for (const o of all) this.scene.add(o);
     this.gl.shadowMap.needsUpdate = true;
