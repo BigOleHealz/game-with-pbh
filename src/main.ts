@@ -16,6 +16,7 @@ import { Stage } from './stage.ts';
 import { STAGES, type StageDef, type StageId } from './stages.ts';
 
 const params = new URLSearchParams(location.search);
+const STEP = 1000 / 60;
 type Screen = 'title' | 'select' | 'fight';
 
 export class Game {
@@ -43,6 +44,10 @@ export class Game {
   lit = [0, 0];
   calm = params.has('calm') || matchMedia('(prefers-reduced-motion: reduce)').matches;
   paused = false;
+  /** Input overlay, toggled with the ` key. */
+  showInput = false;
+  /** What each fighter was told to do on the last step. */
+  inp: [Input, Input] = [noInput(), noInput()];
   /** Milliseconds since the pause began. */
   pausedFor = 0;
   t = 0;
@@ -353,7 +358,7 @@ export class Game {
       p = this.p;
     if (this.slow > 0) this.slow--;
     const frozen = s.hitstop > 0 || s.freeze > 0;
-    s.step(this.inputs());
+    s.step((this.inp = this.inputs()));
     const ev = s.ev.splice(0);
     for (const e of ev) if (this.screen === 'fight' || (e.e !== 'round' && e.e !== 'win')) this.on(e);
     if (!frozen) s.f.forEach((f, i) => this.views[i].update(f, s));
@@ -438,11 +443,15 @@ export class Game {
     for (const p of this.pads) for (const n of p.hits) padPress(this, p, n);
     for (const k of pressed.splice(0)) key(this, k);
     if (!this.paused) {
+      // Frame times wobble by a fraction of a millisecond. Rounding them to the screen's rhythm keeps a
+      // 60Hz screen at one step per frame, instead of now and then none (a late press) and then two.
+      const beat = Math.round(dt / (STEP / 2)) * (STEP / 2);
+      if (Math.abs(dt - beat) < 0.5) dt = beat;
       this.acc = Math.min(this.acc + dt * (this.slow > 0 ? 0.38 : 1), 100);
       const m = this.mode;
       if (this.screen !== 'fight') this.mode = 'demo';
-      while (this.acc >= 1000 / 60) {
-        this.acc -= 1000 / 60;
+      while (this.acc >= STEP) {
+        this.acc -= STEP;
         this.tick();
       }
       this.mode = m;
