@@ -84,46 +84,148 @@ void main(){
 }`;
 
 export interface PostState {
-  time: number; trip: number; gore: number; horizon: number; camx: number; zoom: number; kal: number; cine: number; blink: number; look: [number, number];
-  ca: number; impact: number; flash: number; fcol: [number, number, number]; lines: number; focus: [number, number]; dark: number; waves: [number, number, number, number][];
+  time: number;
+  trip: number;
+  gore: number;
+  horizon: number;
+  camx: number;
+  zoom: number;
+  kal: number;
+  cine: number;
+  blink: number;
+  look: [number, number];
+  ca: number;
+  impact: number;
+  flash: number;
+  fcol: [number, number, number];
+  lines: number;
+  focus: [number, number];
+  dark: number;
+  waves: [number, number, number, number][];
 }
 
 export class Post {
-  gl: WebGL2RenderingContext; private comp: WebGLProgram; private fin: WebGLProgram; private tex: WebGLTexture; private fb: { f: WebGLFramebuffer; t: WebGLTexture }[] = [];
-  private w = 0; private h = 0; private i = 0; private loc = new Map<WebGLProgram, Map<string, WebGLUniformLocation | null>>();
+  gl: WebGL2RenderingContext;
+  private comp: WebGLProgram;
+  private fin: WebGLProgram;
+  private tex: WebGLTexture;
+  private fb: { f: WebGLFramebuffer; t: WebGLTexture }[] = [];
+  private w = 0;
+  private h = 0;
+  private i = 0;
+  private loc = new Map<WebGLProgram, Map<string, WebGLUniformLocation | null>>();
   canvas: HTMLCanvasElement;
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
-    const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: true });
+    const gl = canvas.getContext('webgl2', {
+      alpha: false,
+      antialias: false,
+      powerPreference: 'high-performance',
+      preserveDrawingBuffer: true,
+    });
     if (!gl) throw new Error('This game needs WebGL2, which this browser does not provide.');
-    this.gl = gl; this.comp = this.prog(COMP); this.fin = this.prog(FINAL);
-    const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-    this.tex = this.mk(); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+    this.gl = gl;
+    this.comp = this.prog(COMP);
+    this.fin = this.prog(FINAL);
+    const b = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, b);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    this.tex = this.mk();
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
   }
-  private mk() { const gl = this.gl, t = gl.createTexture()!; gl.bindTexture(gl.TEXTURE_2D, t); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); return t; }
+  private mk() {
+    const gl = this.gl,
+      t = gl.createTexture()!;
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    for (const [k, v] of [
+      [gl.TEXTURE_MIN_FILTER, gl.LINEAR],
+      [gl.TEXTURE_MAG_FILTER, gl.LINEAR],
+      [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE],
+      [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE],
+    ])
+      gl.texParameteri(gl.TEXTURE_2D, k, v);
+    return t;
+  }
   private prog(fs: string) {
-    const gl = this.gl, p = gl.createProgram()!;
-    for (const [k, s] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, fs]] as const) { const o = gl.createShader(k)!; gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o) ?? 'shader'); gl.attachShader(p, o); }
-    gl.bindAttribLocation(p, 0, 'p'); gl.linkProgram(p); this.loc.set(p, new Map()); return p;
+    const gl = this.gl,
+      p = gl.createProgram()!;
+    for (const [k, s] of [
+      [gl.VERTEX_SHADER, VS],
+      [gl.FRAGMENT_SHADER, fs],
+    ] as const) {
+      const o = gl.createShader(k)!;
+      gl.shaderSource(o, s);
+      gl.compileShader(o);
+      if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o) ?? 'shader');
+      gl.attachShader(p, o);
+    }
+    gl.bindAttribLocation(p, 0, 'p');
+    gl.linkProgram(p);
+    this.loc.set(p, new Map());
+    return p;
   }
-  private u(p: WebGLProgram, k: string) { const m = this.loc.get(p)!; if (!m.has(k)) m.set(k, this.gl.getUniformLocation(p, k)); return m.get(k)!; }
+  private u(p: WebGLProgram, k: string) {
+    const m = this.loc.get(p)!;
+    if (!m.has(k)) m.set(k, this.gl.getUniformLocation(p, k));
+    return m.get(k)!;
+  }
   resize(w: number, h: number) {
-    if (w === this.w && h === this.h) return; this.w = this.canvas.width = w; this.h = this.canvas.height = h; const gl = this.gl;
-    for (const f of this.fb) { gl.deleteFramebuffer(f.f); gl.deleteTexture(f.t); }
-    this.fb = [0, 1].map(() => { const t = this.mk(); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.generateMipmap(gl.TEXTURE_2D); const f = gl.createFramebuffer()!; gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); return { f, t }; });
+    if (w === this.w && h === this.h) return;
+    this.w = this.canvas.width = w;
+    this.h = this.canvas.height = h;
+    const gl = this.gl;
+    for (const f of this.fb) {
+      gl.deleteFramebuffer(f.f);
+      gl.deleteTexture(f.t);
+    }
+    this.fb = [0, 1].map(() => {
+      const t = this.mk();
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      const f = gl.createFramebuffer()!;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+      return { f, t };
+    });
   }
   render(src: HTMLCanvasElement, s: PostState) {
-    const gl = this.gl, C = this.comp, F = this.fin, cur = this.fb[this.i], prev = this.fb[1 - this.i]; this.i = 1 - this.i;
+    const gl = this.gl,
+      C = this.comp,
+      F = this.fin,
+      cur = this.fb[this.i],
+      prev = this.fb[1 - this.i];
+    this.i = 1 - this.i;
     gl.viewport(0, 0, this.w, this.h);
-    gl.useProgram(C); gl.bindFramebuffer(gl.FRAMEBUFFER, cur.f);
-    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
-    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, prev.t);
-    gl.uniform1i(this.u(C, 'scene'), 0); gl.uniform1i(this.u(C, 'prev'), 1);
-    for (const k of ['time', 'trip', 'gore', 'horizon', 'camx', 'zoom', 'kal', 'cine', 'blink'] as const) gl.uniform1f(this.u(C, k), s[k]);
-    gl.uniform2f(this.u(C, 'look'), ...s.look); const w = new Float32Array(16); s.waves.slice(-4).forEach((v, i) => w.set(v, i * 4)); gl.uniform4fv(this.u(C, 'wave'), w);
+    gl.useProgram(C);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, cur.f);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, this.tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, prev.t);
+    gl.uniform1i(this.u(C, 'scene'), 0);
+    gl.uniform1i(this.u(C, 'prev'), 1);
+    for (const k of ['time', 'trip', 'gore', 'horizon', 'camx', 'zoom', 'kal', 'cine', 'blink'] as const)
+      gl.uniform1f(this.u(C, k), s[k]);
+    gl.uniform2f(this.u(C, 'look'), ...s.look);
+    const w = new Float32Array(16);
+    s.waves.slice(-4).forEach((v, i) => w.set(v, i * 4));
+    gl.uniform4fv(this.u(C, 'wave'), w);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
-    gl.useProgram(F); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, cur.t); gl.generateMipmap(gl.TEXTURE_2D);
-    gl.uniform1i(this.u(F, 't'), 0); for (const k of ['time', 'ca', 'impact', 'flash', 'trip', 'dark', 'lines'] as const) gl.uniform1f(this.u(F, k), s[k]);
-    gl.uniform2f(this.u(F, 'focus'), ...s.focus); gl.uniform3f(this.u(F, 'fcol'), ...s.fcol); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.useProgram(F);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, cur.t);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.uniform1i(this.u(F, 't'), 0);
+    for (const k of ['time', 'ca', 'impact', 'flash', 'trip', 'dark', 'lines'] as const)
+      gl.uniform1f(this.u(F, k), s[k]);
+    gl.uniform2f(this.u(F, 'focus'), ...s.focus);
+    gl.uniform3f(this.u(F, 'fcol'), ...s.fcol);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 }
