@@ -1,5 +1,6 @@
 import { GROUND, H, W } from './camera.ts';
 import { text } from './hud.ts';
+import { overlay } from './overlay.ts';
 import type { Game } from './main.ts';
 import { pauseMenu, results, select, title } from './menus.ts';
 
@@ -149,6 +150,7 @@ export function render(game: Game) {
     if (game.paused) pauseMenu(game, h);
   } else if (game.screen === 'title') title(game, h);
   else select(game, h);
+  if (game.showInput) overlay(game, h);
   // some browsers only unlock audio on a click or key press, never on a controller button
   if (game.pads.length && !game.snd.on && !game.snd.muted)
     text(h, 'CLICK OR PRESS ANY KEY ONCE FOR SOUND', 640, 128, 28, '#8ff4ff', { al: 'center', skew: 0 });

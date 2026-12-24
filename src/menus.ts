@@ -1,7 +1,7 @@
 import { H, W } from './camera.ts';
 import { FighterView } from './fighterView.ts';
 import { drip, text } from './hud.ts';
-import { clearQueue, DIR, PAD, queueKey, queuePad, rumble } from './input.ts';
+import { clearQueue, DIR, PAD, queueKey, queuePad, rumble, type Pad } from './input.ts';
 import type { Game } from './main.ts';
 import { CHARS, type CharId } from './moves.ts';
 import type { PadId } from './seats.ts';
@@ -218,7 +218,7 @@ function join(game: Game, pad: PadId) {
 }
 
 /** One controller press (button n), on whichever screen is up. */
-export function padPress(game: Game, pad: PadId, n: number) {
+export function padPress(game: Game, pad: Pad, n: number) {
   const { seats, mode } = game,
     button = n < DIR.l,
     ok = n === PAD.a || n === PAD.menu,
@@ -282,13 +282,17 @@ export function padPress(game: Game, pad: PadId, n: number) {
     else if (ok) key(game, 'KeyP', pad);
     else if (n === PAD.b) key(game, 'Escape', pad);
   } else if (n === PAD.menu) key(game, 'KeyP', pad);
-  else if (mode !== 'demo') queuePad(n, seats.player(mode, pad.index) as 0 | 1);
+  else if (mode !== 'demo') queuePad(n, seats.player(mode, pad.index) as 0 | 1, pad.at);
 }
 
 /** One key press, on whichever screen is up. Most controller presses arrive here as keys, with the pad. */
 export function key(game: Game, k: string, pad?: PadId) {
   if (k === 'KeyM') {
     game.snd.toggle();
+    return;
+  }
+  if (k === 'Backquote') {
+    game.showInput = !game.showInput;
     return;
   }
   const L = k === 'ArrowLeft' || k === 'KeyA',
