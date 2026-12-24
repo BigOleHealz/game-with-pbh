@@ -85,6 +85,10 @@ export class World {
     });
     this.gl.setPixelRatio(1);
     this.gl.setClearColor(0, 0);
+    // near to far, whatever things are made of: the scenery costs more to light than to switch to
+    this.gl.setOpaqueSort(
+      (a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || a.z - b.z || a.id - b.id,
+    );
     this.gl.shadowMap.enabled = true;
     this.gl.shadowMap.autoUpdate = false; // the reflection and the main picture share one set of shadows
     this.gl.shadowMap.type = PCFShadowMap;

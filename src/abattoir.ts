@@ -867,6 +867,7 @@ function build(s: Shared): Scenery {
   for (let i = 0; i < p.count; i++) deck.attributes.uv.setXY(i, p.getX(i) / 900, p.getZ(i) / 900);
   const floor = add(new Mesh(deck, floorMaterial(s, s.once('tiles', tiles), 1, '#6df0ff', '#6a7278', 1)));
   floor.receiveShadow = true;
+  floor.renderOrder = 0.25; // after all that stands on it
   // the slot that the saws run in
   add(
     new Mesh(
@@ -986,8 +987,6 @@ function build(s: Shared): Scenery {
     add(new Mesh(new CylinderGeometry(9, 9, 480, 8).translate(x, 330, -288), neon(c)));
   const near = line(s, 9, 560, -300, RAIL - 8, 1.12, 1.1);
   add(near.object);
-
-  near.object.renderOrder = -1;
   const jars = vats(s, [
     [-560, -720],
     [560, -720],

@@ -335,7 +335,7 @@ export function boulderShape() {
     ],
     from: [-68, -68, -68],
     to: [68, 68, 72],
-    cell: 3.3,
+    cell: 4.3,
     melt: 4,
     rough: 1.6,
     bumps: (x, y, z) => grit(x, y, z, 0.07) * 1.1 + grit(x, y, z, 0.24) * 0.5,

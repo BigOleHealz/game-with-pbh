@@ -256,6 +256,7 @@ function build(s: Shared): Scenery {
   for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / 760, p.getZ(i) / 760);
   const floor = new Mesh(deck, floorMaterial(s, s.once('paving', paving), 0.8, '#ff8fb4', '#6b6068'));
   floor.receiveShadow = true;
+  floor.renderOrder = 0.25; // after all that stands on it
   add(floor);
   // broken edging stones along the back, and a drop to the water
   const kerbs: Matrix4[][] = [[], [], []];
