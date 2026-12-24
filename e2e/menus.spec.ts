@@ -1,0 +1,96 @@
+import { expect, test } from '@playwright/test';
+import { run, setup } from './drive.ts';
+
+// Controller buttons: 0 A, 1 B, 9 Menu, 12 up, 13 down, 14 left, 15 right
+const roster = ['vesna', 'gozan'];
+
+test('two presses start a solo fight, on keyboard or controller', async ({ page }) => {
+  await setup(page);
+  const now = () => run(page, (w) => [w.g.screen, w.g.mode, w.g.sim.f[0].ch, w.g.sim.f[1].ch, w.g.device]);
+  await run(page, (w) => { w.key('Enter'); w.key('Space'); });
+  expect(await now()).toEqual(['fight', '1p', ...roster, 'keys']);
+  await run(page, (w) => { w.g.home(); w.plug(0); w.step(); w.tap(0, 0); w.tap(0, 9); });
+  expect(await now()).toEqual(['fight', '1p', ...roster, 'pad']);
+  expect(await run(page, (w) => w.g.seats.padOf('1p', 0))).toBe(0);
+});
+
+test('a player picks the CPU fighter, and a mirror match gets the second colours', async ({ page }) => {
+  await setup(page);
+  await run(page, (w) => { w.key('Enter'); w.key('Enter'); });
+  expect(await run(page, (w) => [w.g.screen, w.g.locked, w.g.pick])).toEqual(['select', [true, false], ['vesna', 'random']]);
+  expect(await run(page, (w) => { w.key('Escape'); return [w.g.screen, w.g.locked]; })).toEqual(['select', [false, false]]);
+  await run(page, (w) => { w.key('Enter'); w.key('ArrowRight'); w.key('Enter'); w.key('Enter'); });
+  expect(await run(page, (w) => [w.g.screen, ...w.g.sim.f.map((f: any) => f.ch)])).toEqual(['fight', 'vesna', 'vesna']);
+  expect(await run(page, (w) => w.g.views.map((v: any) => v.look.pal.indexOf(v.pal)))).toEqual([0, 1]);
+});
+
+test('hazards can be switched off on the arena screen, by keyboard or controller', async ({ page }) => {
+  await setup(page);
+  const see = () => run(page, (w) => { w.g.draw(); return [w.g.screen, w.g.hazards, w.g.sim.arena.hazards.length]; });
+  await run(page, (w) => { w.key('Enter'); w.key('Enter'); w.key('Enter'); });
+  expect(await see()).toEqual(['arena', true, 1]);
+  await run(page, (w) => w.key('ArrowDown'));
+  expect(await see()).toEqual(['arena', false, 0]);
+  await run(page, (w) => w.key('ArrowRight')); // only one arena: nowhere to go
+  await run(page, (w) => w.key('Enter'));
+  expect(await see()).toEqual(['fight', false, 0]);
+  // and it stays off for the next fight, until someone switches it back on
+  await run(page, (w) => { w.g.home(); w.plug(0); w.step(); w.tap(0, 0); w.tap(0, 0); w.tap(0, 0); });
+  expect(await see()).toEqual(['arena', false, 0]);
+  await run(page, (w) => { w.tap(0, 12); w.tap(0, 0); });
+  expect(await see()).toEqual(['fight', true, 1]);
+});
+
+test('the arena screen comes after the fighters, and back returns to them', async ({ page }) => {
+  await setup(page);
+  await run(page, (w) => { w.g.arenas = ['lake', 'lake']; w.key('Enter'); w.key('Enter'); w.key('Enter'); w.step(5); w.g.draw(); });
+  expect(await run(page, (w) => [w.g.screen, w.g.mode, w.g.arena])).toEqual(['arena', '1p', 'lake']);
+  expect(await run(page, (w) => { w.key('ArrowLeft'); w.g.draw(); return w.g.arena; })).toBe('random');
+  expect(await run(page, (w) => { w.key('Escape'); return [w.g.screen, w.g.locked]; })).toEqual(['select', [false, false]]);
+  expect(await run(page, (w) => { w.key('Enter'); w.key('Enter'); w.key('Enter'); return [w.g.screen, w.g.mode]; })).toEqual(['fight', '1p']);
+});
+
+test('pause resumes, shows moves and settings, restarts and quits, by controller', async ({ page }) => {
+  await setup(page);
+  const see = () => run(page, (w) => [w.g.screen, w.g.paused, w.g.page, w.g.menu]);
+  await run(page, (w) => { w.plug(0); w.step(); w.tap(0, 0); w.tap(0, 9); w.step(200); w.tap(0, 9); w.step(40); });
+  expect(await see()).toEqual(['fight', true, null, 0]);
+  await run(page, (w) => { w.tap(0, 13); w.tap(0, 0); w.g.draw(); });
+  expect(await see()).toEqual(['fight', true, 'moves', 0]);
+  expect(await run(page, (w) => { w.tap(0, 15); w.g.draw(); return w.g.moveList; })).toBe(1);
+  await run(page, (w) => w.tap(0, 1));
+  expect(await see()).toEqual(['fight', true, null, 1]);
+  await run(page, (w) => { w.tap(0, 13); w.tap(0, 0); });
+  expect(await see()).toEqual(['fight', true, 'settings', 0]);
+  expect(await run(page, (w) => { const was = w.g.calm; w.tap(0, 0); return w.g.calm !== was; })).toBe(true);
+  await run(page, (w) => { w.g.draw(); w.tap(0, 1); w.tap(0, 1); });
+  expect(await see()).toEqual(['fight', false, null, 0]);
+  // restart puts the clock and health back
+  expect(await run(page, (w) => {
+    w.g.sim.f[0].hp = 5;
+    w.tap(0, 9); w.step(40); w.tap(0, 13); w.tap(0, 13); w.tap(0, 13); w.tap(0, 0);
+    return [w.g.sim.phase, w.g.sim.f[0].hp, w.g.paused];
+  })).toEqual(['intro', 100, false]);
+  await run(page, (w) => { w.tap(0, 9); w.step(40); w.tap(0, 12); w.tap(0, 0); });
+  expect(await see()).toEqual(['title', false, null, 0]);
+});
+
+test('results offer a rematch, other fighters and the main menu', async ({ page }) => {
+  await setup(page);
+  const end = () => run(page, (w) => {
+    const { sim } = w.g;
+    sim.phase = 'end'; sim.pt = 0;
+    w.key('Enter'); // still mashing: ignored
+    const early = w.g.sim === sim && w.g.sim.phase === 'end';
+    w.step(70); w.g.draw();
+    return early;
+  });
+  await run(page, (w) => { w.key('Enter'); w.key('Space'); w.step(200); });
+  expect(await end()).toBe(true);
+  expect(await run(page, (w) => { w.key('Enter'); return [w.g.screen, w.g.sim.phase]; })).toEqual(['fight', 'intro']);
+  await end();
+  expect(await run(page, (w) => { w.key('ArrowDown'); w.key('Enter'); return [w.g.screen, w.g.mode, w.g.locked]; })).toEqual(['select', '1p', [false, false]]);
+  await run(page, (w) => w.key('Space'));
+  await end();
+  expect(await run(page, (w) => { w.key('ArrowUp'); w.key('Enter'); return w.g.screen; })).toBe('title');
+});

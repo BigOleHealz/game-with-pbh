@@ -10,7 +10,7 @@ function fail(why: string) {
 async function play() {
   el('warning').hidden = true;
   try {
-    await import('./src/main.ts');
+    await import('./src/boot.ts');
   } catch (e) {
     console.error(e);
     fail('The game failed to start. Reload the page to try again.');

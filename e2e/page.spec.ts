@@ -9,7 +9,7 @@ test('the content warning comes before the game, and Enter accepts it', async ({
   expect(await started(page)).toBe(false);
   await page.keyboard.press('Enter');
   await expect(page.getByRole('dialog')).toBeHidden();
-  await expect.poll(() => started(page)).toBe(true);
+  await expect.poll(() => started(page), { timeout: 90_000 }).toBe(true); // the 3D arena is slow to build without a graphics card
 });
 
 test('a controller accepts the warning when A is let go', async ({ page }) => {

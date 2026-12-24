@@ -5,41 +5,57 @@ import { FighterView } from './fighterView.ts';
 import { Fx } from './fx.ts';
 import { Hud } from './hud.ts';
 import { clearQueue, held, listen, pressed, readPads, readPlayer, rumble, type Pad } from './input.ts';
-import { key, padPress } from './menus.ts';
-import { CHARS, type CharId } from './moves.ts';
-import { Post, type PostState } from './post.ts';
+import { LOOKS } from './looks/index.ts';
+import { key, padPress, rival, type ArenaPick, type Page, type Pick } from './menus.ts';
+import { CHARS, ROSTER, type CharId } from './moves.ts';
+import type { PostState } from './post.ts';
 import { $, mk, render } from './render.ts';
 import { Seats, type Mode } from './seats.ts';
 import { noInput, Sim, type Ev, type Input } from './sim.ts';
 import { Stage } from './stage.ts';
+import { STAGES, type StageDef, type StageId } from './stages.ts';
+import { World } from './world/world.ts';
 
 const params = new URLSearchParams(location.search);
-type Screen = 'title' | 'select' | 'fight';
+const STEP = 1000 / 60;
+type Screen = 'title' | 'select' | 'arena' | 'fight';
 
 export class Game {
-  post = new Post($('gl'));
+  world = new World($('gl'));
   hudC = $('hud').getContext('2d')!;
-  scene = mk();
-  sc = this.scene.getContext('2d')!;
-  chars = mk();
-  cc = this.chars.getContext('2d')!;
   fx = new Fx();
   hud = new Hud();
-  stage = new Stage();
+  stageId: StageId = 'lake';
+  stage!: Stage;
   snd = new Sound();
   sim!: Sim;
   views!: [FighterView, FighterView];
   ais: [AI, AI] = [new AI(0), new AI(1)];
   screen: Screen = 'title';
   mode: Mode = 'demo';
+  /** Which line of the current list is lit, and where to return to when a page on top of it closes. */
   menu = 0;
-  pick: [CharId, CharId] = ['vesna', 'gozan'];
+  under = 0;
+  page: Page = null;
+  /** Whose moves the move list shows. */
+  moveList: 0 | 1 = 0;
+  /** What was used last, so that hints show the right buttons. */
+  device: 'keys' | 'pad' = 'keys';
+  pick: [Pick, Pick] = [ROSTER[0], ROSTER[1]];
+  arenas = Object.keys(STAGES) as StageId[];
+  arena: ArenaPick = this.arenas[0];
+  /** Whether arenas use their hazards. Switched on the arena screen. */
+  hazards = true;
   locked = [false, false];
   seats = new Seats();
   /** Counts down after each player's last press, to light up their name on the select screen. */
   lit = [0, 0];
   calm = params.has('calm') || matchMedia('(prefers-reduced-motion: reduce)').matches;
   paused = false;
+  /** Input overlay, toggled with the ` key. */
+  showInput = false;
+  /** What each fighter was told to do on the last step. */
+  inp: [Input, Input] = [noInput(), noInput()];
   /** Milliseconds since the pause began. */
   pausedFor = 0;
   t = 0;
@@ -51,9 +67,6 @@ export class Game {
     time: 0,
     trip: 0.2,
     gore: 0,
-    horizon: 0.27,
-    camx: 0,
-    zoom: 1,
     kal: 0,
     cine: 0,
     blink: 0,
@@ -74,23 +87,39 @@ export class Game {
   hot = 0;
 
   constructor() {
-    this.start('vesna', 'gozan', 'demo');
+    this.start(ROSTER[0], ROSTER[1], 'demo');
     this.screen = 'title';
     this.resize();
+    this.world.warm(ROSTER);
   }
 
   start(a: CharId, b: CharId, mode: Mode) {
     this.mode = mode;
+    this.setStage(STAGES[this.stageId]);
     this.fx.clear(true);
     this.hud.banners = [];
     this.hud.cut = null;
     this.p.gore = 0;
     this.imp = [];
     this.p.waves = [];
-    this.sim = new Sim(a, b, params.has('seed') ? Number(params.get('seed')) : (Math.random() * 1e9) | 0);
+    this.sim = new Sim(
+      a,
+      b,
+      params.has('seed') ? Number(params.get('seed')) : (Math.random() * 1e9) | 0,
+      this.stage.def,
+      this.hazards,
+    );
     this.views = [new FighterView(a, false), new FighterView(b, a === b)];
+    this.world.setCast(this.views);
     this.ais = [new AI(0, 0.6), new AI(1, mode === '1p' ? 0.42 : 0.5)];
     this.snap();
+  }
+  private setStage(def: StageDef) {
+    if (this.stage?.def === def) return;
+    this.stage = new Stage(def, this.world.shared);
+    this.fx.fit(def);
+    this.world.setStage(this.stage, this.fx.floor);
+    this.snd.track = def.music;
   }
   snap() {
     this.sim.f.forEach((f, i) => {
@@ -99,11 +128,7 @@ export class Game {
     });
   }
   resize() {
-    for (const c of [this.scene, this.chars]) {
-      c.width = W * this.scale;
-      c.height = H * this.scale;
-    }
-    this.post.resize(W * this.scale, H * this.scale);
+    this.world.resize(W * this.scale, H * this.scale);
     const h = $('hud'),
       d = Math.min(2, devicePixelRatio || 1);
     h.width = W * d;
@@ -115,6 +140,7 @@ export class Game {
     this.p.waves.push([u, v, 0, a]);
     if (this.p.waves.length > 4) this.p.waves.shift();
     this.p.focus = [u, v];
+    if (!this.calm) this.world.flash(x, y, a);
   }
   impact(seq: number[]) {
     if (!this.calm) this.imp = [...seq];
@@ -156,9 +182,11 @@ export class Game {
         break;
       case 'land':
         fx.splash(e.x, 10);
+        fx.gore.jolt(e.x, 110, 5);
         break;
       case 'slam':
         fx.splash(e.x, 30, 1.5);
+        fx.gore.jolt(e.x, 260, 9);
         fx.ring(e.x, 0, 120, '#ff5a8a');
         this.cam.shake = Math.max(this.cam.shake, 9);
         snd.hit(false, false);
@@ -167,7 +195,7 @@ export class Game {
       case 'shoot':
         snd.whoosh(true);
         snd.squelch(0.4);
-        fx.ring(e.x, e.y, 90, e.ch === 'vesna' ? '#36f0ff' : '#ff8a1f');
+        fx.ring(e.x, e.y, 90, LOOKS[e.ch].pal[0].glow);
         break;
       case 'block':
         fx.sparks(e.x, e.y, -e.dir, 22, ['#8ff4ff', '#fff', '#ffe14a']);
@@ -178,9 +206,12 @@ export class Game {
         break;
       case 'hit': {
         const g = e.gore;
-        fx.blood(e.x, e.y, e.dir, 12 + g * 13, 0.7 + g * 0.1);
+        fx.blood(e.x, e.y, e.dir, 8 + g * 8, 0.7 + g * 0.1);
+        fx.gutHit(e.x, e.y, e.dir, g);
+        // badly hurt, and hit hard: their guts start to hang out
+        if (e.heavy && sim.f[e.vic].hp < 50) this.gut(e.vic);
         if (g > 1) fx.burst(e.x, e.y, e.dir, 90 + g * 42);
-        if (g > 2) fx.blood(e.x, e.y, -e.dir, g * 6, 0.6);
+        if (g > 2) fx.blood(e.x, e.y, -e.dir, g * 3, 0.6);
         fx.mist(e.x, e.y, 1 + g, 0.7 + g * 0.1);
         fx.sparks(e.x, e.y, e.dir, 8 + g * 3, ['#fff', '#ff5a78', '#ffe14a']);
         if (e.kind === 'slash')
@@ -217,11 +248,18 @@ export class Game {
       case 'superEnd':
         snd.gore();
         fx.mist(e.x, e.y, 12, 1.6);
+        fx.gutSpill(e.x, e.y, Math.random() < 0.5 ? 1 : -1, 2);
         this.wave(e.x, e.y, 1.6);
         this.slow = 46;
         this.flash(0.6, [1, 0.1, 0.2]);
         break;
       case 'ko':
+        sim.f.forEach((f, i) => {
+          if (f.hp > 0) return;
+          const { hip } = this.views[i].j;
+          fx.gore.drop(i);
+          fx.gutSpill(hip.x, hip.y - 20, -f.face, 2);
+        });
         hud.say('SLAIN', 130, 170, 'blood', '殺');
         snd.gore();
         this.slow = 55;
@@ -259,19 +297,23 @@ export class Game {
       }
       case 'cut':
         fx.slash(e.x, e.y, (Math.random() - 0.5) * 2.4, 230, Math.random() < 0.5 ? '#ff1f4b' : '#36f0ff', 20);
-        fx.blood(e.x, e.y, Math.random() < 0.5 ? 1 : -1, 9, 0.6);
+        fx.blood(e.x, e.y, Math.random() < 0.5 ? 1 : -1, 6, 0.6);
+        fx.gore.spill(e.x, e.y, Math.random() < 0.5 ? 1 : -1, 1, 0.8, ['strip', 'meat']);
+        this.gut(e.vic);
         snd.ching();
         this.cam.shake = 5;
         this.p.ca = 0.7;
         break;
       case 'strain':
-        fx.blood(e.x, e.y, Math.random() < 0.5 ? 1 : -1, 12, 0.35, 3);
+        fx.blood(e.x, e.y, Math.random() < 0.5 ? 1 : -1, 7, 0.35, 3);
+        fx.gutHit(e.x, e.y, Math.random() < 0.5 ? 1 : -1, 2);
         snd.squelch(0.9);
         this.cam.shake = Math.max(this.cam.shake, 6);
         break;
       case 'dice': {
         const v = this.views[e.vic],
           w = sim.f[e.vic ? 0 : 1];
+        fx.gore.drop(e.vic);
         fx.dismember(v, e.style, w.face);
         snd.gore();
         this.impact([1, 1, 2, 2, 3, 3, 1, 2]);
@@ -284,11 +326,7 @@ export class Game {
         this.kalT = Math.max(this.kalT, 160);
         this.views[e.vic ? 0 : 1].bloody = 1;
         hud.say(
-          e.style === 'burst'
-            ? 'OBLITERATED'
-            : e.style === 'tear'
-              ? CHARS.gozan.finisher
-              : CHARS.vesna.finisher,
+          sim.pt < 1000 ? CHARS[w.ch].finisher.name : 'OBLITERATED',
           200,
           92,
           'blood',
@@ -302,7 +340,91 @@ export class Game {
       case 'win':
         snd.gong();
         break;
+      case 'lift':
+        snd.scrape();
+        fx.splash(e.x, 24, 1.3);
+        break;
+      case 'hurl':
+        snd.whoosh(true);
+        this.cam.shake = Math.max(this.cam.shake, 6);
+        break;
+      case 'crush':
+        hud.say('FLATTENED', 110, 110, 'blood', undefined, -130);
+        fx.gore.drop(e.vic);
+        fx.crush(e.x);
+        snd.gore();
+        this.impact([1, 1, 2, 2, 3, 3, 1, 2]);
+        this.slow = 70;
+        this.cam.shake = 34;
+        this.p.ca = 2;
+        this.p.gore = 1;
+        this.tripKick = 1;
+        this.wave(e.x, -40, 2);
+        break;
+      case 'object':
+        if (e.st === 'land') {
+          fx.splash(e.x, 30, 1.6);
+          fx.gore.jolt(e.x, 420, 12);
+          fx.ring(e.x, 0, 110, '#ff5a8a');
+          this.cam.shake = Math.max(this.cam.shake, 12);
+          snd.crash();
+          break;
+        }
+        if (e.st === 'break') {
+          fx.rubble(e.x, e.y, 14);
+          snd.crash();
+        }
+        if (e.st === 'return') {
+          fx.splash(e.x, 14);
+          break;
+        }
+        fx.sparks(e.x, e.y - 60, 1, e.st === 'break' ? 40 : 16, ['#fff', '#ffd0a0', '#8a5a4a']);
+        fx.ring(e.x, e.y, e.st === 'break' ? 160 : 80, '#ffd0a0');
+        this.cam.shake = Math.max(this.cam.shake, e.st === 'break' ? 14 : 6);
+        snd.hit(false, e.st === 'break');
+        break;
+      case 'hazard':
+        if (e.st === 'off') break;
+        fx.gore.jolt(e.x, 240, e.st === 'on' ? 16 : 5);
+        fx.splash(e.x, e.st === 'on' ? 40 : 16, 1.5);
+        this.cam.shake = Math.max(this.cam.shake, e.st === 'on' ? 12 : 5);
+        if (e.st === 'on') {
+          snd.crash();
+          snd.squelch(1);
+        } else snd.scrape();
+        break;
+      case 'splat': {
+        const x = e.x - e.dir * 45,
+          v = this.views[e.vic];
+        fx.gutHit(x, e.y, -e.dir, 7);
+        fx.gutSpill(x, e.y + 40, -e.dir, 1);
+        fx.burst(x, e.y, -e.dir, 230);
+        fx.blood(x, e.y, -e.dir, 34, 0.8, 1.8);
+        fx.rubble(x, e.y, 7);
+        fx.mist(x, e.y, 5);
+        fx.word('blunt', x - e.dir * 90, e.y, 96);
+        if (sim.f[e.vic].hp > 0) this.gut(e.vic);
+        v.bloody = Math.min(1, v.bloody + 0.25);
+        snd.crash();
+        snd.squelch(1);
+        this.cam.shake = Math.max(this.cam.shake, 24);
+        this.p.ca = Math.max(this.p.ca, 1.2);
+        this.p.gore = Math.min(1, this.p.gore + 0.06);
+        this.wave(x, e.y, 1.2);
+        this.impact([1, 1, 3, 3, 2]);
+        if (this.mode !== 'demo') this.rumble(e.vic, 1, 260);
+        break;
+      }
     }
+  }
+
+  /** Pull a loop of guts out of a fighter's belly. It swings from them until they die or the round ends. */
+  gut(who: 0 | 1) {
+    const f = this.sim.f[who],
+      v = this.views[who];
+    this.fx.hang(who, () =>
+      f.hidden ? null : { x: v.j.hip.x * 0.7 + v.j.chest.x * 0.3, y: v.j.hip.y * 0.7 + v.j.chest.y * 0.3 },
+    );
   }
 
   rumble(player: 0 | 1, strong: number, ms: number) {
@@ -322,19 +444,22 @@ export class Game {
       p = this.p;
     if (this.slow > 0) this.slow--;
     const frozen = s.hitstop > 0 || s.freeze > 0;
-    s.step(this.inputs());
+    s.step((this.inp = this.inputs()));
     const ev = s.ev.splice(0);
     for (const e of ev) if (this.screen === 'fight' || (e.e !== 'round' && e.e !== 'win')) this.on(e);
     if (!frozen) s.f.forEach((f, i) => this.views[i].update(f, s));
     if (!frozen || this.t % 4 === 0) this.fx.update();
     this.hud.update();
     if (this.screen !== 'fight' && s.phase === 'end' && s.pt > 150) {
-      const a = Math.random() < 0.5;
-      this.start(a ? 'vesna' : 'gozan', a ? 'gozan' : 'vesna', 'demo');
+      if (this.screen === 'arena') this.preview();
+      else {
+        const a = ROSTER[Math.floor(Math.random() * ROSTER.length)];
+        this.start(a, rival(a), 'demo');
+      }
     }
     const [a, b] = s.f,
       fin = s.phase === 'finisher' || s.phase === 'dizzy',
-      cx = this.cam.follow(s, this.t);
+      cx = this.cam.follow(s, this.t, this.calm);
     // mind-bending
     this.kalT = Math.max(0, this.kalT - 1);
     this.cineT = Math.max(0, this.cineT - 1);
@@ -371,18 +496,41 @@ export class Game {
     render(this);
   }
 
-  begin() {
+  begin(a: CharId, b: CharId, mode: Mode, stage = this.stageId) {
     clearQueue();
     this.snd.boom();
-    this.start(this.pick[0], this.pick[1], this.mode);
+    this.stageId = stage;
+    this.start(a, b, mode);
     this.screen = 'fight';
+    this.paused = false;
+    this.page = null;
+    this.menu = 0;
+    this.moveList = 0;
     for (const e of this.sim.ev.splice(0)) this.on(e);
+  }
+  /** The same fight from the top. */
+  again() {
+    const [a, b] = this.sim.f;
+    this.begin(a.ch, b.ch, this.mode);
   }
   home() {
     this.paused = false;
+    this.page = null;
+    this.menu = 0;
     this.screen = 'title';
-    this.start('vesna', 'gozan', 'demo');
+    this.start(ROSTER[0], ROSTER[1], 'demo');
     this.sim.ev.length = 0;
+  }
+  /** Show the arena under the cursor, with the chosen fighters in it. */
+  preview() {
+    if (this.arena === 'random') return;
+    const { mode } = this,
+      [a, b] = this.pick,
+      p = a === 'random' ? ROSTER[0] : a;
+    this.stageId = this.arena;
+    this.start(p, b === 'random' ? rival(p) : b, 'demo');
+    this.sim.ev.length = 0;
+    this.mode = mode;
   }
 
   /** Players whose controller is gone. */
@@ -392,9 +540,12 @@ export class Game {
   /** Stop the fight when a controller drops out. */
   checkLost() {
     const gone = this.missing();
+    if (this.screen === 'arena' && this.mode === '2p' && gone.length) this.screen = 'select';
     if (this.screen === 'select' && this.mode === '2p') for (const i of gone) this.locked[i] = false;
     if (!gone.length || this.paused || this.screen !== 'fight' || this.sim.phase === 'end') return;
     this.paused = true;
+    this.page = null;
+    this.menu = 0;
     clearQueue();
     this.snd.ui();
   }
@@ -407,11 +558,15 @@ export class Game {
     for (const p of this.pads) for (const n of p.hits) padPress(this, p, n);
     for (const k of pressed.splice(0)) key(this, k);
     if (!this.paused) {
+      // Frame times wobble by a fraction of a millisecond. Rounding them to the screen's rhythm keeps a
+      // 60Hz screen at one step per frame, instead of now and then none (a late press) and then two.
+      const beat = Math.round(dt / (STEP / 2)) * (STEP / 2);
+      if (Math.abs(dt - beat) < 0.5) dt = beat;
       this.acc = Math.min(this.acc + dt * (this.slow > 0 ? 0.38 : 1), 100);
       const m = this.mode;
       if (this.screen !== 'fight') this.mode = 'demo';
-      while (this.acc >= 1000 / 60) {
-        this.acc -= 1000 / 60;
+      while (this.acc >= STEP) {
+        this.acc -= STEP;
         this.tick();
       }
       this.mode = m;

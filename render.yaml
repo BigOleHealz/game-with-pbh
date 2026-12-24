@@ -1,12 +1,12 @@
 # Render Blueprint for the public link. Nothing is hosted until someone creates a Blueprint
-# from this repo in the Render dashboard; after that it redeploys when CI passes on the branch.
+# from this repo in the Render dashboard; after that each push to the branch redeploys it, if the tests and build pass.
 services:
   - type: web
     name: hemotrip
     runtime: static
     branch: claude/project-thread-ne81id # the default branch
-    autoDeployTrigger: checksPass
-    buildCommand: npm ci && npm run build
+    autoDeployTrigger: commit # not checksPass: there is no CI to wait for
+    buildCommand: npm ci && npm test && npm run build
     staticPublishPath: ./dist
     envVars:
       - key: NODE_VERSION

@@ -1,0 +1,111 @@
+# Adding a fighter
+
+A fighter is two files: what they do, and what they look like. The fight rules in `src/sim.ts` never mention a fighter by name, so you should not need to touch them.
+
+The examples below add someone called `nova`.
+
+## 1. Moves: `src/fighters/nova.ts`
+
+Copy whichever existing fighter is closer: `vesna.ts` is fast with long reach, `gozan.ts` is slow and heavy. Every field is explained in `src/moves.ts`.
+
+Distances are in pixels with the fighter's feet at 0, and up is negative. Times are in frames, 60 to a second.
+
+**Moves.** All twelve are needed:
+
+| Move | Input |
+|---|---|
+| `lp`, `hp`, `lk` | light, heavy, kick |
+| `cl`, `chp`, `clk` | the same while crouching. `chp` should launch (`up`), `clk` should sweep (`kd`, `lvl: 'low'`) |
+| `alp`, `alk`, `ahp` | light, kick and heavy while jumping. `land` is how long a miss leaves them open on landing. Give `ahp` a `spike` so that it drives an airborne opponent into the floor and bounces them |
+| `sp`, `fsp` | special, and special while holding forward |
+| `super` | the lunge that starts the ultimate |
+
+**Projectiles.** Give a move a `proj` and it fires instead of hitting with its own `box`:
+
+```ts
+proj: { y: -170, speed: 14, box: [-25, -80, 50, 150] }
+```
+
+It works on any move except the air attacks and `super`. When `sp` fires, a fighter can only have one shot out, and pressing special again does `fsp`. The CPU uses `sp` from far away, so a projectile there suits it best.
+
+**Combos.** Three lists of moves, `easy` (three hits), `medium` (starts with a launcher) and `hard`. `'jump'` means holding up after the launcher hits. The CPU plays them, and `npm test` checks that every one works on every fighter, in the middle and in both corners.
+
+```ts
+combos: {
+  easy: ['lp', 'lk', 'hp'],
+  medium: ['chp', 'jump', 'alp', 'alk', 'ahp'],
+  hard: ['lp', 'lk', 'chp', 'jump', 'alp', 'alk', 'ahp', 'chp', 'fsp'],
+}
+```
+
+An attack chains into any stronger one: light, kick, heavy, special, ultimate. To make a combo reach, look at `kb` (how far a hit pushes), `adv` (how far the next one steps in) and `s` (how soon it lands).
+
+**Ultimate.** If `super` connects, `ultra` takes over. This one hits 10 times, 7 frames apart, then lands a last blow on frame 90. `end` must come after the other hits. `swap: 2` makes the fighter blink to the other side on every second hit.
+
+```ts
+ultra: { name: 'WHITE FUNERAL', every: 7, hits: 10, dmg: 2.6, end: 90, endDmg: 14, swap: 2 }
+```
+
+**Finisher.** A list of beats, each with the frames it runs on, then the kill:
+
+```ts
+finisher: {
+  name: 'WISHBONE',
+  zoom: 1.02,
+  beats: [
+    { do: 'close', to: 23, gap: 95 },
+    { do: 'lift', from: 24, to: 139, over: 34, height: 305, turn: -90 },
+  ],
+  kill: { at: 140, style: 'tear', stop: 14 },
+  end: 300,
+}
+```
+
+| Beat | What happens |
+|---|---|
+| `close` | slide in until `gap` away |
+| `blink` | teleport `past` beyond the victim |
+| `hit` | one heavy blow |
+| `cut` | a slash somewhere on the victim every few frames |
+| `lift` | hoist the victim overhead, turning them by `turn` degrees |
+| `strain` | blood squeezed out every few frames |
+
+`kill.style` is how the body comes apart: `petals` (sliced), `tear` (pulled in half) or `burst`.
+
+If a finisher needs something new, add a kind of beat to `Beat` in `src/moves.ts` and to `beat()` in `src/sim.ts`. Describe the action, not the fighter, so others can use it too.
+
+## 2. Looks: `src/looks/nova.ts`
+
+This is the drawing: proportions, colours, poses, and a function for each body part. Copy a fighter again and change it piece by piece. `Look` in `src/rig.ts` lists every part.
+
+- **Colours** (`pal`) come in two sets. The second is used when both players pick the same fighter. A name ending in `S` is the shaded version of that colour.
+- **Poses** are lists of angles, explained at the top of `src/poses.ts`. `attacks` needs a wind-up and a hit for each of the twelve moves.
+- **`finisher(t)`** gives the pose for each frame, so its times should match the beats in step 1.
+- **`drawHead`** is also the portrait on fighter select and in the ultimate cut-in.
+
+Nothing in `src/fighters` depends on this file, so the drawing can change completely without touching how a fighter plays.
+
+## 3. Add them to the roster
+
+- `src/moves.ts`: import `nova` and add it to `roster`. This sets the order on fighter select, which makes room by itself.
+- `src/looks/index.ts`: import the look and add it to `LOOKS`. The build fails if you forget.
+
+## 4. Check it
+
+- `npm test` checks that the numbers make sense, for example that every beat ends before the kill.
+- `npm run dev`, then **WATCH A SLAUGHTER** or a two player fight. For a closer look, add `?debug` to the URL and run `g.start('nova', 'gozan', 'demo'); g.screen = 'fight'` in the console.
+- Vesna and Gozan's recorded fights in `test/replays.json` should not change. If you changed them or the rules on purpose, run `npm run test:record` and commit the result.
+
+## 3D fighters
+
+Dusty, Ace, Stache and Snooze are 3D models instead of drawings. Their moves work the same way, but their looks are entries in `src/looks/models.ts`. `src/looks/model.ts` holds the poses they share, and `src/puppet.ts` does the 3D drawing.
+
+The models are likenesses of real people, so they are not in this repository. They belong in `models/`, which git ignores. Without its model, or with one from an older version of the tool below, a fighter is left off fighter select and the game says so. The rest of the game runs as usual. A published game without any models says nothing.
+
+To add one, export a textured GLB from Meshy in the A-pose (no rigging needed), then reduce and rig it with [Blender](https://www.blender.org):
+
+```bash
+/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P tools/rig-model.py -- character.glb models/nova.glb
+```
+
+Then add `nova` to `src/fighters` and the roster as above, and to `MODELS` in `src/looks/models.ts`.

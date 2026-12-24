@@ -1,7 +1,10 @@
-import { GROUND, H, W } from './camera.ts';
+import { H, W } from './camera.ts';
 import { text } from './hud.ts';
+import { CHARS } from './moves.ts';
+import { overlay } from './overlay.ts';
 import type { Game } from './main.ts';
-import { pauseMenu, results, select, title } from './menus.ts';
+import { arena, pauseMenu, results, select, title } from './screens.ts';
+import { fightKeys, line } from './glyphs.ts';
 
 export const $ = (id: string) => document.getElementById(id) as HTMLCanvasElement;
 export const mk = () => document.createElement('canvas');
@@ -9,133 +12,74 @@ export const mk = () => document.createElement('canvas');
 function projectiles(game: Game, c: CanvasRenderingContext2D) {
   for (const q of game.sim.proj) {
     const s = Math.sign(q.vx),
-      P = game.views[q.owner].pal;
+      { look, pal } = game.views[q.owner];
     c.save();
     c.translate(q.x, q.y);
     c.scale(s, 1);
-    if (q.ch === 'vesna') {
-      c.globalCompositeOperation = 'lighter';
-      c.shadowColor = P.glow2;
-      c.shadowBlur = 40;
-      for (const [col, k] of [
-        [P.glow2, 1.25],
-        [P.glow, 1],
-        ['#fff', 0.7],
-      ] as const) {
-        c.fillStyle = col;
-        c.globalAlpha = 0.85;
-        c.beginPath();
-        c.moveTo(-34, -100 * k);
-        c.quadraticCurveTo(64 * k, 0, -34, 100 * k);
-        c.quadraticCurveTo(14, 0, -34, -100 * k);
-        c.fill();
-      }
-    } else
-      for (let i = 0; i < 6; i++) {
-        const x = -i * 24,
-          h = (150 - i * 20) * (0.75 + 0.25 * Math.sin(game.t * 0.7 + i * 2));
-        for (const [col, w, m] of [
-          ['#1a0008', 24, 1.06],
-          ['#d8002b', 18, 1],
-          ['#ff7a1a', 9, 0.72],
-          ['#fff0a0', 4, 0.45],
-        ] as const) {
-          c.fillStyle = col;
-          c.beginPath();
-          c.moveTo(x - w, 6);
-          c.quadraticCurveTo(x - w * 0.3, -h * 0.5 * m, x + 12, -h * m);
-          c.quadraticCurveTo(x + w * 0.8, -h * 0.4 * m, x + w, 6);
-          c.fill();
-        }
-      }
+    look.drawShot(c, pal, game.t);
     c.restore();
-    if (q.ch === 'gozan' && game.t % 2) game.fx.splash(q.x, 2, 1.4);
+    if (look.shotSplash && game.t % 2) game.fx.splash(q.x, 2, 1.4);
+  }
+}
+
+/** Tell a player what to press next to something they can pick up, and while they hold it. */
+function prompts(game: Game, h: CanvasRenderingContext2D) {
+  for (const f of game.sim.f) {
+    if (game.mode === 'demo' || (game.mode === '1p' && f.id)) continue;
+    const { arena } = game.sim,
+      free = f.st === 'idle' || f.st === 'walk' || f.st === 'crouch',
+      o = f.st === 'carry' ? arena.held(f.id) : free ? game.sim.reachable(f) : null;
+    if (!o) continue;
+    const [x, y] = game.cam.toScreen(o.x, (free ? f.y - CHARS[f.ch].height : o.y - o.spec.height) - 40),
+      [{ lp, hp }] = fightKeys(game, f.id),
+      s = f.st === 'carry' ? 'ANY ATTACK  =  SMASH' : `${lp} + ${hp}  =  LIFT`;
+    line(h, s, Math.max(130, Math.min(W - 130, x * W)), Math.max(125, (1 - y) * H), 30, '#ffec3d');
+  }
+}
+
+/** Mark a hazard that is about to strike. */
+function dangers(game: Game, h: CanvasRenderingContext2D) {
+  for (const { st, t, spec } of game.sim.arena.hazards) {
+    if (st !== 'warn') continue;
+    const [x, y] = game.cam.toScreen(spec.x, -spec.height - 190),
+      at = Math.max(110, Math.min(W - 110, x * W)),
+      up = Math.max(165, (1 - y) * H),
+      big = game.calm ? 1 : 1 + 0.08 * Math.sin(t * 0.45);
+    text(h, '危', at, up, 104 * big, '#ffec3d', { jp: true, al: 'center', skew: 0, ink: '#a8002c' });
+    text(h, 'GET OUT', at, up + 72, 34, '#fff', { al: 'center', ink: '#a8002c' });
   }
 }
 
 /** Draw one frame: world, characters, post effects, then the HUD or menu on top. */
 export function render(game: Game) {
-  const c = game.sc,
-    k = game.cc,
-    S = game.scale,
-    { cam } = game,
-    sh = cam.shake * (game.calm ? 0.4 : 1),
-    sx = (Math.random() - 0.5) * sh * 2,
-    sy = (Math.random() - 0.5) * sh * 2,
-    gy = GROUND + cam.y + sy;
-  const hz = gy - 82 * cam.z;
-  game.p.horizon = 1 - hz / H;
-  game.p.camx = cam.x;
-  game.p.zoom = cam.z;
-  c.setTransform(S, 0, 0, S, 0, 0);
-  c.clearRect(0, 0, W, H);
-  k.setTransform(S, 0, 0, S, 0, 0);
-  k.clearRect(0, 0, W, H);
-  const world = (q: CanvasRenderingContext2D) => {
-    q.translate(W / 2 + sx, gy);
-    q.rotate(cam.roll);
-    q.scale(cam.z, cam.z);
-    q.translate(-cam.x, 0);
-  };
-  c.save();
-  c.translate(W / 2 + sx, hz);
-  c.rotate(cam.roll * 0.6);
-  c.scale(0.6 + cam.z * 0.5, 0.6 + cam.z * 0.5);
-  game.stage.draw(c, cam.x, game.t);
-  c.restore();
-  c.save();
-  world(c);
-  game.fx.drawFloor(c);
-  c.strokeStyle = '#ff8fb4';
-  for (const v of game.views)
-    if (v.shadow > 0.05)
-      for (let i = 0; i < 3; i++) {
-        const q = (game.t * 0.012 + i / 3) % 1;
-        c.globalAlpha = (1 - q) * 0.4 * v.shadow;
-        c.lineWidth = 2;
-        c.beginPath();
-        c.ellipse(v.j.hip.x, 4, 40 + q * 95, 8 + q * 17, 0, 0, 7);
-        c.stroke();
-      }
-  c.restore();
-  // characters on their own layer so the lake can mirror them
-  k.save();
-  world(k);
-  const s = game.sim;
-  game.fx.drawGibs(k);
-  const order = s.f[0].st === 'attack' || s.f[0].st === 'finish' || s.f[1].hidden ? [1, 0] : [0, 1];
-  for (const i of order) if (!s.f[i].hidden) game.views[i].draw(k);
-  for (const i of order) if (!s.f[i].hidden) game.views[i].drawTrail(k);
-  // seat the figures in the scene: lake light from below, sky light from above
-  k.save();
-  k.setTransform(S, 0, 0, S, 0, 0);
-  k.globalCompositeOperation = 'source-atop';
-  const lg = k.createLinearGradient(0, gy - 330 * cam.z, 0, gy + 10);
-  lg.addColorStop(0, 'rgba(255,190,240,.10)');
-  lg.addColorStop(0.45, 'rgba(60,0,60,.06)');
-  lg.addColorStop(1, 'rgba(120,0,45,.42)');
-  k.fillStyle = lg;
-  k.fillRect(0, 0, W, H);
-  k.restore();
-  projectiles(game, k);
-  game.fx.drawBlood(k);
-  k.restore();
-  c.save();
-  c.globalAlpha = 0.34;
-  c.translate(0, gy + 8);
-  c.scale(1, -0.36);
-  c.translate(0, -gy);
-  c.beginPath();
-  c.rect(0, -2000, W, 2000 + gy);
-  c.clip();
-  c.drawImage(game.chars, 0, 0, W, H);
-  c.restore();
-  c.drawImage(game.chars, 0, 0, W, H);
-  c.save();
-  world(c);
-  game.fx.drawBits(c);
-  c.restore();
-  game.post.render(game.scene, game.p);
+  const { cam, world, fx, sim: s } = game,
+    sh = cam.shake * (game.calm ? 0.4 : 1);
+  cam.place((Math.random() - 0.5) * sh * 2, (Math.random() - 0.5) * sh * 2);
+  game.stage.update(s.arena, game.t, game.p);
+  const order = s.f[0].st === 'attack' || s.f[0].st === 'finish' || s.f[1].hidden ? [1, 0] : [0, 1],
+    seen = order.filter((i) => !s.f[i].hidden),
+    aura = seen.some((i) => game.views[i].aura > 0.02);
+  world.back.paint(
+    cam,
+    fx.gore.pieces.length || fx.gore.ropes.length || aura
+      ? (c) => {
+          fx.drawGibs(c, cam.lay);
+          for (const i of seen) game.views[i].drawAura(c);
+        }
+      : null,
+  );
+  world.front.paint(cam, (c) => {
+    for (const i of seen) game.views[i].drawTrail(c);
+    projectiles(game, c);
+    fx.drawBlood(c, cam.lay);
+    fx.drawBits(c);
+  });
+  world.render(
+    cam,
+    game.p,
+    seen.map((i) => ({ i, flat: s.f[i].flat && s.f[i].st === 'dead' })),
+    game.scale,
+  );
   const h = game.hudC,
     d = $('hud').width / W;
   h.setTransform(d, 0, 0, d, 0, 0);
@@ -145,10 +89,23 @@ export function render(game: Game) {
     game.hud.draw(h, s, game.t, game.mode);
     if (s.phase === 'end') results(game, h);
     if (s.phase === 'dizzy' && game.mode !== 'demo' && !(game.mode === '1p' && s.winner === 1))
-      text(h, 'GET CLOSE + HEAVY  =  FINISHER', 640, 430, 34, '#ffec3d', { al: 'center', ink: '#7a0020' });
+      line(
+        h,
+        `GET CLOSE + ${fightKeys(game, s.winner as 0 | 1)[0].hp}  =  FINISHER`,
+        640,
+        430,
+        38,
+        '#ffec3d',
+      );
+    if (s.phase === 'fight') {
+      dangers(game, h);
+      prompts(game, h);
+    }
     if (game.paused) pauseMenu(game, h);
   } else if (game.screen === 'title') title(game, h);
+  else if (game.screen === 'arena') arena(game, h);
   else select(game, h);
+  if (game.showInput) overlay(game, h);
   // some browsers only unlock audio on a click or key press, never on a controller button
   if (game.pads.length && !game.snd.on && !game.snd.muted)
     text(h, 'CLICK OR PRESS ANY KEY ONCE FOR SOUND', 640, 128, 28, '#8ff4ff', { al: 'center', skew: 0 });
