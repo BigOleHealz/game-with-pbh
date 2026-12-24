@@ -5,13 +5,12 @@
   "type": "module",
   "scripts": {
     "dev": "vite --open",
+    "format": "npx --yes prettier@3.10.3 --write src",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "node --test test/*.test.ts",
-    "format": "prettier --write src"
+    "test": "node --test test/*.test.ts"
   },
   "devDependencies": {
-    "prettier": "^3.10.3",
     "typescript": "^7.1.2",
     "vite": "^8.4.5"
   }

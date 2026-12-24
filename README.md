@@ -40,7 +40,7 @@ Your browser opens on the title screen. Chrome is the best bet for frame rate.
 
 ## How it is built
 
-TypeScript and Vite, with no runtime dependencies and no asset files. All art, animation, sound and music is generated in code.
+TypeScript and Vite, with no runtime dependencies and no asset files. All art, animation, sound and music is generated in code. `npm run format` formats `src` with Prettier.
 
 | File | What it does |
 |---|---|
@@ -54,4 +54,4 @@ TypeScript and Vite, with no runtime dependencies and no asset files. All art, a
 | `src/post.ts` | WebGL2 shaders: sky, lake, feedback trails, kaleidoscope, bloom, impact frames |
 | `src/stage.ts`, `src/hud.ts`, `src/audio.ts` | Background, interface, synthesised sound |
 
-`npm test` runs the fight logic tests. `npm run build` type-checks and builds to `dist/`. `npm run format` formats `src` with Prettier. Adding `?debug` to the URL exposes `g` (the game) and `sheet(frames, every)` in the console.
+`npm test` runs the fight logic tests. `npm run build` type-checks and builds to `dist/`. Adding `?debug` to the URL exposes `g` (the game) and `sheet(frames, every)` in the console.
