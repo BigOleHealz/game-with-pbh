@@ -50,7 +50,7 @@ export function render(game: Game) {
     aura = seen.some((i) => game.views[i].aura > 0.02);
   world.back.paint(
     cam,
-    fx.gibs.length || fx.guts.length || aura
+    fx.gore.pieces.length || fx.gore.ropes.length || aura
       ? (c) => {
           fx.drawGibs(c);
           for (const i of seen) game.views[i].drawAura(c);

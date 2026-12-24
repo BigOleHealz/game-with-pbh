@@ -8,6 +8,7 @@ import {
   PCFShadowMap,
   PerspectiveCamera,
   Plane,
+  PointLight,
   PMREMGenerator,
   Scene,
   ShaderMaterial,
@@ -21,6 +22,8 @@ import {
 } from 'three';
 import { Camera } from '../camera.ts';
 import type { FighterView } from '../fighterView.ts';
+import { LOOKS } from '../looks/index.ts';
+import type { CharId } from '../moves.ts';
 import { Post, type PostState } from '../post.ts';
 import type { Stage } from '../stage.ts';
 import { FighterBody, Sheet } from './cards.ts';
@@ -43,6 +46,8 @@ export class World {
   private key = new DirectionalLight('#ffe9dc', 2.1);
   /** Light from the giant eye, which throws the shadows. */
   private eye = new DirectionalLight('#ff6a80', 3.6);
+  /** Lights up whoever is near a hit. */
+  private hit = new PointLight('#ffb09a', 0, 900, 1.3);
   private pic = new WebGLRenderTarget(1, 1, { samples: 4, colorSpace: 'srgb' });
   private mirror = new WebGLRenderTarget(1, 1, { colorSpace: 'srgb' });
   private under = new PerspectiveCamera();
@@ -82,7 +87,7 @@ export class World {
     this.dome.frustumCulled = false;
     this.dome.renderOrder = -10;
     scene.add(this.dome, eye, eye.target, key, key.target, new HemisphereLight('#8a62d8', '#5a0c24', 0.75));
-    scene.add(this.back.mesh, this.front.mesh);
+    scene.add(this.hit, this.back.mesh, this.front.mesh);
     this.environment();
     // where the camera stands at rest: height above the floor, distance from the fight line
     const still = new Camera().eye.position;
@@ -138,6 +143,23 @@ export class World {
     this.scene.add(...this.cast.map((c) => c.body.object));
   }
 
+  /** Load every modelled fighter onto the graphics card now, so that the first fight doesn't stutter. */
+  warm(ids: CharId[]) {
+    const all = ids.flatMap((id) => LOOKS[id].actor?.().object ?? []);
+    if (!all.length) return;
+    this.scene.add(...all);
+    this.gl.shadowMap.needsUpdate = true;
+    this.gl.setRenderTarget(this.pic);
+    this.gl.render(this.scene, new Camera().eye);
+    this.scene.remove(...all);
+  }
+
+  /** A burst of light on the fight line. y is down, as in the fight rules. */
+  flash(x: number, y: number, power: number) {
+    this.hit.position.set(x, Math.max(60, -y), 170);
+    this.hit.intensity = Math.min(1.6, power) * 5200;
+  }
+
   resize(w: number, h: number) {
     this.gl.setSize(w, h, false);
     this.pic.setSize(w, h);
@@ -166,6 +188,7 @@ export class World {
     eye.position.copy(EYE).add(eye.target.position);
     key.target.position.set(cam.x, 150, 0);
     key.position.copy(KEY).add(key.target.position);
+    this.hit.intensity *= 0.8;
     const dim = 1 - p.cine * 1.1;
     key.intensity = 2.1 * (1 - p.cine * 0.5);
     scene.environmentIntensity = 0.42 * dim;

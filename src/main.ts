@@ -79,6 +79,7 @@ export class Game {
     this.start(ROSTER[0], ROSTER[1], 'demo');
     this.screen = 'title';
     this.resize();
+    this.world.warm(ROSTER);
   }
 
   start(a: CharId, b: CharId, mode: Mode) {
@@ -127,6 +128,7 @@ export class Game {
     this.p.waves.push([u, v, 0, a]);
     if (this.p.waves.length > 4) this.p.waves.shift();
     this.p.focus = [u, v];
+    if (!this.calm) this.world.flash(x, y, a);
   }
   impact(seq: number[]) {
     if (!this.calm) this.imp = [...seq];
@@ -168,9 +170,11 @@ export class Game {
         break;
       case 'land':
         fx.splash(e.x, 10);
+        fx.gore.jolt(e.x, 110, 5);
         break;
       case 'slam':
         fx.splash(e.x, 30, 1.5);
+        fx.gore.jolt(e.x, 260, 9);
         fx.ring(e.x, 0, 120, '#ff5a8a');
         this.cam.shake = Math.max(this.cam.shake, 9);
         snd.hit(false, false);
@@ -190,9 +194,12 @@ export class Game {
         break;
       case 'hit': {
         const g = e.gore;
-        fx.blood(e.x, e.y, e.dir, 12 + g * 13, 0.7 + g * 0.1);
+        fx.blood(e.x, e.y, e.dir, 8 + g * 8, 0.7 + g * 0.1);
+        fx.gutHit(e.x, e.y, e.dir, g);
+        // badly hurt, and hit hard: their guts start to hang out
+        if (e.heavy && sim.f[e.vic].hp < 50) this.gut(e.vic);
         if (g > 1) fx.burst(e.x, e.y, e.dir, 90 + g * 42);
-        if (g > 2) fx.blood(e.x, e.y, -e.dir, g * 6, 0.6);
+        if (g > 2) fx.blood(e.x, e.y, -e.dir, g * 3, 0.6);
         fx.mist(e.x, e.y, 1 + g, 0.7 + g * 0.1);
         fx.sparks(e.x, e.y, e.dir, 8 + g * 3, ['#fff', '#ff5a78', '#ffe14a']);
         if (e.kind === 'slash')
@@ -229,11 +236,18 @@ export class Game {
       case 'superEnd':
         snd.gore();
         fx.mist(e.x, e.y, 12, 1.6);
+        fx.gutSpill(e.x, e.y, Math.random() < 0.5 ? 1 : -1, 2);
         this.wave(e.x, e.y, 1.6);
         this.slow = 46;
         this.flash(0.6, [1, 0.1, 0.2]);
         break;
       case 'ko':
+        sim.f.forEach((f, i) => {
+          if (f.hp > 0) return;
+          const { hip } = this.views[i].j;
+          fx.gore.drop(i);
+          fx.gutSpill(hip.x, hip.y - 20, -f.face, 2);
+        });
         hud.say('SLAIN', 130, 170, 'blood', '殺');
         snd.gore();
         this.slow = 55;
@@ -271,19 +285,23 @@ export class Game {
       }
       case 'cut':
         fx.slash(e.x, e.y, (Math.random() - 0.5) * 2.4, 230, Math.random() < 0.5 ? '#ff1f4b' : '#36f0ff', 20);
-        fx.blood(e.x, e.y, Math.random() < 0.5 ? 1 : -1, 9, 0.6);
+        fx.blood(e.x, e.y, Math.random() < 0.5 ? 1 : -1, 6, 0.6);
+        fx.gore.spill(e.x, e.y, Math.random() < 0.5 ? 1 : -1, 1, 0.8, ['strip', 'meat']);
+        this.gut(e.vic);
         snd.ching();
         this.cam.shake = 5;
         this.p.ca = 0.7;
         break;
       case 'strain':
-        fx.blood(e.x, e.y, Math.random() < 0.5 ? 1 : -1, 12, 0.35, 3);
+        fx.blood(e.x, e.y, Math.random() < 0.5 ? 1 : -1, 7, 0.35, 3);
+        fx.gutHit(e.x, e.y, Math.random() < 0.5 ? 1 : -1, 2);
         snd.squelch(0.9);
         this.cam.shake = Math.max(this.cam.shake, 6);
         break;
       case 'dice': {
         const v = this.views[e.vic],
           w = sim.f[e.vic ? 0 : 1];
+        fx.gore.drop(e.vic);
         fx.dismember(v, e.style, w.face);
         snd.gore();
         this.impact([1, 1, 2, 2, 3, 3, 1, 2]);
@@ -320,6 +338,7 @@ export class Game {
         break;
       case 'crush':
         hud.say('FLATTENED', 110, 110, 'blood', undefined, -130);
+        fx.gore.drop(e.vic);
         fx.crush(e.x);
         snd.gore();
         this.impact([1, 1, 2, 2, 3, 3, 1, 2]);
@@ -333,6 +352,7 @@ export class Game {
       case 'object':
         if (e.st === 'land') {
           fx.splash(e.x, 30, 1.6);
+          fx.gore.jolt(e.x, 420, 12);
           fx.ring(e.x, 0, 110, '#ff5a8a');
           this.cam.shake = Math.max(this.cam.shake, 12);
           snd.crash();
@@ -361,6 +381,15 @@ export class Game {
         } else snd.gong();
         break;
     }
+  }
+
+  /** Pull a loop of guts out of a fighter's belly. It swings from them until they die or the round ends. */
+  gut(who: 0 | 1) {
+    const f = this.sim.f[who],
+      v = this.views[who];
+    this.fx.hang(who, () =>
+      f.hidden ? null : { x: v.j.hip.x * 0.7 + v.j.chest.x * 0.3, y: v.j.hip.y * 0.7 + v.j.chest.y * 0.3 },
+    );
   }
 
   rumble(player: 0 | 1, strong: number, ms: number) {
