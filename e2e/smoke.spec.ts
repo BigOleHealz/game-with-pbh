@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 /** The part of the game object that `?debug` puts on `window.g`. */
-interface Game { screen: string; mode: string; sim: { phase: string; f: { hp: number }[] } }
+interface Game { tick(): void; screen: string; mode: string; sim: { phase: string; f: { hp: number }[] } }
 
 function collectErrors(page: Page): string[] {
   const errors: string[] = [];
@@ -30,6 +30,8 @@ test('a fight against the CPU starts from the title screen and runs with no cons
   // Keep attacking until someone is hurt, so hit effects, blood and sound run too.
   await expect.poll(async () => {
     await page.keyboard.press('KeyF');
+    // Drawn frames can be seconds apart here, so run the fight ahead between them.
+    await page.evaluate(() => { const { g } = window as unknown as { g: Game }; for (let i = 0; i < 20; i++) g.tick(); });
     return (await state(page)).hurt;
   }).toBe(true);
   await page.waitForTimeout(1000);
