@@ -1,0 +1,224 @@
+// The punches and kicks of the 3D fighters. Each has a set that nobody else uses, to match the numbers in
+// src/fighters. The poses are explained in src/poses.ts, and boxes in src/moves.ts.
+import type { Basic } from '../moves.ts';
+import { CROUCH, type Atk, type Pose } from '../poses.ts';
+
+type Basics = Record<Basic, Atk>;
+/** Feet planted, weight going forward. */
+const PLANT: Pose = [-36, -54, 48, 0];
+const BRACE: Pose = [-46, -58, 64, -4];
+/** A hand resting on the brim of a hat. */
+const HAT: Pose = [132, 218];
+/** An arm that has better things to do. */
+const HANG: Pose = [6, 14];
+/** Scratching the back of his head. */
+const SCRATCH: Pose = [128, 232];
+
+/** Long and upright. He keeps people at the end of his arm or his boot, and his hat on. */
+export const dusty: Basics = {
+  lp: {
+    wind: [0, 0, -34, 96, ...HAT, -22, -44, 28, -10, 0, 0],
+    hit: [16, -6, 92, 90, ...HAT, ...PLANT, 0, 0],
+  },
+  // from way back behind him, and right round
+  hp: {
+    wind: [-28, 6, -124, -96, 84, 112, -20, -36, 34, -16, 0, 0],
+    hit: [40, -14, 100, 80, -56, -20, ...BRACE, 0, 0],
+    follow: [58, -20, 62, 24, -84, -50, -50, -62, 70, 0, 0, 0],
+  },
+  // knee to his chest, then the sole of the boot
+  lk: {
+    wind: [6, -2, 10, 60, ...HAT, 128, 6, -6, -18, 0, 0],
+    hit: [-28, 18, -34, 10, ...HAT, 95, 93, -8, -14, 0, 0],
+    still: true,
+  },
+  cl: {
+    wind: [22, -6, -20, 90, ...HAT, ...CROUCH, 0, 0],
+    hit: [40, -16, 84, 86, ...HAT, ...CROUCH, 0, 0],
+  },
+  // hands on the floor, both spurs in the air
+  chp: {
+    wind: [64, -20, 40, 20, 30, 10, ...CROUCH, 0, 0],
+    hit: [-74, 40, -34, -20, -20, -8, 146, 152, 128, 120, 0, 0],
+    still: true,
+  },
+  clk: {
+    wind: [14, -4, 10, 60, ...HAT, 96, -40, 40, -78, 0, 0],
+    hit: [-34, 22, -44, -14, ...HAT, 80, 82, 60, -86, 0, 0],
+    still: true,
+  },
+  alp: {
+    wind: [4, 0, -40, 90, ...HAT, 20, -56, 70, -44, 0, 0],
+    hit: [30, -8, 66, 64, ...HAT, -16, -70, 56, -50, 0, 0],
+  },
+  // both boots
+  alk: {
+    wind: [10, 0, 30, 90, 40, 100, 120, -30, 112, -40, 0, 0],
+    hit: [-62, 40, -40, 0, -70, -30, 82, 84, 74, 72, 0, 0],
+    still: true,
+  },
+  // down on his heels
+  ahp: {
+    wind: [14, 4, 120, 150, 110, 140, 118, -20, 108, -30, 0, 0],
+    hit: [-8, 26, 140, 160, -120, -140, 22, 16, 10, 4, 0, 0],
+    still: true,
+  },
+};
+
+/** Always on the move, and everything is some way to throw, tag or swing. */
+export const ace: Basics = {
+  lp: {
+    wind: [4, 0, 30, 120, 30, 140, -26, -48, 30, -12, 0, 0],
+    hit: [20, -6, 10, 120, 88, 92, ...PLANT, 0, 0],
+    still: true,
+  },
+  // two hands on a bat that isn't there
+  hp: {
+    wind: [-14, -6, 24, 168, 44, 160, -20, -46, 44, 10, 0, 0],
+    hit: [18, -14, 98, 92, 84, 94, -46, -60, 66, 2, 0, 0],
+    follow: [6, -18, 138, 206, 128, 200, -40, -62, 60, 0, 0, 0],
+  },
+  lk: {
+    wind: [14, -4, -40, 40, 70, 120, 96, -30, -24, -40, 0, 0],
+    hit: [-6, 0, 60, 120, -50, 10, 84, 96, -26, -34, 0, 0],
+    still: true,
+  },
+  // tags the ground
+  cl: {
+    wind: [40, -10, -30, 40, 50, 120, ...CROUCH, 0, 0],
+    hit: [70, -34, 46, 48, -60, -30, 70, -56, -30, -80, 0, 0],
+  },
+  // a pitch from underneath
+  chp: {
+    wind: [34, -10, -130, -120, 60, 80, ...CROUCH, 0, 0],
+    hit: [-12, -22, 150, 160, 30, 60, -34, -60, 40, 2, 0, 0],
+    follow: [-18, -30, 178, 200, 30, 70, -30, -56, 36, 0, 0, 0],
+  },
+  clk: {
+    wind: [20, -8, 20, 90, 20, 90, -30, -70, 70, -40, 0, 0],
+    hit: [-54, 38, -60, -40, 120, 150, 76, 80, 98, -58, 0, 0],
+    still: true,
+  },
+  alp: {
+    wind: [10, 0, -30, 110, 60, 110, 20, -60, 66, -44, 0, 0],
+    hit: [54, -30, 84, 80, -40, -10, -40, -76, -10, -60, 0, 0],
+  },
+  // cleats first
+  alk: {
+    wind: [6, 0, 40, 120, 40, 110, 104, -30, 90, -50, 0, 0],
+    hit: [-34, 24, -50, -10, 90, 130, 66, 62, 84, -10, 0, 0],
+    still: true,
+  },
+  // over the top, as if from the mound
+  ahp: {
+    wind: [-22, 0, -110, -172, 90, 110, 10, -40, 100, -20, 0, 0],
+    hit: [48, -10, 66, 46, -50, 10, -50, -100, 58, -30, 0, 0],
+  },
+};
+
+/** Elbows, knees and heavy hands, all from up close. */
+export const stache: Basics = {
+  // the point of the elbow
+  lp: {
+    wind: [2, -2, -30, 100, 70, 160, -24, -46, 34, -12, 0, 0],
+    hit: [28, -10, 100, 236, 66, 156, -40, -56, 52, -2, 0, 0],
+  },
+  hp: {
+    wind: [-20, -4, -96, -160, 70, 140, -28, -50, 24, -16, 0, 0],
+    hit: [50, -14, 116, 66, -40, 60, -48, -62, 68, -2, 0, 0],
+    follow: [66, -20, 50, 10, -60, 40, -52, -66, 74, 2, 0, 0],
+  },
+  // chops at the thigh
+  lk: {
+    wind: [6, -2, 40, 130, 60, 150, -50, -80, 10, -20, 0, 0],
+    hit: [-16, 6, -56, -20, 74, 158, 66, 70, -8, -22, 0, 0],
+    still: true,
+  },
+  // under the ribs
+  cl: {
+    wind: [16, 0, -50, 40, 66, 156, ...CROUCH, 0, 0],
+    hit: [32, -14, 52, 112, 66, 156, ...CROUCH, 0, 0],
+  },
+  chp: {
+    wind: [54, -6, -30, 40, 60, 150, ...CROUCH, 0, 0],
+    hit: [-12, -20, 134, 176, 10, 120, -24, -44, 30, 0, 0, 0],
+  },
+  clk: {
+    wind: [44, -20, 50, 110, 50, 120, -40, -90, 60, -60, 0, 0],
+    hit: [8, 0, 60, 150, 70, 160, 78, 80, 40, -84, 0, 0],
+    still: true,
+  },
+  // elbow first, straight down
+  alp: {
+    wind: [-6, 0, 170, 270, 60, 140, 26, -50, 70, -44, 0, 0],
+    hit: [40, -10, 62, 196, 50, 130, -10, -76, 56, -56, 0, 0],
+  },
+  alk: {
+    wind: [4, 0, 120, 140, 120, 140, 30, -70, 20, -60, 0, 0],
+    hit: [-14, 8, 40, 60, 50, 70, 104, -36, -20, -58, 0, 0],
+    still: true,
+  },
+  ahp: {
+    wind: [-26, -14, 176, 206, 166, 198, 20, -80, 40, -80, 0, 0],
+    hit: [62, -6, 52, 34, 56, 38, -20, -90, 46, -66, 0, 0],
+  },
+};
+
+/** Half asleep. His limbs get there because they are long, and the rest of him follows if it has to. */
+export const snooze: Basics = {
+  lp: {
+    wind: [-2, 16, -40, 10, ...HANG, -16, -30, 20, -6, 0, 0],
+    hit: [8, 22, 104, 100, ...HANG, -26, -40, 36, -2, 0, 0],
+    fist: 0.1,
+  },
+  // nods off
+  hp: {
+    wind: [-20, -24, -10, 6, 4, 16, -14, -24, 16, -4, 0, 0],
+    hit: [84, 24, 14, 2, -16, -26, -48, -62, 58, -8, 0, 0],
+    follow: [92, 34, 20, 8, 4, -8, -50, -64, 66, -20, 0, 0],
+    still: true,
+    fist: 0.2,
+  },
+  lk: {
+    wind: [-10, 8, -10, 10, ...SCRATCH, 60, 0, -4, -12, 0, 0],
+    hit: [-34, 26, -16, 4, ...SCRATCH, 102, 102, -10, -14, 0, 0],
+    still: true,
+    fist: 0.3,
+  },
+  cl: {
+    wind: [26, 10, -20, 30, 20, 30, ...CROUCH, 0, 0],
+    hit: [44, 0, 74, 78, 14, 24, ...CROUCH, 0, 0],
+    fist: 0.1,
+  },
+  // arms out, and a good stretch
+  chp: {
+    wind: [46, 20, 10, 60, 20, 70, ...CROUCH, 0, 0],
+    hit: [-16, -30, -138, -164, 138, 164, -12, -12, 14, 6, 0, 0],
+    fist: 0.1,
+  },
+  // down on one elbow
+  clk: {
+    wind: [10, 14, -20, 10, 10, 30, ...CROUCH, 0, 0],
+    hit: [-72, 60, -40, -84, 30, 60, 90, 88, 84, 20, 0, 0],
+    still: true,
+    fist: 0.3,
+  },
+  alp: {
+    wind: [0, 10, 150, 190, ...HANG, 20, -40, 50, -30, 0, 0],
+    hit: [18, 16, 74, 70, ...HANG, 0, -44, 40, -36, 0, 0],
+    fist: 0.1,
+  },
+  alk: {
+    wind: [-10, 10, -10, 20, ...SCRATCH, 60, 10, 20, -40, 0, 0],
+    hit: [-40, 30, -20, 0, ...SCRATCH, 78, 78, 26, -24, 0, 0],
+    still: true,
+    fist: 0.3,
+  },
+  // a belly flop
+  ahp: {
+    wind: [-10, -20, 150, 170, 140, 160, -10, -30, 10, -20, 30, 0],
+    hit: [-8, -30, 150, 160, 100, 110, -14, -24, 6, 0, 84, 0],
+    still: true,
+    fist: 0,
+  },
+};

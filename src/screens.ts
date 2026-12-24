@@ -379,11 +379,12 @@ function moves(game: Game, h: C2) {
     on = (f: (m: FightKeys) => string) => sets.map(f).join('  or  '),
     feast = game.sim.arena.def.finisher,
     rows = [
-      ['LIGHT', on((m) => m.lp)],
-      ['HEAVY', on((m) => m.hp)],
-      ['KICK', on((m) => m.lk)],
-      ['LAUNCHER', on((m) => `${m.d} + ${m.hp}`)],
-      ['SWEEP', on((m) => `${m.d} + ${m.lk}`)],
+      [`LIGHT: ${C.moves.lp.name}`, on((m) => m.lp)],
+      [`HEAVY: ${C.moves.hp.name}`, on((m) => m.hp)],
+      [`KICK: ${C.moves.lk.name}`, on((m) => m.lk)],
+      [`LOW LIGHT: ${C.moves.cl.name}`, on((m) => `${m.d} + ${m.lp}`)],
+      [`LAUNCHER: ${C.moves.chp.name}`, on((m) => `${m.d} + ${m.hp}`)],
+      [`SWEEP: ${C.moves.clk.name}`, on((m) => `${m.d} + ${m.lk}`)],
       ['THROW, OR ESCAPE ONE', on((m) => `${m.lp} + ${m.lk}`)],
       ['BACK THROW', on((m) => `BACK + ${m.lp} + ${m.lk}`)],
       ['LIFT SOMETHING, THEN SMASH IT', on((m) => `${m.lp} + ${m.hp}, THEN ANY ATTACK`)],
@@ -408,7 +409,7 @@ function moves(game: Game, h: C2) {
   line(h, `◀   ${who(game, i)}   ▶`, 640, 122, 32, P_COL[i]);
   rows.forEach(([name, s], n) => {
     const y = 156 + n * STEP;
-    line(h, name, 610, y, 21, n > 17 ? '#ffec3d' : n > 12 ? '#36f0ff' : '#ff7a94', { al: 'right', max: 570 });
+    line(h, name, 610, y, 21, n > 18 ? '#ffec3d' : n > 13 ? '#36f0ff' : '#ff7a94', { al: 'right', max: 570 });
     line(h, s, 650, y, 20, '#fff', { al: 'left', max: 600 });
   });
   line(h, `${C.trait.name}:  ${C.trait.tip}`, 640, 156 + rows.length * STEP + 6, 23, '#36f0ff', {
