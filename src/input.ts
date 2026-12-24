@@ -1,3 +1,4 @@
+import type { Mode, PadId, Seats } from './seats.ts';
 import type { Btn, Input } from './sim.ts';
 
 export const held = new Set<string>();
@@ -32,52 +33,49 @@ export const SOLO: Map_ = {
     (['lp', 'hp', 'lk', 'sp', 'su'] as Btn[]).map((k) => [k, [...LEFT.b[k], ...RIGHT.b[k]]]),
   ) as Record<Btn, string[]>,
 };
-const padPrev: boolean[][] = [[], []];
+const NONE: Map_ = { l: [], r: [], u: [], d: [], b: { lp: [], hp: [], lk: [], sp: [], su: [] } };
+const padPrev = new Map<number, boolean[]>();
 const queue: [Btn | null, Btn | null] = [null, null];
 
 let onPad = () => {};
-export interface Pad {
+export interface Pad extends PadId {
   l: boolean;
   r: boolean;
   u: boolean;
   d: boolean;
+  /** Buttons that went down since the last read. DIR.l to DIR.d are stick or d-pad directions. */
+  hits: number[];
 }
-/** Xbox layout: X light, Y heavy, A kick, B special, RB/RT ultra. Presses go into a queue, so none
- *  are lost when the screen refreshes faster than the 60Hz game tick. Menus reuse the keyboard paths. */
-export function readPads(menu: 'title' | 'select' | 'end' | 'paused' | null): Pad[] {
+export const DIR = { l: 17, r: 18, u: 19, d: 20 };
+export const PAD = { a: 0, b: 1, view: 8, menu: 9 };
+/** Xbox layout: X light, Y heavy, A kick, B special, RB/RT ultra. */
+const PAD_BTN: Record<number, Btn> = { 0: 'lk', 1: 'sp', 2: 'lp', 3: 'hp', 5: 'su', 7: 'su' };
+// when several go down at once the last one counts: ultra, light, heavy, kick, special. Menu comes after all.
+const ORDER = [4, 6, 8, 10, 11, 12, 13, 14, 15, 16, 1, 0, 3, 2, 7, 5, PAD.menu, 17, 18, 19, 20];
+
+/** Every connected controller, with what was just pressed on it. */
+export function readPads(): Pad[] {
   const pads = [...(navigator.getGamepads?.() ?? [])].filter((p): p is Gamepad => !!p && p.connected);
-  return pads.slice(0, 2).map((p, i) => {
+  for (const i of padPrev.keys()) if (!pads.some((p) => p.index === i)) padPrev.delete(i);
+  return pads.map((p) => {
     const b = p.buttons.map((x) => x.pressed || x.value > 0.4),
       [ax = 0, ay = 0] = p.axes,
-      was = padPrev[i];
+      was = padPrev.get(p.index) ?? [];
     const l = b[14] || ax < -0.4,
       r = b[15] || ax > 0.4,
       u = b[12] || ay < -0.55,
       d = b[13] || ay > 0.5;
-    const now = (padPrev[i] = [...Array.from({ length: 17 }, (_, n) => !!b[n]), l, r, u, d]),
-      hit = (n: number) => now[n] && !was[n];
-    if (now.some((v, n) => v && !was[n])) onPad();
-    if (menu) {
-      const K = i
-        ? ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'KeyJ']
-        : ['KeyA', 'KeyD', 'KeyW', 'KeyS', 'KeyF'];
-      [17, 18, 19, 20].forEach((n, k) => {
-        if (hit(n)) pressed.push(K[k]);
-      });
-      if (hit(0)) pressed.push(menu === 'select' ? K[4] : menu === 'paused' ? 'KeyP' : 'Enter');
-      if (hit(1)) pressed.push('Escape');
-      if (hit(9)) pressed.push(menu === 'paused' ? 'KeyP' : menu === 'select' ? K[4] : 'Enter');
-    } else {
-      const press: Btn | null =
-        hit(5) || hit(7) ? 'su' : hit(2) ? 'lp' : hit(3) ? 'hp' : hit(0) ? 'lk' : hit(1) ? 'sp' : null;
-      if (press) queue[i] = press;
-      if (hit(9)) pressed.push('KeyP');
-    }
-    return { l, r, u, d };
+    const now = [...Array.from({ length: 17 }, (_, n) => !!b[n]), l, r, u, d];
+    padPrev.set(p.index, now);
+    const hits = ORDER.filter((n) => now[n] && !was[n]);
+    if (hits.length) onPad();
+    return { index: p.index, id: p.id, l, r, u, d, hits };
   });
 }
-export function rumble(i: number, strong: number, ms: number) {
-  const p = [...(navigator.getGamepads?.() ?? [])].filter((q) => q?.connected)[i];
+/** Shake one controller, by slot. -1 is nobody. */
+export function rumble(pad: number, strong: number, ms: number) {
+  if (pad < 0) return;
+  const p = navigator.getGamepads?.()[pad];
   void p?.vibrationActuator
     ?.playEffect('dual-rumble', {
       duration: ms,
@@ -87,32 +85,50 @@ export function rumble(i: number, strong: number, ms: number) {
     .catch(() => {});
 }
 
-/** What player i is doing this tick: the keys in map m, plus their controller. Takes their queued press. */
-export function readPlayer(m: Map_, i: 0 | 1, pads: Pad[]): Input {
-  const any = (k: string[]) => k.some((x) => held.has(x));
-  const o = { l: any(m.l), r: any(m.r), u: any(m.u), d: any(m.d), press: queue[i] };
+/** The keys player i fights with. */
+function keysFor(seats: Seats, mode: Mode, i: 0 | 1): Map_ {
+  if (mode !== '2p') return i ? NONE : SOLO;
+  const left = seats.keySeat(0) === i,
+    right = seats.keySeat(1) === i;
+  return left && right ? SOLO : left ? LEFT : right ? RIGHT : NONE;
+}
+/** What player i is doing this tick, on keyboard or controller. Takes their queued press. */
+export function readPlayer(seats: Seats, mode: Mode, i: 0 | 1, pads: Pad[]): Input {
+  const m = keysFor(seats, mode, i),
+    p = pads.find((q) => q.index === seats.padOf(mode, i)),
+    any = (k: string[]) => k.some((x) => held.has(x));
+  const o = {
+    l: any(m.l) || !!p?.l,
+    r: any(m.r) || !!p?.r,
+    u: any(m.u) || !!p?.u,
+    d: any(m.d) || !!p?.d,
+    press: queue[i],
+  };
   queue[i] = null;
-  const p = pads[i];
-  if (p) {
-    o.l ||= p.l;
-    o.r ||= p.r;
-    o.u ||= p.u;
-    o.d ||= p.d;
-  }
   return o;
 }
 export function clearQueue() {
   queue[0] = queue[1] = null;
 }
-/** Queue the attack that key k means for each player, if any. */
-export function queueKey(k: string, twoPlayers: boolean) {
-  const m: [Map_, Map_] = twoPlayers ? [LEFT, RIGHT] : [SOLO, SOLO];
-  for (const i of [0, 1] as const)
-    for (const b of Object.keys(m[i].b) as Btn[]) if (m[i].b[b].includes(k)) queue[i] = b;
+/** Queue the attack that key k means for each player, if any. The queue keeps presses from being
+ *  lost when the screen refreshes faster than the 60Hz game tick. */
+export function queueKey(k: string, seats: Seats, mode: Mode) {
+  for (const i of [0, 1] as const) {
+    const m = keysFor(seats, mode, i);
+    for (const b of Object.keys(m.b) as Btn[]) if (m.b[b].includes(k)) queue[i] = b;
+  }
 }
-/** Start listening. onUse runs on every click, key or controller press, so sound can start. */
-export function listen(onUse: () => void) {
+export function queuePad(n: number, i: 0 | 1) {
+  if (PAD_BTN[n]) queue[i] = PAD_BTN[n];
+}
+/** Start listening. onUse runs on every click, key or controller press, so sound can start.
+ *  onDrop gets the slot of a controller that disconnects. */
+export function listen(onUse: () => void, onDrop: (pad: number) => void) {
   onPad = onUse; // so controller-only players get sound
+  addEventListener('gamepaddisconnected', (e) => {
+    padPrev.delete(e.gamepad.index);
+    onDrop(e.gamepad.index);
+  });
   addEventListener('pointerdown', onUse);
   addEventListener('keydown', (e) => {
     if (e.metaKey || e.ctrlKey) return;
