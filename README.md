@@ -37,6 +37,7 @@ Your browser opens on the title screen. Chrome is the best bet for frame rate.
 - **Chains:** any attack that connects goes straight into a stronger one: light, kick, heavy, special, ultra. Up to three lights in a row. Press the next button early and it waits its turn.
 - **Air combos:** when a launcher hits, hold up to jump after them, then light, kick, heavy. The heavy slams them into the floor and they bounce, so there is time for more.
 - Light, heavy and kick are different attacks in the air. The harder the attack, the longer you are open if it misses.
+- **Counter hits:** hit someone while they wind up or swing and it does 20% more damage and stuns for longer. You will see COUNTER! and hear a rising note.
 - **Finisher:** when END THEM appears, get close and press heavy.
 - **Settings** also has volume for master, music, effects and voices, graphics quality (automatic or fixed), and new keys and controller buttons for each player. Choices are saved in the browser, and **Reset to defaults** clears them.
 - `P` or `Esc` pauses, for the move list, settings, restart and quit. `M` mutes.
@@ -95,6 +96,7 @@ TypeScript, Vite and three.js, with no asset files. All art, animation, sound an
 | `src/fighters/` | Each fighter's moves, projectile, ultimate and finisher, as data |
 | `src/looks/` | Each fighter's colours, poses and drawing |
 | `src/fighterView.ts`, `src/rig.ts`, `src/poses.ts` | What all fighters share: skeleton, cel shading, hair and cloth physics |
+| `src/impact.ts` | How hard each kind of hit lands: pause, shake, gore, sparks and rumble, in one table |
 | `src/fx.ts` | Blood, dismemberment, sparks, manga lettering |
 | `src/gore.ts`, `src/goreArt.ts` | Organs, bones, severed parts and intestines: how they move (no drawing), and how they look |
 | `src/post.ts` | Full-screen shaders: the sky, feedback trails, kaleidoscope, bloom, impact frames |

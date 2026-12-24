@@ -33,7 +33,7 @@ interface Bit {
   life: number;
   r: number;
   c: string;
-  k: 'spark' | 'mist' | 'ring' | 'splash' | 'petal' | 'slash';
+  k: 'spark' | 'mist' | 'ring' | 'splash' | 'petal' | 'slash' | 'guard';
   a: number;
 }
 interface Word {
@@ -44,6 +44,7 @@ interface Word {
   rot: number;
   size: number;
   c: string;
+  life: number;
 }
 interface Burst {
   x: number;
@@ -159,7 +160,8 @@ export class Fx {
   burst(x: number, y: number, dir: number, r: number) {
     this.bursts.push({ x, y, dir, a: R(-0.45, 0.25) * dir, r, t: 0, life: 15 + r * 0.025, seed: R(0, 999) });
   }
-  mist(x: number, y: number, n: number, s = 1) {
+  /** `life` is how long it hangs in the air at most. */
+  mist(x: number, y: number, n: number, s = 1, life = 55) {
     for (let i = 0; i < n; i++)
       this.bits.push({
         x: x + R(-30, 30),
@@ -167,7 +169,7 @@ export class Fx {
         vx: R(-2, 2),
         vy: R(-2, 1),
         t: 0,
-        life: R(24, 55),
+        life: R(0.45, 1) * life,
         r: R(50, 120) * s,
         c: '',
         k: 'mist',
@@ -197,6 +199,21 @@ export class Fx {
   }
   slash(x: number, y: number, a: number, len: number, c: string, life = 14) {
     this.bits.push({ x, y, vx: 0, vy: 0, t: 0, life, r: len, c, k: 'slash', a });
+  }
+  /** A blocked hit: a curved plate of light on the side it came from. */
+  guard(x: number, y: number, dir: number, r: number) {
+    this.bits.push({
+      x,
+      y,
+      vx: 0,
+      vy: 0,
+      t: 0,
+      life: 12,
+      r,
+      c: '#8ff4ff',
+      k: 'guard',
+      a: dir < 0 ? 0 : Math.PI,
+    });
   }
   splash(x: number, n: number, pow = 1) {
     for (let i = 0; i < n; i++)
@@ -284,23 +301,30 @@ export class Fx {
     this.words.push({
       s: pick(SFX[k]),
       x: x + pick([-1, 1]) * R(110, 190),
-      y: y - R(90, 150),
+      // over everyone's head and soon gone, except when the fight is over
+      y: k === 'kill' ? y - R(90, 150) : -R(375, 400),
       t: 0,
       rot: R(-0.35, 0.35),
       size,
       c: k === 'block' ? '#8ff4ff' : pick(['#ffec3d', '#ff2a4d', '#ffffff']),
+      life: k === 'kill' ? 38 : 26,
     });
   }
-  splatLens(n: number, big = 1) {
+  /** Blood on the camera. While the fight is `live` it stays small, brief and in the upper corners. */
+  splatLens(n: number, big = 1, live = false) {
     for (let i = 0; i < n; i++)
-      this.lens.push({
-        x: R(0, 1280),
-        y: R(20, 520),
-        r: R(14, 62) * big,
-        t: 0,
-        drip: R(20, 190),
-        seed: R(0, 99),
-      });
+      this.lens.push(
+        live
+          ? {
+              x: pick([R(0, 110), R(1170, 1280)]),
+              y: R(120, 250),
+              r: R(14, 38),
+              t: 120,
+              drip: R(20, 70),
+              seed: R(0, 99),
+            }
+          : { x: R(0, 1280), y: R(20, 520), r: R(14, 62) * big, t: 0, drip: R(20, 190), seed: R(0, 99) },
+      );
     if (this.lens.length > 22) this.lens.splice(0, this.lens.length - 22);
   }
 
@@ -523,7 +547,7 @@ export class Fx {
       return b.t < b.life;
     });
     this.gore.update();
-    this.words = this.words.filter((w) => ++w.t < 38);
+    this.words = this.words.filter((w) => ++w.t < w.life);
     this.lens = this.lens.filter((l) => ++l.t < 260);
   }
 
@@ -659,6 +683,21 @@ export class Fx {
         c.arc(b.x, b.y, b.r * (0.2 + k), 0, 7);
         c.stroke();
         c.globalAlpha = 1;
+      } else if (b.k === 'guard') {
+        c.globalCompositeOperation = 'lighter';
+        c.strokeStyle = b.c;
+        for (const [w, al, r] of [
+          [22, 0.35, 1],
+          [8, 1, 1],
+          [4, 0.6, 1.25],
+        ]) {
+          c.globalAlpha = al * (1 - k);
+          c.lineWidth = w * (1 - k * 0.6);
+          c.beginPath();
+          c.arc(b.x - Math.cos(b.a) * b.r, b.y, b.r * r * (1 + k * 0.25), b.a - 0.85, b.a + 0.85);
+          c.stroke();
+        }
+        c.globalAlpha = 1;
       } else if (b.k === 'splash') {
         c.globalCompositeOperation = 'source-over';
         c.fillStyle = b.c;
@@ -707,7 +746,7 @@ export class Fx {
       c.rotate(w.rot);
       c.transform(1, 0, -0.22, 1, 0, 0);
       c.scale(k, k);
-      c.globalAlpha = w.t > 28 ? (38 - w.t) / 10 : 1;
+      c.globalAlpha = Math.min(1, (w.life - w.t) / 10);
       c.font = `900 ${w.size}px "Hiragino Kaku Gothic StdN","Hiragino Sans","Yu Gothic","Noto Sans CJK JP",sans-serif`;
       c.textAlign = 'center';
       c.textBaseline = 'middle';

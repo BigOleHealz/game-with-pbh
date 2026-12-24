@@ -104,18 +104,23 @@ function forget(pad: number) {
   padPrev.delete(pad);
   padStick.delete(pad);
 }
-/** Shake one controller, by slot. -1 is nobody. */
-export function rumble(pad: number, strong: number, ms: number) {
-  strong *= { full: 1, reduced: 0.4, off: 0 }[settings.rumble];
-  if (pad < 0 || !strong) return;
-  const p = navigator.getGamepads?.()[pad];
-  void p?.vibrationActuator
-    ?.playEffect('dual-rumble', {
-      duration: ms,
-      strongMagnitude: Math.min(1, strong),
-      weakMagnitude: Math.min(1, strong * 0.7),
-    })
-    .catch(() => {});
+/** Shake one controller, by slot. -1 is nobody. `strong` is the heavy motor and `weak` the light one, 0 to 1.
+ *  Browsers differ in what they offer here, and a controller that can't shake must never stop the game. */
+export function rumble(pad: number, strong: number, ms: number, weak = strong * 0.7) {
+  const much = { full: 1, reduced: 0.4, off: 0 }[settings.rumble];
+  if (pad < 0 || !much) return;
+  try {
+    const motor = navigator.getGamepads?.()[pad]?.vibrationActuator;
+    motor
+      ?.playEffect?.('dual-rumble', {
+        duration: ms,
+        strongMagnitude: Math.min(1, strong * much),
+        weakMagnitude: Math.min(1, weak * much),
+      })
+      ?.catch(() => {});
+  } catch {
+    // no rumble here
+  }
 }
 
 /** The keys player i fights with. */

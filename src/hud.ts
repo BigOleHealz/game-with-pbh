@@ -5,6 +5,8 @@ type C2 = CanvasRenderingContext2D;
 const LAT = 'Impact,"Haettenschweiler","Arial Narrow Bold","Anton",sans-serif',
   JP = '"Hiragino Mincho ProN","Hiragino Mincho StdN","Yu Mincho","Noto Serif CJK JP",serif';
 
+const COUNTER_LIFE = 55;
+
 export interface Banner {
   s: string;
   k?: string;
@@ -68,12 +70,18 @@ export function drip(c: C2, s: string, x: number, y: number, size: number, t: nu
 
 export class Hud {
   banners: Banner[] = [];
+  /** Ticks left of each player's COUNTER call. */
+  counter = [0, 0];
   cut: { v: FighterView; ch: CharId; t: number; side: number } | null = null;
   say(s: string, life: number, size = 120, c = '#ffffff', k?: string, y = 0, delay = 0) {
     this.banners = [{ s, k, t: -delay, life, c, size, y }];
   }
+  callCounter(who: 0 | 1) {
+    this.counter[who] = COUNTER_LIFE;
+  }
   update() {
     this.banners = this.banners.filter((b) => ++b.t < b.life);
+    this.counter = this.counter.map((t) => Math.max(0, t - 1));
     if (this.cut && ++this.cut.t > 62) this.cut = null;
   }
 
@@ -200,6 +208,17 @@ export class Hud {
         al: L ? 'left' : 'right',
         ink: '#b1003c',
       });
+    const called = this.counter[f.id];
+    if (called) {
+      const age = COUNTER_LIFE - called,
+        big = age < 6 ? 1.9 - age * 0.15 : 1;
+      c.globalAlpha = Math.min(1, called / 10);
+      text(c, 'COUNTER!', L ? 60 : 1220, 142, 58 * big, age % 6 < 3 && age < 18 ? '#fff' : '#36f0ff', {
+        al: L ? 'left' : 'right',
+        ink: '#12004a',
+      });
+      c.globalAlpha = 1;
+    }
     if (f.combo > 1 && f.comboT > 0) {
       const p = 1 + Math.max(0, f.comboT - 49) * 0.09,
         x = L ? 60 : 1220;
