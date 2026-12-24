@@ -145,7 +145,11 @@ export class FighterBody {
   soak(gl: WebGLRenderer) {
     this.actor?.blood.update(gl);
   }
-  /** For the reflection, which also draws the shadows: no outline, and always the lighter model. */
+  /** Shadows always come from the lighter model. */
+  casting(on: boolean) {
+    this.actor?.detail(!on && this.near);
+  }
+  /** For the reflection: no outline, and always the lighter model. */
   outline(on: boolean) {
     this.actor?.detail(on && this.near);
     const ink = this.actor?.object.getObjectByName('ink');

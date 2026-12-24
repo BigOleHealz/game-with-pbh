@@ -94,6 +94,14 @@ export class World {
     this.gl.shadowMap.enabled = true;
     this.gl.shadowMap.autoUpdate = false; // the reflection and the main picture share one set of shadows
     this.gl.shadowMap.type = PCFShadowMap;
+    // By the time that shadows are drawn, the picture they are for has already noted which model it shows.
+    const { shadowMap } = this.gl,
+      cast = shadowMap.render;
+    shadowMap.render = (...all) => {
+      for (const { body } of this.cast) body.casting(true);
+      cast.apply(shadowMap, all);
+      for (const { body } of this.cast) body.casting(false);
+    };
     this.post = new Post(this.gl);
     const { scene, eye, key, shared } = this;
     shared.mirror.value = this.mirror.texture;
