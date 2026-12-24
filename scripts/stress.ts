@@ -387,6 +387,11 @@ async function open(browser: Browser, url: string): Promise<Page> {
   await p.goto(`${url}/?debug&step&seed=1`);
   await p.waitForFunction(() => 'g' in window, null, { timeout: 120_000 });
   await p.evaluate(prepare, Number(o.scale));
+  // sounds are made in the background, which a player gives time for by going through the menus
+  await p.evaluate(async () => {
+    const { takes } = (window as any).g.snd;
+    for (let n = -1; n !== takes.size; await new Promise((ok) => setTimeout(ok, 500))) n = takes.size;
+  });
   return p;
 }
 const at = (a: number[], k: number) =>

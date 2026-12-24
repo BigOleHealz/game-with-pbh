@@ -4,7 +4,9 @@ import {
   BatchedMesh,
   BufferAttribute,
   BufferGeometry,
+  CircleGeometry,
   Color,
+  DataTexture,
   DynamicDrawUsage,
   Float32BufferAttribute,
   Group,
@@ -12,11 +14,13 @@ import {
   InstancedBufferGeometry,
   InstancedMesh,
   LatheGeometry,
+  LinearFilter,
   Matrix4,
   Mesh,
   MeshStandardMaterial,
-  PlaneGeometry,
   Quaternion,
+  RedFormat,
+  RepeatWrapping,
   ShaderMaterial,
   Vector2,
   Vector3,
@@ -26,7 +30,7 @@ import { MAX_STRANDS, type Fx, type Strand } from '../fx.ts';
 import { KINDS, MAX_PIECES, MAX_ROPES, SLEEP, type Piece, type Rope } from '../gore.ts';
 import { shown, type Cord } from '../shown.ts';
 import { flesh, heldFlesh } from './flesh.ts';
-import { NOISE, see, type Shared } from './materials.ts';
+import { rand, see, type Shared } from './materials.ts';
 import { organs, type Organ } from './organs.ts';
 import type { Remains } from './remains.ts';
 import type { Part } from './ragdoll.ts';
@@ -172,8 +176,8 @@ const CORDS = 6,
 /** Drawn after the sheet in front of the fighters. */
 const HELD = 32;
 /** Screen pixels to a world unit from which loose organs need all of their triangles. In a fight there are 1.6 to
- *  2.5, and only a finisher comes closer. */
-const CLOSE = 2.7;
+ *  2.5, in an ultimate up to 3.6, and only a finisher comes closer. */
+const CLOSE = 3.8;
 /** And from which the parts of 3D bodies do, as for the fighters themselves. */
 const NEAR = 3.4;
 /** How much smaller a drop is drawn than the stain it makes. */
@@ -264,10 +268,21 @@ export class GoreView {
     );
     this.drops.instanceMatrix.setUsage(DynamicDrawUsage);
 
-    const quad = new PlaneGeometry(2, 2);
+    // an octagon around each puff, since many of them overlap and the corners of a square would be empty
+    const puff = new CircleGeometry(1 / Math.cos(Math.PI / 8), 8),
+      /** The same clouds as `n2` makes, but looked up. Working them out for every puff took 2 ms in the worst fights. */
+      clouds = new DataTexture(
+        Uint8Array.from({ length: 64 * 64 }, (_, i) => rand(i) * 255),
+        64,
+        64,
+        RedFormat,
+      );
+    clouds.wrapS = clouds.wrapT = RepeatWrapping;
+    clouds.minFilter = clouds.magFilter = LinearFilter;
+    clouds.needsUpdate = true;
     this.mist = new InstancedBufferGeometry();
-    this.mist.index = quad.index;
-    this.mist.setAttribute('position', quad.attributes.position);
+    this.mist.index = puff.index;
+    this.mist.setAttribute('position', puff.attributes.position);
     for (const k of ['at', 'look'])
       this.mist.setAttribute(
         k,
@@ -277,15 +292,16 @@ export class GoreView {
       this.mist,
       new ShaderMaterial({
         ...see(false),
-        uniforms: { time: shared.time },
+        uniforms: { time: shared.time, clouds: { value: clouds } },
         vertexShader: /* glsl */ `
           attribute vec4 at, look; varying vec2 q; varying vec4 vLook;
           void main() { q = position.xy; vLook = look; vec4 v = viewMatrix * vec4(at.xyz, 1.); v.xy += q * at.w; gl_Position = projectionMatrix * v; }`,
         fragmentShader: /* glsl */ `
-          varying vec2 q; varying vec4 vLook; uniform float time; ${NOISE}
+          varying vec2 q; varying vec4 vLook; uniform float time; uniform sampler2D clouds;
+          float cloud(vec2 p) { vec2 i = floor(p), f = p - i; return texture2D(clouds, (i + f * f * (3. - 2. * f) + .5) / 64.).r; }
           void main() {
             float r = length(q); if (r > 1.) discard;
-            float d = n2(q * 2.2 + vLook.y) * .6 + n2(q * 5. - vLook.y + time * .4) * .4;
+            float d = cloud(q * 2.2 + vLook.y) * .6 + cloud(q * 5. - vLook.y + time * .4) * .4;
             float a = smoothstep(1., .1, r) * smoothstep(.22, .75, d) * vLook.x;
             gl_FragColor = vec4(mix(vec3(.12, .0, .004), vec3(.32, .006, .016), d) * a, a);
           }`,
