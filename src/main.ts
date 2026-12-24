@@ -1120,7 +1120,8 @@ addEventListener('resize', () => g.resize());
 
 let last = performance.now();
 function loop(now: number) {
-  const dt = Math.min(100, now - last);
+  // the first frame can be stamped earlier than the end of loading, and time never runs backwards
+  const dt = Math.min(100, Math.max(0, now - last));
   last = now;
   g.frame(dt);
   g.quality(dt);

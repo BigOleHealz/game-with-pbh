@@ -199,7 +199,10 @@ export class World {
     this.scene.add(...all);
     this.gl.shadowMap.needsUpdate = true;
     this.gl.setRenderTarget(this.pic);
-    this.gl.render(this.scene, new Camera().eye);
+    const { eye } = new Camera();
+    // hands over all shaders at once, so that they are prepared side by side
+    this.gl.compile(this.scene, eye);
+    this.gl.render(this.scene, eye);
     this.scene.remove(...all);
     this.props.set([]);
   }
