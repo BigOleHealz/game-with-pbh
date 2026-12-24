@@ -51,3 +51,43 @@ test('super needs full meter, then lands its whole sequence', () => {
   assert.ok(s.f[1].hp < 75 && s.f[1].hp > 0, String(s.f[1].hp));
   assert.notEqual(s.f[1].st, 'held');
 });
+
+test('hits on the same frame trade, whichever side each player is on', () => {
+  for (const press of ['lp', 'hp'] as const) {
+    const s = new Sim('vesna', 'vesna'); fight(s);
+    s.f[0].x = -70; s.f[1].x = 70;
+    s.step([{ ...noInput(), press }, { ...noInput(), press }]);
+    for (let i = 0; i < 30; i++) s.step([noInput(), noInput()]);
+    assert.ok(s.f[0].hp < 100, press);
+    assert.equal(s.f[0].hp, s.f[1].hp, press);
+  }
+});
+
+test('a double knockout gives the round to one side only, and either side can get it', () => {
+  const winners = new Set<number>();
+  for (let seed = 1; seed <= 20; seed++) {
+    const s = new Sim('gozan', 'gozan', seed); fight(s);
+    s.f[0].x = -70; s.f[1].x = 70;
+    s.f[0].hp = s.f[1].hp = 1;
+    s.step([{ ...noInput(), press: 'lp' }, { ...noInput(), press: 'lp' }]);
+    for (let i = 0; i < 12; i++) s.step([noInput(), noInput()]);
+    assert.equal(s.phase, 'ko');
+    assert.equal(s.f[0].wins + s.f[1].wins, 1);
+    assert.ok(s.f[s.winner].hp > 0);
+    winners.add(s.winner);
+  }
+  assert.equal(winners.size, 2);
+});
+
+test('an ultimate beats a normal hit landing on the same frame', () => {
+  for (const who of [0, 1] as const) {
+    const s = new Sim('vesna', 'vesna'); fight(s);
+    s.f[0].x = -70; s.f[1].x = 70;
+    const [u, n] = [s.f[who], s.f[who ? 0 : 1]];
+    s.set(u, 'attack'); u.mv = 'super'; u.t = 5;
+    s.set(n, 'attack'); n.mv = 'lp'; n.t = 4;
+    s.step([noInput(), noInput()]);
+    assert.equal(n.st, 'held');
+    assert.equal(u.hp, 100);
+  }
+});

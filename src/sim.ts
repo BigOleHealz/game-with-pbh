@@ -215,9 +215,42 @@ export class Sim {
     const live = this.phase === 'fight' || this.phase === 'dizzy';
     for (const f of this.f) this.tick(f, live ? inp[f.id] : noInput(), live);
     this.push();
-    if (live) for (const f of this.f) this.strike(f);
-    this.tickProj(live);
+    this.contact(live);
     this.flow();
+  }
+
+  /**
+   * Strikes, then projectiles. Both players' hits are found before either lands, so hits on the
+   * same frame trade instead of going to player 1, and knockouts are judged after all of them.
+   */
+  private contact(live: boolean) {
+    const fighting = this.phase === 'fight';
+    if (live) {
+      let hits = this.f.map((f) => this.reach(f)).filter((h) => h !== null);
+      // an ultimate beats a normal hit; of two ultimates, chance picks one
+      const supers = hits.filter((h) => h.f.mv === 'super');
+      if (hits.length > 1 && supers.length) hits = [supers[supers.length > 1 && this.rnd() < 0.5 ? 1 : 0]];
+      let stop = this.hitstop;
+      for (const h of hits) {
+        this.connect(h.f, h.v, h.m, h.x, h.y, h.f.face);
+        stop = Math.max(stop, this.hitstop);
+      }
+      this.hitstop = stop;
+    }
+    this.tickProj(live);
+    if (fighting) this.judge();
+  }
+
+  /** Ends the round if someone is out of health. A double knockout goes to one side by chance. */
+  private judge() {
+    const out = this.f.filter((f) => f.hp <= 0);
+    if (!out.length || this.phase !== 'fight') return;
+    let loser = out[0];
+    if (out.length > 1) {
+      loser = out[this.rnd() < 0.5 ? 0 : 1];
+      this.f[other(loser.id)].hp = 0.5;
+    }
+    this.kill(loser, false);
   }
 
   private flow() {
@@ -577,7 +610,8 @@ export class Sim {
     a.comboDmg += d;
     if (a.mv !== 'super') a.meter = Math.min(100, a.meter + d * 1.7);
     v.meter = Math.min(100, v.meter + d * 1.1);
-    if (v.hp <= 0 && this.phase === 'fight') this.kill(v, sup);
+    // ordinary hits are judged together in contact(); an ultimate has the opponent to itself
+    if (sup && v.hp <= 0 && this.phase === 'fight') this.kill(v, true);
     return d;
   }
 
@@ -599,14 +633,15 @@ export class Sim {
     return x < a + c && x + w > a && y < b + d && y + h > b;
   }
 
-  private strike(f: Fighter) {
+  /** Where this fighter's current strike would land this frame, if it reaches. */
+  private reach(f: Fighter) {
     const m = this.move(f);
-    if (!m || m.proj || f.st !== 'attack' || f.landed || f.lock || f.t < m.s || f.t >= m.s + m.a) return;
+    if (!m || m.proj || f.st !== 'attack' || f.landed || f.lock || f.t < m.s || f.t >= m.s + m.a) return null;
     const v = this.f[other(f.id)];
     const [bx, by, bw, bh] = m.box;
     const x = f.face === 1 ? f.x + bx : f.x - bx - bw;
-    if (!this.overlap(x, f.y + by, bw, bh, v)) return;
-    this.connect(f, v, m, Math.max(x, Math.min(x + bw, v.x - f.face * 12)), f.y + by + bh * 0.4, f.face);
+    if (!this.overlap(x, f.y + by, bw, bh, v)) return null;
+    return { f, v, m, x: Math.max(x, Math.min(x + bw, v.x - f.face * 12)), y: f.y + by + bh * 0.4 };
   }
 
   private connect(f: Fighter, v: Fighter, m: Move, x: number, y: number, dir: number): boolean {

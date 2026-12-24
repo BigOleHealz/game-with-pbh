@@ -5,11 +5,12 @@
   "type": "module",
   "scripts": {
     "dev": "vite --open",
-    "format": "npx --yes prettier@3.10.3 --write src",
+    "format": "npx --yes prettier@3.10.3 --write src scripts",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "node --test --experimental-test-coverage --test-coverage-include=src/sim.ts --test-coverage-include=src/moves.ts --test-coverage-include=src/ai.ts --test-coverage-lines=90 --test-coverage-functions=90 test/*.test.ts",
     "typecheck": "tsc --noEmit -p tsconfig.test.json",
+    "balance": "node scripts/balance.ts",
     "test:smoke": "playwright test",
     "ci": "npm run typecheck && npm test && npm run build && npm run test:smoke"
   },
