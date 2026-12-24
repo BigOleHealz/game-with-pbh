@@ -36,9 +36,10 @@ export const setup = async (page: Page) => {
         const right = s().f[foe].x > s().f[me].x;
         const far = Math.abs(s().f[foe].x - s().f[me].x) > 100;
         w.hold(i, 15, far && right); w.hold(i, 14, far && !right);
-        w.hold(i, s().phase === 'dizzy' ? 3 : 2, !far && n % 12 === 0);
+        // a kick, since a heavy punch next to a boulder lifts it, and then there is a crushing instead of a finisher
+        w.hold(i, s().phase === 'dizzy' ? 0 : 2, !far && n % 12 === 0);
         w.step();
-        w.hold(i, 2, false); w.hold(i, 3, false);
+        w.hold(i, 2, false); w.hold(i, 0, false);
       }
       w.hold(i, 14, false); w.hold(i, 15, false);
       return { winner: s().winner, me, phases: [...phases] };
