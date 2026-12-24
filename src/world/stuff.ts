@@ -237,6 +237,61 @@ const table = (k: number) => {
   return `vec4[${rows.length}](${rows.map((r) => `vec4(${r.map((v) => v.toFixed(5)).join(',')})`).join(',')})`;
 };
 
+/** The lamps, in place of the usual sum, which costs more than all of the wear and dirt together. Scenery is rough and
+ *  dirty, so it needs no exact highlights. Lamp 0 stands behind the fighters and casts shadows, lamp 1 in front. */
+const LAMPS = /* glsl */ `
+  vec3 geometryPosition = -vViewPosition, geometryNormal = normal, geometryViewDir = normalize(vViewPosition), geometryClearcoatNormal = vec3(0.);
+  {
+    vec3 lit = vec3(0.), shine = vec3(0.);
+    #ifndef FAR
+      material.dfg = textureLod(dfgLUT, vec2(material.roughness, saturate(dot(normal, geometryViewDir))), 0.).rg;
+      float a2 = pow4(material.roughness);
+    #endif
+    #if NUM_DIR_LIGHTS > 0
+      vec3 c, l; float nl, nh;
+      #pragma unroll_loop_start
+      for (int i = 0; i < NUM_DIR_LIGHTS; i++) {
+        l = directionalLights[i].direction; nl = saturate(dot(normal, l)); c = directionalLights[i].color * nl;
+        #if UNROLLED_LOOP_INDEX == 0 && defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0 && !defined(FAR)
+          if (receiveShadow && nl > 0.) {
+            vec3 s = vDirectionalShadowCoord[0].xyz / vDirectionalShadowCoord[0].w;
+            if (all(lessThan(abs(s - .5), vec3(.5)))) c *= texture(directionalShadowMap[0], vec3(s.xy, s.z + directionalLightShadows[0].shadowBias));
+          }
+        #endif
+        lit += c;
+        #ifndef FAR
+          nh = saturate(dot(normal, normalize(l + geometryViewDir))); nh = nh * nh * (a2 - 1.) + 1.;
+          shine += c * (a2 * RECIPROCAL_PI / (nh * nh)) * (.25 + .25 / (material.roughness + .3));
+        #endif
+      }
+      #pragma unroll_loop_end
+    #endif
+    #if NUM_POINT_LIGHTS > 0 && !defined(FAR)
+      // fires, neon and the flash of a hit
+      vec3 to; float dd, k;
+      #pragma unroll_loop_start
+      for (int i = 0; i < NUM_POINT_LIGHTS; i++) {
+        to = pointLights[i].position - geometryPosition; dd = dot(to, to); k = dd / pow2(pointLights[i].distance);
+        if (k < 1.) lit += pointLights[i].color * (saturate(dot(normal, to * inversesqrt(dd))) * pow(dd, -.5 * pointLights[i].decay) * pow2(1. - k * k));
+      }
+      #pragma unroll_loop_end
+    #endif
+    #ifdef FAR
+      reflectedLight.directDiffuse += lit * BRDF_Lambert(material.diffuseColor);
+    #else
+      reflectedLight.directDiffuse += lit * BRDF_Lambert(material.diffuseContribution);
+      reflectedLight.directSpecular += shine * material.specularColorBlended;
+    #endif
+  }
+  vec3 irradiance = getAmbientLightIrradiance(ambientLightColor);
+  #if NUM_HEMI_LIGHTS > 0
+    irradiance += getHemisphereLightIrradiance(hemisphereLights[0], normal);
+  #endif
+  vec3 iblIrradiance = vec3(0.);
+  #ifndef FAR
+    vec3 radiance = vec3(0.), clearcoatRadiance = vec3(0.);
+  #endif`;
+
 /** The material for everything that `of` and `sculpt` make. */
 export function stuff(
   s: Shared,
@@ -382,6 +437,7 @@ export function stuff(
         `#include <emissivemap_fragment>
         totalEmissiveRadiance += hot * vec3(1.9, .1, .1) * smoothstep(.34, .2, high) * (.6 + .8 * c.z);`,
       )
+      .replace('#include <lights_fragment_begin>', LAMPS)
       .replace(
         '#include <lights_fragment_end>',
         `#include <lights_fragment_end>
