@@ -79,6 +79,17 @@ Those two are all you need to know to pick up anyone. Each fighter also has thre
 
 Each hit does less than the one before. A combo ends after 12 hits or 40% of a health bar, not counting an ultra.
 
+### Training
+
+`TRAINING` on the title screen is a solo fight that never ends: health and meter come back, the clock stands still and nobody dies. Press `Backspace`, or `View` on a controller, to put both fighters back where they started.
+
+The pause menu sets:
+
+- **Dummy:** stands, crouches, jumps, blocks, or fights back at the CPU level chosen on the title screen.
+- **Combo challenge:** the fighter's easy, medium or hard combo, shown as buttons under the fighters. Each lights up as its hit lands.
+- **Hitboxes and frames:** where each fighter can be hit, where a swing can hit, and the startup, active and recovery frames of your last move, with how much sooner you recover than the dummy, at 60 frames a second.
+- **Move list:** every attack and its input for both fighters.
+
 **Xbox controllers** (one or two): stick or d-pad moves, `X` light, `Y` heavy, `A` kick, `B` special, `Y` + `B` powered-up special, `RB`/`RT` ultra, `Menu` pauses. In menus, `A` confirms and `B` goes back.
 
 **CPU level:** on the title screen, left and right on `FIGHT THE CPU` pick `EASY`, `NORMAL`, `HARD` or `NIGHTMARE`. It is remembered. A harder CPU sees what you do sooner and makes better choices; health and damage are the same at every level.
