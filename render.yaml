@@ -1,0 +1,20 @@
+# Render Blueprint for the public link. Nothing is hosted until someone creates a Blueprint
+# from this repo in the Render dashboard; after that it redeploys when CI passes on the branch.
+services:
+  - type: web
+    name: hemotrip
+    runtime: static
+    branch: claude/project-thread-ne81id # the default branch
+    autoDeployTrigger: checksPass
+    buildCommand: npm ci && npm run build
+    staticPublishPath: ./dist
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+    headers:
+      - path: /*
+        name: X-Robots-Tag
+        value: noindex
+      - path: /assets/*
+        name: Cache-Control
+        value: public, max-age=31536000, immutable

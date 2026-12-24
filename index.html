@@ -3,16 +3,37 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
 <title>HEMOTRIP</title>
 <link rel="icon" href="data:,">
 <style>
 html,body{margin:0;height:100%;background:#05010a;overflow:hidden}
 #wrap{position:fixed;inset:0;margin:auto;width:min(100vw,177.78vh);height:min(100vh,56.25vw)}
 canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.screen{position:fixed;inset:0;z-index:1;overflow:auto;display:flex;background:#05010a;color:#f4eaff;font:18px/1.5 system-ui,sans-serif;text-align:center}
+.screen[hidden]{display:none}
+.screen>div{margin:auto;padding:24px;max-width:34em}
+.screen h1{margin:0 0 .5em;color:#ff1f4b;font-size:2em;letter-spacing:.06em}
+.screen button{margin-top:.5em;padding:.6em 1.6em;border:2px solid #ff1f4b;border-radius:4px;background:#ff1f4b;color:#fff;font:700 1em system-ui,sans-serif;cursor:pointer}
+.screen button:focus-visible{outline:3px solid #8ff4ff;outline-offset:3px}
+.screen small{display:block;margin-top:1em;opacity:.7}
 </style>
 </head>
 <body>
 <div id="wrap"><canvas id="gl"></canvas><canvas id="hud"></canvas></div>
-<script type="module" src="/src/main.ts"></script>
+<div id="warning" class="screen" role="dialog" aria-modal="true" aria-labelledby="warning-title" hidden><div>
+<h1 id="warning-title">CONTENT WARNING</h1>
+<p>This game contains <b>extreme cartoon gore and dismemberment</b>, and <b>rapidly flashing lights</b> that may trigger seizures in people with photosensitive epilepsy.</p>
+<p>You can reduce the flashing from the title screen.</p>
+<button id="enter" type="button">I understand, play</button>
+<small>Click, press Enter, or press A on a controller.</small>
+</div></div>
+<div id="unsupported" class="screen" role="alert" hidden><div>
+<h1>CAN'T RUN HERE</h1>
+<p id="why"></p>
+<p>Try the latest Chrome or Safari on a computer, with hardware acceleration turned on.</p>
+</div></div>
+<noscript><div class="screen"><div><h1>CAN'T RUN HERE</h1><p>This game needs JavaScript. Turn it on and reload.</p></div></div></noscript>
+<script type="module" src="/boot.ts"></script>
 </body>
 </html>

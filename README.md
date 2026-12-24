@@ -2,7 +2,7 @@
 
 A one-on-one anime fighting game with Mortal Kombat levels of violence, set on a blood lake under a giant eye. It runs in the browser.
 
-Contains extreme cartoon gore and flashing lights. The title screen has a **Flashing effects: Reduced** option.
+Contains extreme cartoon gore and flashing lights, and the page says so before the game starts. The title screen has a **Flashing effects: Reduced** option.
 
 ## Run it
 
@@ -14,6 +14,10 @@ npm run dev
 ```
 
 Your browser opens on the title screen. Chrome is the best bet for frame rate.
+
+## Public link
+
+`render.yaml` describes a free static site on Render. It is not live until a Blueprint is created from this repo in Render (**New > Blueprint**). From then on, each push to the default branch is published once CI passes. Anyone with the address can play it, even if the repo is private.
 
 ## Controls
 
