@@ -4,6 +4,7 @@ import { Camera, H, W } from './camera.ts';
 import { FighterView } from './fighterView.ts';
 import { Fx } from './fx.ts';
 import { Hud } from './hud.ts';
+import { blockFeel, hitFeel, impactFrames, type Feel } from './impact.ts';
 import { clearQueue, held, listen, pressed, readPads, readPlayer, rumble, type Pad } from './input.ts';
 import { LOOKS } from './looks/index.ts';
 import { key, padPress, rival, type ArenaPick, type Page, type Pick } from './menus.ts';
@@ -83,6 +84,8 @@ export class Game {
   kalT = 0;
   cineT = 0;
   hot = 0;
+  /** Who rattles in the current hit pause, how far, and how many ticks of it there were. */
+  private struck: { who: 0 | 1; by: number; of: number }[] = [];
 
   constructor() {
     this.start(ROSTER[0], ROSTER[1], 'demo');
@@ -97,6 +100,8 @@ export class Game {
     this.fx.clear(true);
     this.hud.banners = [];
     this.hud.cut = null;
+    this.hud.counter = [0, 0];
+    this.struck = [];
     this.p.gore = 0;
     this.imp = [];
     this.p.waves = [];
@@ -186,7 +191,7 @@ export class Game {
         fx.gore.jolt(e.x, 260, 9);
         fx.ring(e.x, 0, 120, '#ff5a8a');
         this.cam.shake = Math.max(this.cam.shake, 9);
-        snd.hit(false, false);
+        snd.hit(false, 'light');
         fx.blood(e.x, -10, 1, 14, 0.6, 3);
         break;
       case 'shoot':
@@ -195,43 +200,57 @@ export class Game {
         fx.ring(e.x, e.y, 90, LOOKS[e.ch].pal[0].glow);
         break;
       case 'block':
-        fx.sparks(e.x, e.y, -e.dir, 22, ['#8ff4ff', '#fff', '#ffe14a']);
-        fx.ring(e.x, e.y, 80, '#8ff4ff');
-        snd.block();
-        this.cam.shake = Math.max(this.cam.shake, 4);
-        if (Math.random() < 0.4) fx.word('block', e.x, e.y, 54);
+        {
+          // blue, metal and bloodless, so it can't be taken for a hit
+          const feel = blockFeel(e.power);
+          fx.sparks(e.x, e.y, -e.dir, feel.sparks, ['#8ff4ff', '#fff', '#36f0ff']);
+          fx.guard(e.x, e.y, e.dir, 70 + feel.shake * 5);
+          snd.block(e.power);
+          this.cam.shake = Math.max(this.cam.shake, feel.shake);
+          if (e.vic !== undefined) this.land(e.vic, feel);
+          if (e.power !== 'light') fx.word('block', e.x, e.y, 54);
+        }
         break;
       case 'hit': {
-        const g = e.gore;
-        fx.blood(e.x, e.y, e.dir, 8 + g * 8, 0.7 + g * 0.1);
+        const counter = !!e.counter,
+          feel = hitFeel(e.power, counter),
+          big = e.power !== 'light',
+          live = sim.phase === 'fight' && e.power !== 'kill',
+          g = Math.max(e.gore, feel.gore);
+        fx.blood(e.x, e.y, e.dir, 2 + g * 8, 0.7 + g * 0.1);
         fx.gutHit(e.x, e.y, e.dir, g);
         // badly hurt, and hit hard: their guts start to hang out
-        if (e.heavy && sim.f[e.vic].hp < 50) this.gut(e.vic);
+        if (big && sim.f[e.vic].hp < 50) this.gut(e.vic);
         if (g > 1) fx.burst(e.x, e.y, e.dir, 90 + g * 42);
         if (g > 2) fx.blood(e.x, e.y, -e.dir, g * 3, 0.6);
-        fx.mist(e.x, e.y, 1 + g, 0.7 + g * 0.1);
-        fx.sparks(e.x, e.y, e.dir, 8 + g * 3, ['#fff', '#ff5a78', '#ffe14a']);
+        fx.mist(e.x, e.y, 1 + g, 0.7 + g * 0.1, live ? 30 : 55);
+        fx.sparks(e.x, e.y, e.dir, feel.sparks, ['#fff', '#ff5a78', '#ffe14a']);
         if (e.kind === 'slash')
           fx.slash(e.x, e.y, -0.5 * e.dir + (Math.random() - 0.5), 110 + g * 34, '#ff1f4b');
         else fx.ring(e.x, e.y, 70 + g * 24, '#ffd0a0');
-        this.cam.shake = Math.max(this.cam.shake, 4 + g * 3.2);
+        this.cam.shake = Math.max(this.cam.shake, feel.shake, g * 3);
         this.p.ca = Math.max(this.p.ca, 0.35 + g * 0.22);
         this.tripKick = Math.min(1, this.tripKick + 0.04 * g);
         this.wave(e.x, e.y, 0.25 + g * 0.13);
         this.views[e.vic].bloody = Math.min(1, this.views[e.vic].bloody + g * 0.02);
         this.views[e.vic ? 0 : 1].bloody = Math.min(1, this.views[e.vic ? 0 : 1].bloody + g * 0.03);
         this.p.gore = Math.min(1, this.p.gore + g * 0.009);
-        if (this.mode !== 'demo') {
-          this.rumble(e.vic as 0 | 1, 0.35 + g * 0.12, 90 + g * 35);
-          this.rumble(e.vic ? 0 : 1, 0.15 + g * 0.05, 60);
+        this.land(e.vic, feel);
+        snd.hit(e.kind === 'slash', e.power, counter);
+        if (big || Math.random() < 0.3) fx.word(e.kind, e.x, e.y, big ? 72 : 48);
+        if (counter) {
+          hud.callCounter(e.vic ? 0 : 1);
+          fx.ring(e.x, e.y, 150, '#36f0ff');
+          fx.ring(e.x, e.y, 230, '#ffffff');
+          fx.sparks(e.x, e.y, -e.dir, 14, ['#36f0ff', '#fff']);
+          this.flash(0.35, [0.2, 0.9, 1]);
         }
-        snd.hit(e.kind === 'slash', e.heavy);
-        if (e.heavy || Math.random() < 0.3) fx.word(e.kind, e.x, e.y, e.heavy ? 84 : 48);
-        if (e.heavy) {
-          this.impact(g > 5 ? [1, 1, 3, 3, 2, 2] : [1, 1, 3]);
+        const frames = impactFrames(e.power, counter);
+        if (frames.length) {
+          this.impact(frames);
           this.p.lines = 0.8;
         }
-        if (g > 3 || (e.heavy && Math.random() < 0.6)) fx.splatLens(g > 5 ? 5 : 1);
+        if (big) fx.splatLens(g > 5 ? 5 : 1, 1, live);
         break;
       }
       case 'superStart':
@@ -378,7 +397,7 @@ export class Game {
         fx.sparks(e.x, e.y - 60, 1, e.st === 'break' ? 40 : 16, ['#fff', '#ffd0a0', '#8a5a4a']);
         fx.ring(e.x, e.y, e.st === 'break' ? 160 : 80, '#ffd0a0');
         this.cam.shake = Math.max(this.cam.shake, e.st === 'break' ? 14 : 6);
-        snd.hit(false, e.st === 'break');
+        snd.hit(false, e.st === 'break' ? 'heavy' : 'light');
         break;
       case 'hazard':
         if (e.st === 'off') break;
@@ -401,8 +420,22 @@ export class Game {
     );
   }
 
-  rumble(player: 0 | 1, strong: number, ms: number) {
-    rumble(this.seats.padOf(this.mode, player), strong, ms);
+  /** What the fighters and players feel of a hit on `vic`: the rattle, and both controllers. */
+  private land(vic: 0 | 1, feel: Feel) {
+    this.struck.push({ who: vic, by: feel.jolt, of: feel.stop });
+    if (this.mode === 'demo') return;
+    const [strong, weak, ms] = feel.rumble,
+      at = (p: 0 | 1, k: number) => rumble(this.seats.padOf(this.mode, p), strong * k, ms * k, weak * k);
+    at(vic, 1);
+    at(vic ? 0 : 1, 0.45);
+  }
+  /** Shake whoever was hit from side to side while the pause lasts, less and less. */
+  private rattle() {
+    for (const v of this.views) v.jolt = 0;
+    const left = this.sim.hitstop;
+    if (left <= 0) this.struck = [];
+    for (const { who, by, of } of this.struck)
+      this.views[who].jolt = (left % 2 ? 1 : -1) * by * Math.min(1, left / of) * (this.calm ? 0.4 : 1);
   }
 
   inputs(): [Input, Input] {
@@ -422,6 +455,7 @@ export class Game {
     const ev = s.ev.splice(0);
     for (const e of ev) if (this.screen === 'fight' || (e.e !== 'round' && e.e !== 'win')) this.on(e);
     if (!frozen) s.f.forEach((f, i) => this.views[i].update(f, s));
+    this.rattle();
     if (!frozen || this.t % 4 === 0) this.fx.update();
     this.hud.update();
     if (this.screen !== 'fight' && s.phase === 'end' && s.pt > 150) {
