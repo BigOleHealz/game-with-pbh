@@ -1,6 +1,6 @@
 // The scenery of each stage, in 3D. Looks only: what an object or hazard does is in arena.ts.
 import type { Object3D } from 'three';
-import type { Hazard, StageObject } from './arena.ts';
+import type { Hazard, StageObject, Wall } from './arena.ts';
 import { lake } from './lake.ts';
 import type { PostState } from './post.ts';
 import type { BackdropId } from './stages.ts';
@@ -30,6 +30,8 @@ export interface Backdrop {
   /** One for each kind of object and hazard. x = 0 is its middle, y = 0 the floor. */
   objects: Record<string, (s: Shared) => Prop<StageObject>>;
   hazards: Record<string, (s: Shared) => Prop<Hazard>>;
+  /** The right end of the arena, which fighters get smashed into. x = 0 is the edge. The left end is its mirror image. */
+  wall: (s: Shared) => Prop<Wall>;
 }
 
 export const BACKDROPS: Record<BackdropId, Backdrop> = { lake };

@@ -52,6 +52,7 @@ export type State =
   | 'hurt'
   | 'block'
   | 'launched'
+  | 'splat'
   | 'down'
   | 'getup'
   | 'dizzy'
@@ -97,6 +98,8 @@ export interface Fighter {
   reel: boolean;
   /** Spiked, so they bounce when they reach the floor. */
   bounce: boolean;
+  /** Has hit a wall since they were last free to act, which only counts once. */
+  smashed: boolean;
   /** How much of its damage the current ultimate does. Less at the end of a combo. */
   cut: number;
   low: boolean;
@@ -139,6 +142,8 @@ export type Ev =
       heavy: boolean;
     }
   | { e: 'block'; x: number; y: number; dir: number }
+  /** Thrown into the wall at x. dir points out of the arena. */
+  | { e: 'splat'; vic: 0 | 1; x: number; y: number; dir: number }
   | { e: 'whoosh'; ch: CharId; heavy: boolean }
   | { e: 'shoot'; ch: CharId; x: number; y: number; dir: number }
   | { e: 'superStart'; who: 0 | 1 }
@@ -165,8 +170,11 @@ const BUFFER = 9;
 export const COMBO = { hits: 12, dmg: 40 };
 /** Hits a launched fighter can take before landing. */
 const JUGGLE = 6;
+/** Thrown into the end of the arena this fast, a fighter sticks to the wall for a while. They can be hit
+ *  once more before they get up. */
+export const SPLAT = { speed: 7, stick: 56, dmg: 6 };
 /** Being hit goes on in these. Reaching any other state ends the combo. */
-const REELING: State[] = ['hurt', 'launched', 'held'];
+const REELING: State[] = ['hurt', 'launched', 'splat', 'held'];
 /** An attack chains into a stronger one, and lights into up to LIGHTS lights. */
 const RANK: Record<MoveId, number> = {
   lp: 0,
@@ -200,6 +208,8 @@ export const GRAB = { from: 7, to: 10, reach: 52, end: 34 };
 export const ESCAPE = 14;
 /** Ticks without being thrown after blocking, being hit or getting up. Enough to jump. */
 const SAFE = 6;
+/** Feet stay this far off the floor while stuck to a wall. */
+const SPLAT_LOW = 34;
 const HOLDING: State[] = ['lift', 'carry', 'hurl', 'smash'];
 const other = (i: 0 | 1): 0 | 1 => (i === 0 ? 1 : 0);
 
@@ -217,9 +227,9 @@ export class Sim {
   seed: number;
   arena: Arena;
 
-  constructor(a: CharId, b: CharId, seed = 1, stage: StageDef = STAGES.lake) {
+  constructor(a: CharId, b: CharId, seed = 1, stage: StageDef = STAGES.lake, hazards = true) {
     this.seed = seed;
-    this.arena = new Arena(stage);
+    this.arena = new Arena(stage, hazards);
     this.f = [this.mk(0, a), this.mk(1, b)];
     this.startRound();
   }
@@ -261,6 +271,7 @@ export class Sim {
       safe: 0,
       reel: false,
       bounce: false,
+      smashed: false,
       cut: 1,
       low: false,
       hidden: false,
@@ -296,7 +307,7 @@ export class Sim {
     f.st = st;
     f.t = 0;
     if (st !== 'attack') f.mv = null;
-    if (!REELING.includes(st)) f.reel = f.bounce = false;
+    if (!REELING.includes(st)) f.reel = f.bounce = f.smashed = false;
     if (st !== 'held' && st !== 'throw') f.lift = f.rot = 0;
   }
   move(f: Fighter): Move | null {
@@ -593,6 +604,14 @@ export class Sim {
           f.safe = SAFE;
         }
         break;
+      case 'splat':
+        f.vx = f.vy = 0;
+        f.y = Math.min(-SPLAT_LOW, f.y + 1.6); // sliding down the wall
+        if (f.t > SPLAT.stick) {
+          this.set(f, 'launched');
+          f.vx = f.face * 2.5;
+        }
+        break;
       case 'down':
         f.vx *= 0.8;
         if (this.phase === 'fight' && f.t > 26) {
@@ -621,7 +640,7 @@ export class Sim {
       default:
         break;
     }
-    if (f.y < 0 && f.st !== 'held') {
+    if (f.y < 0 && f.st !== 'held' && f.st !== 'splat') {
       // jumps come down faster than they go up, so they don't float
       f.vy += (f.st === 'jump' || airborne(f.mv)) && f.vy > 0 ? 1.3 : 0.95;
       f.y += f.vy;
@@ -647,7 +666,43 @@ export class Sim {
         }
       }
     } else if (f.st === 'launched' && f.y >= 0) this.set(f, f.hp <= 0 ? 'dead' : 'down');
-    f.x = this.arena.clamp(f.x + f.vx);
+    const x = f.x + f.vx;
+    f.x = this.arena.clamp(x);
+    if (x !== f.x && f.st === 'launched' && f.y < 0) this.splat(f, o);
+  }
+
+  /** Fighter v flies into the wall. Whoever threw them there gets the credit, within the limits of a combo. */
+  private splat(v: Fighter, a: Fighter) {
+    if (v.smashed || Math.abs(v.vx) < SPLAT.speed || !(this.phase === 'fight' || this.phase === 'ko')) return;
+    const dir = Math.sign(v.vx);
+    if (this.phase === 'fight') {
+      const room = v.reel ? Math.max(0, COMBO.dmg - a.comboDmg) : Infinity,
+        d = Math.min(SPLAT.dmg * CHARS[v.ch].dmgTaken, room);
+      v.hp = Math.max(0, v.hp - d);
+      if (v.reel) {
+        a.comboDmg += d;
+        a.comboT = 55;
+      }
+    }
+    v.juggle = Math.max(v.juggle, JUGGLE - 1);
+    this.set(v, 'splat');
+    v.smashed = true;
+    v.low = false;
+    v.face = dir === 1 ? -1 : 1;
+    v.vx = v.vy = 0;
+    v.y = Math.max(-200, Math.min(-SPLAT_LOW - 40, v.y));
+    this.hitstop = Math.max(this.hitstop, 13);
+    this.arena.smash(dir, v.y);
+    this.ev.push({ e: 'splat', vic: v.id, x: dir * this.arena.def.half, y: v.y - 130, dir });
+  }
+  /** Thrown about, and not to be hit again until they get up. */
+  private spent(v: Fighter) {
+    return (v.st === 'launched' || v.st === 'splat') && v.juggle >= JUGGLE;
+  }
+  /** Knock v into the air. */
+  private juggle(v: Fighter) {
+    v.juggle = v.st === 'launched' || v.st === 'splat' ? v.juggle + 1 : 1;
+    this.set(v, 'launched');
   }
 
   /** What this fighter would pick up by pressing light + heavy now. */
@@ -1051,7 +1106,7 @@ export class Sim {
 
   private connect(f: Fighter, v: Fighter, m: Move, x: number, y: number, dir: number): boolean {
     if (['down', 'getup', 'held', 'throw', 'dead'].includes(v.st) || v.hidden) return false;
-    if (v.st === 'launched' && v.juggle >= JUGGLE) return false;
+    if (this.spent(v)) return false;
     f.landed = true;
     const holdBack = v.face === 1 ? v.prevL : v.prevR;
     y = Math.max(-CHARS[v.ch].height + 40, Math.min(-30, y));
@@ -1101,8 +1156,7 @@ export class Sim {
     this.hitstop = heavy ? 12 : 7;
     this.ev.push({ e: 'hit', x, y, dir, gore: m.gore, kind: m.kind, vic: v.id, dmg: m.dmg, heavy });
     if (m.up || m.kd || air) {
-      v.juggle = v.st === 'launched' ? v.juggle + 1 : 1;
-      this.set(v, 'launched');
+      this.juggle(v);
       v.bounce = !!m.spike && air;
       v.vy = v.bounce ? m.spike! : m.up ? -m.up : air ? -9 : -8;
       v.vx = dir * m.kb * 0.75;
@@ -1131,7 +1185,7 @@ export class Sim {
     for (const p of this.proj) {
       p.t++;
       p.x += p.vx;
-      if (Math.abs(p.x) > this.arena.def.half + 150 || p.t > 110) p.dead = true;
+      if (Math.abs(p.x) > this.arena.def.half || p.t > 110) p.dead = true;
       if (p.dead || !live) continue;
       const f = this.f[p.owner],
         v = this.f[other(p.owner)],
@@ -1236,10 +1290,7 @@ export class Sim {
   /** Can be hit by a flying or swinging object right now. */
   private solid(v: Fighter) {
     return (
-      !['down', 'getup', 'held', 'throw', 'dead'].includes(v.st) &&
-      !v.hidden &&
-      !v.lock &&
-      !(v.st === 'launched' && v.juggle >= JUGGLE)
+      !['down', 'getup', 'held', 'throw', 'dead'].includes(v.st) && !v.hidden && !v.lock && !this.spent(v)
     );
   }
 
@@ -1268,8 +1319,7 @@ export class Sim {
       return;
     }
     this.hitstop = 18;
-    v.juggle = v.st === 'launched' ? v.juggle + 1 : 1;
-    this.set(v, 'launched');
+    this.juggle(v);
     v.vy = slam ? -15 : -10;
     v.vx = dir * kb * (slam ? 0.5 : 0.85);
     v.y = Math.min(v.y, -2);
@@ -1280,10 +1330,7 @@ export class Sim {
   private tickStage() {
     const body = (v: Fighter): Body => ({
       box: this.hurtbox(v),
-      open:
-        !['down', 'getup', 'held', 'throw'].includes(v.st) &&
-        !v.lock &&
-        !(v.st === 'launched' && v.juggle >= JUGGLE),
+      open: !['down', 'getup', 'held', 'throw'].includes(v.st) && !v.lock && !this.spent(v),
       flying: v.st === 'launched' && Math.abs(v.vx) > 4,
     });
     const [a, b] = this.f,
@@ -1316,8 +1363,7 @@ export class Sim {
       heavy: true,
     });
     this.hitstop = 12;
-    v.juggle = v.st === 'launched' ? v.juggle + 1 : 1;
-    this.set(v, 'launched');
+    this.juggle(v);
     v.vy = -h.up;
     v.vx = dir * h.kb;
     v.y = Math.min(v.y, -2);

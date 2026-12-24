@@ -27,4 +27,7 @@ export const wrestle = (legs: Pose, weapon = 0): Record<'reach' | 'clinch' | 'ho
   slam: [58, -4, 50, 40, 46, 36, ...CROUCH, 0, weapon],
 });
 
+/** Stuck to a wall, back first. */
+export const PINNED: Pose = [-16, -34, -118, -142, -62, -84, 26, -22, -16, -52, 0, 150];
+
 export const mix = (a: Pose, b: Pose, k: number): Pose => a.map((v, i) => v + (b[i] - v) * k);

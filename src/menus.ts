@@ -85,9 +85,8 @@ function reselect(game: Game) {
   game.locked = [false, false];
   game.screen = 'select';
 }
-/** Both fighters are chosen: on to the arena, if there is more than one. */
+/** Both fighters are chosen: on to the arena. */
 function toArena(game: Game) {
-  if (game.arenas.length < 2) return fight(game);
   game.screen = 'arena';
   game.preview();
 }
@@ -308,11 +307,21 @@ function duoKey(game: Game, k: string) {
   else lock(game, i);
 }
 
+/** The arenas to choose from, with the dice last if there is a choice. */
+export function arenaCells(game: Game): ArenaPick[] {
+  return game.arenas.length > 1 ? [...game.arenas, 'random'] : game.arenas;
+}
+/** Left and right choose the arena, up and down switch its hazards on and off. */
 function arenaKey(game: Game, k: string, pad?: PadId) {
-  const cells: ArenaPick[] = [...game.arenas, 'random'],
+  const cells = arenaCells(game),
     step = STEP[k];
-  if (step) {
-    const at = cells.indexOf(game.arena) + step[0] + step[1];
+  if (step?.[1]) {
+    game.hazards = !game.hazards;
+    game.preview();
+    game.snd.ui();
+  } else if (step) {
+    if (cells.length < 2) return;
+    const at = cells.indexOf(game.arena) + step[0];
     game.arena = cells[(at + cells.length) % cells.length];
     game.preview();
     game.snd.ui();

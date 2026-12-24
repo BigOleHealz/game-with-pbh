@@ -44,6 +44,8 @@ export class Game {
   pick: [Pick, Pick] = [ROSTER[0], ROSTER[1]];
   arenas = Object.keys(STAGES) as StageId[];
   arena: ArenaPick = this.arenas[0];
+  /** Whether arenas use their hazards. Switched on the arena screen. */
+  hazards = true;
   locked = [false, false];
   seats = new Seats();
   /** Counts down after each player's last press, to light up their name on the select screen. */
@@ -105,6 +107,7 @@ export class Game {
       b,
       params.has('seed') ? Number(params.get('seed')) : (Math.random() * 1e9) | 0,
       this.stage.def,
+      this.hazards,
     );
     this.views = [new FighterView(a, false), new FighterView(b, a === b)];
     this.world.setCast(this.views);
@@ -400,13 +403,36 @@ export class Game {
         break;
       case 'hazard':
         if (e.st === 'off') break;
-        fx.ring(e.x, 0, e.st === 'on' ? 200 : 110, '#ffec3d');
+        fx.gore.jolt(e.x, 240, e.st === 'on' ? 16 : 5);
+        fx.splash(e.x, e.st === 'on' ? 40 : 16, 1.5);
+        this.cam.shake = Math.max(this.cam.shake, e.st === 'on' ? 12 : 5);
         if (e.st === 'on') {
-          fx.splash(e.x, 30, 1.5);
-          this.cam.shake = Math.max(this.cam.shake, 10);
-          snd.boom();
-        } else snd.gong();
+          snd.crash();
+          snd.squelch(1);
+        } else snd.scrape();
         break;
+      case 'splat': {
+        const x = e.x - e.dir * 45,
+          v = this.views[e.vic];
+        fx.gutHit(x, e.y, -e.dir, 7);
+        fx.gutSpill(x, e.y + 40, -e.dir, 1);
+        fx.burst(x, e.y, -e.dir, 230);
+        fx.blood(x, e.y, -e.dir, 34, 0.8, 1.8);
+        fx.rubble(x, e.y, 7);
+        fx.mist(x, e.y, 5);
+        fx.word('blunt', x - e.dir * 90, e.y, 96);
+        if (sim.f[e.vic].hp > 0) this.gut(e.vic);
+        v.bloody = Math.min(1, v.bloody + 0.25);
+        snd.crash();
+        snd.squelch(1);
+        this.cam.shake = Math.max(this.cam.shake, 24);
+        this.p.ca = Math.max(this.p.ca, 1.2);
+        this.p.gore = Math.min(1, this.p.gore + 0.06);
+        this.wave(x, e.y, 1.2);
+        this.impact([1, 1, 3, 3, 2]);
+        if (this.mode !== 'demo') this.rumble(e.vic, 1, 260);
+        break;
+      }
     }
   }
 

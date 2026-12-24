@@ -3,6 +3,7 @@ import {
   BoxGeometry,
   BufferGeometry,
   CatmullRomCurve3,
+  CircleGeometry,
   Color,
   CylinderGeometry,
   DoubleSide,
@@ -21,6 +22,7 @@ import {
   PlaneGeometry,
   PointLight,
   Quaternion,
+  ShaderMaterial,
   Shape,
   SphereGeometry,
   TorusGeometry,
@@ -28,16 +30,18 @@ import {
   Vector3,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { GROW, type StageObject } from './arena.ts';
+import { GROW, type Hazard, type StageObject, type Wall } from './arena.ts';
 import type { Backdrop, Prop, Scenery } from './backdrops.ts';
 import {
   fireMaterial,
   floorMaterial,
   mistMaterial,
+  NOISE,
   painted,
   paving,
   rand as r,
   rock,
+  see,
   solid,
   v3,
   waterMaterial,
@@ -602,6 +606,211 @@ function boulder(s: Shared): Prop<StageObject> {
   };
 }
 
+/** A mouth in the floor. It parts its lips and shows its teeth, then bites whoever is still standing on it. */
+function maw(s: Shared): Prop<Hazard> {
+  const object = new Group(),
+    TEETH = 18,
+    TALL = 235,
+    WIDE = 118,
+    DEEP = 78,
+    open = { value: 0 },
+    heat = { value: 0 };
+  const lips = new Mesh(
+    new CircleGeometry(1, 48).rotateX(-Math.PI / 2).scale(WIDE * 1.3, 1, DEEP * 1.45),
+    new ShaderMaterial({
+      ...see(false),
+      uniforms: { time: s.time, open, heat },
+      vertexShader: `varying vec2 q; void main(){ q = uv * 2. - 1.; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
+      fragmentShader: /* glsl */ `
+        uniform float time, open, heat; varying vec2 q; ${NOISE}
+        void main() {
+          float r = length(q), w = n2(q * 5. + time * .4) - .5, g = n2(q * vec2(9., 22.) + 4.);
+          float gap = open * .74 * sqrt(max(0., 1. - q.x * q.x * 1.45)), e = abs(q.y + w * .07) - gap;
+          // wet lips around a throat that glows from below
+          vec3 flesh = mix(vec3(.2, .0, .03), vec3(.72, .07, .13), g) * (.55 + .7 * smoothstep(.45, .0, e)) + vec3(1., .5, .5) * smoothstep(.82, .95, g) * .3;
+          float ring = sin(length(q * vec2(1., 1.5)) * 26. + time * 9. + w * 5.);
+          vec3 throat = mix(vec3(.03, .0, .015), vec3(1.7, .16, .06), heat * smoothstep(.2, 1., ring) * .8 + heat * .14);
+          vec3 c = mix(flesh, throat, smoothstep(.02, -.03, e));
+          c += vec3(2., .2, .12) * heat * smoothstep(.12, .0, abs(e)) * .8;
+          float a = smoothstep(.98, .8, r + w * .25) * (.78 + .22 * smoothstep(.0, .4, open + heat));
+          c += vec3(1.8, .12, .1) * heat * smoothstep(.16, .0, abs(r - .84)); 
+          gl_FragColor = vec4(c * a, a);
+        }`,
+    }),
+  );
+  lips.position.y = 1.5;
+  lips.renderOrder = 1;
+  const teeth = new InstancedMesh(
+    horn([v3(0, -30, 0), v3(16, 70, 0), v3(6, 160, 0), v3(-34, TALL, 0)], 21, 14),
+    solid({ color: '#e2cda6', roughness: 0.32, normalMap: s.once('rock', rock).normalMap }),
+    TEETH,
+  );
+  teeth.instanceMatrix.setUsage(DynamicDrawUsage);
+  teeth.castShadow = true;
+  teeth.frustumCulled = false;
+  object.add(lips, teeth);
+  const m = new Matrix4(),
+    turn = new Quaternion(),
+    up = v3(0, 1, 0);
+  let out = 0;
+  return {
+    object,
+    update(h, t) {
+      const warn = h.st === 'warn',
+        on = h.st === 'on',
+        near = warn ? 1 - h.t / h.spec.warn : on ? 1 : 0;
+      out += ((on ? 1 : warn ? 0.14 + near * 0.12 : 0) - out) * (on ? 0.55 : 0.14);
+      open.value += ((on ? 0.8 : warn ? 0.5 + near * 0.5 : 0.09) - open.value) * 0.14;
+      heat.value +=
+        ((on ? 1 : warn ? 0.7 + 0.3 * Math.sin(t * (0.2 + near * 0.35)) : 0.16) - heat.value) * 0.3;
+      teeth.visible = out > 0.01;
+      for (let i = 0; i < TEETH; i++) {
+        const a = ((i + 0.5) / TEETH) * Math.PI * 2,
+          k = 0.72 + r(i + 3) * 0.36,
+          shake = warn ? Math.sin(t * 1.4 + i * 2.3) * 5 * near : 0,
+          // they lean in as they come up, so that they meet over the middle
+          reach = 1 - 0.16 * out;
+        turn.setFromAxisAngle(up, -a);
+        m.compose(
+          v3(Math.cos(a) * WIDE * reach, (out - 1) * TALL * k + shake, Math.sin(a) * DEEP * reach),
+          turn,
+          v3(k, k, k),
+        );
+        teeth.setMatrixAt(i, m);
+      }
+      teeth.instanceMatrix.needsUpdate = true;
+    },
+  };
+}
+
+/** A broken shrine wall with the dead built into it, and horns to land on. */
+function wall(s: Shared): Prop<Wall> {
+  const object = new Group(),
+    body = new Group(),
+    stone = s.once('rock', rock),
+    dark = s.once('wallStone', () => solid({ ...stone, color: '#7d6a98', roughness: 0.88 })),
+    bone = s.once('wallBone', () => solid({ color: '#c0a988', roughness: 0.5, normalMap: stone.normalMap })),
+    FACE = -16; // where backs hit it
+  const blocks: BufferGeometry[] = [],
+    skulls: Matrix4[] = [];
+  for (let row = 0, y = 0; row < 5; row++) {
+    const h = 88 + r(row + 11) * 26;
+    for (let i = -1, z = -350 + (row % 2) * -60; z < 60; i++) {
+      const d = 105 + r(row * 7 + i) * 50,
+        n = row * 9 + i;
+      // the top is ragged
+      if (row < 3 || r(n + 2) > (row - 2) * 0.36) {
+        const w = 92 + r(n + 4) * 34;
+        blocks.push(
+          box(w, h - 4, d - 4)
+            .rotateX((r(n + 6) - 0.5) * 0.05)
+            .translate(FACE + w / 2 + r(n) * 9, y + h / 2, z + d / 2),
+        );
+        if (r(n + 5) > 0.45)
+          skulls.push(put(FACE - 3, y + h / 2, z + d / 2, 0.95, -Math.PI / 2 + (r(n) - 0.5) * 0.5, 0, 0));
+      }
+      z += d;
+    }
+    y += h;
+  }
+  const spikes = [
+    [70, -52],
+    [150, 38],
+    [205, -70],
+    [285, -20],
+    [320, 44],
+    [120, -190],
+    [260, -230],
+  ].map(([y, z], i) =>
+    horn(
+      [v3(20, y, z), v3(-18, y - 5, z), v3(-40, y + 2, z), v3(-58 - r(i) * 16, y + 16, z)],
+      12 + r(i + 2) * 4,
+      10,
+    ),
+  );
+  // two great tusks curling in over the top
+  spikes.push(
+    ...[-300, 20].map((z, i) =>
+      horn([v3(60, 330, z), v3(70, 500, z), v3(10, 600 + i * 30, z), v3(-110, 640 + i * 30, z)], 34),
+    ),
+  );
+  const head = s.once('wallSkull', skull),
+    add = (q: Mesh) => {
+      q.castShadow = q.receiveShadow = true;
+      body.add(q);
+    };
+  add(new Mesh(merge(blocks), dark));
+  add(new Mesh(merge(spikes), bone));
+  body.add(
+    spread(head.bone, bone, skulls),
+    spread(
+      head.holes,
+      s.once('wallHoles', () => solid({ color: '#0c0208', roughness: 1 })),
+      skulls,
+    ),
+  );
+  // what the last few to hit it left behind
+  const gore = s.once('wallGore', () =>
+    solid({
+      alphaTest: 0.5,
+      roughness: 0.18,
+      map: painted(256, 512, (c) => {
+        const blob = (x: number, y: number, q: number) => {
+          c.beginPath();
+          c.arc(x, y, q, 0, 7);
+          c.fill();
+        };
+        for (const [col, k] of [
+          ['#5c0012', 1],
+          ['#a80020', 0.78],
+        ] as const) {
+          c.fillStyle = col;
+          blob(128, 120, 62 * k);
+          for (let i = 0; i < 34; i++) {
+            const a = i * 2.4,
+              d = 50 + r(i) * 66;
+            blob(128 + Math.cos(a) * d, 120 + Math.sin(a) * d, (3 + r(i + 5) * 17) * k);
+          }
+          for (let i = 0; i < 9; i++) {
+            const x = 72 + i * 14,
+              l = 120 + r(i + 8) * 250,
+              w = (3 + r(i + 1) * 7) * k;
+            c.fillRect(x - w, 120, w * 2, l);
+            blob(x, 120 + l, w * 1.5);
+          }
+        }
+      }),
+    }),
+  );
+  const marks = [0, 1, 2, 3].map((i) => {
+    const q = new Mesh(new PlaneGeometry(230, 460).translate(0, -120, 0).rotateY(-Math.PI / 2), gore);
+    q.position.set(FACE - 1 - i * 0.6, 0, 0);
+    q.receiveShadow = true;
+    q.visible = false;
+    body.add(q);
+    return q;
+  });
+  object.add(body);
+  let seen = 0,
+    shock = 0;
+  return {
+    object,
+    update(w, t) {
+      if (w.hits > seen) {
+        const q = marks[(w.hits - 1) % marks.length];
+        q.visible = true;
+        q.position.y = 150 - w.y;
+        q.position.z = (r(w.hits) - 0.5) * 70 - 10;
+        q.scale.setScalar(0.85 + r(w.hits + 4) * 0.4);
+        shock = 1;
+      } else if (w.hits < seen) for (const q of marks) q.visible = false; // a new match
+      seen = w.hits;
+      shock *= 0.86;
+      body.position.x = shock * (9 + 7 * Math.sin(t * 2.6));
+    },
+  };
+}
+
 const SKY = `
 vec3 sky(vec2 q){ // q: centred on the eye, y up
   float t=time*.35, r=length(q), a=atan(q.y,q.x);
@@ -635,5 +844,6 @@ export const lake: Backdrop = {
   fog: { color: FOG, density: 0.00021 },
   build,
   objects: { boulder },
-  hazards: {},
+  hazards: { maw },
+  wall,
 };

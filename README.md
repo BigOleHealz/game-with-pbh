@@ -28,6 +28,8 @@ Your browser opens on the title screen. Chrome is the best bet for frame rate.
 - Double tap a direction to dash.
 - **Boulders:** stand at one and press light + heavy to lift it. Any attack then throws it, or slams it down up close. Block it for a quarter of the damage, duck under a throw, or hit the carrier to make them drop it. If it kills, it flattens.
 - **Throws:** light + kick up close, and hold back to throw them behind you. A throw goes straight through a block, but loses to jumps and light attacks. Grabbed? Press light + kick at once to break free.
+- **Wall smashes:** throw someone hard into either end of the arena (a rush, a sweep or a boulder will do it) and they stick to the wall, open to one more hit. After a throw the wall hurts, but there is no extra hit.
+- **Hazards:** the blood lake has a mouth in the middle of the floor. When it opens and 危 appears, get out before it bites. It hurts both players the same, can't be blocked, and can be switched off on the arena screen with up or down.
 - Down + heavy launches, down + kick sweeps.
 - **Chains:** any attack that connects goes straight into a stronger one: light, kick, heavy, special, ultra. Up to three lights in a row. Press the next button early and it waits its turn.
 - **Air combos:** when a launcher hits, hold up to jump after them, then light, kick, heavy. The heavy slams them into the floor and they bounce, so there is time for more.
@@ -97,9 +99,9 @@ TypeScript, Vite and three.js, with no asset files. All art, animation, sound an
 ### Adding an arena
 
 1. Describe it in `src/stages.ts`: size, floor, light, music, objects and hazards.
-2. Build it in a file of its own, like `src/lake.ts`, and list that in `src/backdrops.ts`. It needs a sky shader, 3D scenery, and one 3D model for each kind of object and hazard it uses. World units are the ones the fight rules use, with y up, the floor at 0 and the fight at z = 0.
+2. Build it in a file of its own, like `src/lake.ts`, and list that in `src/backdrops.ts`. It needs a sky shader, 3D scenery, one 3D model for each kind of object and hazard it uses, and a wall for its ends. World units are the ones the fight rules use, with y up, the floor at 0 and the fight at z = 0.
 
-Objects break when fighters are thrown into them, and return on a timer. Give one `lift` numbers and fighters can pick it up and hit each other with it. Hazards warn, hurt anyone standing in them, then rest. Every round starts with the arena whole again, but the blood on the floor stays.
+Objects break when fighters are thrown into them, and return on a timer. Give one `lift` numbers and fighters can pick it up and hit each other with it. Hazards warn, hurt anyone standing in them, then rest. Keep them as far from one player as from the other. Every round starts with the arena whole again, but the blood on the floor stays.
 
 `npm test` runs the fight logic tests. `npm run build` type-checks and builds to `dist/`. Adding `?debug` to the URL exposes `g` (the game) and `sheet(frames, every)` in the console.
 

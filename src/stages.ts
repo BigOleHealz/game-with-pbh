@@ -95,7 +95,24 @@ export const STAGES = {
       back: 900,
       lift: { dmg: 24, slam: 28, speed: 19, kb: 17 },
     })),
-    hazards: [],
+    // in the middle, so it is as far from one player as from the other
+    hazards: [
+      {
+        kind: 'maw',
+        x: 0,
+        half: 120,
+        height: 210,
+        first: 600,
+        warn: 80,
+        on: 22,
+        rest: 660,
+        dmg: 14,
+        gore: 7,
+        hit: 'slash',
+        up: 17,
+        kb: 5,
+      },
+    ],
   },
 } satisfies Record<string, StageDef>;
 export type StageId = keyof typeof STAGES;

@@ -4,7 +4,7 @@ import { FighterView } from './fighterView.ts';
 import { fightKeys, hints, line, menuKeys, type FightKeys } from './glyphs.ts';
 import { drip, text } from './hud.ts';
 import type { Game } from './main.ts';
-import { grid, items, type Pick } from './menus.ts';
+import { arenaCells, grid, items, type Pick } from './menus.ts';
 import { CHARS, type CharId } from './moves.ts';
 import { STAGES } from './stages.ts';
 
@@ -233,7 +233,8 @@ function say(game: Game, i: 0 | 1) {
 export function arena(game: Game, h: C2) {
   const k = menuKeys(game),
     g = h.createLinearGradient(0, 0, 0, H),
-    n = [...game.arenas, 'random'].indexOf(game.arena);
+    cells = arenaCells(game),
+    n = cells.indexOf(game.arena);
   g.addColorStop(0, 'rgba(5,0,14,.7)');
   g.addColorStop(0.3, 'rgba(5,0,14,0)');
   g.addColorStop(0.6, 'rgba(5,0,14,0)');
@@ -247,14 +248,19 @@ export function arena(game: Game, h: C2) {
     al: 'center',
     ink: '#a8002c',
   });
-  for (let i = 0; i <= game.arenas.length; i++) {
-    h.fillStyle = i === n ? '#ffec3d' : 'rgba(255,255,255,.5)';
-    h.beginPath();
-    h.arc(640 + (i - game.arenas.length / 2) * 34, 625, i === n ? 9 : 6, 0, 7);
-    h.fill();
-  }
+  if (cells.length > 1)
+    cells.forEach((_, i) => {
+      h.fillStyle = i === n ? '#ffec3d' : 'rgba(255,255,255,.5)';
+      h.beginPath();
+      h.arc(640 + (i - (cells.length - 1) / 2) * 34, 492, i === n ? 9 : 6, 0, 7);
+      h.fill();
+    });
+  text(h, `HAZARDS:  ${game.hazards ? 'ON' : 'OFF'}`, 640, 626, 40, game.hazards ? '#ff5a78' : '#b9a9c9', {
+    al: 'center',
+  });
   hints(h, [
-    [k.side, 'CHOOSE'],
+    ...(cells.length > 1 ? ([[k.side, 'CHOOSE']] as [string, string][]) : []),
+    [k.move, 'HAZARDS'],
     [k.ok, 'FIGHT'],
     [k.back, 'BACK'],
   ]);
