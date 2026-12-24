@@ -156,12 +156,12 @@ export class Training {
   }
 }
 
-/** Where fighter i's swing can hit on this frame, as [left, top, width, height], if it can. The same
- *  test as Sim.reach. */
+/** Where fighter i's swing is dangerous on this frame, as [left, top, width, height]: the box Sim.reach
+ *  tests. It stays up after it has hit, so that the hit pause shows it. */
 export function strikeBox(s: Sim, i: 0 | 1): Box | null {
   const f = s.f[i],
     m = s.move(f);
-  if (!m || m.proj || m.parry || m.rest || f.st !== 'attack' || f.landed || f.lock) return null;
+  if (!m || m.proj || m.parry || m.rest || f.st !== 'attack' || f.lock) return null;
   if (f.t < m.s || f.t >= m.s + m.a) return null;
   const [x, y, w, h] = (s.f[i ? 0 : 1].reel && m.caught) || m.box;
   return [f.face === 1 ? f.x + x : f.x - x - w, f.y + y, w, h];
