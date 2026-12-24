@@ -4,7 +4,14 @@ import type { Game } from './main.ts';
 import { CHARS } from './moves.ts';
 import type { Btn } from './sim.ts';
 
-const NAME: Record<Btn, string> = { lp: 'light', hp: 'heavy', lk: 'kick', sp: 'special', su: 'ultra' };
+const NAME: Record<Btn, string> = {
+  lp: 'light',
+  hp: 'heavy',
+  lk: 'kick',
+  sp: 'special',
+  su: 'ultra',
+  gr: 'lift',
+};
 
 /** Input overlay: what each player holds, their buffered attack, current move and frame, and how long
  *  each press took to reach the fight. */

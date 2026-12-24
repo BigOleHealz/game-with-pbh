@@ -1,5 +1,7 @@
 import { GROUND, H, W } from './camera.ts';
 import { text } from './hud.ts';
+import { CHARS } from './moves.ts';
+import { liftKeys } from './input.ts';
 import { overlay } from './overlay.ts';
 import type { Game } from './main.ts';
 import { pauseMenu, results, select, title } from './menus.ts';
@@ -17,6 +19,23 @@ function projectiles(game: Game, c: CanvasRenderingContext2D) {
     look.drawShot(c, pal, game.t);
     c.restore();
     if (look.shotSplash && game.t % 2) game.fx.splash(q.x, 2, 1.4);
+  }
+}
+
+/** Tell a player what to press next to something they can pick up, and while they hold it. */
+function prompts(game: Game, h: CanvasRenderingContext2D) {
+  for (const f of game.sim.f) {
+    if (game.mode === 'demo' || (game.mode === '1p' && f.id)) continue;
+    const { arena } = game.sim,
+      free = f.st === 'idle' || f.st === 'walk' || f.st === 'crouch',
+      o = f.st === 'carry' ? arena.held(f.id) : free ? game.sim.reachable(f) : null;
+    if (!o) continue;
+    const [x, y] = game.cam.toScreen(o.x, (free ? f.y - CHARS[f.ch].height : o.y - o.spec.height) - 40),
+      s = f.st === 'carry' ? 'ANY ATTACK  =  SMASH' : `${liftKeys(game.seats, game.mode, f.id)}  =  LIFT`;
+    text(h, s, Math.max(130, Math.min(W - 130, x * W)), Math.max(125, (1 - y) * H), 30, '#ffec3d', {
+      al: 'center',
+      ink: '#7a0020',
+    });
   }
 }
 
@@ -73,8 +92,21 @@ export function render(game: Game) {
   game.stage.drawThings(k, s.arena, game.t);
   game.fx.drawGibs(k);
   const order = s.f[0].st === 'attack' || s.f[0].st === 'finish' || s.f[1].hidden ? [1, 0] : [0, 1];
-  for (const i of order) if (!s.f[i].hidden) game.views[i].draw(k);
+  for (const i of order) {
+    const f = s.f[i];
+    if (f.hidden) continue;
+    k.save();
+    if (f.flat && f.st === 'dead') {
+      // seen from above: a body pressed into the floor
+      k.translate(f.x, 22);
+      k.scale(1.35, 0.2);
+      k.translate(-f.x, 0);
+    }
+    game.views[i].draw(k);
+    k.restore();
+  }
   for (const i of order) if (!s.f[i].hidden) game.views[i].drawTrail(k);
+  game.stage.drawMoving(k, s.arena, game.t);
   // seat the figures in the scene: floor light from below, sky light from above
   k.save();
   k.setTransform(S, 0, 0, S, 0, 0);
@@ -115,6 +147,7 @@ export function render(game: Game) {
     if (s.phase === 'end') results(game, h);
     if (s.phase === 'dizzy' && game.mode !== 'demo' && !(game.mode === '1p' && s.winner === 1))
       text(h, 'GET CLOSE + HEAVY  =  FINISHER', 640, 430, 34, '#ffec3d', { al: 'center', ink: '#7a0020' });
+    if (s.phase === 'fight') prompts(game, h);
     if (game.paused) pauseMenu(game, h);
   } else if (game.screen === 'title') title(game, h);
   else select(game, h);

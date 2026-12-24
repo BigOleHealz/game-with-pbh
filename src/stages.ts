@@ -12,6 +12,16 @@ export interface ObjectSpec {
   hp?: number;
   /** Ticks until it returns after breaking. */
   back: number;
+  /** Fighters can pick it up and hit each other with it. */
+  lift?: Lift;
+}
+export interface Lift {
+  /** Damage when thrown, and when slammed down at close range. */
+  dmg: number;
+  slam: number;
+  /** Speed it is thrown at, and how far it knocks whoever it hits. */
+  speed: number;
+  kb: number;
 }
 
 /** A patch of floor that warns, hurts whoever stands in it, then rests, over and over. */
@@ -75,7 +85,16 @@ export const STAGES = {
       roots: [41.2, 41.2, 49, 38.9],
       scale: [1, 1.0595, 1.335, 1.498, 1.587, 2, 2.119],
     },
-    objects: [],
+    // one behind each player, the same distance away
+    objects: [-470, 470].map((x) => ({
+      kind: 'boulder',
+      x,
+      half: 62,
+      height: 118,
+      hp: 2,
+      back: 900,
+      lift: { dmg: 24, slam: 28, speed: 19, kb: 17 },
+    })),
     hazards: [],
   },
 } satisfies Record<string, StageDef>;
