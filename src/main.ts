@@ -24,6 +24,7 @@ const SOLO: Map_ = { l: [...LEFT.l, ...RIGHT.l], r: [...LEFT.r, ...RIGHT.r], u: 
 const padPrev: boolean[][] = [[], []];
 const queue: [Btn | null, Btn | null] = [null, null];
 
+let onPad = () => {};
 interface Pad { l: boolean; r: boolean; u: boolean; d: boolean }
 /** Xbox layout: X light, Y heavy, A kick, B special, RB/RT ultra. Presses go into a queue, so none
  *  are lost when the screen refreshes faster than the 60Hz game tick. Menus reuse the keyboard paths. */
@@ -33,6 +34,7 @@ function readPads(menu: 'title' | 'select' | 'end' | 'paused' | null): Pad[] {
     const b = p.buttons.map((x) => x.pressed || x.value > 0.4), [ax = 0, ay = 0] = p.axes, was = padPrev[i];
     const l = b[14] || ax < -0.4, r = b[15] || ax > 0.4, u = b[12] || ay < -0.55, d = b[13] || ay > 0.5;
     const now = padPrev[i] = [...Array.from({ length: 17 }, (_, n) => !!b[n]), l, r, u, d], hit = (n: number) => now[n] && !was[n];
+    if (now.some((v, n) => v && !was[n])) onPad();
     if (menu) {
       const K = i ? ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'KeyJ'] : ['KeyA', 'KeyD', 'KeyW', 'KeyS', 'KeyF'];
       [17, 18, 19, 20].forEach((n, k) => { if (hit(n)) pressed.push(K[k]); });
@@ -175,6 +177,8 @@ class Game {
     const h = this.hudC, d = $('hud').width / W; h.setTransform(d, 0, 0, d, 0, 0); h.clearRect(0, 0, W, H); this.fx.drawLens(h);
     if (this.screen === 'fight') { this.hud.draw(h, s, this.t, this.mode); if (s.phase === 'end') this.results(h); if (s.phase === 'dizzy' && this.mode !== 'demo' && !(this.mode === '1p' && s.winner === 1)) text(h, 'GET CLOSE + HEAVY  =  FINISHER', 640, 430, 34, '#ffec3d', { al: 'center', ink: '#7a0020' }); if (this.paused) { h.fillStyle = 'rgba(5,0,12,.72)'; h.fillRect(0, 0, W, H); drip(h, 'PAUSED', 640, 170, 110, this.t); this.controls(h, 330); text(h, 'P  RESUME      ESC  QUIT TO TITLE', 640, 650, 28, '#fff', { al: 'center' }); } }
     else if (this.screen === 'title') this.title(h); else this.select(h);
+    // some browsers only unlock audio on a click or key press, never on a controller button
+    if (this.pads.length && !this.snd.on && !this.snd.muted) text(h, 'CLICK OR PRESS ANY KEY ONCE FOR SOUND', 640, 128, 28, '#8ff4ff', { al: 'center', skew: 0 });
   }
 
   controls(h: CanvasRenderingContext2D, y: number) {
@@ -241,6 +245,8 @@ class Game {
 }
 
 const g = new Game();
+onPad = () => g.snd.start(); // so controller-only players get sound
+addEventListener('pointerdown', () => g.snd.start());
 addEventListener('keydown', (e) => { if (e.metaKey || e.ctrlKey) return; if (/^(Arrow|Space|Enter)/.test(e.code)) e.preventDefault(); g.snd.start(); if (!e.repeat) { held.add(e.code); pressed.push(e.code); } });
 addEventListener('keyup', (e) => held.delete(e.code));
 addEventListener('blur', () => held.clear());

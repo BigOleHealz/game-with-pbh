@@ -11,14 +11,15 @@ export class Sound {
     this.dist = c.createWaveShaper(); const k = new Float32Array(257); for (let i = 0; i < 257; i++) k[i] = Math.tanh((i / 128 - 1) * 5); this.dist.curve = k; this.dist.connect(this.mus);
     this.next = c.currentTime + 0.1;
   }
+  get on() { return this.ctx?.state === 'running'; }
   toggle() { this.muted = !this.muted; if (this.ctx) this.out.gain.value = this.muted ? 0 : 0.7; }
   private env(g: GainNode, v: number, t: number, d: number) { g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0008, t + d); }
   private hiss(type: BiquadFilterType, f0: number, f1: number, q: number, v: number, d: number, at = 0, to?: AudioNode) {
-    const c = this.ctx; if (!c) return; const t = Math.max(c.currentTime, at), s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.noise; f.type = type; f.Q.value = q;
+    const c = this.ctx; if (!c || !this.on) return; const t = Math.max(c.currentTime, at), s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.noise; f.type = type; f.Q.value = q;
     f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + d); this.env(g, v, t, d); s.connect(f).connect(g).connect(to ?? this.out); s.start(t, Math.random()); s.stop(t + d);
   }
   private tone(type: OscillatorType, [f0, f1]: Note, v: number, d: number, at = 0, to?: AudioNode) {
-    const c = this.ctx; if (!c) return; const t = Math.max(c.currentTime, at), o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + d); this.env(g, v, t, d); o.connect(g).connect(to ?? this.out); o.start(t); o.stop(t + d);
+    const c = this.ctx; if (!c || !this.on) return; const t = Math.max(c.currentTime, at), o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + d); this.env(g, v, t, d); o.connect(g).connect(to ?? this.out); o.start(t); o.stop(t + d);
   }
   whoosh(h: boolean) { this.hiss('bandpass', h ? 500 : 900, h ? 2600 : 3800, 1.4, h ? 0.4 : 0.22, h ? 0.24 : 0.13); }
   squelch(v = 0.5) { const t = this.ctx?.currentTime ?? 0; for (let i = 0; i < 4; i++) this.hiss('bandpass', 300 + Math.random() * 700, 160 + Math.random() * 300, 7, v * 2.4, 0.07 + Math.random() * 0.09, t + i * 0.04); }
@@ -32,7 +33,7 @@ export class Sound {
   ui() { this.tone('square', [500, 900], 0.08, 0.08); }
   /** Schedules a doom-taiko loop a little ahead of time. */
   music() {
-    const c = this.ctx; if (!c) return; if (this.next < c.currentTime - 0.5) this.next = c.currentTime + 0.05;
+    const c = this.ctx; if (!c || !this.on) return; if (this.next < c.currentTime - 0.5) this.next = c.currentTime + 0.05;
     while (this.next < c.currentTime + 0.12) {
       const s = this.step++ % 64, t = this.next, sp = 60 / 148 / 4, bar = Math.floor(s / 16), root = [41.2, 41.2, 49, 38.9][bar];
       if (s % 8 === 0 || s % 16 === 11) this.tone('sine', [150, 40], 1.5, 0.24, t, this.mus);
