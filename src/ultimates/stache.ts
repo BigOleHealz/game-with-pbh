@@ -2,7 +2,8 @@
 import type { MoveId, Ultra } from '../moves.ts';
 import { wrestle, type Atk, type Pose } from '../poses.ts';
 import type { Layer } from '../audio.ts';
-import { build, flurry, STANCE, type Cue, type Show, snaps } from './show.ts';
+import { organ } from '../finishers/kit.ts';
+import { build, flurry, palm, STANCE, type Cue, type Show, snaps } from './show.ts';
 
 /** The liver and the ribs, two knees to the belly, two elbows to the face. */
 const BODY: Layer[][] = [
@@ -159,10 +160,27 @@ export const show = (A: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
       [200, [24, 34, 60, 96, 60, 90, 10, -16, -14, -40, 0, 0], 0.4],
     ],
     grips: [[46, 63, 'neck', 'both']],
+    foeFaces: [
+      [6, 'terror'],
+      [THROUGH + 8, null],
+      [RIP, 'terror'],
+    ],
     shots: [
       ...angles.map((a) => ({ ease: 0.03, ...a, cut: true })),
-      { at: THROUGH, zoom: 1.6, orbit: 0.42, on: 0.75, h: 215, ease: 0.2 },
-      { at: RIP - 2, zoom: 1.3, orbit: 0.2, on: 0.4, h: 230, ease: 0.3 },
+      // it comes out of the back
+      { at: THROUGH - 1, zoom: 1.45, orbit: 0.55, on: 0.8, h: 215, cut: true, ease: 0.3, to: { zoom: 1.65 } },
+      {
+        at: 112,
+        zoom: 3.4,
+        orbit: -0.45,
+        on: 1,
+        look: 'head',
+        h: -8,
+        cut: true,
+        ease: 0.5,
+        to: { zoom: 3.9 },
+      },
+      { at: RIP - 3, zoom: 1.3, orbit: 0.2, on: 0.4, h: 230, cut: true, ease: 0.3, to: { zoom: 1.5 } },
     ],
     cues: [
       ...BELLS.map((at, i): [number, (q: Cue) => void] => [at, (q) => q.snd.bell(i === 4 ? 3 : 1)]),
@@ -265,10 +283,33 @@ export const show = (A: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
       [200, P.win, 0.08],
     ],
     foe: [[90, staring, 0.2]],
+    foeFaces: [[60, 'terror']],
     shots: [
-      { at: 0, zoom: 1.65, orbit: 0.32, on: 0.45, h: 250, ease: 0.1 },
-      { at: 50, zoom: 1.2, orbit: 0, on: 0.6, h: 220, ease: 0.2 },
-      { at: 100, zoom: 1.35, orbit: 0.34, on: 0.2, h: 210, rise: -80, ease: 0.03 },
+      { at: 0, zoom: 1.65, orbit: 0.32, on: 0.35, h: 270, ease: 0.1 },
+      { at: 14, zoom: 3.6, orbit: 0.4, on: 1, look: 'head', h: -8, cut: true, ease: 0.5, to: { zoom: 4.1 } },
+      { at: 28, zoom: 2.4, orbit: 0.3, on: 0, h: 290, cut: true, ease: 0.3, to: { zoom: 2.6 } },
+      { at: 48, zoom: 1.25, orbit: 0, on: 0.7, h: 220, cut: true, ease: 0.2, to: { zoom: 1.35 } },
+      {
+        at: 92,
+        zoom: 1.35,
+        orbit: 0.4,
+        on: 0.2,
+        h: 210,
+        rise: -100,
+        cut: true,
+        to: { orbit: 0.1, zoom: 1.5 },
+      },
+      {
+        at: 142,
+        zoom: 2.4,
+        orbit: 0.35,
+        on: 0,
+        look: 'head',
+        h: -20,
+        cut: true,
+        ease: 0.4,
+        to: { orbit: 0.1, zoom: 2.9 },
+      },
     ],
     cues: [
       // it has not stopped
@@ -314,25 +355,8 @@ export const show = (A: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
   // still beating
   draw(c, { own, part, n, t }) {
     if (!(part === 'scene' && n > RIP - 8) && !(part === 'fatal' && n < 36)) return;
-    const { h1 } = own.j,
-      k = 1.25 + 0.16 * Math.max(0, Math.sin(t * 0.32)) ** 4;
-    c.translate(h1.x, h1.y - 10);
-    c.scale(k, k);
-    c.lineJoin = 'round';
-    c.strokeStyle = '#1a0008';
-    c.lineWidth = 7;
-    const tubes = new Path2D('M-4,-14 L-10,-30 M5,-15 L6,-34 M10,-10 L22,-22'),
-      heart = new Path2D('M0,22 C-24,8 -24,-16 -6,-17 C0,-17 2,-12 4,-14 C20,-20 26,2 0,22 Z');
-    c.lineWidth = 13;
-    c.stroke(tubes);
-    c.strokeStyle = '#e8506a';
-    c.lineWidth = 7;
-    c.stroke(tubes);
-    c.strokeStyle = '#1a0008';
-    c.stroke(heart);
-    c.fillStyle = '#c4001f';
-    c.fill(heart);
-    c.fillStyle = '#ff7a8c';
-    c.fill(new Path2D('M-13,-6 Q-12,-13 -5,-12 Q-10,-8 -10,0 Z'));
+    const hand = palm(own),
+      k = 1.3 + 0.18 * Math.max(0, Math.sin(t * 0.32)) ** 4;
+    organ(c, 'heart', { x: hand.x, y: hand.y - 12, z: hand.z }, k, 0.2);
   },
 });

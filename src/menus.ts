@@ -82,6 +82,17 @@ export function items(game: Game): Item[] {
   if (game.paused)
     return [
       { name: 'RESUME', go: () => pause(game, false) },
+      ...(game.sim.phase === 'finisher'
+        ? [
+            {
+              name: 'SKIP FINISHER',
+              go: () => {
+                pause(game, false);
+                game.skip();
+              },
+            },
+          ]
+        : []),
       { name: 'MOVE LIST', go: () => open(game, 'moves') },
       { name: 'SETTINGS', go: () => open(game, 'settings') },
       { name: 'RESTART', go: () => game.again() },

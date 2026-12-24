@@ -10,35 +10,31 @@ import {
   FLOORED,
   flurry,
   LIMP,
+  palm,
   STANCE,
   type Cut,
   type Prop,
   snaps,
 } from '../ultimates/show.ts';
 import type { Cuts } from './index.ts';
-import {
-  erupt,
-  give,
-  guts,
-  neck,
-  organ,
-  sinew,
-  ramp,
-  severed,
-  stump,
-  thump,
-  times,
-  type Poses,
-} from './kit.ts';
+import { erupt, give, guts, neck, organ, sinew, ramp, severed, stump, thump, times } from './kit.ts';
 
 const FIST = 28,
   TUGS = [44, 54, 63, 71, 78],
   OUT = 88,
   POKE = 200,
-  HEAP = 206;
+  HEAP = 206,
+  /** One eye went a long way up. */
+  CATCH = 254;
 const PUNCHES = [22, 32, 41, 49, 56, 62, 68, 73, 78, 82, 86, 90, 94, 98, 101, 104, 107, 110],
   PLUG = 142,
-  LANDS = 226;
+  LANDS = 226,
+  /** He picks it up again, and blows. */
+  PICKS = 246,
+  PUFFS = [258, 270, 282],
+  BANG = 298;
+/** Of the first one: the ribs make a good comb. */
+const COMBS = [222, 238, 254, 270];
 
 export const endings: Record<Encore, Fatality> = {
   second: {
@@ -201,7 +197,9 @@ const insideOut: Cut = {
       [126, yank, 0.85],
       [POKE - 8, ponder, 0.1],
       [HEAP + 14, poke, 0.45],
-      [330, ponder, 0.12],
+      [CATCH, [-12, -30, 46, 96, -20, 40, -20, -30, 28, -2, 0, 0], 0.16],
+      [CATCH + 8, [2, 6, 40, 84, -20, 40, -20, -30, 28, -2, 0, 0], 0.5],
+      [330, [4, 10, 62, 116, -20, 40, -20, -30, 28, -2, 0, 0], 0.12],
     ],
     foe: [
       [FIST, LIMP, 0.3],
@@ -212,17 +210,31 @@ const insideOut: Cut = {
       [HEAP, turned, 0.14],
     ],
     grips: [[0, FIST - 6, 'neck', 'both']],
+    faces: [
+      [40, 'rage'],
+      [OUT, 'strain'],
+      [OUT + 30, 'rage'],
+      [HEAP, 'cool'],
+      [CATCH, 'cool'],
+      [330, 'smug'],
+    ],
+    foeFaces: [
+      [FIST, 'terror'],
+      [TUGS[1], null],
+      [OUT, 'terror'],
+    ],
     shots: [
-      { at: 0, zoom: 1.3, orbit: -0.3, on: 0.5, h: 230, to: { zoom: 1.5, orbit: -0.05 } },
+      { at: 0, zoom: 1.3, orbit: -0.3, on: 0.5, h: 230, to: { zoom: 1.4, orbit: -0.15 } },
+      { at: 10, zoom: 3.8, orbit: 0.4, on: 1, look: 'head', h: -8, cut: true, ease: 0.5, to: { zoom: 4.4 } },
       {
         at: FIST - 2,
-        zoom: 2.3,
+        zoom: 2.2,
         orbit: 0.35,
         on: 0.9,
         look: 'head',
         cut: true,
         ease: 0.35,
-        to: { zoom: 2.6, orbit: 0.2 },
+        to: { zoom: 2.5, orbit: 0.2 },
       },
       {
         at: 52,
@@ -235,28 +247,61 @@ const insideOut: Cut = {
         to: { zoom: 1.9, orbit: -0.2 },
       },
       {
-        at: 70,
-        zoom: 2.5,
+        at: 68,
+        zoom: 3,
         orbit: 0.4,
         on: 1,
         look: 'head',
         cut: true,
         ease: 0.4,
-        to: { zoom: 2.9, roll: 0.12 },
+        to: { zoom: 3.6, roll: 0.12 },
       },
-      { at: OUT - 3, zoom: 1.15, orbit: 0, on: 0.6, h: 220, cut: true, ease: 0.35 },
-      { at: 114, zoom: 1.6, orbit: 0.3, on: 1, h: 120, cut: true, to: { h: 310, orbit: -0.05, zoom: 1.8 } },
-      { at: 164, zoom: 1.35, orbit: -0.25, on: 0.45, h: 240, cut: true, to: { zoom: 1.5 } },
-      { at: POKE - 3, zoom: 1.45, orbit: 0.25, on: 0.8, h: 170, cut: true, ease: 0.3 },
+      { at: OUT - 3, zoom: 1.2, orbit: 0, on: 0.7, h: 210, cut: true, ease: 0.35, to: { zoom: 1.35 } },
+      // from the feet up
+      { at: 112, zoom: 2.3, orbit: 0.3, on: 1, h: 70, cut: true, to: { h: 290, orbit: 0.05, zoom: 2.1 } },
       {
-        at: 244,
-        zoom: 1.4,
+        at: 146,
+        zoom: 3.1,
+        orbit: 0.45,
+        on: 1,
+        look: 'head',
+        h: 0,
+        cut: true,
+        ease: 0.4,
+        to: { zoom: 3.5, orbit: 0.2 },
+      },
+      { at: 168, zoom: 1.5, orbit: -0.25, on: 0.5, h: 220, cut: true, to: { zoom: 1.65 } },
+      {
+        at: POKE - 3,
+        zoom: 1.6,
+        orbit: 0.25,
+        on: 0.8,
+        h: 180,
+        cut: true,
+        ease: 0.3,
+        to: { zoom: 1.4, h: 150 },
+      },
+      {
+        at: CATCH - 14,
+        zoom: 1.7,
         orbit: 0.35,
         on: 0.1,
-        h: 220,
+        h: 260,
         rise: -120,
         cut: true,
-        to: { orbit: 0.05, zoom: 1.6 },
+        to: { orbit: 0.2, zoom: 1.9 },
+      },
+      {
+        at: CATCH + 14,
+        zoom: 3.4,
+        orbit: 0.35,
+        on: 0,
+        look: 'head',
+        h: -14,
+        ahead: 22,
+        cut: true,
+        ease: 0.4,
+        to: { orbit: 0.1, zoom: 3.8 },
       },
     ],
     cues: [
@@ -349,7 +394,8 @@ const insideOut: Cut = {
           thump(q, hip.x, 0.5);
         },
       ],
-      [244, (q) => q.snd.bell(3)],
+      [CATCH, (q) => q.snd.play([['squish', 0.8]])],
+      [CATCH + 30, (q) => q.snd.bell(3)],
     ],
   },
   each(q, n) {
@@ -365,6 +411,18 @@ const insideOut: Cut = {
   },
   draw(c, { own, foe, n, t }) {
     if (n >= OUT && n < HEAP) flayed(c, foe, t);
+    if (n > HEAP + 10) {
+      const hand = palm(own),
+        k = Math.min(1, (n - HEAP - 10) / (CATCH - HEAP - 10));
+      // it looks around, and then at us
+      organ(
+        c,
+        'eye',
+        { x: hand.x, y: hand.y - 16 - (1 - k * k) * 620, z: hand.z + 4 },
+        1.25,
+        k < 1 ? n * 0.4 : Math.sin(n * 0.12) * 0.7,
+      );
+    }
     if (n < TUGS[0] || n >= OUT) return;
     // whatever it is that he has hold of
     const mouth = foe.j.head,
@@ -394,7 +452,13 @@ const zoomies = (n: number, from: { x: number; y: number }, floor: { x: number; 
   };
 };
 
-const speedBag = (P: Poses): Cut => ({
+/** A head at his lips, by how big it is. */
+const held = (j: Prop['own']['j'], dir: number, size: number) => ({
+  x: j.head.x + dir * (18 + size * 21),
+  y: j.head.y + 8,
+});
+
+const speedBag: Cut = {
   dye: [0.62, 0.95, 0.78],
   wash: 0.5,
   kal: 0.2,
@@ -406,8 +470,14 @@ const speedBag = (P: Poses): Cut => ({
       [PLUG - 16, guard, 0.25],
       [PLUG - 1, pinch, 0.16],
       [PLUG + 8, [-14, -20, 60, 130, 40, 110, ...STANCE, 0, 0], 0.7],
-      [LANDS + 8, watch, 0.14],
-      [336, P.win, 0.1],
+      [LANDS + 4, watch, 0.14],
+      [PICKS, [62, 16, 40, 26, 34, 20, -30, -62, 34, -40, 0, 0], 0.22],
+      ...PUFFS.flatMap((at): [number, Pose, number][] => [
+        [at, [-14, -14, 54, 138, 50, 134, ...STANCE, 0, 0], 0.3],
+        [at + 6, [10, 4, 54, 138, 50, 134, ...STANCE, 0, 0], 0.5],
+      ]),
+      [BANG, [4, 0, 54, 136, 50, 132, ...STANCE, 0, 0], 0.2],
+      [336, [-10, -12, 20, 60, 30, 70, ...STANCE, 0, 0], 0.5],
     ],
     foe: [
       [18, LIMP, 0.3],
@@ -416,25 +486,65 @@ const speedBag = (P: Poses): Cut => ({
       [LANDS, turned, 0.14],
       [340, FLOORED, 0.3],
     ],
+    faces: [
+      [PUNCHES[17], 'rage'],
+      [PLUG, 'smug'],
+      [LANDS + 6, 'cool'],
+      [PICKS, 'smug'],
+      ...PUFFS.flatMap((at): [number, 'strain' | 'cool'][] => [
+        [at + 2, 'cool'],
+        [at + 9, 'strain'],
+      ]),
+      [BANG, 'strain'],
+      [340, 'terror'],
+    ],
+    foeFaces: [
+      [PUNCHES[0], 'terror'],
+      [PLUG - 22, null],
+      [LANDS, 'terror'],
+    ],
     shots: [
-      { at: 0, zoom: 1.35, orbit: -0.3, on: 0.5, h: 240, to: { zoom: 1.55, orbit: -0.1 } },
-      { at: 30, zoom: 1.9, orbit: 0.4, on: 0.7, h: 290, cut: true, to: { zoom: 2.1, orbit: 0.2 } },
-      { at: 66, zoom: 1.75, orbit: -0.4, on: 0.8, h: 300, cut: true, to: { zoom: 1.9, orbit: -0.15 } },
-      { at: 92, zoom: 1.45, orbit: 0.35, on: 0.7, h: 280, rise: -220, cut: true, to: { orbit: 0.1 } },
+      { at: 0, zoom: 1.35, orbit: -0.3, on: 0.5, h: 240, to: { zoom: 1.45, orbit: -0.2 } },
+      { at: 9, zoom: 3.6, orbit: 0.4, on: 1, look: 'head', h: -8, cut: true, ease: 0.5, to: { zoom: 4.2 } },
+      { at: 24, zoom: 1.9, orbit: 0.4, on: 0.7, h: 290, cut: true, to: { zoom: 2.1, orbit: 0.2 } },
+      { at: 60, zoom: 2.1, orbit: -0.4, on: 0.9, h: 300, cut: true, to: { zoom: 2.3, orbit: -0.15 } },
+      { at: 88, zoom: 1.45, orbit: 0.35, on: 0.7, h: 280, rise: -220, cut: true, to: { orbit: 0.1 } },
       {
         at: 114,
-        zoom: 1.75,
+        zoom: 1.9,
         orbit: 0.3,
         on: 1,
         look: 'head',
-        h: 20,
+        h: 10,
         cut: true,
         ease: 0.3,
-        to: { zoom: 2, orbit: 0.05 },
+        to: { zoom: 2.3, orbit: 0.05 },
       },
-      { at: PLUG - 2, zoom: 0.96, orbit: 0, on: 0.6, h: 270, cut: true, ease: 0.35, to: { orbit: 0.2 } },
-      { at: LANDS - 8, zoom: 1.45, orbit: 0.3, on: 0.4, h: 120, rise: -60, cut: true, to: { zoom: 1.6 } },
-      { at: 262, zoom: 1.45, orbit: 0.3, on: 0, h: 220, rise: -120, cut: true, to: { orbit: 0, zoom: 1.65 } },
+      { at: PLUG - 2, zoom: 1, orbit: 0, on: 0.6, h: 270, cut: true, ease: 0.35, to: { orbit: 0.2 } },
+      { at: LANDS - 8, zoom: 1.6, orbit: 0.3, on: 0.9, h: 90, rise: -40, cut: true, to: { zoom: 1.8 } },
+      {
+        at: PICKS - 4,
+        zoom: 1.6,
+        orbit: 0.4,
+        on: 0.1,
+        h: 230,
+        rise: -90,
+        cut: true,
+        to: { orbit: 0.25, zoom: 1.9 },
+      },
+      {
+        at: 272,
+        zoom: 2.3,
+        orbit: 0.2,
+        on: 0,
+        look: 'head',
+        h: -10,
+        ahead: 40,
+        cut: true,
+        ease: 0.4,
+        to: { zoom: 2.6 },
+      },
+      { at: BANG + 5, zoom: 1.7, orbit: 0.1, on: 0, h: 260, cut: true, to: { zoom: 1.9 } },
     ],
     cues: [
       [12, (q) => q.snd.bell(1)],
@@ -509,7 +619,34 @@ const speedBag = (P: Poses): Cut => ({
         },
       ],
       [LANDS + 14, (q) => (q.snd.play([['fall', 0.9]]), thump(q, q.gut.x, 0.4))],
-      [264, (q) => q.snd.cheer()],
+      [PICKS, (q) => q.snd.play([['squish', 0.6]])],
+      ...times(PUFFS, (q, i) =>
+        q.snd.play([
+          ['whoosh', 0.4 + i * 0.1],
+          ['stretch', 0.4 + i * 0.25, 0.04],
+        ]),
+      ),
+      [
+        BANG,
+        (q) => {
+          const { x, y } = held(q.own.j, q.dir, 2);
+          q.blow(
+            'flesh',
+            0.6,
+            [
+              ['pop', 1],
+              ['skull', 0.6],
+              ['splat', 0.9, 0.03],
+            ],
+            { x, y },
+          );
+          for (const s of [1, -1]) {
+            q.fx.blood(x, y, s, 40, 1, 1.6);
+            q.fx.gore.spill(x, y, s, 5, 1.1, ['brain', 'eye', 'tooth', 'tooth', 'strip']);
+          }
+        },
+      ],
+      [BANG + 14, (q) => q.snd.cheer()],
     ],
   },
   each(q, n) {
@@ -526,33 +663,60 @@ const speedBag = (P: Poses): Cut => ({
     }
   },
   draw(c, { own, foe, n, dir }) {
-    if (n < PLUG) return;
+    if (n < PLUG || n >= BANG) return;
     stump(c, foe);
     const at = zoomies(n, neck(foe), { x: own.j.hip.x + dir * 250, y: -12 }, dir),
-      left = ramp(n, PLUG, LANDS);
+      left = ramp(n, PLUG, LANDS),
+      up = ramp(n, PICKS - 12, PICKS + 6),
+      air = PUFFS.reduce((k, p) => k + ramp(n, p, p + 9) / PUFFS.length, 0),
+      size = 1 + air + (n > PUFFS[2] + 8 ? Math.sin(n * 0.9) * 0.04 : 0),
+      flat = n >= LANDS ? 1 - Math.max(air * 2, up * 0.4) : 0,
+      lips = held(own.j, dir, size);
     c.save();
-    c.translate(at.x, at.y);
+    c.translate(at.x + (lips.x - at.x) * up, at.y + (lips.y - at.y) * up);
     // flat and wrinkled, once it is empty
-    if (n >= LANDS) c.scale(1.25, 0.34);
-    severed(c, foe, { x: 0, y: 0 }, n >= LANDS ? 0.2 * dir : (n - PLUG) * 0.31 * dir, 2.15 - left * 1.15);
+    if (flat > 0) c.scale(1 + flat * 0.25, 1 - flat * 0.66);
+    severed(
+      c,
+      foe,
+      { x: 0, y: 0 },
+      n >= LANDS ? 0.2 * dir * (1 - up) : (n - PLUG) * 0.31 * dir,
+      n >= LANDS ? size : 2.15 - left * 1.15,
+    );
     c.restore();
   },
-});
+};
 
-export const cuts: Cuts = (_, P) => ({
+export const cuts: Cuts = () => ({
   first: {
     dye: [0.6, 0.95, 0.7],
     wash: 0.45,
     kal: 0.4,
+    draw(c, { own, n, dir }) {
+      if (n < 204) return;
+      const hand = palm(own);
+      organ(c, 'ribs', { x: hand.x + dir * 4, y: hand.y - 14, z: hand.z + 8 }, 0.5, 0.2 * dir);
+    },
     act: {
       poses: [],
+      faces: [
+        [130, 'rage'],
+        [180, 'cool'],
+        [330, 'smug'],
+      ],
+      foeFaces: [
+        [32, 'terror'],
+        [72, null],
+        [130, 'terror'],
+      ],
       shots: [
-        { at: 0, zoom: 1.3, orbit: -0.35, on: 0.5, h: 220, to: { zoom: 1.5, orbit: -0.1 } },
-        { at: 30, zoom: 1.8, orbit: 0.4, on: 0.8, h: 180, cut: true, to: { zoom: 2, orbit: 0.25 } },
+        { at: 0, zoom: 1.25, orbit: -0.35, on: 0.5, h: 220, to: { zoom: 1.35, orbit: -0.2 } },
+        { at: 9, zoom: 3.8, orbit: 0.4, on: 1, look: 'head', h: -8, cut: true, ease: 0.5, to: { zoom: 4.5 } },
+        { at: 30, zoom: 1.8, orbit: 0.4, on: 0.8, h: 190, cut: true, to: { zoom: 2, orbit: 0.25 } },
         { at: 60, zoom: 1.8, orbit: -0.35, on: 0.9, h: 290, cut: true, to: { zoom: 2, orbit: -0.2 } },
         // the last thing they see
         {
-          at: 88,
+          at: 86,
           zoom: 1.25,
           orbit: 0.4,
           on: 0.3,
@@ -561,17 +725,49 @@ export const cuts: Cuts = (_, P) => ({
           cut: true,
           to: { zoom: 1.4, orbit: 0.15 },
         },
-        { at: 112, zoom: 2.5, orbit: 0.25, on: 1, look: 'head', cut: true, ease: 0.3, to: { zoom: 2.8 } },
-        { at: 126, zoom: 1.1, orbit: 0, on: 0.7, h: 230, cut: true, ease: 0.35 },
         {
-          at: 216,
-          zoom: 1.5,
-          orbit: 0.35,
-          on: 0,
-          h: 230,
-          rise: -140,
+          at: 108,
+          zoom: 3.7,
+          orbit: 0.3,
+          on: 1,
+          look: 'head',
+          h: -8,
           cut: true,
-          to: { orbit: 0, zoom: 1.7 },
+          ease: 0.5,
+          to: { zoom: 4.6 },
+        },
+        { at: 125, zoom: 1.2, orbit: 0, on: 0.8, h: 220, cut: true, ease: 0.35, to: { zoom: 1.35 } },
+        {
+          at: 164,
+          zoom: 1.5,
+          orbit: -0.5,
+          on: 0.7,
+          h: 100,
+          rise: 110,
+          cut: true,
+          to: { orbit: 0.1, zoom: 1.7 },
+        },
+        {
+          at: COMBS[0] - 10,
+          zoom: 1.7,
+          orbit: 0.4,
+          on: 0,
+          h: 260,
+          rise: -100,
+          cut: true,
+          to: { orbit: 0.25, zoom: 2 },
+        },
+        {
+          at: COMBS[1],
+          zoom: 3.5,
+          orbit: 0.3,
+          on: 0,
+          look: 'head',
+          h: -10,
+          ahead: 8,
+          cut: true,
+          ease: 0.4,
+          to: { orbit: 0.05, zoom: 4 },
         },
       ],
       cues: [
@@ -629,10 +825,12 @@ export const cuts: Cuts = (_, P) => ({
           },
         ],
         [156, (q) => q.snd.play([['slurp', 1]])],
-        [226, (q) => q.snd.bell(3)],
+        [204, (q) => q.snd.play([['crack', 0.6]])],
+        ...times(COMBS, (q) => q.snd.play([['grind', 0.3]])),
+        [282, (q) => q.snd.bell(3)],
       ],
     },
   },
   second: insideOut,
-  secret: speedBag(P),
+  secret: speedBag,
 });
