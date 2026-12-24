@@ -38,6 +38,8 @@ export class Shared {
   reach = { value: 1200 };
   /** x, and how close to the floor (0 to 1), of each fighter. */
   feet = { value: [new Vector2(), new Vector2()] };
+  /** The same for each of the four feet. */
+  soles = { value: [new Vector2(), new Vector2(), new Vector2(), new Vector2()] };
   /** How much blood has been spilled this match, 0 to 1. */
   spill = { value: 0 };
   /** Where the middle of the sky is, as a place far away in the scene. */
@@ -258,6 +260,7 @@ export function floorMaterial(s: Shared, tex: Rock, mirror: number, ripple: stri
       stains: s.stains,
       reach: s.reach,
       feet: s.feet,
+      soles: s.soles,
       stand: s.stand,
       spill: s.spill,
       shine: { value: mirror },
@@ -277,8 +280,8 @@ export function floorMaterial(s: Shared, tex: Rock, mirror: number, ripple: stri
       .replace(
         '#include <common>',
         `#include <common>
-        uniform sampler2D mirrorPic, stains; uniform float time, reach, shine, spill; uniform vec2 feet[2], stand; uniform vec3 ripple;
-        varying vec4 vMirror; varying vec3 vAt; float wet, rings, gash, flood;
+        uniform sampler2D mirrorPic, stains; uniform float time, reach, shine, spill; uniform vec2 feet[2], soles[4], stand; uniform vec3 ripple;
+        varying vec4 vMirror; varying vec3 vAt; float wet, rings, gash, flood, shade;
         ${NOISE}`,
       )
       .replace(
@@ -302,7 +305,14 @@ export function floorMaterial(s: Shared, tex: Rock, mirror: number, ripple: stri
           rings += sin(r * .17 - time * 7.) * smoothstep(170., 30., r) * smoothstep(10., 40., r) * feet[i].y;
           under = max(under, exp(-dot(e * vec2(.0125, .026), e * vec2(.0125, .026))) * feet[i].y);
         }
-        diffuseColor.rgb *= 1. - under * .8;`,
+        under *= .7;
+        // where a foot touches down the floor is darkest
+        for (int i = 0; i < 4; i++) {
+          vec2 e = (vAt.xz - vec2(soles[i].x, 4.)) * vec2(.036, .06);
+          under = max(under, exp(-dot(e, e)) * soles[i].y);
+        }
+        shade = 1. - under * .85;
+        diffuseColor.rgb *= shade;`,
       )
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(.82, .16, wet);')
       .replace(
@@ -316,7 +326,7 @@ export function floorMaterial(s: Shared, tex: Rock, mirror: number, ripple: stri
         vec3 seen = texture2D(mirrorPic, vMirror.xy / vMirror.w + wob).rgb;
         float glance = pow(1. - clamp(dot(nonPerturbedNormal, geometryViewDir), 0., 1.), 2.5);
         seen = mix(seen, seen * vec3(1., .25, .3), max(gash, flood) * .7);
-        outgoingLight = mix(outgoingLight, seen * .8, clamp(shine * (.05 + wet * .95) * (.3 + glance), 0., .8) * (1. - gash * .55));
+        outgoingLight = mix(outgoingLight, seen * (.35 + .45 * shade), clamp(shine * (.05 + wet * .95) * (.3 + glance), 0., .8) * (1. - gash * .55));
         outgoingLight += ripple * smoothstep(.75, 1., rings) * .16 * wet;
         #include <opaque_fragment>`,
       );

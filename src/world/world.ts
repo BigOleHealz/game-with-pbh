@@ -224,8 +224,18 @@ export class World {
       body.object.visible = true;
       body.update(px * cam.z, n + (front ? 9 : behind ? -8 : 4), flat);
       shared.feet.value[i].set(view.j.hip.x, view.shadow);
+      [view.j.f1, view.j.f2].forEach((f, k) =>
+        shared.soles.value[i * 2 + k].set(
+          f.x + view.face * 9,
+          flat ? 0 : Math.min(1, Math.max(0, 1.4 + f.y / 45)),
+        ),
+      );
     });
-    for (const i of [0, 1]) if (!order.some((o) => o.i === i)) shared.feet.value[i].y = 0;
+    for (const i of [0, 1])
+      if (!order.some((o) => o.i === i)) {
+        shared.feet.value[i].y = 0;
+        shared.soles.value[i * 2].y = shared.soles.value[i * 2 + 1].y = 0;
+      }
     eye.target.position.set(cam.x, 0, 0);
     eye.position.copy(EYE).add(eye.target.position);
     key.target.position.set(cam.x, 150, 0);
@@ -233,6 +243,10 @@ export class World {
     this.hit.intensity *= 0.8;
     const dim = 1 - p.cine * 1.1;
     key.intensity = stage.art.light.key[1] * (1 - p.cine * 0.5);
+    // an ultimate lights the fighters in its own colour, most of all from behind
+    const own = new Color(...p.dye).multiplyScalar(1 / Math.max(...p.dye));
+    key.color.set(stage.art.light.key[0]).lerp(own, p.wash * 0.3);
+    eye.color.set(stage.art.light.back[0]).lerp(own, p.wash * 0.85);
     scene.environmentIntensity = 0.42 * dim;
     this.dome.position.copy(lens.position);
 
