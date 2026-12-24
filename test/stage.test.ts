@@ -54,6 +54,18 @@ test('a hazard warns first, then hurts both fighters equally, once per burst, fr
   assert.equal(s.f[0].hp, hp);
 });
 
+test('a hazard with no place of its own strikes midway between the fighters, and stays there', () => {
+  const s = fight(stage({ hazards: [{ ...geyser, x: undefined }] })), h = s.arena.hazards[0];
+  s.f[0].x = 300;
+  s.f[1].x = 500;
+  until(s, () => h.st === 'warn');
+  assert.equal(h.x, 400);
+  s.f[0].x = 200;
+  assert.equal(burst(s).filter((e) => e.e === 'hit').length, 1);
+  assert.equal(h.x, 400);
+  assert.deepEqual([s.f[0].hp, s.f[1].hp < 100, s.f[1].vx > 0], [100, true, true]);
+});
+
 test('a hazard spares fighters outside it, and ones who are already down', () => {
   const s = fight(stage({ hazards: [geyser] }));
   s.f[0].x = -400;
@@ -134,5 +146,24 @@ test('nothing on the stage moves until the round starts', () => {
   while (s.phase === 'intro') {
     assert.deepEqual([s.arena.hazards[0].st, s.arena.hazards[0].t], ['rest', geyser.first]);
     s.step([noInput(), noInput()]);
+  }
+});
+
+test('the lake has a gate and a boulder on each side, the same distance away', () => {
+  const xs = (kind: string) => STAGES.lake.objects.filter((o) => o.kind === kind).map((o) => o.x);
+  for (const kind of ['boulder', 'gate']) assert.deepEqual(xs(kind), [xs(kind)[0], -xs(kind)[0]]);
+});
+
+test('a thrown boulder knocks a gate down and flies on, and a carried one leaves it alone', () => {
+  for (const side of [0, 1] as const) {
+    const s = fight(STAGES.lake), stone = s.arena.objects[side], gate = s.arena.objects[2 + side], out = side ? 1 : -1;
+    s.f[side].x = -out * 900;
+    Object.assign(stone, { x: gate.x, y: -200, by: side });
+    s.arena.plough({ ...stone, x: 0 }, s.ev);
+    assert.equal(gate.gone, 0);
+    Object.assign(stone, { x: gate.x - out * 300, by: null, hot: side, vx: out * 19, vy: -4 });
+    until(s, () => gate.gone > 0, 40);
+    assert.ok(stone.gone === 0 && stone.vx * out > 0);
+    assert.equal(s.arena.objects[3 - side].gone, 0, 'the other gate still stands');
   }
 });

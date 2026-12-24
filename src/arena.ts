@@ -24,6 +24,8 @@ export interface StageObject {
 }
 export interface Hazard {
   spec: HazardSpec;
+  /** Where it strikes. */
+  x: number;
   st: 'rest' | 'warn' | 'on';
   /** Ticks left in this state. */
   t: number;
@@ -84,6 +86,7 @@ export class Arena {
     this.objects = this.def.objects.map((spec) => this.place(spec));
     this.hazards = (this.armed ? this.def.hazards : []).map((spec) => ({
       spec,
+      x: spec.x ?? 0,
       st: 'rest',
       t: spec.first,
       hurt: [false, false],
@@ -176,18 +179,27 @@ export class Arena {
     return Math.max(edge - this.def.half, Math.min(this.def.half - edge, x));
   }
 
+  /** Something thrown knocks down whatever stands in its way and can't be picked up itself. */
+  plough(o: StageObject, ev: Out) {
+    const { half, height } = o.spec,
+      box: Body['box'] = [o.x - half, o.y - height, half * 2, height];
+    for (const q of this.objects)
+      if (!q.spec.lift && q.spec.hp && !q.gone && q.age >= GROW && touches(q.spec, q.x, q.y, box))
+        this.shatter(q, ev);
+  }
+
   /** One tick of a live round. Returns the hazard that hurts each fighter on this tick, if any. */
-  step(bodies: [Body, Body], ev: Out): [HazardSpec | null, HazardSpec | null] {
+  step(bodies: [Body, Body], ev: Out): [Hazard | null, Hazard | null] {
     for (const o of this.objects) this.tickObject(o, bodies, ev);
-    const hits: [HazardSpec | null, HazardSpec | null] = [null, null];
+    const hits: [Hazard | null, Hazard | null] = [null, null];
     for (const h of this.hazards) {
-      this.tickHazard(h, ev);
+      this.tickHazard(h, bodies, ev);
       if (h.st !== 'on') continue;
       for (const i of [0, 1] as const) {
         const b = bodies[i];
-        if (hits[i] || h.hurt[i] || !b.open || !touches(h.spec, h.spec.x, 0, b.box)) continue;
+        if (hits[i] || h.hurt[i] || !b.open || !touches(h.spec, h.x, 0, b.box)) continue;
         h.hurt[i] = true;
-        hits[i] = h.spec;
+        hits[i] = h;
       }
     }
     return hits;
@@ -212,9 +224,12 @@ export class Arena {
     else ev.push({ e: 'object', kind: o.spec.kind, st: 'crack', x: o.x, y: o.y });
   }
 
-  private tickHazard(h: Hazard, ev: Out) {
+  private tickHazard(h: Hazard, [a, b]: [Body, Body], ev: Out) {
     if (--h.t > 0) return;
-    const { kind, x, warn, on, rest } = h.spec;
+    const { kind, half, warn, on, rest } = h.spec;
+    if (h.st === 'rest' && h.spec.x === undefined)
+      h.x = this.clamp((a.box[0] + a.box[2] / 2 + b.box[0] + b.box[2] / 2) / 2, half);
+    const { x } = h;
     if (h.st === 'rest') {
       h.st = 'warn';
       h.t = warn;

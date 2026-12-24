@@ -56,3 +56,45 @@ test('during a fight, blood on the camera and lettering stay out of the way', as
   });
   expect(r).toEqual({ n: 22, inWay: 0, low: 0 });
 });
+
+test('the lake fills as blood is spilled, the eye turns to a big hit, and both start afresh in the next match', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('pageerror', (e) => errors.push(e.message));
+  await setup(page);
+  const r = await run(page, (w) => {
+    const g = w.g, hit = (x: number, power: string, dmg: number) => g.on({ e: 'hit', x, y: -150, dir: 1, gore: 1, kind: 'blunt', vic: 1, dmg, power });
+    w.key('Enter'); w.key('Space');
+    g.inputs = () => [w.noInput(), w.noInput()];
+    w.step(200);
+    const draw = g.render; g.render = () => {}; // only the frames that matter
+    const calm = [g.p.spill, g.p.shock];
+    hit(0, 'light', 40);
+    const light = g.p.shock;
+    hit(900, 'special', 40);
+    w.step(20);
+    const right = g.p.look[0], shock = g.p.shock;
+    hit(-900, 'special', 60);
+    w.step(20);
+    const left = g.p.look[0];
+    w.step(200);
+    const spill = g.p.spill;
+    g.render = draw;
+    // a gate in pieces, and the eye burning the floor
+    g.sim.arena.shatter(g.sim.arena.objects[2], g.sim.ev);
+    const eye = g.sim.arena.hazards[1];
+    eye.st = 'warn'; eye.t = 3;
+    w.step(6);
+    const glare = g.p.glare;
+    g.again();
+    return { calm, light, right, left, shock, spill, glare, fresh: [g.p.spill, g.p.shock] };
+  });
+  expect(r.calm).toEqual([0, 0]);
+  expect(r.light).toBe(0);
+  expect(r.shock).toBeGreaterThan(0.3);
+  expect(r.right).toBeGreaterThan(r.left + 0.5);
+  expect(r.spill).toBeGreaterThan(0.4);
+  expect(r.glare).toBeGreaterThan(0.5);
+  expect(r.fresh).toEqual([0, 0]);
+  expect(errors).toEqual([]);
+});

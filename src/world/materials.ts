@@ -38,7 +38,10 @@ export class Shared {
   reach = { value: 1200 };
   /** x, and how close to the floor (0 to 1), of each fighter. */
   feet = { value: [new Vector2(), new Vector2()] };
-  gore = { value: 0 };
+  /** How much blood has been spilled this match, 0 to 1. */
+  spill = { value: 0 };
+  /** Where the middle of the sky is, as a place far away in the scene. */
+  skyMid = { value: new Vector3() };
   fogColor = { value: new Color() };
   fogDensity = { value: 0 };
   /** Where the camera is when it stands still, which is how blood on the floor is laid out. */
@@ -225,6 +228,7 @@ export function floorMaterial(s: Shared, tex: Rock, mirror: number, ripple: stri
       reach: s.reach,
       feet: s.feet,
       stand: s.stand,
+      spill: s.spill,
       shine: { value: mirror },
       ripple: { value: new Color(ripple) },
     });
@@ -242,14 +246,19 @@ export function floorMaterial(s: Shared, tex: Rock, mirror: number, ripple: stri
       .replace(
         '#include <common>',
         `#include <common>
-        uniform sampler2D mirrorPic, stains; uniform float time, reach, shine; uniform vec2 feet[2], stand; uniform vec3 ripple;
-        varying vec4 vMirror; varying vec3 vAt; float wet, rings, gash;
+        uniform sampler2D mirrorPic, stains; uniform float time, reach, shine, spill; uniform vec2 feet[2], stand; uniform vec3 ripple;
+        varying vec4 vMirror; varying vec3 vAt; float wet, rings, gash, flood;
         ${NOISE}`,
       )
       .replace(
         '#include <map_fragment>',
         `#include <map_fragment>
+        // spilled blood fills the low places first, and laps in over the back edge
+        float low = diffuseColor.a * .5 + n2(vAt.xz * .006) * .35 + n2(vAt.xz * .021) * .15 + .3 * smoothstep(-120., -430., vAt.z);
+        flood = smoothstep(.0, .05, low - 1.04 + spill * .66);
         wet = clamp(diffuseColor.a * .85 + .15, 0., 1.);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.34, .0, .016), flood * .94);
+        wet = max(wet, flood);
         // blood is kept as a strip: across the arena, and down the screen from the fight line
         vec2 su = vec2((vAt.x + reach) / (2. * reach), 1. - (6. + stand.x * vAt.z / max(stand.y - vAt.z, 1.)) / 130.);
         vec4 st = su.y > 0. && su.y < 1. ? texture2D(stains, su) : vec4(0.);
@@ -275,7 +284,7 @@ export function floorMaterial(s: Shared, tex: Rock, mirror: number, ripple: stri
         `vec2 wob = (normal.xy - nonPerturbedNormal.xy) * .09 + vec2(n2(vAt.xz * .03 + time * .4) - .5, rings * .5) * .014 * wet;
         vec3 seen = texture2D(mirrorPic, vMirror.xy / vMirror.w + wob).rgb;
         float glance = pow(1. - clamp(dot(nonPerturbedNormal, geometryViewDir), 0., 1.), 2.5);
-        seen = mix(seen, seen * vec3(1., .25, .3), gash * .7);
+        seen = mix(seen, seen * vec3(1., .25, .3), max(gash, flood) * .7);
         outgoingLight = mix(outgoingLight, seen * .8, clamp(shine * (.05 + wet * .95) * (.3 + glance), 0., .8) * (1. - gash * .55));
         outgoingLight += ripple * smoothstep(.75, 1., rings) * .16 * wet;
         #include <opaque_fragment>`,
@@ -289,7 +298,7 @@ export function waterMaterial(s: Shared) {
   return new ShaderMaterial({
     uniforms: {
       time: s.time,
-      gore: s.gore,
+      spill: s.spill,
       mirrorPic: s.mirror,
       mirrorAt: s.mirrorAt,
       fogColor: s.fogColor,
@@ -302,7 +311,7 @@ export function waterMaterial(s: Shared) {
         vec4 v = viewMatrix * w; vFar = -v.z; gl_Position = projectionMatrix * v;
       }`,
     fragmentShader: /* glsl */ `
-      uniform sampler2D mirrorPic; uniform float time, gore, fogDensity; uniform vec3 fogColor;
+      uniform sampler2D mirrorPic; uniform float time, spill, fogDensity; uniform vec3 fogColor;
       varying vec4 vMirror; varying vec3 vAt; varying float vFar;
       ${NOISE}
       float wave(vec2 p) { return n2(p * vec2(.007, .018) + time * vec2(.12, .35)) * .65 + n2(p * vec2(.019, .05) - time * vec2(.2, .5)) * .35; }
@@ -312,9 +321,9 @@ export function waterMaterial(s: Shared) {
         vec3 n = normalize(vec3(-g.x * 3.2, 1., -g.y * 3.2)), v = normalize(cameraPosition - vAt);
         float f = .1 + .9 * pow(1. - max(dot(n, v), 0.), 4.);
         vec3 seen = texture2D(mirrorPic, vMirror.xy / vMirror.w + n.xz * vec2(.05, .11)).rgb;
-        vec3 deep = mix(vec3(.10, .004, .03), vec3(.16, .0, .012), gore);
-        vec3 c = mix(deep, seen * vec3(1., .5, .62), clamp(f * .95, 0., .9));
-        c += vec3(1., .22, .3) * smoothstep(.7, .86, a) * .10;
+        vec3 deep = mix(vec3(.09, .004, .035), vec3(.42, .0, .018), spill);
+        vec3 c = mix(deep, seen * mix(vec3(1., .5, .62), vec3(1., .2, .24), spill), clamp(f * .95, 0., .9));
+        c += vec3(1., .22, .3) * smoothstep(.7, .86, a) * (.10 + .12 * spill);
         c = mix(fogColor, c, exp(-pow(vFar * fogDensity, 2.)));
         gl_FragColor = vec4(c, .1);
       }`,

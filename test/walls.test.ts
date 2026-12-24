@@ -78,11 +78,10 @@ test('a wall smash can win the round, and the loser still ends up on the floor',
   assert.equal(v.y, 0);
 });
 
-test('the lake has one hazard, in the middle, that warns for over a second, and it can be switched off', () => {
+test('the lake hazards are as far from one player as the other, warn for over a second, and can be switched off', () => {
   const { hazards } = STAGES.lake;
-  assert.equal(hazards.length, 1);
-  assert.equal(hazards[0].x, 0);
-  assert.ok(hazards[0].warn >= 60);
+  assert.deepEqual(hazards.map((h) => [h.kind, h.x]), [['maw', 0], ['glare', undefined]]);
+  assert.ok(hazards.every((h) => h.warn >= 60));
   const s = new Sim('vesna', 'gozan', 1, STAGES.lake, false);
   for (let i = 0; i < 1500; i++) s.step([noInput(), noInput()]);
   s.startRound();
@@ -98,6 +97,29 @@ test('there is time to walk out of the lake hazard once it warns, for everyone',
     while (now() !== 'rest') s.step([{ ...noInput(), l: true }, noInput()]);
     assert.equal(s.f[0].hp, 100, id);
   }
+});
+
+test('there is time to walk out of the stare of the eye, for everyone', () => {
+  for (const id of ROSTER) {
+    const s = new Sim(id, id), eye = s.arena.hazards[1], now = () => eye.st;
+    while (now() === 'rest') { s.step([noInput(), noInput()]); s.f[0].x = 395; s.f[1].x = 405; }
+    assert.ok(Math.abs(eye.x - 400) < 1, 'it aims at the middle of them');
+    s.f[1].x = 900;
+    while (now() !== 'rest') s.step([{ ...noInput(), l: true }, noInput()]);
+    assert.deepEqual(s.f.map((f) => f.hp), [100, 100], id);
+  }
+});
+
+test('the two lake hazards take turns', () => {
+  const s = new Sim('vesna', 'gozan'), [maw, eye] = s.arena.hazards;
+  const seen = new Set<string>();
+  while (s.clock > 60) {
+    s.step([noInput(), noInput()]);
+    for (const f of s.f) f.hp = 100;
+    assert.ok(maw.st === 'rest' || eye.st === 'rest');
+    for (const h of [maw, eye]) if (h.st === 'on') seen.add(h.spec.kind);
+  }
+  assert.deepEqual([...seen], ['maw', 'glare']);
 });
 
 test('a good CPU gets out of the way of a hazard', () => {

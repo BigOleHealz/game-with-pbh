@@ -56,14 +56,14 @@ export class AI {
     }
     // out of the way of a hazard that is about to strike, if they notice it
     const trap = s.arena.hazards.find(
-      (h) => h.st !== 'rest' && Math.abs(f.x - h.spec.x) < h.spec.half + CHARS[f.ch].half + 25,
+      (h) => h.st !== 'rest' && Math.abs(f.x - h.x) < h.spec.half + CHARS[f.ch].half + 25,
     );
     if (trap && s.phase === 'fight' && !['attack', 'lift', 'hurl', 'smash', 'grab', 'throw'].includes(f.st)) {
       if (this.fled !== trap) this.wary = s.rnd() < 0.3 + this.skill * 0.7;
       this.fled = trap;
       if (this.wary) {
         const i = noInput(),
-          side = f.x === trap.spec.x ? (this.id ? 1 : -1) : Math.sign(f.x - trap.spec.x);
+          side = f.x === trap.x ? (this.id ? 1 : -1) : Math.sign(f.x - trap.x);
         i[side > 0 ? 'r' : 'l'] = true;
         return i;
       }

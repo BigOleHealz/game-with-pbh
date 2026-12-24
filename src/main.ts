@@ -13,7 +13,7 @@ import type { PostState } from './post.ts';
 import { $, mk, render } from './render.ts';
 import { Seats, type Mode } from './seats.ts';
 import { save, settings, type Action } from './settings.ts';
-import { noInput, Sim, type Ev, type Input } from './sim.ts';
+import { noInput, Sim, SPLAT, type Ev, type Input } from './sim.ts';
 import { Stage } from './stage.ts';
 import { STAGES, type StageDef, type StageId } from './stages.ts';
 import { World } from './world/world.ts';
@@ -81,6 +81,9 @@ export class Game {
     time: 0,
     trip: 0.2,
     gore: 0,
+    spill: 0,
+    shock: 0,
+    glare: 0,
     kal: 0,
     cine: 0,
     blink: 0,
@@ -96,6 +99,10 @@ export class Game {
   };
   imp: number[] = [];
   tripKick = 0;
+  /** Blood spilled this match, 0 to 1. `p.spill` follows it. */
+  spilt = 0;
+  /** Where the last violent thing happened, which the sky may look at. */
+  shockAt = 0;
   kalT = 0;
   cineT = 0;
   hot = 0;
@@ -156,7 +163,7 @@ export class Game {
     this.hud.cut = null;
     this.hud.counter = [0, 0];
     this.struck = [];
-    this.p.gore = 0;
+    this.p.gore = this.p.spill = this.spilt = this.p.shock = 0;
     this.imp = [];
     this.p.waves = [];
     this.sim = new Sim(
@@ -201,6 +208,12 @@ export class Game {
     if (this.p.waves.length > 4) this.p.waves.shift();
     this.p.focus = [u, v];
     if (!this.calm) this.world.flash(x, y, a);
+  }
+  /** Something violent at x: the stage takes notice. `blood` is about how much health it cost. */
+  shock(x: number, power: number, blood = 0) {
+    this.p.shock = Math.max(this.p.shock, power);
+    if (power) this.shockAt = x;
+    this.spilt = Math.min(1, this.spilt + blood / 260);
   }
   impact(seq: number[]) {
     if (!this.calm) this.imp = [...seq];
@@ -293,6 +306,7 @@ export class Game {
         this.views[e.vic].bloody = Math.min(1, this.views[e.vic].bloody + g * 0.02);
         this.views[e.vic ? 0 : 1].bloody = Math.min(1, this.views[e.vic ? 0 : 1].bloody + g * 0.03);
         this.p.gore = Math.min(1, this.p.gore + g * 0.009);
+        this.shock(e.x, { light: 0, heavy: counter ? 0.7 : 0.35, special: 0.8, kill: 1 }[e.power], e.dmg);
         this.land(e.vic, feel);
         snd.hit(e.kind === 'slash', e.power, counter);
         if (big || Math.random() < 0.3) fx.word(e.kind, e.x, e.y, big ? 72 : 48);
@@ -396,6 +410,7 @@ export class Game {
         this.p.ca = 2;
         this.p.gore = 1;
         this.wave(v.j.chest.x, v.j.chest.y, 2);
+        this.shock(v.j.chest.x, 1, 40);
         this.tripKick = 1;
         this.kalT = Math.max(this.kalT, 160);
         this.views[e.vic ? 0 : 1].bloody = 1;
@@ -449,6 +464,7 @@ export class Game {
         this.p.gore = 1;
         this.tripKick = 1;
         this.wave(e.x, -40, 2);
+        this.shock(e.x, 1, 40);
         break;
       case 'object':
         if (e.st === 'land') {
@@ -460,8 +476,9 @@ export class Game {
           break;
         }
         if (e.st === 'break') {
-          fx.rubble(e.x, e.y, 14);
+          if (e.kind !== 'gate') fx.rubble(e.x, e.y, 14);
           snd.crash();
+          this.shock(e.x, 0.8);
         }
         if (e.st === 'return') {
           fx.splash(e.x, 14);
@@ -474,6 +491,23 @@ export class Game {
         break;
       case 'hazard':
         if (e.st === 'off') break;
+        if (e.kind === 'glare') {
+          if (e.st === 'warn') {
+            snd.charge();
+            break;
+          }
+          fx.sparks(e.x, -30, 1, 40, ['#fff', '#ffd36a', '#ff5a2a']);
+          fx.sparks(e.x, -30, -1, 40, ['#fff', '#ffd36a', '#ff5a2a']);
+          fx.ring(e.x, -20, 210, '#ffb04a');
+          fx.gore.jolt(e.x, 260, 14);
+          this.cam.shake = Math.max(this.cam.shake, 14);
+          this.p.ca = Math.max(this.p.ca, 0.8);
+          this.flash(0.3, [1, 0.6, 0.3]);
+          this.wave(e.x, -60, 1.3);
+          snd.boom();
+          snd.crash();
+          break;
+        }
         fx.gore.jolt(e.x, 240, e.st === 'on' ? 16 : 5);
         fx.splash(e.x, e.st === 'on' ? 40 : 16, 1.5);
         this.cam.shake = Math.max(this.cam.shake, e.st === 'on' ? 12 : 5);
@@ -497,6 +531,7 @@ export class Game {
         this.p.ca = Math.max(this.p.ca, 1.2);
         this.p.gore = Math.min(1, this.p.gore + 0.06);
         this.wave(x, e.y, 1.2);
+        this.shock(x, 1, SPLAT.dmg);
         this.impact([1, 1, 3, 3, 2]);
         this.land(e.vic, hitFeel(sim.f[e.vic].hp > 0 ? 'special' : 'kill'));
         break;
@@ -590,12 +625,24 @@ export class Game {
       .filter((w) => w[2] < 1);
     p.impact = this.imp.shift() ?? 0;
     const bl = this.t % 420;
-    p.blink = bl < 14 ? Math.sin((bl / 14) * Math.PI) : 0;
-    const lk = Math.max(
-      -1,
-      Math.min(1, (cx - this.cam.x) / 300 + Math.sin(this.t * 0.011) * 0.4 + (a.x + b.x) / 1400),
-    );
-    p.look = [p.look[0] + (lk - p.look[0]) * 0.05, -0.6 + Math.sin(this.t * 0.017) * 0.25];
+    p.blink = bl < 14 && p.shock < 0.1 && p.glare < 0.05 ? Math.sin((bl / 14) * Math.PI) : 0;
+    // the sky watches the fight, turns to anything violent, and stares at whatever hazard is waking
+    p.spill += (this.spilt - p.spill) * 0.012;
+    p.shock *= 0.972;
+    const danger = s.phase === 'fight' ? s.arena.hazards.find((h) => h.st !== 'rest') : undefined,
+      aim = danger?.spec.kind === 'glare' ? danger : null;
+    p.glare += ((aim ? (aim.st === 'on' ? 1 : 0.5) : 0) - p.glare) * (aim?.st === 'on' ? 0.5 : 0.06);
+    const keen = danger ? 0.14 : p.shock > 0.2 ? 0.22 : 0.05,
+      at = danger ? danger.x : this.shockAt,
+      lk =
+        keen > 0.05
+          ? (at - this.cam.x) / 420
+          : (cx - this.cam.x) / 300 + Math.sin(this.t * 0.011) * 0.4 + (a.x + b.x) / 1400,
+      down = keen > 0.05 ? -1.1 : -0.6 + Math.sin(this.t * 0.017) * 0.25;
+    p.look = [
+      p.look[0] + (Math.max(-1, Math.min(1, lk)) - p.look[0]) * keen,
+      p.look[1] + (down - p.look[1]) * keen,
+    ];
     this.snd.heat = p.trip;
     this.snd.music();
   }

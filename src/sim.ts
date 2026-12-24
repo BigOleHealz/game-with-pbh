@@ -1,5 +1,5 @@
 // Pure game simulation: no DOM, no rendering. It emits events that fx/audio react to.
-import { Arena, touches, type Body, type StageEv, type StageObject } from './arena.ts';
+import { Arena, touches, type Body, type Hazard, type StageEv, type StageObject } from './arena.ts';
 import { blockFeel, COUNTER_HIT, hitFeel, powerOf, type Power } from './impact.ts';
 import {
   CHARS,
@@ -11,7 +11,7 @@ import {
   type Move,
   type MoveId,
 } from './moves.ts';
-import { STAGES, type HazardSpec, type StageDef } from './stages.ts';
+import { STAGES, type StageDef } from './stages.ts';
 
 /** 'gr' is light and heavy together: pick something up. With nothing in reach it is a heavy.
  *  'th' is light and kick together: throw, or escape from one. In the middle of a combo it is a kick. */
@@ -1306,6 +1306,7 @@ export class Sim {
         o.spec.height,
       ];
     const thrown = objects.filter((o) => o.hot !== null);
+    for (const o of thrown) this.arena.plough(o, this.ev);
     for (const o of thrown)
       for (const p of this.proj) {
         const [, top, w, h] = CHARS[p.ch].moves[p.mv].proj!.box;
@@ -1395,7 +1396,7 @@ export class Sim {
       hits = this.arena.step([body(a), body(b)], this.ev);
     const hurt = this.f.flatMap((v) => {
       const h = hits[v.id];
-      return h ? [{ v, h, dmg: h.dmg * CHARS[v.ch].dmgTaken }] : [];
+      return h ? [{ v, h, dmg: h.spec.dmg * CHARS[v.ch].dmgTaken }] : [];
     });
     // One burst can catch both. Whoever had less health falls first, and a dead heat replays the round.
     if (hurt.length === 2 && a.hp === b.hp && hurt.every((q) => q.dmg >= q.v.hp)) {
@@ -1407,8 +1408,8 @@ export class Sim {
   }
 
   /** A stage hazard hurts a fighter. Nobody gets combo or meter credit for it. */
-  private burn(v: Fighter, h: HazardSpec, dmg: number) {
-    const dir = v.x >= h.x ? 1 : -1;
+  private burn(v: Fighter, { spec: h, x }: Hazard, dmg: number) {
+    const dir = v.x >= x ? 1 : -1;
     this.ev.push({
       e: 'hit',
       x: v.x,

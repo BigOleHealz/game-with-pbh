@@ -28,7 +28,8 @@ export interface Lift {
 export interface HazardSpec {
   /** Names its drawing in the backdrop's `hazards`. */
   kind: string;
-  x: number;
+  /** Leave out if it strikes midway between the fighters, wherever they are when it starts to warn. */
+  x?: number;
   half: number;
   height: number;
   /** Ticks into the round before the first warning. */
@@ -85,17 +86,21 @@ export const STAGES = {
       roots: [41.2, 41.2, 49, 38.9],
       scale: [1, 1.0595, 1.335, 1.498, 1.587, 2, 2.119],
     },
-    // one behind each player, the same distance away
-    objects: [-470, 470].map((x) => ({
-      kind: 'boulder',
-      x,
-      half: 62,
-      height: 118,
-      hp: 2,
-      back: 900,
-      lift: { dmg: 24, slam: 28, speed: 19, kb: 17 },
-    })),
-    // in the middle, so it is as far from one player as from the other
+    // one of each behind each player, the same distance away
+    objects: [
+      ...[-470, 470].map((x) => ({
+        kind: 'boulder',
+        x,
+        half: 62,
+        height: 118,
+        hp: 2,
+        back: 900,
+        lift: { dmg: 24, slam: 28, speed: 19, kb: 17 },
+      })),
+      ...[-745, 745].map((x) => ({ kind: 'gate', x, half: 130, height: 380, hp: 2, back: 1500 })),
+    ],
+    // Both are as far from one player as from the other. They take the same time to come round, half of it
+    // apart, so they never strike together.
     hazards: [
       {
         kind: 'maw',
@@ -105,12 +110,26 @@ export const STAGES = {
         first: 600,
         warn: 80,
         on: 22,
-        rest: 660,
+        rest: 898,
         dmg: 14,
         gore: 7,
         hit: 'slash',
         up: 17,
         kb: 5,
+      },
+      {
+        kind: 'glare',
+        half: 105,
+        height: 260,
+        first: 1100,
+        warn: 90,
+        on: 26,
+        rest: 884,
+        dmg: 12,
+        gore: 5,
+        hit: 'blunt',
+        up: 15,
+        kb: 7,
       },
     ],
   },
