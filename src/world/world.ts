@@ -12,6 +12,8 @@ import {
   PointLight,
   PMREMGenerator,
   Scene,
+  SkinnedMesh,
+  Sphere,
   ShaderMaterial,
   SphereGeometry,
   Vector3,
@@ -181,6 +183,12 @@ export class World {
       body.dispose();
     }
     this.cast = views.map((view) => ({ view, body: new FighterBody(view, this.shared) }));
+    // three.js wants to know how far a figure reaches before it first draws it, to sort by distance. Going through all
+    // corners of a fighter for that takes 10 ms, in the middle of the fight for what only turns up then.
+    for (const { body } of this.cast)
+      body.object.traverse((o) => {
+        if (o instanceof SkinnedMesh) o.boundingSphere ??= new Sphere();
+      });
     this.scene.add(...this.cast.map((c) => c.body.object));
   }
 
