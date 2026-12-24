@@ -14,6 +14,7 @@ import { $, mk, render } from './render.ts';
 import { Seats, type Mode } from './seats.ts';
 import { save, settings, type Action } from './settings.ts';
 import { noInput, OMEN, Sim, SPLAT, type Ev, type Input } from './sim.ts';
+import { Speaker } from './speaker.ts';
 import { Stage } from './stage.ts';
 import { STAGES, type StageDef, type StageId } from './stages.ts';
 import type { Cue, Show } from './ultimates/show.ts';
@@ -33,6 +34,7 @@ export class Game {
   stageId: StageId = 'lake';
   stage!: Stage;
   snd = new Sound();
+  speaker = new Speaker(this.snd);
   sim!: Sim;
   views!: [FighterView, FighterView];
   ais: [AI, AI] = [new AI(0), new AI(1)];
@@ -620,6 +622,8 @@ export class Game {
         break;
       }
     }
+    // what the announcer says out loud doesn't need to cover the screen too
+    if (this.screen === 'fight' && this.speaker.on(e, sim)) hud.call = null;
   }
 
   /** What a fighter's own trick looks like when it comes off. */
@@ -868,6 +872,7 @@ export class Game {
     clearQueue();
     this.snd.boom();
     this.stageId = stage;
+    this.speaker.hush();
     this.start(a, b, mode);
     this.screen = 'fight';
     this.paused = false;
@@ -883,6 +888,7 @@ export class Game {
   home() {
     this.paused = false;
     closeAll(this);
+    this.speaker.hush();
     this.screen = 'title';
     this.start(ROSTER[0], ROSTER[1], 'demo');
     this.sim.ev.length = 0;
@@ -947,6 +953,7 @@ listen(
   (pad) => g.seats.drop(pad),
 );
 g.snd.warm();
+g.speaker.warm();
 // whoever accepted the warning, on any device, has already allowed sound
 if (navigator.userActivation?.hasBeenActive) g.snd.start();
 // some systems pause sound while the game is in the background
@@ -963,7 +970,7 @@ function loop(now: number) {
   g.quality(dt);
   requestAnimationFrame(loop);
 }
-if (params.has('debug')) Object.assign(window, { g, held, noInput }); // drive by hand: g.tick(); g.render()
+if (params.has('debug')) Object.assign(window, { g, held, noInput, settings }); // drive by hand: g.tick(); g.render()
 if (params.has('debug'))
   Object.assign(window, {
     /** Contact sheet: run the game and overlay n frames, one every `every` ticks. */
