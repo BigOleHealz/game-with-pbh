@@ -30,6 +30,9 @@ Your browser opens on the title screen. Chrome is the best bet for frame rate.
 | Ultra, when the meter is full | `T` | `O` |
 
 - Hold back to block. Crouch-block sweeps, stand to block jump attacks.
+- **Parry:** press back just before a hit lands, instead of holding it. It costs no health, you recover first, and whoever hit you is left open for a moment. Tapping back over and over never works.
+- **Getting up:** hold forward or back while you are on the floor to roll that way, even past someone standing over you. A roll is slower than getting up on the spot, and its last moments can be hit or thrown.
+- **Combo breaker:** press light + kick while you are being hit to burst out for half the meter, from the second hit on. The meter bar flickers white when you can. Ultras can't be broken.
 - Double tap a direction to dash.
 - **Boulders:** stand at one and press light + heavy to lift it. Any attack then throws it, or slams it down up close. Block it for a quarter of the damage, duck under a throw, or hit the carrier to make them drop it. If it kills, it flattens.
 - **Throws:** light + kick up close, and hold back to throw them behind you. A throw goes straight through a block, but loses to jumps and light attacks. Grabbed? Press light + kick at once to break free.
