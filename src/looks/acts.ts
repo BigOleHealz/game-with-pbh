@@ -8,19 +8,38 @@ const EASE = [-10, -14, 14, 0];
 const BACK: Pose = [-4, -30, 165, 150, -60, -90, 6, -30, 28, 4, -89, 0];
 
 interface Character {
-  /** Their stance. */
+  /** Their stance, and how they hold themselves on the move and in the air. Legs come from the stance when walking. */
   idle: Pose;
+  walk: Pose;
+  jump: Pose;
   acting: Acting;
   faces?: Partial<Record<Expr, Partial<Face>>>;
 }
+export const stances = ({ idle, walk, jump }: Character) => ({ idle, walk, jump });
 
 const tip: Pose = [2, 6, 70, 150, -14, 22, -14, -30, 22, -6, 0, 0],
   nod: Pose = [6, 24, 66, 146, -14, 22, -14, -32, 22, -8, 0, 0];
 /** Easy-going, one hand by his hip as if there were a gun there. */
 export const dusty: Character = {
   idle: [4, -2, -14, 24, 44, 116, -16, -36, 25, -8, 0, 0],
+  walk: [3, -2, -10, 30, 34, 104, 0, 0, 0, 0, 0, 0],
+  jump: [10, 0, 40, 96, 60, 128, 20, -64, 74, -34, 0, 0],
   faces: { smug: { near: 1.1, far: 0, lids: -0.5 } },
   acting: {
+    gait: {
+      // a stroll, with his boots passing each other and his shoulders rolling
+      stride: 236,
+      duty: 0.58,
+      apart: 26,
+      wide: 19,
+      lift: 15,
+      heel: 34,
+      bob: 7,
+      tip: 4,
+      turn: 9,
+      arms: 15,
+      nod: 2,
+    },
     breath: { speed: 0.065, by: [1.5, 1, 5, 3, 2, 5, 1.5, -1.5, -1.5, -1.5, 0, 0] },
     fidget: [
       [24, tip, 0.18, { face: 'smug', touch: [0, 30, 10, 26], hands: ['grip', 'open'] }],
@@ -74,8 +93,24 @@ const wind: Pose = [26, 8, 30, 132, 44, 122, -26, -56, 40, -34, 0, 0],
 /** Never stops moving. Bounces on his toes like a boxer. */
 export const ace: Character = {
   idle: [10, -4, 22, 138, 52, 126, -18, -42, 27, -15, 0, 0],
+  walk: [14, -6, 26, 140, 56, 130, 0, 0, 0, 0, 0, 0],
+  jump: [16, 4, 60, 140, 34, 118, 62, -58, 84, -48, 0, 0],
   faces: { smug: { open: 0.3, bite: 1, near: 1.1, far: 0.7, wide: 0.9, lids: -0.2 } },
   acting: {
+    gait: {
+      // on his toes: quick little hops that never bring his feet together
+      stride: 128,
+      duty: 0.47,
+      apart: 72,
+      wide: 23,
+      lift: 13,
+      heel: 24,
+      bob: 9,
+      tip: 2,
+      turn: 4,
+      arms: 5,
+      nod: 2,
+    },
     breath: { speed: 0.17, by: [1.2, 1, 5, 6, 3, 6, 6, -7, -6, -7, 0, 0] },
     fidget: [
       [
@@ -141,11 +176,27 @@ const flex = (k: number): Pose => [
 /** Wide, slow and planted. */
 export const stache: Character = {
   idle: [7, 0, 22, 118, 40, 104, -23, -35, 31, -7, 0, 0],
+  walk: [11, 0, 26, 112, 46, 102, 0, 0, 0, 0, 0, 0],
+  jump: [22, 4, 52, 118, 44, 108, 78, -70, 96, -60, 0, 0],
   faces: {
     rage: { open: 1, bite: 0, wide: 0.4 },
     smug: { arch: 1, near: 0.9, far: 0.9 },
   },
   acting: {
+    gait: {
+      // stomps, and his whole weight goes from one side to the other
+      stride: 176,
+      duty: 0.64,
+      apart: 66,
+      wide: 31,
+      lift: 24,
+      heel: 16,
+      bob: 11,
+      tip: 9,
+      turn: 7,
+      arms: 9,
+      nod: 3,
+    },
     breath: { speed: 0.055, by: [3, 1, 6, 4, 4, 5, 1, -1, -1, -1, 0, 0] },
     // twirls it
     fidget: [
@@ -204,12 +255,28 @@ const stretch: Pose = [-12, -26, 150, 226, 146, 222, -12, -10, 14, 2, 0, 0];
 /** Half asleep at the best of times. */
 export const snooze: Character = {
   idle: [11, 9, 5, 92, 28, 94, -12, -28, 20, -6, 0, 0],
+  walk: [17, 14, 2, 70, 14, 72, 0, 0, 0, 0, 0, 0],
+  jump: [4, 12, 96, 70, -70, -30, 30, -30, 58, -14, 0, 0],
   faces: {
     cool: { lids: -0.42, arch: -0.2 },
     smug: { lids: -0.6, near: 0.7, far: 0.4, arch: 0.3 },
     strain: { lids: -0.55 },
   },
   acting: {
+    gait: {
+      // shuffles. His slippers hardly leave the floor, and his head lolls
+      stride: 188,
+      duty: 0.66,
+      apart: 34,
+      wide: 21,
+      lift: 5,
+      heel: 20,
+      bob: 5,
+      tip: 6,
+      turn: 6,
+      arms: 11,
+      nod: 6,
+    },
     breath: { speed: 0.042, by: [3, 4, 4, 5, 3, 5, 1, -1, -1, -1, 0, 0] },
     fidget: [
       [12, [16, 18, 6, 60, 20, 60, -12, -30, 20, -8, 0, 0], 0.12],

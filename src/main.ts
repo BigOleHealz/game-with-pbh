@@ -381,7 +381,13 @@ export class Game {
           fx.guard(e.x, e.y, e.dir, 70 + feel.shake * 5);
           snd.block(e.power);
           this.cam.shake = Math.max(this.cam.shake, feel.shake);
-          if (e.vic !== undefined) this.land(e.vic, feel);
+          if (e.vic !== undefined) {
+            this.land(e.vic, feel);
+            this.views[e.vic].shove({
+              ...e,
+              force: { light: -0.15, heavy: 0.1, special: 0.2, kill: 0.3 }[e.power],
+            });
+          }
         }
         break;
       case 'hit': {
@@ -396,13 +402,16 @@ export class Game {
         if (big && sim.f[e.vic].hp < 50) this.gut(e.vic);
         if (g > 1) fx.burst(e.x, e.y, e.dir, 90 + g * 42);
         if (g > 2) fx.blood(e.x, e.y, -e.dir, g * 3, 0.6);
-        this.views[e.vic].wound({
-          x: e.x,
-          y: e.y,
-          dir: e.dir,
-          force: { light: 0.12, heavy: 0.5, special: 0.7, kill: 1 }[e.power] + (counter ? 0.2 : 0),
-          slash: e.kind === 'slash',
-        });
+        this.views[e.vic].wound(
+          {
+            x: e.x,
+            y: e.y,
+            dir: e.dir,
+            force: { light: 0.12, heavy: 0.5, special: 0.7, kill: 1 }[e.power] + (counter ? 0.2 : 0),
+            slash: e.kind === 'slash',
+          },
+          this.views[e.vic ? 0 : 1],
+        );
         fx.mist(e.x, e.y, 1 + g, 0.7 + g * 0.1, live ? 30 : 55);
         // a scene knows what they were hit with, and what flies off it
         if (!this.staged) fx.sparks(e.x, e.y, e.dir, feel.sparks, ['#fff', '#ff5a78', '#ffe14a']);

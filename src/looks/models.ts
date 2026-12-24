@@ -90,7 +90,7 @@ export const MODELS = {
       { a: '#7a5a3c', rim: '#ffc27a', glow: '#ffb43a', glow2: '#ff4a1f' },
       { a: '#7d2f8c', rim: '#c8a0ff', glow: '#c07aff', glow2: '#5a2aff' },
     ],
-    poses: { idle: acts.dusty.idle, win: [-6, -14, -30, 64, 100, 196, -16, -14, 16, 2, 0, 0] }, // a hand to the hat
+    poses: { ...acts.stances(acts.dusty), win: [-6, -14, -30, 64, 100, 196, -16, -14, 16, 2, 0, 0] }, // a hand to the hat
     attacks: {
       // slides a trap along the floor
       dsp: {
@@ -173,7 +173,7 @@ export const MODELS = {
     basics: basics.ace,
     acting: acts.ace.acting,
     faces: acts.ace.faces,
-    poses: { idle: acts.ace.idle },
+    poses: acts.stances(acts.ace),
     pal: [
       { a: '#d8c6a8', rim: '#9fe8ff', glow: '#5ad0ff', glow2: '#2a5aff' },
       { a: '#2f63b8', rim: '#ffd27a', glow: '#ffd23a', glow2: '#ff5a1f' },
@@ -256,7 +256,7 @@ export const MODELS = {
     basics: basics.stache,
     acting: acts.stache.acting,
     faces: acts.stache.faces,
-    poses: { idle: acts.stache.idle },
+    poses: acts.stances(acts.stache),
     pal: [
       { a: '#55506a', rim: '#ff9a9a', glow: '#ff5a3a', glow2: '#d8002b' },
       { a: '#1f8a5a', rim: '#a0ffcf', glow: '#4affa0', glow2: '#00a080' },
@@ -356,7 +356,7 @@ export const MODELS = {
       { a: '#c04a5a', rim: '#ffe0a0', glow: '#ffb45a', glow2: '#ff3a7a' },
     ],
     poses: {
-      idle: acts.snooze.idle,
+      ...acts.stances(acts.snooze),
       win: [-10, -22, 150, 226, 146, 222, -12, -10, 12, 2, 0, 0], // a good stretch
     },
     attacks: {
