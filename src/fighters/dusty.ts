@@ -11,7 +11,7 @@ export const dusty: CharDef = {
   jump: 18,
   half: 38,
   height: 320,
-  dmgTaken: 0.659,
+  dmgTaken: 0.649,
   moves: {
     ...brawler,
     lk: { ...brawler.lk, box: [20, -230, 155, 100], kb: 14 },

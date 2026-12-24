@@ -109,9 +109,9 @@ test('blocking a thrown or slammed boulder takes a quarter of the damage', () =>
     const open = setup(me, gap), g = setup(me, gap);
     open.lift(); g.lift();
     open.run(60, { press: 'hp' });
-    // hold back only while it is coming, so the blocker does not walk off
-    g.run(9, { press: 'hp' });
-    g.run(35, {}, g.away);
+    // hold back only while it is coming, so the blocker does not walk off, but too early for a parry
+    g.run(4, { press: 'hp' });
+    g.run(40, {}, g.away);
     assert.ok(g.v.hp < 100, 'chip');
     assert.ok(Math.abs((100 - g.v.hp) * 4 - (100 - open.v.hp)) < 0.01, `${g.v.hp} ${open.v.hp}`);
     assert.ok(!g.seen.some((e) => e.e === 'hit'));

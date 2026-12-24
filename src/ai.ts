@@ -83,6 +83,11 @@ export class AI {
   private stalk = 0;
   /** Has decided whether to escape the throw it is in. */
   tried = false;
+  /** How it means to get up, and whether it has thought about breaking out of this combo. */
+  private rise: 'l' | 'r' | 'stay' | null = null;
+  private stuck = false;
+  /** Frames left of pressing back badly, so that a block isn't a parry. */
+  private fumble = 0;
   /** The hazard they are standing in, and whether they have noticed. */
   private fled: Hazard | null = null;
   private wary = false;
@@ -132,6 +137,26 @@ export class AI {
       return i;
     }
     this.tried = false;
+    if (f.st === 'down') {
+      // mostly on the spot, and out of a corner if they are in one
+      if (!this.rise) {
+        const cornered = Math.abs(f.x) > s.arena.def.half - 260 && Math.sign(f.x) !== Math.sign(o.x - f.x),
+          k = s.rnd();
+        this.rise = k < (cornered ? 0.45 : 0.2) ? fwd : k < 0.42 && !cornered ? back : 'stay';
+      }
+      const i = noInput();
+      if (this.rise !== 'stay') i[this.rise] = true;
+      return i;
+    }
+    this.rise = null;
+    if (!f.reel) this.stuck = false;
+    else if (!this.stuck && s.breakable(f)) {
+      // half an ultimate is a lot to pay, unless they are losing
+      this.stuck = true;
+      const i = noInput();
+      if (s.rnd() < this.skill * (f.meter >= 100 ? 0.15 : f.hp < 45 ? 0.6 : 0.25)) i.press = 'th';
+      return i;
+    }
     this.stalk = o.reel || f.reel ? 0 : Math.max(0, this.stalk - 1);
     if (this.level) this.cash(s, f, o);
     if (!this.combo.done) {
@@ -168,9 +193,11 @@ export class AI {
     if (--this.t > 0) {
       const p = { ...this.plan };
       this.plan.press = null;
+      if (this.fumble > 0 && --this.fumble === 1) p[back] = false;
       return p;
     }
     const r = () => s.rnd();
+    this.fumble = 0;
     const i = noInput();
     const [wait, more] = this.level?.wait ?? [this.skill < 0.5 ? 15 : 7, 12];
     this.t = wait + Math.floor(r() * more); // weaker players hesitate
@@ -367,6 +394,8 @@ export class AI {
       if (this.level && (m?.lvl === 'low' || m?.lvl === 'over') && s.rnd() > 0.4 + this.skill * 0.6)
         i.d = !i.d;
       this.t = 16;
+      // perfect timing is for good players, and even they don't always have it
+      if (s.rnd() > this.skill * 0.2) this.fumble = 2;
     }
   }
 

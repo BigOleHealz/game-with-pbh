@@ -30,6 +30,9 @@ Your browser opens on the title screen. Chrome is the best bet for frame rate.
 | Ultra, when the meter is full | `T` | `O` |
 
 - Hold back to block. Crouch-block sweeps, stand to block jump attacks.
+- **Parry:** press back just before a hit lands, instead of holding it. It costs no health, you recover first, and whoever hit you is left open for a moment. Tapping back over and over never works.
+- **Getting up:** hold forward or back while you are on the floor to roll that way, even past someone standing over you. A roll is slower than getting up on the spot, and its last moments can be hit or thrown.
+- **Combo breaker:** press light + kick while you are being hit to burst out for half the meter, from the second hit on. The meter bar flickers white when you can. Ultras can't be broken.
 - Double tap a direction to dash.
 - **Boulders:** stand at one and press light + heavy to lift it. Any attack then throws it, or slams it down up close. Block it for a quarter of the damage, duck under a throw, or hit the carrier to make them drop it. If it kills, it flattens.
 - **Throws:** light + kick up close, and hold back to throw them behind you. A throw goes straight through a block, but loses to jumps and light attacks. Grabbed? Press light + kick at once to break free.
@@ -47,6 +50,7 @@ Your browser opens on the title screen. Chrome is the best bet for frame rate.
 - **Counter hits:** hit someone while they wind up or swing and it does 20% more damage and stuns for longer. You will see a blue flash and hear a rising note.
 - **Rounds:** best of three, 60 seconds each, and the last ten count down aloud. If time runs out, more health wins. A double knockout or a dead heat goes to sudden death: one point of health each and 15 seconds, so the first clean hit takes it.
 - **Finisher:** when END THEM appears, get close and press heavy. Every control is in the pause menu's move list.
+- **Voices:** the announcer calls rounds, kills, finishers, perfect wins and combos of five hits or more. While you can hear it, those words stay off the screen. With sound or voices off, they flash up as text instead.
 - **Settings** also has volume for master, music, effects and voices, graphics quality (automatic or fixed), and new keys and controller buttons for each player. Choices are saved in the browser, and **Reset to defaults** clears them.
 - `P` or `Esc` pauses, for the move list, settings, restart and quit. `M` mutes.
 - Two attacks pressed on the same frame: the stronger one comes out (ultra, special, heavy, kick, light), unless the two have a meaning together, as light + kick, light + heavy and heavy + special do.
@@ -107,7 +111,7 @@ Each fighter also has one thing nobody else has, shown as three marks under thei
 
 ## How it is built
 
-TypeScript, Vite and three.js, with no asset files. All art, animation, sound and music is generated in code. `npm run format` formats `src` and `scripts` with Prettier.
+TypeScript, Vite and three.js, with no asset files. All art, animation, sound, speech and music is generated in code, so there are no recordings to license and no real person's voice is in it. `npm run format` formats `src` and `scripts` with Prettier.
 
 | File | What it does |
 |---|---|
@@ -135,6 +139,8 @@ TypeScript, Vite and three.js, with no asset files. All art, animation, sound an
 | `src/hud.ts` | What shows during a fight: slim bars, round marks, the clock, and one callout of a second at most. Keep words off the gore: how-tos go in the pause menu's move list |
 | `src/foley.ts` | The raw sounds: bones, wet meat, steel, stone. Each is built from noise and sine waves, in several takes |
 | `src/audio.ts` | Which of those sounds each hit is made of, plus the music and volumes |
+| `src/voice.ts` | The speech generator: a buzz for the throat and filters for the mouth |
+| `src/voices.ts`, `src/speaker.ts` | How the announcer and each fighter sound and all their lines, and who says what when |
 
 ### Adding an arena
 

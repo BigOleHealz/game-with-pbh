@@ -20,7 +20,8 @@ import {
 import { STAGES, type StageDef } from './stages.ts';
 
 /** 'gr' is light and heavy together: pick something up. With nothing in reach it is a heavy.
- *  'th' is light and kick together: throw, or escape from one. In the middle of a combo it is a kick.
+ *  'th' is light and kick together: throw, or break out of a throw or a combo. In the middle of a combo of
+ *  your own it is a kick.
  *  'ex' is heavy and special together: a powered-up special. Without the meter for it, a plain one. */
 export type Btn = 'lp' | 'hp' | 'lk' | 'sp' | 'su' | 'gr' | 'th' | 'ex';
 export interface Input {
@@ -64,6 +65,7 @@ export type State =
   | 'asleep'
   | 'down'
   | 'getup'
+  | 'roll'
   | 'dizzy'
   | 'held'
   | 'finish'
@@ -128,6 +130,10 @@ export interface Fighter {
   tapT: number;
   prevL: boolean;
   prevR: boolean;
+  /** Runs down from the last press of back. A hit that lands early in it is parried. */
+  guardT: number;
+  /** The way they are rolling as they get up. */
+  rollDir: 1 | -1;
   lift: number;
   rot: number;
   phase: number;
@@ -182,6 +188,12 @@ export type Ev =
   | { e: 'lift'; who: 0 | 1; x: number }
   | { e: 'hurl'; who: 0 | 1; x: number; y: number; slam: boolean }
   | { e: 'grab' | 'part'; x: number; y: number }
+  /** A block at the last moment, which leaves the attacker open. dir is the way the attack was going. */
+  | { e: 'deflect'; who: 0 | 1; x: number; y: number; dir: number }
+  /** `who` spent half the meter to break out of a combo. */
+  | { e: 'breaker'; who: 0 | 1; x: number; y: number }
+  /** Getting up with a roll. */
+  | { e: 'roll'; x: number; dir: number }
   /** A special is powered up. */
   | { e: 'amp'; who: 0 | 1; x: number; y: number }
   /** An armored move took a hit without flinching, or a strike was caught and is about to be answered. */
@@ -257,6 +269,17 @@ export const GRAB = { from: 7, to: 10, reach: 52, end: 34 };
 export const ESCAPE = 14;
 /** Ticks without being thrown after blocking, being hit or getting up. Enough to jump. */
 const SAFE = 6;
+/** Meter to break out of a combo, how many hits have to land first, and the ticks both are off balance after. */
+export const BREAKER = { cost: 50, hits: 2, own: 16, foe: 22 };
+/** Blocking at the last moment: back pressed within `window` ticks of the hit. Pressing it again within
+ *  `lock` ticks of that opens no new window, so tapping it over and over never parries. The defender can act
+ *  after `own` ticks, and whoever struck after `foe` or whatever their attack had left, if that is longer. */
+export const PARRY = { window: 6, lock: 20, own: 6, foe: 16, meter: 5 };
+/** Getting up with a roll: nothing can hit it until `free`, and from there to `end` anything can. Getting up
+ *  in place is quicker, and safe to the end. */
+export const ROLL = { speed: 9.5, free: 21, end: 27 };
+/** Ticks on the floor, and then to get up in place. */
+const RISE = { lie: 26, up: 20 };
 /** Feet stay this far off the floor while stuck to a wall. */
 const SPLAT_LOW = 34;
 const HOLDING: State[] = ['lift', 'carry', 'hurl', 'smash'];
@@ -361,6 +384,8 @@ export class Sim {
       tapT: 0,
       prevL: false,
       prevR: false,
+      guardT: 0,
+      rollDir: 1,
       lift: 0,
       rot: 0,
       phase: 0,
@@ -423,6 +448,7 @@ export class Sim {
     this.arena.fly(this.ev);
     this.contact(live);
     if (this.phase === 'fight') this.tickStage();
+    for (const f of this.f) if (this.breakable(f) && f.buf.some((p) => p.b === 'th')) this.breakOut(f);
     this.flow();
   }
 
@@ -634,6 +660,9 @@ export class Sim {
         f.tapT = 13;
       }
     }
+    // a fresh press of back, for a parry
+    if (f.guardT > 0) f.guardT--;
+    if (back && !(f.face === 1 ? f.prevL : f.prevR)) f.guardT = PARRY.lock + (f.guardT ? 0 : PARRY.window);
     f.prevL = i.l;
     f.prevR = i.r;
 
@@ -712,7 +741,8 @@ export class Sim {
       case 'block':
       case 'part':
         f.vx *= 0.86;
-        if (--f.stun <= 0) {
+        // pushed off in the air, they come down first
+        if (--f.stun <= 0 && f.y >= 0) {
           this.set(f, 'idle');
           f.safe = SAFE;
         }
@@ -735,12 +765,25 @@ export class Sim {
         break;
       case 'down':
         f.vx *= 0.8;
-        if (this.phase === 'fight' && f.t > 26) {
-          this.set(f, 'getup');
-        }
+        if (this.phase !== 'fight' || f.t <= RISE.lie) break;
+        // forward or back rolls. With down held too they stay put, ready to block low
+        if (i.l !== i.r && !i.d) {
+          this.set(f, 'roll');
+          f.face = o.x >= f.x ? 1 : -1;
+          f.rollDir = i.r ? 1 : -1;
+          this.ev.push({ e: 'roll', x: f.x, dir: f.rollDir });
+        } else this.set(f, 'getup');
         break;
+      case 'roll': {
+        const k = Math.min(1, f.t / ROLL.free);
+        f.vx = f.rollDir * ROLL.speed * (k < 1 ? 1 : 0.2);
+        // from flat on their back, heels over head and onto their feet
+        f.rot = k < 1 ? (f.rollDir === f.face ? 450 * k - 90 : -90 - 270 * k) : 0;
+        if (f.t >= ROLL.end) this.set(f, 'idle');
+        break;
+      }
       case 'getup':
-        if (f.t > 20) {
+        if (f.t > RISE.up) {
           this.set(f, 'idle');
           f.safe = SAFE;
         }
@@ -1168,6 +1211,7 @@ export class Sim {
       'hurl',
       'smash',
       'grab',
+      ...(this.floored(v) ? [] : (['roll'] as const)),
     ];
     return (
       v.y >= 0 &&
@@ -1269,13 +1313,59 @@ export class Sim {
     this.ev.push({ e: 'part', x: (f.x + v.x) / 2, y: -210 });
   }
 
+  /** Whether f could break out of the combo they are in by pressing the throw buttons now. An ultimate
+   *  can't be stopped, and there is no need to once they can't be hit any more. */
+  breakable(f: Fighter) {
+    const o = this.f[other(f.id)];
+    return (
+      this.phase === 'fight' &&
+      f.meter >= BREAKER.cost &&
+      f.reel &&
+      f.st !== 'held' &&
+      REELING.includes(f.st) &&
+      o.combo >= BREAKER.hits &&
+      !o.reel &&
+      o.mv !== 'super' &&
+      f.hp > 0 &&
+      !this.spent(f)
+    );
+  }
+
+  /** Burst out of a combo: both are thrown apart, and nobody is hurt. */
+  private breakOut(f: Fighter) {
+    const o = this.f[other(f.id)],
+      dir = f.x === o.x ? -o.face : Math.sign(f.x - o.x);
+    f.meter -= BREAKER.cost;
+    f.face = dir === 1 ? -1 : 1;
+    this.stagger(f, BREAKER.own, dir * 5);
+    this.stagger(o, BREAKER.foe, -dir * 15);
+    f.juggle = o.combo = o.comboT = o.comboDmg = 0;
+    this.proj = this.proj.filter((p) => p.owner !== o.id);
+    this.hitstop = Math.max(this.hitstop, 12);
+    this.ev.push({ e: 'breaker', who: f.id, x: f.x, y: f.y - CHARS[f.ch].height / 2 });
+  }
+
+  /** Knock f off balance, unhurt, for some ticks. */
+  private stagger(f: Fighter, stun: number, vx: number) {
+    this.set(f, 'part');
+    f.stun = stun;
+    f.vx = vx;
+    f.vy = 0;
+    f.low = false;
+    f.buf = [];
+  }
+
   /** Every hit of a combo does less than the one before. */
   private scale(a: Fighter) {
     return Math.max(0.35, 1 - a.combo * 0.1);
   }
 
   private damage(a: Fighter, v: Fighter, dmg: number, sup: boolean): number {
-    if (!v.reel) a.combo = a.comboDmg = 0;
+    if (!v.reel) {
+      a.combo = a.comboDmg = 0;
+      // a throw they were about to try is not a wish to break out
+      v.buf = v.buf.filter((p) => p.b !== 'th');
+    }
     v.reel = true;
     const ult = !!a.lock || sup;
     let d = dmg * CHARS[v.ch].dmgTaken * (ult ? a.cut : this.scale(a));
@@ -1308,6 +1398,23 @@ export class Sim {
     return true;
   }
 
+  /** Off their feet, or getting back on them, where nothing can touch them. */
+  private floored(v: Fighter) {
+    return v.st === 'down' || v.st === 'getup' || (v.st === 'roll' && v.t < ROLL.free);
+  }
+
+  /** v has blocked. If they pressed back just in time it costs no health, and they recover at once. */
+  private parried(v: Fighter, x: number, y: number, dir: number) {
+    if (v.guardT <= PARRY.lock) return false;
+    v.guardT = PARRY.lock;
+    v.stun = PARRY.own;
+    v.vx = dir * 2;
+    v.meter = Math.min(100, v.meter + PARRY.meter);
+    this.hitstop = blockFeel('special').stop;
+    this.ev.push({ e: 'deflect', who: v.id, x, y, dir });
+    return true;
+  }
+
   hurtbox(v: Fighter): [number, number, number, number] {
     const c = CHARS[v.ch],
       m = v.st === 'attack' ? this.move(v) : null;
@@ -1315,7 +1422,8 @@ export class Sim {
       const h = c.height * m.duck;
       return [v.x - c.half, v.y - h, c.half * 2, h];
     }
-    const h = v.st === 'launched' ? 130 : v.low || v.st === 'crouch' ? c.height * 0.64 : c.height;
+    const h =
+      v.st === 'launched' ? 130 : v.low || v.st === 'crouch' || v.st === 'roll' ? c.height * 0.64 : c.height;
     return [v.x - c.half, v.y - h, c.half * 2, h];
   }
 
@@ -1372,7 +1480,7 @@ export class Sim {
     dir: number,
     counter: boolean,
   ): boolean {
-    if (['down', 'getup', 'held', 'throw', 'dead'].includes(v.st) || v.hidden || v.lock) return false;
+    if (this.floored(v) || ['held', 'throw', 'dead'].includes(v.st) || v.hidden || v.lock) return false;
     if (this.spent(v)) return false;
     const now = v.st === 'attack' ? this.move(v) : null;
     if (now?.ghost && v.t >= now.ghost[0] && v.t < now.ghost[1]) return false;
@@ -1383,6 +1491,11 @@ export class Sim {
     y = Math.max(-CHARS[v.ch].height + 40, Math.min(-30, y));
     if (this.phase === 'fight' && this.canBlock(v, m, holdBack, v.low)) {
       this.set(v, 'block');
+      if (this.parried(v, x, y, dir)) {
+        // a shot is only knocked aside. A strike leaves whoever threw it open
+        if (!m.proj) this.stagger(f, Math.max(PARRY.foe, m.s + m.a + m.r - f.t), -dir * 4);
+        return true;
+      }
       v.stun = Math.round(m.hs * 0.7);
       v.vx = dir * m.kb * 0.9;
       f.vx = -dir * 3;
@@ -1641,7 +1754,7 @@ export class Sim {
   /** Can be hit by a flying or swinging object right now. */
   private solid(v: Fighter) {
     return (
-      !['down', 'getup', 'held', 'throw', 'dead'].includes(v.st) && !v.hidden && !v.lock && !this.spent(v)
+      !this.floored(v) && !['held', 'throw', 'dead'].includes(v.st) && !v.hidden && !v.lock && !this.spent(v)
     );
   }
 
@@ -1656,6 +1769,7 @@ export class Sim {
     this.arena.shatter(o, this.ev);
     if (this.phase === 'fight' && this.canBlock(v, {}, v.face === 1 ? v.prevL : v.prevR, v.low)) {
       this.set(v, 'block');
+      if (this.parried(v, x, y, dir)) return;
       v.stun = 24;
       v.vx = dir * kb;
       v.hp = Math.max(1, v.hp - dmg * CHARS[v.ch].dmgTaken * 0.25);
@@ -1685,7 +1799,7 @@ export class Sim {
   private tickStage() {
     const body = (v: Fighter): Body => ({
       box: this.hurtbox(v),
-      open: !['down', 'getup', 'held', 'throw'].includes(v.st) && !v.hidden && !v.lock && !this.spent(v),
+      open: !this.floored(v) && !['held', 'throw'].includes(v.st) && !v.hidden && !v.lock && !this.spent(v),
       flying: v.st === 'launched' && Math.abs(v.vx) > 4,
     });
     const [a, b] = this.f,
@@ -1724,7 +1838,12 @@ export class Sim {
   private push() {
     const [a, b] = this.f;
     if (a.hidden || b.hidden) return;
-    const solid = (f: Fighter) => f.st !== 'down' && f.st !== 'dead' && f.st !== 'held' && f.y > -170;
+    const solid = (f: Fighter) =>
+      f.st !== 'down' &&
+      f.st !== 'dead' &&
+      f.st !== 'held' &&
+      !(f.st === 'roll' && f.t < ROLL.free) &&
+      f.y > -170;
     if (!solid(a) || !solid(b)) return;
     const min = CHARS[a.ch].half + CHARS[b.ch].half + 22,
       d = b.x - a.x;

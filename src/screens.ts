@@ -379,6 +379,7 @@ function moves(game: Game, h: C2) {
     k = menuKeys(game),
     /** The same move on each half of the keyboard. */
     on = (f: (m: FightKeys) => string) => sets.map(f).join('  or  '),
+    STEP = 23.6,
     rows: [string, string][] = [
       ['LIGHT', on((m) => m.lp)],
       ['HEAVY', on((m) => m.hp)],
@@ -388,7 +389,10 @@ function moves(game: Game, h: C2) {
       ['THROW, OR ESCAPE ONE', on((m) => `${m.lp} + ${m.lk}`)],
       ['BACK THROW', on((m) => `BACK + ${m.lp} + ${m.lk}`)],
       ['LIFT A BOULDER, THEN SMASH IT', on((m) => `${m.lp} + ${m.hp}, THEN ANY ATTACK`)],
+      ['BREAK OUT OF A COMBO', `HALF THE METER, ${on((m) => `${m.lp} + ${m.lk}`)}`],
       ['BLOCK', 'HOLD BACK'],
+      ['PARRY', 'PRESS BACK JUST BEFORE THE HIT LANDS'],
+      ['ROLL AS YOU GET UP', 'HOLD FORWARD OR BACK ON THE FLOOR'],
       ['DASH', 'DOUBLE TAP LEFT OR RIGHT'],
       [C.moves.sp.name!, on((m) => m.sp)],
       [C.moves.fsp.name!, on((m) => `FORWARD + ${m.sp}`)],
@@ -401,11 +405,11 @@ function moves(game: Game, h: C2) {
   drip(h, C.name, 640, 62, 74, 70);
   line(h, `◀   ${who(game, i)}   ▶`, 640, 122, 32, P_COL[i]);
   rows.forEach(([name, s], n) => {
-    const y = 158 + n * 27.5;
-    line(h, name, 610, y, 24, n > 14 ? '#ffec3d' : n > 9 ? '#36f0ff' : '#ff7a94', { al: 'right', max: 570 });
-    line(h, s, 650, y, 22, '#fff', { al: 'left', max: 600 });
+    const y = 156 + n * STEP;
+    line(h, name, 610, y, 21, n > 17 ? '#ffec3d' : n > 12 ? '#36f0ff' : '#ff7a94', { al: 'right', max: 570 });
+    line(h, s, 650, y, 20, '#fff', { al: 'left', max: 600 });
   });
-  line(h, `${C.trait.name}:  ${C.trait.tip}`, 640, 158 + rows.length * 27.5 + 8, 23, '#36f0ff', {
+  line(h, `${C.trait.name}:  ${C.trait.tip}`, 640, 156 + rows.length * STEP + 6, 23, '#36f0ff', {
     max: 1200,
   });
   hints(h, [
