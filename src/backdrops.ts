@@ -2,6 +2,8 @@
 import type { Object3D } from 'three';
 import { abattoir } from './abattoir.ts';
 import type { Hazard, StageObject, Wall } from './arena.ts';
+import type { FighterView } from './fighterView.ts';
+import type { Piece } from './gore.ts';
 import { lake } from './lake.ts';
 import type { PostState } from './post.ts';
 import type { Sim } from './sim.ts';
@@ -13,6 +15,19 @@ export interface Prop<T> {
   /** Moved to the object's x and y by the stage. */
   object: Object3D;
   update(o: T, t: number): void;
+}
+/** What the machinery of an arena's finisher has to work with. */
+export interface Feast {
+  sim: Sim;
+  own: FighterView;
+  foe: FighterView;
+  /** On offer from END THEM until a finisher begins. The machinery shows itself then, which is the only hint
+   *  that there is something here to use. After that it is the arena's scene, or it is not wanted. */
+  part: 'offer' | 'scene' | 'none';
+  /** Frames since the scene began. It goes on counting on the results screen. */
+  n: number;
+  /** Loose gore, with severed body parts among it. */
+  pieces: Piece[];
 }
 export interface Scenery {
   object: Object3D;
@@ -48,8 +63,9 @@ export interface Backdrop {
   hazards: Record<string, (s: Shared) => Prop<Hazard>>;
   /** The right end of the arena, which fighters get smashed into. x = 0 is the edge. The left end is its mirror image. */
   wall: (s: Shared) => Prop<Wall>;
-  /** The machinery of the arena's own finisher, if it has one. Its x = 0 is the middle of the arena. */
-  finisher?: (s: Shared) => Prop<Sim>;
+  /** The machinery of the arena's own finisher, if it has one. Its x = 0 is the middle of the arena,
+   *  and it shows and hides itself. */
+  finisher?: (s: Shared) => Prop<Feast>;
 }
 
 export const BACKDROPS: Record<BackdropId, Backdrop> = { lake, abattoir };

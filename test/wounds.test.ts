@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Joints } from '../src/rig.ts';
-import { MAX_WOUNDS, opened, Wounds, type Mark } from '../src/wounds.ts';
+import { MAX_WOUNDS, opened, within, Wounds, type Mark } from '../src/wounds.ts';
 
 const at = (x: number, y: number) => ({ x, y });
 const body: Joints = {
@@ -55,4 +55,22 @@ test('wounds are capped, and past that the nearest one gets worse', () => {
   assert.ok(w.marks.every((m) => m.depth <= 1 && m.r <= 0.095));
   assert.ok(w.scars.length <= MAX_WOUNDS && w.scars.every((s) => s.depth <= 1 && s.r <= 1));
   assert.ok(w.fresh.length <= 4, 'blows nobody drew do not pile up');
+});
+
+test('blood sticks to the part of the body it lands on, and does not pile up', () => {
+  for (const [x, y, part] of [[0, -292, 60], [0, -190, 40], [22, -45, 31]]) {
+    const w = new Wounds();
+    w.splash({ x, y, z: 0, r: 6 }, body);
+    assert.deepEqual(w.spots.map((s) => s.part), [part]);
+    assert.equal(w.scars.length, 0, 'a splash is not a wound');
+  }
+  const w = new Wounds();
+  for (let i = 0; i < 300; i++) w.splash({ x: 0, y: -190, z: 0, r: 6 }, body);
+  assert.ok(w.spots.length <= 46 && w.splashes.length <= 24);
+});
+
+test('a body only catches what flies into it', () => {
+  assert.ok(within(0, -200, 0, body));
+  assert.ok(!within(200, -200, 0, body));
+  assert.ok(!within(0, -200, 90, body), 'blood passes in front of it');
 });

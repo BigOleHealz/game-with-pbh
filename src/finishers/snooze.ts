@@ -2,10 +2,11 @@
 // SLEEPING BAG: they are warm, they are the right size, and they have a zip now.
 import type { Encore, Fatality } from '../moves.ts';
 import { CROUCH, type Pose } from '../poses.ts';
-import { between, FLOORED, LIMP, snore, STANCE, type Cut } from '../ultimates/show.ts';
+import type { Layer } from '../audio.ts';
+import { between, build, FLOORED, LIMP, snore, STANCE, type Cut } from '../ultimates/show.ts';
 import type { Placed } from '../world/props.ts';
 import type { Cuts } from './index.ts';
-import { erupt, guts, organ, ramp, thump, times, wound } from './kit.ts';
+import { erupt, guts, neck, organ, ramp, thump, times, wound } from './kit.ts';
 
 const LANDS = 78,
   HOPS = [132, 150, 168],
@@ -169,15 +170,25 @@ const bedtime: Cut = {
     cues: [
       [10, (q) => q.cry('own', 'grunt')],
       [48, (q) => q.snd.whistle()],
-      [52, (q) => q.snd.drop(0.45)],
-      [LANDS - 14, (q) => q.cry('foe', 'scream')],
+      [52, (q) => (q.snd.drop(0.45), q.cry('foe', 'gasp'))],
+      [LANDS - 12, (q) => q.cry('foe', 'scream')],
       [
         LANDS,
         (q) => {
           const x = q.foe.j.hip.x;
           q.cry('foe', null);
-          q.snd.crash(1);
-          q.snd.crush();
+          q.blow(
+            'stone',
+            1,
+            [
+              ['shatter', 0.8],
+              ['springs', 1],
+              ['crunch', 1],
+              ['sub', 1],
+              ['splat', 1, 0.04],
+            ],
+            { x, y: -20 },
+          );
           for (const s of [1, -1]) {
             // out from under both ends
             q.fx.burst(x + s * 230, -24, s, 420);
@@ -202,16 +213,33 @@ const bedtime: Cut = {
       [96, (q) => q.snd.hush(0.6)],
       ...times(HOPS, (q, i) => {
         const x = q.foe.j.hip.x;
-        q.snd.strain();
-        q.snd.fall();
-        q.snd.squelch(1);
+        q.blow(
+          'flesh',
+          0.4 + i * 0.08,
+          [
+            ['springs', 1],
+            ['cloth', 0.5],
+            [(['crunch', 'pop', 'skull'] as const)[i], 0.7, 0.01],
+            ['squish', 1, 0.03],
+          ],
+          { x, y: -20 },
+        );
         for (const s of [1, -1]) {
           q.fx.blood(x + s * 235, -20, s, 34, 1.1, 0.8);
           q.fx.gore.spill(x + s * 235, -20, s, 3, 1.1, ['meat', 'strip', 'eye', 'tooth', 'kidney']);
         }
         thump(q, x, 0.35 + i * 0.12);
       }),
-      [TUCKED, (q) => (q.snd.fall(), q.shake(5))],
+      [
+        TUCKED,
+        (q) =>
+          q.blow('cloth', 0.8, [
+            ['cloth', 1],
+            ['springs', 0.6],
+            ['wet', 0.4, 0.05],
+          ]),
+      ],
+      [TUCKED + 10, (q) => q.snd.play([['cloth', 0.7]])],
       ...times([214, 262, 306], (q) => q.snd.snore()),
     ],
   },
@@ -316,30 +344,62 @@ const sleepingBag: Cut = {
       },
     ],
     cues: [
-      [DOWN, (q) => (q.snd.fall(), thump(q, q.gut.x, 0.3), q.cry('foe', 'grunt'))],
-      [ZIP[0] - 4, (q) => q.snd.hush(0.5)],
+      [
+        16,
+        (q) =>
+          q.blow('blunt', 0.35, [
+            ['thud', 0.8],
+            ['cloth', 0.8],
+            ['smack', 0.4],
+          ]),
+      ],
+      [
+        DOWN,
+        (q) => {
+          q.snd.play([['fall', 1]]);
+          thump(q, q.gut.x, 0.3);
+          q.cry('foe', 'grunt');
+        },
+      ],
+      [ZIP[0] - 4, (q) => (q.snd.hush(0.7), q.cry('foe', 'gasp'))],
       ...times([54, 60, 66, 72, 78, 84, 90], (q, i) => {
         // one tooth at a time
         const at = between(q.foe.j.chest, q.foe.j.hip, i / 6);
-        q.snd.scrape();
-        q.snd.squelch(0.6);
-        q.fx.blood(at.x, at.y - 24, i % 2 ? 1 : -1, 12, 0.6, 1.6);
+        q.blow(
+          'blade',
+          0.16 + i * 0.03,
+          [['zip', 1], ['squish', 0.35 + i * 0.06], ...(i % 3 === 2 ? [['crack', 0.6] as Layer] : [])],
+          at,
+        );
         if (i === 1) q.cry('foe', 'scream');
-        if (i === 5) q.cry('foe', 'death');
-        q.shake(3 + i);
+        if (i === 4) q.cry('foe', 'gurgle');
       }),
       [
         ZIP[1],
         (q) => {
           q.cry('foe', null);
-          q.snd.dismember();
+          q.blow('flesh', 0.95, [
+            ['zip', 1],
+            ['crunch', 0.8, 0.01],
+            ['slurp', 1, 0.02],
+            ['sub', 1],
+            ['gush', 1, 0.05],
+          ]);
           erupt(q, { x: q.gut.x, y: q.gut.y - 20 }, 0.7);
           q.fx.fountain(q.gut.x, q.gut.y - 20, 50);
         },
       ],
       ...times(SCOOPS, (q, i) => {
-        q.snd.squelch(1);
-        q.snd.whoosh(false);
+        q.blow(
+          'flesh',
+          0.36,
+          [
+            ['slurp', 0.9],
+            [(['squish', 'gush', 'splat', 'crack'] as const)[i], 0.6, 0.05],
+            ['whoosh', 0.3, 0.1],
+          ],
+          { x: q.gut.x, y: q.gut.y - 40 },
+        );
         q.fx.gore.spill(q.gut.x, q.gut.y - 40, -q.dir, 5, 1.5, [
           (['liver', 'lung', 'stomach', 'heart'] as const)[i],
           'meat',
@@ -349,10 +409,19 @@ const sleepingBag: Cut = {
         ]);
         q.fx.gore.rope(q.gut.x, q.gut.y - 40, 24, -q.dir * (6 + i * 2), -14);
         q.fx.blood(q.gut.x, q.gut.y - 40, -q.dir, 30, 1.1, 1.2);
-        q.shake(8);
       }),
-      [IN, (q) => (q.snd.squelch(1), q.snd.fall(), thump(q, q.gut.x, 0.25))],
-      [196, (q) => q.snd.scrape()],
+      [
+        IN,
+        (q) => {
+          q.blow('flesh', 0.4, [
+            ['squish', 1],
+            ['fall', 0.7],
+            ['cloth', 0.5, 0.04],
+          ]);
+          thump(q, q.gut.x, 0.25);
+        },
+      ],
+      [196, (q) => q.snd.play([['zip', 0.9]])],
       ...times([216, 262, 306], (q) => q.snd.snore()),
     ],
   },
@@ -479,10 +548,58 @@ export const cuts: Cuts = () => ({
       ],
       cues: [
         [10, (q) => q.snd.snore()],
-        [44, (q) => q.snd.hush(0.6)],
-        ...times([70, 82, 94], (q, i) => (q.cry('foe', i ? 'scream' : 'grunt'), i === 1 && q.hang())),
-        [126, (q) => q.snd.whoosh(true)],
-        [130, (q) => (q.snd.bat(), q.snd.boom())],
+        [44, (q) => (q.snd.hush(0.6), q.cry('foe', 'gasp'))],
+        ...times([70, 82, 94], (q, i) => {
+          q.blow(
+            'bone',
+            0.45 + i * 0.07,
+            (
+              [
+                [
+                  ['smack', 1],
+                  ['crack', 0.8],
+                  ['teeth', 0.5, 0.05],
+                ],
+                [
+                  ['thud', 1],
+                  ['smack', 0.6],
+                  ['crunch', 0.9, 0.01],
+                ],
+                [
+                  ['smack', 0.9],
+                  ['skull', 1],
+                  ['squish', 0.7, 0.02],
+                ],
+              ] as Layer[][]
+            )[i],
+            i === 1 ? q.gut : q.foe.j.head,
+          );
+          q.cry('foe', (['grunt', 'yell', 'choke'] as const)[i]);
+          if (i === 1) q.hang();
+        }),
+        ...times([98, 103, 108, 113, 118], (q, i) =>
+          q.blow('bone', 0.15 + i * 0.03, [[i % 2 ? 'pop' : 'grind', 0.6]], neck(q.foe)),
+        ),
+        build(97, 130),
+        [126, (q) => q.snd.play([['heave', 0.8]])],
+        [
+          130,
+          (q) =>
+            q.blow(
+              'bone',
+              1,
+              [
+                ['smack', 1],
+                ['pop', 1],
+                ['snap', 0.9, 0.01],
+                ['rip', 0.7, 0.01],
+                ['sub', 1],
+                ['gush', 1, 0.06],
+              ],
+              neck(q.foe),
+            ),
+        ],
+        [170, (q) => q.snd.play([['gush', 0.4]])],
         [230, (q) => q.snd.snore()],
       ],
     },

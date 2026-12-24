@@ -1,10 +1,14 @@
 // Builds whichever stage it is given, and keeps its objects and hazards where the fight rules say they are.
-import { Group } from 'three';
+import { Group, Vector3, type Object3D } from 'three';
 import type { Wall } from './arena.ts';
-import { BACKDROPS, type Backdrop, type Prop, type Scenery } from './backdrops.ts';
+import { BACKDROPS, type Backdrop, type Feast, type Prop, type Scenery } from './backdrops.ts';
+import type { FighterView } from './fighterView.ts';
+import type { Piece } from './gore.ts';
 import type { PostState } from './post.ts';
 import type { Sim } from './sim.ts';
+import type { Solid } from './fx.ts';
 import type { StageDef } from './stages.ts';
+import type { Splashes } from './world/blood.ts';
 import type { Shared } from './world/materials.ts';
 
 export class Stage {
@@ -14,7 +18,7 @@ export class Stage {
   scenery: Scenery;
   private props: Prop<unknown>[];
   private walls: Prop<Wall>[];
-  private finisher?: Prop<Sim>;
+  private finisher?: Prop<Feast>;
 
   constructor(def: StageDef, shared: Shared) {
     this.def = def;
@@ -37,7 +41,36 @@ export class Stage {
     this.root.add(this.scenery.object, ...[...this.props, ...this.walls].map((p) => p.object));
   }
 
-  update(sim: Sim, t: number, p: PostState) {
+  /** What blood can land on here: the objects, then the walls. */
+  solids(sim: Sim, on: Splashes): Solid[] {
+    const { objects } = sim.arena,
+      /** Blood that is this far outside of a thing already wets it. */
+      EDGE = 6,
+      splat =
+        (root: Object3D): Solid['take'] =>
+        (d) =>
+          on.splat(root, new Vector3(d.x, -d.y, d.z), new Vector3(d.vx, -d.vy, d.vz), 11 + d.r * 3.2);
+    return [
+      ...objects.map((o, i): Solid => {
+        const { object } = this.props[i];
+        return {
+          holds: (x, y, z) =>
+            !o.gone &&
+            Math.abs(x - o.x) < o.spec.half + EDGE &&
+            y < o.y &&
+            y > o.y - o.spec.height &&
+            Math.abs(z - object.position.z) < o.spec.half + EDGE,
+          take: splat(object),
+        };
+      }),
+      ...this.walls.map(({ object }, i): Solid => ({
+        holds: (x, y, z) => x * (i ? 1 : -1) > this.def.half - 20 && y > -470 && z > -360 && z < 110,
+        take: splat(object),
+      })),
+    ];
+  }
+
+  update(sim: Sim, t: number, p: PostState, views: FighterView[], pieces: Piece[]) {
     const { arena } = sim;
     this.scenery.update(t, p);
     const n = arena.objects.length;
@@ -49,9 +82,19 @@ export class Stage {
       q.object.position.set(o.x, -o.y, z + (q.object.position.z - z) * 0.75);
       q.update(o, t);
     });
-    if (this.finisher) {
-      this.finisher.object.visible = sim.fed;
-      if (sim.fed) this.finisher.update(sim, t);
+    if (this.finisher && arena.def.finisher) {
+      const { winner, phase, fed, pt } = sim;
+      this.finisher.update(
+        {
+          sim,
+          own: views[winner],
+          foe: views[winner ? 0 : 1],
+          part: phase === 'dizzy' ? 'offer' : fed ? 'scene' : 'none',
+          n: phase === 'end' ? arena.def.finisher.end + pt : pt,
+          pieces,
+        },
+        t,
+      );
     }
     this.walls.forEach((w, i) => w.update(arena.walls[i], t));
     this.def.hazards.forEach((_, i) => {

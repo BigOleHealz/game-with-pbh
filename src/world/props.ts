@@ -3,19 +3,16 @@
 import {
   BackSide,
   CapsuleGeometry,
-  CatmullRomCurve3,
   CylinderGeometry,
   Group,
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
-  SphereGeometry,
   TorusGeometry,
-  TubeGeometry,
-  Vector3,
   type BufferGeometry,
 } from 'three';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { ball, BONE, disc, pill, slab, tube, v } from './clay.ts';
+import { CRITTERS } from './critters.ts';
 import { at, dye, horn, merge } from './shapes.ts';
 
 export interface Placed {
@@ -32,14 +29,6 @@ export interface Placed {
   rz?: number;
 }
 
-const v = (x: number, y: number, z: number) => new Vector3(x, y, z);
-const slab = (w: number, h: number, d: number, r = 6) => new RoundedBoxGeometry(w, h, d, 3, r);
-const ball = (r: number, col: string, x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1) =>
-  dye(new SphereGeometry(r, 18, 12).scale(sx, sy, sz).translate(x, y, z), col);
-const pill = (r: number, l: number, col: string) => dye(new CapsuleGeometry(r, l, 6, 14), col);
-const tube = (pts: Vector3[], r: number, col: string, n = 40) =>
-  dye(new TubeGeometry(new CatmullRomCurve3(pts), n, r, 8), col);
-const disc = (r: number, h: number, col: string, r2 = r) => dye(new CylinderGeometry(r2, r, h, 26), col);
 /** Grains of rice, packed into a pillow. */
 const rice = (w: number, h: number, d: number) => [
   dye(slab(w, h, d, h * 0.45), '#fff6ea'),
@@ -60,8 +49,7 @@ const rice = (w: number, h: number, d: number) => [
     );
   }),
 ];
-const BONE = '#f3e2c4',
-  RED = '#c4122e',
+const RED = '#c4122e',
   DARK = '#5e0a1e';
 
 /** Longhorns, a long time dead. The two are halves of a gallop. */
@@ -236,6 +224,7 @@ const SHAPES = {
   ],
   steerA: () => steer(1),
   steerB: () => steer(-1),
+  ...CRITTERS,
 } satisfies Record<string, () => BufferGeometry[]>;
 export type PropId = keyof typeof SHAPES;
 

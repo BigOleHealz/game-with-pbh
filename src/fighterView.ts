@@ -41,7 +41,8 @@ import { GRAB, HURL, LIFT, SMASH, type Fighter, type Sim } from './sim.ts';
 import type { Act } from './ultimates/show.ts';
 import { reel } from './cinema.ts';
 import type { Lips } from './voice.ts';
-import { Wounds, type Blow } from './wounds.ts';
+import { within, Wounds, type Blow } from './wounds.ts';
+import type { Drop } from './fx.ts';
 
 export interface Hand extends Pt {
   /** Towards the viewer. Only 3D fighters have a use for it. */
@@ -587,6 +588,14 @@ export class FighterView {
   }
 
   /** A blow leaves its mark where it landed. */
+  /** Whether a place in the fight is inside this body, so that blood can land on it. */
+  holds(x: number, y: number, z: number) {
+    return within(x, y, z, this.j);
+  }
+  take({ x, y, z, r }: Drop) {
+    this.wounds.splash({ x, y, z, r: 3 + r }, this.j);
+    return true;
+  }
   wound(b: Blow) {
     this.wounds.strike(b, this.j);
     this.sting = 0;

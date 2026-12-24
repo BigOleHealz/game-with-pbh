@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { CHARS, ROSTER, type CharId } from '../src/moves.ts';
 import { noInput, Sim, type Ev, type Input } from '../src/sim.ts';
 import { STAGES, type StageDef } from '../src/stages.ts';
-import { VOICES } from '../src/voices.ts';
+import { FEASTS, VOICES } from '../src/voices.ts';
 
 const ENCORES = ['second', 'secret'] as const;
 const INPUTS = { first: { press: 'hp' }, second: { press: 'lk' }, secret: { press: 'lk', d: true } } as const;
@@ -42,6 +42,8 @@ test('three buttons start three different finishers', () => {
     for (const which of Object.keys(INPUTS) as Which[]) {
       const { s, step } = won(id, 0, 0);
       step(INPUTS[which]);
+      // a kick waits a moment for the light that would make it the arena's
+      for (let i = 0; i < 6 && s.phase === 'dizzy'; i++) step();
       assert.deepEqual([s.phase, s.finale.name], ['finisher', names[which]], `${id} ${which}`);
     }
   }
@@ -95,7 +97,9 @@ test('their data comes in order', () => {
     }
 });
 
-test('the announcer knows every new finisher', () => {
+test('the announcer knows every new finisher, and every arena’s', () => {
+  for (const { backdrop, finisher } of Object.values(STAGES) as StageDef[])
+    assert.equal(FEASTS[backdrop].text.replace('!', '').toUpperCase(), finisher?.name);
   for (const id of ROSTER)
     for (const which of ENCORES)
       assert.equal(VOICES[id].endings[which].text.replace(/[!.]/g, '').toUpperCase(), CHARS[id].endings[which].name);
