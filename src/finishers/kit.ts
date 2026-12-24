@@ -1,4 +1,5 @@
 // What the finishers share: ways to bleed, and pieces of people drawn in the hands of others.
+import type { Layer } from '../audio.ts';
 import type { FighterView } from '../fighterView.ts';
 import type { PieceKind } from '../gore.ts';
 import { picture } from '../goreArt.ts';
@@ -21,14 +22,22 @@ export const ramp = (n: number, from: number, to: number) => {
 };
 export const neck = (v: FighterView): Pt => between(v.j.chest, v.j.head, 0.3);
 
-/** Bone and meat giving way at a point. k is how badly, from 0 to 1. */
-export function give(q: Cue, at: Pt, k: number, kinds: PieceKind[] = ['meat', 'strip']) {
-  q.snd.strain();
-  for (const s of [1, -1]) q.fx.blood(at.x, at.y, s, Math.round(6 + k * 16), 0.4 + k * 0.4, 2.2);
+const WET: Layer[] = [
+  ['stretch', 0.6],
+  ['squish', 0.7],
+];
+/** Bone and meat giving way at a point, with a sound of its own. k is how badly, from 0 to 1. */
+export function give(
+  q: Cue,
+  at: Pt,
+  k: number,
+  layers: Layer[] = WET,
+  kinds: PieceKind[] = ['meat', 'strip'],
+) {
+  q.blow('flesh', 0.15 + k * 0.4, layers, at);
   // a few at a time, since this is often seen from close by
   if (k > 0.4)
     q.fx.gore.spill(at.x, at.y, Math.random() < 0.5 ? 1 : -1, Math.round(k * 2), 0.6 + k * 0.5, kinds);
-  q.shake(4 + k * 12);
 }
 /** The blow that does it: everything at once, out of one point. */
 export function erupt(q: Cue, at: Pt, k = 1) {

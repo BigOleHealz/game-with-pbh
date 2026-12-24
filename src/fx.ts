@@ -59,6 +59,8 @@ export class Fx {
   bits: Bit[] = [];
   lens: Lens[] = [];
   bursts: Burst[] = [];
+  /** Told of every piece that hits the floor. main.ts gives it a sound. */
+  landed: (p: Piece) => void = () => {};
   /** Organs, bones, severed parts and intestines. */
   gore = new Gore({
     stain: (x, fl, r) => this.splat(x, fl, r),
@@ -66,6 +68,7 @@ export class Fx {
       if (this.drops.length < MAX_DROPS) this.drops.push({ x, y, vx, vy, r: R(2, 6), fl, hi: false });
     },
     smack: (p) => {
+      this.landed(p);
       if (p.wait === 0 && p.y < p.fl - 40) this.blood(p.x, p.y, Math.sign(p.vx) || 1, 6);
       else this.blood(p.x, p.fl - 6, 1, p.img ? 6 : 2, 0.45, 3);
     },

@@ -1,7 +1,8 @@
 // NINE PITS POUNDING. One slam to open the ground, seven fists faster and faster, and one from the sky.
 import type { MoveId, Ultra } from '../moves.ts';
 import { CROUCH, wrestle, type Atk, type Pose } from '../poses.ts';
-import { FLOORED, flurry, type Cue, type Show } from './show.ts';
+import type { Layer } from '../audio.ts';
+import { build, FLOORED, flurry, type Cue, type Show } from './show.ts';
 
 const FISTS = [46, 55, 63, 70, 76, 81, 85];
 const DROP = 122;
@@ -81,14 +82,36 @@ const legs: Pose = [50, -6, -36, -54],
   roar: Pose = [-24, -40, 118, 196, -112, -190, 40, 2, -40, -30, 0, 0];
 
 /** The ground breaks, and burns. */
-const quake = (q: Cue, k: number) => {
-  q.fx.rubble(q.gut.x, -4, Math.round(2 + k * 5));
-  q.fx.splash(q.gut.x, 14 + k * 20, 1 + k * 0.6);
-  q.fx.gore.jolt(q.gut.x, 200 + k * 200, 5 + k * 9);
+const quake = (q: Cue, k: number, layers: Layer[]) => {
+  q.blow('stone', 0.3 + k * 0.43, layers);
   for (const s of [1, -1])
     q.fx.sparks(q.gut.x, -12, s, Math.round(6 + k * 22), ['#ff8a1f', '#ff2a2a', '#ffe14a']);
-  q.shake(9 + k * 18);
 };
+/** What each fist breaks. */
+const BREAKS: Layer[][] = [
+  [['crack', 1]],
+  [
+    ['squish', 1],
+    ['crack', 0.4],
+  ],
+  [['crunch', 1]],
+  [
+    ['snap', 1],
+    ['wet', 0.6],
+  ],
+  [
+    ['skull', 1],
+    ['teeth', 0.6, 0.03],
+  ],
+  [
+    ['pop', 1],
+    ['squish', 0.8],
+  ],
+  [
+    ['spine', 1],
+    ['crunch', 0.8],
+  ],
+];
 /** From the floor, as he hangs in the air. */
 const leap = { zoom: 1.1, orbit: 0.2, on: 0, h: 300, rise: -230, ease: 0.2 };
 
@@ -125,29 +148,58 @@ export const show = (A: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
     ],
     cues: [
       [
+        11,
+        (q) => {
+          q.snd.play([
+            ['grab', 1],
+            ['cloth', 0.6, 0.04],
+          ]);
+          q.cry('foe', 'yell');
+        },
+      ],
+      [24, (q) => q.snd.play([['heave', 0.8]])],
+      [
         33,
         (q) => {
-          quake(q, 0.7);
-          q.snd.crash(0.7);
+          quake(q, 0.8, [
+            ['shatter', 0.8],
+            ['thud', 1],
+            ['crunch', 0.9, 0.01],
+          ]);
+          q.cry('foe', 'choke');
           q.wave(q.gut, 0.9);
         },
       ],
       ...FISTS.map((at, i): [number, (q: Cue) => void] => [
         at,
         (q) => {
-          quake(q, 0.1 + i * 0.07);
-          q.snd.boom();
+          quake(q, 0.1 + i * 0.07, [['thud', 0.7 + i * 0.04], ...BREAKS[i]]);
           if (i % 2) q.hang();
+          if (i === 1) q.cry('foe', 'scream');
+          if (i === 5) q.cry('foe', 'gurgle');
           if (i > 2) q.fx.gore.spill(q.gut.x, -30, i % 2 ? 1 : -1, 2, 1.1);
         },
       ]),
-      [96, (q) => q.snd.hurl()],
-      [100, (q) => q.snd.hush(0.35)],
+      [
+        96,
+        (q) =>
+          q.snd.play([
+            ['heave', 1],
+            ['thud', 0.5],
+          ]),
+      ],
+      build(97, DROP),
       [
         DROP,
         (q) => {
-          quake(q, 1.6);
-          q.snd.crash(1);
+          q.cry('foe', null);
+          quake(q, 1.65, [
+            ['shatter', 1],
+            ['crunch', 1],
+            ['sub', 1],
+            ['flame', 0.7, 0.04],
+            ['splat', 1, 0.06],
+          ]);
           q.wave(q.gut, 2);
           q.fx.ring(q.gut.x, 0, 420, '#ff8a1f');
           q.fx.ring(q.gut.x, 0, 260, '#ffffff');
@@ -174,19 +226,47 @@ export const show = (A: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
       { at: 100, zoom: 1.25, orbit: 0.3, on: 0.2, h: 200, rise: -120, ease: 0.03 },
     ],
     cues: [
-      [10, (q) => quake(q, 0.3)],
-      [18, (q) => quake(q, 0.5)],
-      [28, (q) => q.snd.hurl()],
-      [34, (q) => q.snd.hush(0.3)],
+      [2, (q) => q.cry('foe', 'plea')],
+      [
+        10,
+        (q) => {
+          quake(q, 0.3, [
+            ['thud', 1],
+            ['snap', 1],
+          ]);
+          q.cry('foe', 'scream');
+        },
+      ],
+      [
+        18,
+        (q) => {
+          quake(q, 0.5, [
+            ['thud', 1],
+            ['pop', 1],
+            ['squish', 1, 0.02],
+          ]);
+          q.cry('foe', 'gurgle');
+        },
+      ],
+      [28, (q) => q.snd.play([['heave', 1]])],
+      build(30, 56),
       [
         56,
         (q) => {
-          quake(q, 2);
+          // through them, and into the floor
+          q.cry('foe', null);
+          quake(q, 1.7, [
+            ['shatter', 1],
+            ['skull', 1],
+            ['squish', 1],
+            ['sub', 1],
+            ['gush', 0.9, 0.05],
+          ]);
           q.fx.ring(q.gut.x, 0, 480, '#ff8a1f');
           q.flash(0.7, [1, 0.35, 0.05]);
         },
       ],
-      [112, (q) => q.snd.boom()],
+      [112, (q) => (q.snd.boom(), q.cry('own', 'yell'))],
     ],
   },
   // hellfire out of the cracks, higher with every pit

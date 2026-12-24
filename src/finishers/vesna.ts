@@ -2,7 +2,8 @@
 // OMAKASE: the chef decides.
 import type { Encore, Fatality } from '../moves.ts';
 import type { Pose } from '../poses.ts';
-import { between, flurry, LIMP, type Cut } from '../ultimates/show.ts';
+import { between, build, flurry, LIMP, type Cut } from '../ultimates/show.ts';
+import type { Layer } from '../audio.ts';
 import type { PropId } from '../world/props.ts';
 import type { Cuts } from './index.ts';
 import { erupt, give, guts, organ, ramp, severed, thump, times, type Attacks } from './kit.ts';
@@ -208,34 +209,61 @@ const unravelled: Cut = {
       },
     ],
     cues: [
-      [16, (q) => q.snd.ching()],
-      [STAB, (q) => (q.snd.squelch(1), q.cry('foe', 'yell'))],
+      [14, (q) => q.snd.play([['slide', 0.6]])],
+      [
+        STAB,
+        (q) => {
+          q.blow('blade', 0.55, [
+            ['stab', 1],
+            ['slice', 0.4],
+            ['shred', 0.45, 0.01],
+          ]);
+          q.cry('foe', 'gasp');
+        },
+      ],
       ...times(TWISTS, (q, i) => {
-        give(q, q.gut, 0.3 + i * 0.2);
+        // steel turning between ribs
+        give(q, q.gut, 0.3 + i * 0.2, [
+          ['squish', 0.8],
+          ['grind', 0.4 + i * 0.2],
+          ['slide', 0.2],
+        ]);
         if (!i) q.cry('foe', 'scream');
       }),
       [
         PULL,
         (q) => {
-          q.snd.whip();
-          q.snd.gore();
+          q.blow('flesh', 0.7, [
+            ['lash', 0.7],
+            ['slurp', 1],
+            ['gush', 0.6, 0.05],
+          ]);
           q.fx.blood(q.gut.x, q.gut.y, -q.dir, 50, 1, 1.4);
           q.wave(q.gut, 1);
-          q.shake(16);
         },
       ],
+      // round and round, faster and faster
       ...times([70, 82, 92, 101, 109, 116, 123, 129, 135, 140, 145, 150, 155], (q, i) => {
-        q.snd.whoosh(i % 3 === 0);
-        q.snd.squelch(0.8);
-        if (i === 1) q.cry('foe', 'scream');
-        if (i === 7) q.cry('foe', 'death');
-        q.shake(4 + i * 0.6);
+        q.blow('flesh', 0.12 + i * 0.012, [
+          [i % 3 ? 'whoosh' : 'heave', 0.2 + i * 0.02],
+          [i % 2 ? 'slurp' : 'squish', 0.4 + i * 0.03],
+          ...(i > 7 ? [['stretch', 0.15 + i * 0.03] as Layer] : []),
+        ]);
+        if (i === 1) q.cry('foe', 'shriek');
+        if (i === 7) q.cry('foe', 'gurgle');
       }),
+      build(124, SNAP),
       [
         SNAP,
         (q) => {
-          q.snd.whip();
-          q.snd.dismember();
+          q.cry('foe', null);
+          q.blow('flesh', 1, [
+            ['lash', 1],
+            ['pop', 0.9],
+            ['rip', 0.9, 0.01],
+            ['sub', 1],
+            ['splat', 0.9, 0.06],
+          ]);
           erupt(q, q.gut, 0.8);
           q.fx.gore.spill(q.gut.x, q.gut.y, q.dir, 7, 1.2, [
             'liver',
@@ -248,20 +276,39 @@ const unravelled: Cut = {
           ]);
         },
       ],
-      [SNAP + 30, (q) => q.snd.strain()],
-      [TOPPLE, (q) => (q.snd.fall(), thump(q, q.gut.x, 0.25))],
+      // nothing in there any more but air
+      ...times([SNAP + 24, SNAP + 40], (q) => q.snd.play([['cloth', 0.6]])),
+      [
+        TOPPLE,
+        (q) => {
+          q.blow('cloth', 0.6, [
+            ['cloth', 1],
+            ['squish', 0.6],
+            ['thud', 0.3],
+          ]);
+          thump(q, q.gut.x, 0.25);
+        },
+      ],
       [
         FLICK,
         (q) => {
           const at = q.own.j.tip;
-          q.snd.ching();
-          q.snd.gore();
+          q.blow(
+            'flesh',
+            0.5,
+            [
+              ['whoosh', 0.5],
+              ['slurp', 0.7],
+              ['splat', 0.9, 0.04],
+            ],
+            at,
+          );
           for (let i = 0; i < 5; i++) q.fx.gore.rope(at.x, at.y, 20 + i * 2, q.dir * (5 + i * 3), -4 - i * 2);
           q.fx.blood(at.x, at.y, q.dir, 50, 1, 1.2);
-          q.shake(10);
         },
       ],
-      [FLICK + 30, (q) => q.snd.squelch(1)],
+      [FLICK + 30, (q) => q.snd.play([['drip', 0.6]])],
+      [FLICK + 46, (q) => q.snd.play([['click', 0.7]])],
     ],
   },
   each(q, n) {
@@ -385,11 +432,36 @@ const omakase = (A: Attacks): Cut => ({
     ],
     cues: [
       [12, (q) => q.snd.gong()],
-      [18, (q) => q.snd.scrape()],
-      [32, (q) => (q.snd.knock(), thump(q, q.gut.x, 0.1))],
+      [18, (q) => (q.snd.play([['drag', 0.7]]), q.cry('foe', 'plea'))],
+      [
+        32,
+        (q) => {
+          q.blow(
+            'wood',
+            0.4,
+            [
+              ['wood', 0.7],
+              ['thud', 0.8],
+              ['fall', 0.5],
+            ],
+            { x: q.gut.x, y: -50 },
+          );
+          thump(q, q.gut.x, 0.1);
+        },
+      ],
       ...times(SLICES, (q, i) => {
         const y = q.gut.y - 100 + i * 26;
-        q.snd.cut();
+        // through them, and on to the board
+        q.blow(
+          'blade',
+          0.26 + i * 0.02,
+          [
+            [i % 3 === 2 ? 'cleave' : 'slice', 0.75],
+            [i % 2 ? 'wet' : 'squish', 0.4, 0.01],
+            ['wood', 0.3, 0.025],
+          ],
+          { x: q.gut.x, y },
+        );
         q.fx.slash(
           q.gut.x,
           y,
@@ -398,18 +470,24 @@ const omakase = (A: Attacks): Cut => ({
           i % 2 ? '#ff1f4b' : '#ffffff',
           34,
         );
-        q.fx.blood(q.gut.x, y, i % 2 ? 1 : -1, 12, 0.8, 1.4);
         q.wound({ x: q.gut.x, y }, 0.7, true);
         if (i === 1) q.cry('foe', 'scream');
-        q.shake(6);
       }),
-      [74, (q) => q.snd.hush(0.8)],
+      // it takes them a moment
+      build(72, CLICK),
+      [84, (q) => q.cry('foe', 'gasp')],
+      [CLICK - 20, (q) => q.snd.play([['slide', 0.7]])],
       [
         CLICK,
         (q) => {
           q.cry('foe', null);
-          q.snd.ching();
-          q.snd.dismember();
+          q.blow('blade', 1, [
+            ['click', 1],
+            ['cleave', 0.8, 0.02],
+            ['squish', 1, 0.03],
+            ['sub', 1],
+            ['splat', 0.9, 0.08],
+          ]);
           erupt(q, q.gut, 0.7);
           q.fx.gore.spill(q.gut.x, q.gut.y, 1, 5, 1.3, ['strip', 'meat', 'bone', 'strip', 'ribs']);
           q.fx.gore.spill(q.gut.x, q.gut.y, -1, 5, 1.3, ['strip', 'meat', 'bone', 'strip', 'spine']);
@@ -418,20 +496,42 @@ const omakase = (A: Attacks): Cut => ({
       ],
       ...times(
         COURSE.map((_, i) => plop(i)),
-        (q, i) => (i % 3 ? q.snd.squelch(0.7) : q.snd.knock(), q.shake(2)),
+        (q, i) => {
+          q.snd.play([
+            [i % 3 ? 'wet' : 'squish', 0.6],
+            ['wood', 0.2],
+          ]);
+          q.shake(2);
+        },
       ),
-      [HEAD, (q) => (q.snd.knock(), q.snd.squelch(1), q.snd.gong(), q.shake(7))],
+      [
+        HEAD,
+        (q) => {
+          q.blow(
+            'bone',
+            0.4,
+            [
+              ['skull', 0.9],
+              ['wood', 0.5],
+              ['squish', 0.6, 0.02],
+            ],
+            { x: q.gut.x, y: -70 },
+          );
+          q.snd.gong();
+        },
+      ],
+      ...times([224, 232], (q) => q.snd.play([['click', 0.2]])),
       [240, (q) => q.snd.hush(0.5)],
       [
         BITE,
         (q) => {
           const { head } = q.own.j;
-          q.snd.bite();
+          q.snd.play([['chew', 0.9]]);
           q.fx.blood(head.x + q.dir * 14, head.y + 12, q.dir, 16, 0.5, 1.5);
         },
       ],
-      ...times([BITE + 10, BITE + 19], (q) => q.snd.strain()),
-      [BITE + 34, (q) => q.snd.ching()],
+      [BITE + 44, (q) => q.snd.play([['gulp', 0.7]])],
+      [BITE + 58, (q) => q.snd.ching()],
     ],
   },
   set({ own, foe, n, dir }) {
@@ -524,10 +624,35 @@ export const cuts: Cuts = (A) => ({
         },
       ],
       cues: [
-        [20, (q) => q.snd.hush(0.4)],
-        [58, (q) => q.cry('foe', 'scream')],
-        [112, (q) => (q.snd.hush(0.3), q.snd.ching())],
-        [132, (q) => q.snd.cut()],
+        build(18, 46),
+        [47, (q) => q.cry('foe', 'gasp')],
+        // the same sword, but never the same cut
+        ...times(
+          Array.from({ length: 14 }, (_, i) => 56 + i * 4),
+          (q, i) => {
+            q.blow('blade', 0.2 + i * 0.012, [
+              [i % 4 === 3 ? 'cleave' : 'slice', 0.5 + i * 0.02],
+              [i % 2 ? 'wet' : 'squish', 0.3 + i * 0.02, 0.012],
+              ...(i % 3 === 0 ? [['shred', 0.4] as Layer] : []),
+              ...(i % 5 === 4 ? [['crack', 0.5, 0.01] as Layer] : []),
+            ]);
+            if (i === 1) q.cry('foe', 'yell');
+            if (i === 6) q.cry('foe', 'shriek');
+          },
+        ),
+        [111, (q) => (q.snd.hush(0.35), q.snd.play([['slide', 0.8]]))],
+        [
+          132,
+          (q) =>
+            q.blow('blade', 1, [
+              ['click', 0.9],
+              ['cleave', 1],
+              ['shred', 0.8, 0.01],
+              ['sub', 1],
+              ['splat', 1, 0.08],
+            ]),
+        ],
+        [190, (q) => q.snd.play([['drip', 0.5]])],
       ],
     },
   },

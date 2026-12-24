@@ -2,11 +2,13 @@
 // shots, and this turns them into where the camera goes on each frame.
 import type { Aim } from './camera.ts';
 import type { FighterView } from './fighterView.ts';
+import { cut as abattoir } from './finishers/abattoir.ts';
 import { CUTS } from './finishers/index.ts';
 import { LOOKS } from './looks/index.ts';
 import { CHARS, type CharId, type Finisher } from './moves.ts';
 import type { Pt } from './rig.ts';
 import type { Sim } from './sim.ts';
+import type { BackdropId } from './stages.ts';
 import type { Act, Angle, Cut } from './ultimates/show.ts';
 
 const smooth = (k: number) => k * k * (3 - 2 * k);
@@ -124,6 +126,8 @@ export function cutsOf(ch: CharId) {
   if (!c) cuts.set(ch, (c = CUTS[ch](staged ?? attacks, poses)));
   return c;
 }
+/** How an arena's finisher looks, if it has more to it than its beats. */
+export const FEASTS: Partial<Record<BackdropId, Cut>> = { abattoir };
 const directed = new Map<Finisher, Cut>();
 
 export interface Reel {
@@ -162,12 +166,13 @@ export function reel(s: Sim): Reel | null {
   const own = s.arena.def.finisher;
   let cut = cutsOf(ch).first;
   if (s.fed && own) {
-    cut = directed.get(own) ?? {
-      dye: [1.1, 0.8, 0.8],
-      wash: 0.25,
-      kal: 0.3,
-      act: { poses: [], shots: own.shots ?? direct(own), cues: [] },
-    };
+    cut = FEASTS[s.arena.def.backdrop] ??
+      directed.get(own) ?? {
+        dye: [1.1, 0.8, 0.8],
+        wash: 0.25,
+        kal: 0.3,
+        act: { poses: [], shots: own.shots ?? direct(own), cues: [] },
+      };
     directed.set(own, cut);
   }
   return { who, cut, act: cut.act, n: s.pt, part: 'finale' };

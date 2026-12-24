@@ -2,7 +2,8 @@
 // BALLPARK FRANK: a bun, some mustard, and a guest.
 import type { Encore, Fatality } from '../moves.ts';
 import type { Pose } from '../poses.ts';
-import { between, FLOORED, LIMP, type Cut, type Prop } from '../ultimates/show.ts';
+import type { Layer } from '../audio.ts';
+import { between, build, FLOORED, LIMP, type Cut, type Prop } from '../ultimates/show.ts';
 import type { Placed } from '../world/props.ts';
 import type { Cuts } from './index.ts';
 import { erupt, guts, ramp, thump, times, type Attacks } from './kit.ts';
@@ -172,16 +173,33 @@ const middle: Cut = {
     ],
     cues: [
       [20, (q) => q.snd.cheer()],
-      [44, (q) => q.snd.hush(0.9)],
+      [44, (q) => (q.snd.hush(0.6), q.snd.play([['flame', 0.5]]))],
       ...times([50, 62, 72], (q) => q.snd.beat()),
-      [PITCH, (q) => (q.snd.hurl(), q.snd.whoosh(true), q.slow(24))],
-      [PITCH + 6, (q) => q.cry('foe', 'yell')],
+      [
+        PITCH,
+        (q) => {
+          q.snd.play([
+            ['heave', 0.9],
+            ['flame', 0.7],
+          ]);
+          q.slow(24);
+        },
+      ],
+      build(PITCH + 1, STRIKE),
+      [PITCH + 8, (q) => q.cry('foe', 'gasp')],
       [
         STRIKE,
         (q) => {
           const { x, y } = q.gut;
-          q.snd.boom();
-          q.snd.dismember();
+          q.cry('foe', null);
+          q.blow('flesh', 1, [
+            ['thud', 1],
+            ['stab', 1],
+            ['crunch', 1, 0.01],
+            ['sub', 1],
+            ['splat', 1, 0.04],
+            ['spine', 0.5, 0.05],
+          ]);
           // all of it out of the back
           erupt(q, { x: x + q.dir * 30, y }, 0.7);
           q.fx.burst(x + q.dir * 40, y, q.dir, 460);
@@ -199,14 +217,32 @@ const middle: Cut = {
           q.fx.sparks(x, y, q.dir, 40, ['#ff8a1f', '#ffe14a', '#fff']);
         },
       ],
-      [STRIKE + 20, (q) => (q.snd.crash(0.5), q.shake(8))],
-      [138, (q) => q.snd.hush(0.9)],
-      [150, (q) => q.snd.beat()],
-      [176, (q) => q.snd.squelch(0.8)],
-      ...times([184, 196], (q) => q.snd.squelch(0.5)),
-      [200, (q) => q.cry('foe', 'grunt')],
-      [FLICK, (q) => q.snd.whoosh(false)],
-      [DROP, (q) => (q.cry('foe', null), q.snd.fall(), q.snd.squelch(1), thump(q, q.gut.x, 0.6))],
+      // whatever was behind them
+      [STRIKE + 20, (q) => (q.snd.play([['shatter', 0.5]]), q.shake(8))],
+      [138, (q) => (q.snd.hush(0.9), q.cry('foe', 'gasp'))],
+      ...times([150, 166], (q) => q.snd.beat()),
+      // a look, and then a hand
+      [160, (q) => q.snd.play([['drip', 0.6]])],
+      [180, (q) => q.snd.play([['squish', 0.7]])],
+      [192, (q) => q.snd.play([['slurp', 0.5]])],
+      [200, (q) => q.cry('foe', 'gurgle')],
+      [FLICK, (q) => q.snd.play([['whoosh', 0.35]])],
+      [
+        DROP,
+        (q) => {
+          q.cry('foe', null);
+          q.blow(
+            'blunt',
+            0.45,
+            [
+              ['fall', 1],
+              ['squish', 0.9, 0.02],
+            ],
+            { x: q.gut.x, y: -20 },
+          );
+          thump(q, q.gut.x, 0.6);
+        },
+      ],
       [DROP + 12, (q) => q.snd.cheer()],
     ],
   },
@@ -369,15 +405,37 @@ const frank = (A: Attacks): Cut => ({
       { at: 242, zoom: 1.3, orbit: 0.3, on: 0, h: 220, rise: -130, cut: true, to: { orbit: 0, zoom: 1.5 } },
     ],
     cues: [
-      [TOSS, (q) => (q.snd.bat(), q.cry('foe', 'yell'))],
+      [
+        TOSS,
+        (q) => {
+          q.blow(
+            'blunt',
+            0.5,
+            [
+              ['smack', 1],
+              ['crack', 0.8],
+              ['thud', 0.7],
+              ['heave', 0.6, 0.03],
+            ],
+            q.foe.j.head,
+          );
+          q.cry('foe', 'yell');
+        },
+      ],
       [32, (q) => q.snd.hush(0.4)],
-      [44, (q) => (q.snd.whoosh(true), q.cry('foe', 'scream'))],
+      [44, (q) => (q.snd.play([['heave', 0.6]]), q.cry('foe', 'scream'))],
       [
         CLAP,
         (q) => {
-          // squeezed out at both ends
-          q.snd.crush();
-          q.snd.squelch(1);
+          // squeezed out at both ends of something soft
+          q.blow('flesh', 1, [
+            ['cloth', 0.9],
+            ['thud', 0.9],
+            ['squish', 1],
+            ['crunch', 1, 0.01],
+            ['sub', 1],
+            ['gush', 0.9, 0.05],
+          ]);
           for (const s of [1, -1]) {
             const x = q.gut.x + s * 230;
             q.fx.burst(x, q.gut.y, s, 300);
@@ -390,22 +448,38 @@ const frank = (A: Attacks): Cut => ({
         },
       ],
       // it is not quite dead
-      [CLAP + 24, (q) => q.cry('foe', 'grunt')],
-      ...times([MUSTARD, MUSTARD + 12, MUSTARD + 24], (q) => q.snd.squelch(0.6)),
-      [MUSTARD + 34, (q) => q.cry('foe', 'yell')],
-      [SERVED, (q) => (q.snd.grab(), q.snd.ching())],
-      [SERVED + 14, (q) => q.cry('foe', 'scream')],
+      [CLAP + 12, (q) => q.cry('foe', 'muffled')],
+      ...times([MUSTARD, MUSTARD + 12, MUSTARD + 24], (q) => q.snd.play([['squirt', 0.8]])),
+      [MUSTARD + 38, (q) => q.cry('foe', 'whimper')],
+      [
+        SERVED,
+        (q) => {
+          q.snd.play([
+            ['cloth', 0.7],
+            ['smack', 0.4],
+          ]);
+          q.snd.ching();
+        },
+      ],
+      [SERVED + 12, (q) => q.cry('foe', 'muffled')],
       ...times(BITES, (q, i) => {
         const { head } = q.own.j,
           at = { x: head.x + q.dir * 34, y: head.y + 14 };
         if (!i) q.cry('foe', null);
-        q.snd.bite();
-        q.snd.strain();
+        q.blow(
+          'bone',
+          0.36,
+          [
+            [i === 1 ? 'crunch' : 'snap', 0.9],
+            ['chew', 1, 0.02],
+            ['squish', 0.6],
+          ],
+          at,
+        );
         for (const s of [1, -1]) q.fx.blood(at.x, at.y, s, 26 + i * 14, 0.8, 1.8);
         q.fx.gore.spill(at.x, at.y, q.dir, 3 + i, 0.7, ['meat', 'strip', 'tooth']);
-        q.shake(9);
       }),
-      ...times([BITES[0] + 12, BITES[1] + 12, BITES[2] + 12, BITES[2] + 22], (q) => q.snd.strain()),
+      [BITES[2] + 26, (q) => q.snd.play([['gulp', 0.9]])],
       [252, (q) => q.snd.cheer()],
     ],
   },
@@ -515,14 +589,53 @@ export const cuts: Cuts = (A) => ({
         },
       ],
       cues: [
+        // a knee, a rib or six, and a face
         ...times([34, 62, 96], (q, i) => {
-          q.snd.bat();
-          q.cry('foe', i ? 'scream' : 'grunt');
+          q.blow(
+            'bone',
+            0.45 + i * 0.08,
+            (
+              [
+                [
+                  ['smack', 0.9],
+                  ['snap', 0.9],
+                ],
+                [
+                  ['thud', 1],
+                  ['smack', 0.6],
+                  ['crunch', 1, 0.01],
+                ],
+                [
+                  ['smack', 1],
+                  ['thud', 0.7],
+                  ['skull', 1],
+                  ['teeth', 0.9, 0.06],
+                ],
+              ] as Layer[][]
+            )[i],
+            i < 2 ? { x: q.gut.x, y: q.gut.y - 40 * i } : q.foe.j.head,
+          );
+          q.cry('foe', (['yell', 'scream', 'choke'] as const)[i]);
           if (i) q.hang();
           q.fx.gore.spill(q.gut.x, q.gut.y - 40 * i, q.dir, 2 + i, 1.1, ['tooth', 'meat', 'eye']);
         }),
-        [106, (q) => q.snd.hush(0.6)],
-        [130, (q) => (q.snd.bat(), q.snd.cheer())],
+        build(98, 128),
+        [114, (q) => q.cry('foe', 'whimper')],
+        [
+          128,
+          (q) => {
+            // in three
+            q.blow('bone', 1, [
+              ['snap', 1],
+              ['pop', 1, 0.02],
+              ['spine', 0.7, 0.03],
+              ['rip', 0.8, 0.02],
+              ['sub', 1],
+              ['splat', 1, 0.08],
+            ]);
+            q.snd.cheer();
+          },
+        ],
       ],
     },
   },
