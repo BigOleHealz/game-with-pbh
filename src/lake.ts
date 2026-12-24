@@ -1,149 +1,605 @@
-// Art for the blood lake: the giant eye, its reflection, and silhouettes standing in the water.
+// The blood lake: a stone causeway in front of a giant eye, with an avenue of gates standing in the water.
+import {
+  BoxGeometry,
+  BufferGeometry,
+  CatmullRomCurve3,
+  Color,
+  CylinderGeometry,
+  DoubleSide,
+  DynamicDrawUsage,
+  ExtrudeGeometry,
+  Float32BufferAttribute,
+  Group,
+  IcosahedronGeometry,
+  InstancedMesh,
+  LatheGeometry,
+  Matrix4,
+  Mesh,
+  MeshBasicMaterial,
+  MeshStandardMaterial,
+  Object3D,
+  PlaneGeometry,
+  PointLight,
+  Quaternion,
+  Shape,
+  SphereGeometry,
+  TorusGeometry,
+  Vector2,
+  Vector3,
+} from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GROW, type StageObject } from './arena.ts';
-import type { Backdrop, C2 } from './backdrops.ts';
+import type { Backdrop, Prop, Scenery } from './backdrops.ts';
+import {
+  fireMaterial,
+  floorMaterial,
+  mistMaterial,
+  painted,
+  paving,
+  rand as r,
+  rock,
+  solid,
+  v3,
+  waterMaterial,
+  type Shared,
+} from './world/materials.ts';
 
-const r = (n: number) => {
-  const s = Math.sin(n * 91.7) * 4375.5;
-  return s - Math.floor(s);
-};
+const FOG = '#4c0826';
+/** Top of the water, below the causeway. */
+const WATER = -46;
 
-function torii(c: C2, x: number, w: number, h: number, col: string, lit: string) {
-  c.fillStyle = col;
-  const p = (d: [number, number][]) => {
-    c.beginPath();
-    d.forEach(([a, b]) => c.lineTo(x + a, -b));
-    c.fill();
+const at = (g: BufferGeometry, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0) =>
+  g.rotateX(rx).rotateY(ry).rotateZ(rz).translate(x, y, z);
+const merge = (g: BufferGeometry[]) => mergeGeometries(g.map((q) => (q.index ? q.toNonIndexed() : q)))!;
+const box = (w: number, h: number, d: number) => new BoxGeometry(w, h, d);
+
+/** A gate 1000 units tall. */
+function gateGeometry() {
+  const beam = (w: number, y: number, h: number, rise: number, deep: number) => {
+    const s = new Shape();
+    s.moveTo(-w, y + rise);
+    s.quadraticCurveTo(0, y - rise * 0.35, w, y + rise);
+    s.lineTo(w * 0.965, y + rise - h);
+    s.quadraticCurveTo(0, y - rise * 0.35 - h, -w * 0.965, y + rise - h);
+    return new ExtrudeGeometry(s, { depth: deep, bevelEnabled: false, curveSegments: 14 }).translate(
+      0,
+      0,
+      -deep / 2,
+    );
   };
-  p([
-    [-w * 0.4, 0],
-    [-w * 0.33, h * 0.95],
-    [-w * 0.26, h * 0.95],
-    [-w * 0.29, 0],
+  return merge([
+    ...[-1, 1].flatMap((s) => [
+      at(new CylinderGeometry(38, 50, 960, 14), s * 360, 470, 0, 0, 0, s * 0.045),
+      at(new CylinderGeometry(66, 72, 90, 14), s * 382, 20, 0),
+    ]),
+    beam(640, 985, 60, 62, 120),
+    beam(585, 925, 52, 40, 84),
+    box(960, 62, 46).translate(0, 720, 0),
+    box(70, 140, 40).translate(0, 815, 0),
   ]);
-  p([
-    [w * 0.4, 0],
-    [w * 0.33, h * 0.95],
-    [w * 0.26, h * 0.95],
-    [w * 0.29, 0],
-  ]);
-  p([
-    [-w * 0.43, h * 0.67],
-    [w * 0.43, h * 0.67],
-    [w * 0.43, h * 0.74],
-    [-w * 0.43, h * 0.74],
-  ]);
-  c.beginPath();
-  c.moveTo(x - w * 0.62, -h * 1.08);
-  c.quadraticCurveTo(x, -h * 0.9, x + w * 0.62, -h * 1.08);
-  c.lineTo(x + w * 0.57, -h * 0.95);
-  c.quadraticCurveTo(x, -h * 0.82, x - w * 0.57, -h * 0.95);
-  c.fill();
-  c.strokeStyle = lit;
-  c.lineWidth = 3;
-  c.beginPath();
-  c.moveTo(x - w * 0.62, -h * 1.08);
-  c.quadraticCurveTo(x, -h * 0.9, x + w * 0.62, -h * 1.08);
-  c.stroke();
 }
-function pagoda(c: C2, x: number, w: number, n: number, col: string, win: string, seed: number) {
+
+/** A leaning tower of `n` floors, and its lit windows. */
+function pagoda(n: number, w: number, seed: number) {
+  const walls: BufferGeometry[] = [],
+    lit: BufferGeometry[] = [];
   let y = 0;
-  c.save();
-  c.translate(x, 0);
-  c.rotate((r(seed) - 0.5) * 0.12);
   for (let i = 0; i < n; i++) {
-    const k = 1 - i / (n + 1.4),
-      W = w * k,
-      H = 62 * k + 16;
-    c.fillStyle = col;
-    c.fillRect(-W * 0.36, -y - H, W * 0.72, H + 2);
-    c.beginPath();
-    c.moveTo(-W * 0.72, -y - H - 12);
-    c.quadraticCurveTo(-W * 0.35, -y - H + 6, 0, -y - H - 24 * k);
-    c.quadraticCurveTo(W * 0.35, -y - H + 6, W * 0.72, -y - H - 12);
-    c.lineTo(W * 0.4, -y - H + 8);
-    c.lineTo(-W * 0.4, -y - H + 8);
-    c.fill();
-    c.fillStyle = win;
+    const k = 1 - i / (n + 1.6),
+      a = w * k,
+      h = 95 * k + 45;
+    walls.push(box(a * 0.72, h, a * 0.72).translate(0, y + h / 2, 0));
+    const eave = [
+      [a * 0.86, h + 26],
+      [a * 0.6, h + 8],
+      [a * 0.36, h + 22],
+      [a * 0.2, h + 62 * k],
+    ].map(([q, v]) => new Vector2(q, v));
+    walls.push(new LatheGeometry(eave, 4).rotateY(Math.PI / 4).translate(0, y, 0));
     for (let j = -1; j <= 1; j++)
-      if (r(seed + i * 7 + j) > 0.35) c.fillRect(j * W * 0.2 - 5, -y - H * 0.62, 10, H * 0.32);
-    y += H;
+      if (r(seed + i * 7 + j) > 0.3)
+        lit.push(new PlaneGeometry(a * 0.1, h * 0.42).translate(j * a * 0.21, y + h * 0.48, a * 0.362));
+    y += h + 22 * k;
   }
-  c.fillStyle = col;
-  c.fillRect(-3, -y - 80, 6, 80);
-  c.restore();
+  walls.push(new CylinderGeometry(3, 7, 170, 6).translate(0, y + 70, 0));
+  return { walls: merge(walls), lit: merge(lit) };
 }
 
-/** Outline of the boulder around its own middle, as angle steps with a radius each. */
-const CRAGS = [60, 55, 62, 57, 64, 56, 61, 54, 63, 58, 60, 55];
-/** A sacred stone, tied with a rope, that has opened one eye about being picked up. */
-function boulder(c: C2, o: StageObject, t: number) {
-  const rise = o.age / GROW;
-  c.translate(0, -o.spec.height / 2 + (1 - rise) * 40);
-  c.scale(0.4 + rise * 0.6, rise);
-  c.rotate(o.rot);
-  c.lineJoin = c.lineCap = 'round';
-  const p = new Path2D();
-  CRAGS.forEach((q, i) => {
-    const a = (i / CRAGS.length) * Math.PI * 2;
-    p.lineTo(Math.cos(a) * q, Math.sin(a) * q);
-  });
-  p.closePath();
-  c.strokeStyle = '#07020f';
-  c.lineWidth = 11;
-  c.stroke(p);
-  c.fillStyle = '#6f5a80';
-  c.fill(p);
-  c.save();
-  c.clip(p);
-  const blob = (x: number, y: number, a: number, b: number, col: string) => {
-    c.fillStyle = col;
-    c.beginPath();
-    c.ellipse(x, y, a, b, 0.3, 0, 7);
-    c.fill();
+/** A curved spike, thick at its root. */
+function horn(points: Vector3[], thick: number, seg = 22) {
+  const c = new CatmullRomCurve3(points),
+    f = c.computeFrenetFrames(seg),
+    pos: number[] = [],
+    uv: number[] = [],
+    ix: number[] = [],
+    N = 9;
+  for (let i = 0; i <= seg; i++) {
+    const p = c.getPoint(i / seg),
+      k = thick * (1 - (i / seg) ** 2 * 0.93) * (1 + 0.1 * Math.sin(i * 2.1));
+    for (let j = 0; j <= N; j++) {
+      const a = (j / N) * Math.PI * 2,
+        q = f.normals[i]
+          .clone()
+          .multiplyScalar(Math.cos(a) * k)
+          .addScaledVector(f.binormals[i], Math.sin(a) * k * 0.7);
+      pos.push(p.x + q.x, p.y + q.y, p.z + q.z);
+      uv.push(j / N, (i / seg) * 4);
+      if (i < seg && j < N) {
+        const o = i * (N + 1) + j;
+        ix.push(o, o + 1, o + N + 1, o + 1, o + N + 2, o + N + 1);
+      }
+    }
+  }
+  const g = new BufferGeometry();
+  g.setAttribute('position', new Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new Float32BufferAttribute(uv, 2));
+  g.setIndex(ix);
+  g.computeVertexNormals();
+  return g.toNonIndexed();
+}
+
+/** A skull about 60 units across, looking along +z, and the dark hollows in it. */
+function skull() {
+  const both = (f: (q: number) => BufferGeometry) => [-1, 1].map(f);
+  return {
+    bone: merge([
+      new SphereGeometry(30, 18, 14).scale(0.88, 0.92, 1.05),
+      new SphereGeometry(20, 14, 10).scale(1, 0.95, 0.9).translate(0, -18, 14),
+      ...both((q) => new SphereGeometry(9, 8, 6).scale(1, 0.7, 1).translate(q * 19, -13, 17)),
+      box(24, 13, 18).translate(0, -35, 17),
+      new TorusGeometry(15, 4, 6, 14, Math.PI).rotateX(Math.PI / 2 + 0.25).translate(0, -41, 10),
+    ]),
+    holes: merge([
+      ...both((q) => new SphereGeometry(8.5, 10, 8).scale(1, 1.05, 0.7).translate(q * 11, -5, 27)),
+      new SphereGeometry(4.5, 6, 5).scale(0.8, 1.3, 0.6).translate(0, -18, 32),
+      ...[-2, -1, 0, 1, 2].map((i) => box(1.4, 11, 2).translate(i * 4.4, -35, 25.8)),
+    ]),
   };
-  // lit from above whichever way it has rolled
-  c.save();
-  c.rotate(-o.rot);
-  blob(14, 34, 78, 42, '#43305c');
-  blob(-18, -40, 40, 20, '#a58fb4');
-  c.restore();
-  blob(-34, 22, 13, 9, '#352448');
-  blob(38, -30, 9, 7, '#352448');
-  // eye: shut at rest, wide open once someone touches it
-  const awake = o.by !== null || o.y < 0,
-    open = awake ? 15 : 2;
-  c.fillStyle = '#07020f';
-  c.beginPath();
-  c.ellipse(4, -22, 25, open + 4, 0, 0, 7);
-  c.fill();
-  if (awake) {
-    blob(4, -22, 20, 14, '#fff0e6');
-    blob(4 + Math.sin(t * 0.9) * 5, -22, 8, 8, '#e3002f');
-    blob(4 + Math.sin(t * 0.9) * 5, -22, 3, 5, '#000');
+}
+
+function spread(
+  g: BufferGeometry,
+  m: MeshStandardMaterial | MeshBasicMaterial,
+  where: Matrix4[],
+  cast = false,
+) {
+  const q = new InstancedMesh(g, m, where.length);
+  where.forEach((w, i) => q.setMatrixAt(i, w));
+  q.castShadow = cast;
+  q.receiveShadow = cast;
+  q.frustumCulled = false;
+  return q;
+}
+const put = (x: number, y: number, z: number, s = 1, ry = 0, rz = 0, rx = 0) =>
+  new Matrix4().compose(
+    v3(x, y, z),
+    new Quaternion().setFromEuler(Object.assign(new Object3D().rotation, {}).set(rx, ry, rz)),
+    v3(s, s, s),
+  );
+
+/** Twisted straw, for the ropes. */
+const straw = (s: Shared) =>
+  s.once('straw', () =>
+    painted(64, 64, (c) => {
+      c.fillStyle = '#c9a768';
+      c.fillRect(0, 0, 64, 64);
+      c.lineWidth = 7;
+      for (let i = -64; i < 128; i += 16) {
+        c.strokeStyle = i % 32 ? '#8d6a35' : '#e8cf96';
+        c.beginPath();
+        c.moveTo(i, 0);
+        c.lineTo(i + 40, 64);
+        c.stroke();
+      }
+    }),
+  );
+/** A folded paper charm, hanging down from y = 0. */
+function charm() {
+  return merge(
+    [0, 1, 2].map((i) =>
+      at(new PlaneGeometry(13, 17), (i % 2 ? 5 : -4) + i, -9 - i * 14, i % 2 ? 2 : 0, 0, i % 2 ? 0.5 : -0.4),
+    ),
+  );
+}
+
+function build(s: Shared): Scenery {
+  const root = new Group(),
+    stone = s.once('rock', rock),
+    wood = solid({ color: '#6a0e18', roughness: 0.62, normalMap: stone.normalMap }),
+    dark = solid({ ...stone, color: '#4a3d62', roughness: 0.9 }),
+    bone = solid({ color: '#a8927a', roughness: 0.55, normalMap: stone.normalMap }),
+    iron = solid({ color: '#1b1522', roughness: 0.45, metalness: 0.7 }),
+    glow = new MeshBasicMaterial({ color: new Color(2.4, 0.28, 0.42) }),
+    paper = solid({ color: '#fff4e4', roughness: 0.9, side: DoubleSide, emissive: '#4a2030' }),
+    rope = solid({ map: straw(s), roughness: 0.95 });
+  const add = (o: Object3D) => (root.add(o), o);
+
+  // the causeway
+  const W = 5200,
+    BACK = -430,
+    FRONT = 760,
+    deck = new PlaneGeometry(W, FRONT - BACK, 1, 1);
+  deck.rotateX(-Math.PI / 2).translate(0, 0, (FRONT + BACK) / 2);
+  const p = deck.attributes.position,
+    uv = deck.attributes.uv;
+  for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / 760, p.getZ(i) / 760);
+  const floor = new Mesh(deck, floorMaterial(s, s.once('paving', paving), 0.8, '#ff8fb4'));
+  floor.receiveShadow = true;
+  add(floor);
+  // broken edging stones along the back, and a drop to the water
+  const kerbs: Matrix4[] = [];
+  for (let x = -W / 2, i = 0; x < W / 2; i++) {
+    const w = 0.8 + r(i) * 0.5;
+    if (r(i + 40) > 0.12)
+      kerbs.push(
+        put(x + 55 * w, 4 - r(i + 9) * 16, BACK - 8, w, (r(i + 3) - 0.5) * 0.16, (r(i + 5) - 0.5) * 0.1),
+      );
+    x += 112 * w;
   }
-  // rope and paper charms
-  for (const [w, col] of [
-    [19, '#07020f'],
-    [12, '#e9d3a0'],
-  ] as const) {
-    c.strokeStyle = col;
-    c.lineWidth = w;
-    c.beginPath();
-    c.moveTo(-70, 6);
-    c.quadraticCurveTo(0, 28, 70, 6);
-    c.stroke();
+  add(spread(box(104, 60, 62), dark, kerbs, true));
+
+  // the lake
+  const water = new Mesh(new PlaneGeometry(26000, 13000).rotateX(-Math.PI / 2), waterMaterial(s));
+  water.position.set(0, WATER, BACK - 6500);
+  add(water);
+
+  // an avenue of gates leading to the eye
+  const gate = gateGeometry();
+  add(
+    spread(gate, wood, [
+      put(0, WATER, -1250, 1.12),
+      put(0, WATER, -2500, 1.22, 0.02),
+      put(0, WATER, -4100, 1.35, -0.02),
+      put(-2150, WATER - 60, -2700, 0.9, 0.35, 0.09),
+      put(2350, WATER - 90, -3000, 0.95, -0.3, -0.12),
+    ]),
+  );
+  // drowned towers
+  const towers = [0, 1, 2].map((i) => pagoda(4 + i, 330, i * 13)),
+    win = new MeshBasicMaterial({ color: new Color(1.9, 0.32, 0.5) });
+  towers.forEach(({ walls, lit }, k) => {
+    const w: Matrix4[] = [];
+    for (let i = k; i < 15; i += 3) {
+      const side = i % 2 ? 1 : -1;
+      w.push(
+        put(
+          side * (1250 + i * 230 + r(i) * 260),
+          WATER - r(i + 2) * 120,
+          -2300 - r(i + 5) * 2700,
+          1.15 + r(i + 8) * 0.7,
+          (r(i) - 0.5) * 0.5,
+          (r(i + 1) - 0.5) * 0.17,
+        ),
+      );
+    }
+    add(spread(walls, dark, w));
+    add(spread(lit, win, w));
+  });
+  // the ribs of something enormous
+  const ribs = [-1, 1].flatMap((side) =>
+    [0, 1, 2, 3, 4].map((i) => {
+      const k = 1 - Math.abs(i - 1.6) * 0.13;
+      return horn(
+        [
+          v3(0, -80, 0),
+          v3(side * 210 * k, 230 * k, 10),
+          v3(side * 200 * k, 520 * k, 20),
+          v3(-side * 10, 720 * k, 36),
+          v3(-side * 190 * k, 740 * k, 44),
+        ].map((q) => q.add(v3(side * (1010 + i * 50), WATER, -760 - i * 235))),
+        38 * k,
+      );
+    }),
+  );
+  add(new Mesh(merge(ribs), bone));
+
+  // heads on poles
+  const poles: Matrix4[] = [],
+    skulls: Matrix4[] = [];
+  for (let i = 0; i < 34; i++) {
+    const near = i < 12,
+      x = near ? (i - 5.5) * 335 + (r(i) - 0.5) * 120 : (r(i * 3) - 0.5) * 5200,
+      z = near ? BACK - 90 - r(i + 7) * 90 : -900 - r(i * 5) * 1500,
+      h = 210 + r(i * 7) * 170,
+      lean = (r(i + 1) - 0.5) * 0.22;
+    if (!near && Math.abs(x) < 560) continue;
+    poles.push(put(x, WATER, z, 1, 0, lean).multiply(new Matrix4().makeScale(1, h, 1)));
+    skulls.push(put(x - Math.sin(lean) * h, WATER + h + 22, z, 0.95, (r(i + 4) - 0.5) * 1.3, lean * 2));
   }
-  for (const x of [-30, 2, 34]) {
-    c.fillStyle = '#fff';
-    c.fillRect(x - 6, 22, 11, 14);
-    c.fillRect(x - 1, 34, 11, 13);
+  add(spread(new CylinderGeometry(4, 6, 1, 7).translate(0, 0.5, 0), iron, poles));
+  const head = skull();
+  add(spread(head.bone, bone, skulls));
+  add(spread(head.holes, solid({ color: '#0c0208', roughness: 1 }), skulls));
+  add(spread(merge([-1, 1].map((q) => new SphereGeometry(3, 8, 6).translate(q * 11, -5, 33))), glow, skulls));
+
+  // fire bowls, a low rope with paper charms between them
+  const bowlsAt = [-1230, -640, 640, 1230],
+    bowls = bowlsAt.map((x) => put(x, 0, BACK + 70));
+  add(
+    spread(
+      merge([
+        new LatheGeometry(
+          [
+            [0, 118],
+            [30, 120],
+            [56, 142],
+            [66, 172],
+            [58, 170],
+            [40, 146],
+            [0, 138],
+          ].map(([a, b]) => new Vector2(a, b)),
+          18,
+        ),
+        ...[0, 1, 2].map((i) => {
+          const a = (i / 3) * Math.PI * 2 + 0.4;
+          return at(
+            new CylinderGeometry(6, 8, 150, 7),
+            Math.cos(a) * 34,
+            68,
+            Math.sin(a) * 34,
+            Math.sin(a) * -0.3,
+            0,
+            Math.cos(a) * 0.3,
+          );
+        }),
+      ]),
+      iron,
+      bowls,
+      true,
+    ),
+  );
+  const flames = new InstancedMesh(
+    new PlaneGeometry(1, 1).translate(0, 0.42, 0),
+    fireMaterial(s),
+    bowlsAt.length,
+  );
+  bowlsAt.forEach((x, i) =>
+    flames.setMatrixAt(i, new Matrix4().makeScale(150, 250, 150).setPosition(x, 150, BACK + 70)),
+  );
+  flames.frustumCulled = false;
+  flames.renderOrder = 2;
+  add(flames);
+  const lamps = [-640, 640].map((x) => {
+    const l = new PointLight('#ff7a30', 1, 1500, 1.1);
+    l.position.set(x, 300, BACK + 120);
+    add(l);
+    return l;
+  });
+  const lines: BufferGeometry[] = [],
+    tags: Matrix4[] = [],
+    posts: Matrix4[] = [];
+  for (let i = -7; i <= 7; i++) {
+    const x = i * 320 + 160;
+    posts.push(put(x, 0, BACK + 26));
+    const c = new CatmullRomCurve3([
+      v3(x, 104, 0),
+      v3(x + 80, 76, 0),
+      v3(x + 160, 68, 0),
+      v3(x + 240, 76, 0),
+      v3(x + 320, 104, 0),
+    ]);
+    for (let k = 0; k < 12; k++) {
+      const a = c.getPoint(k / 12),
+        b = c.getPoint((k + 1) / 12);
+      lines.push(
+        at(
+          new CylinderGeometry(7.5, 7.5, a.distanceTo(b) + 3, 7),
+          (a.x + b.x) / 2,
+          (a.y + b.y) / 2,
+          BACK + 26,
+          0,
+          0,
+          0,
+        ).applyMatrix4(
+          new Matrix4()
+            .makeTranslation((a.x + b.x) / 2, (a.y + b.y) / 2, 0)
+            .multiply(new Matrix4().makeRotationZ(Math.atan2(b.y - a.y, b.x - a.x) - Math.PI / 2))
+            .multiply(new Matrix4().makeTranslation(-(a.x + b.x) / 2, -(a.y + b.y) / 2, 0)),
+        ),
+      );
+      if (k % 3 === 1) tags.push(put(a.x, a.y - 5, BACK + 30, 1));
+    }
   }
-  if (o.hp < (o.spec.hp ?? 0)) {
-    c.strokeStyle = '#07020f';
-    c.lineWidth = 5;
-    c.stroke(new Path2D('M-10,-64 L4,-44 L-14,-30 L-30,-2 L-20,20 L-38,50 M-14,-30 L-44,-34 M4,-44 L34,-50'));
+  const lineMesh = add(new Mesh(merge(lines), rope));
+  lineMesh.castShadow = true;
+  add(spread(charm(), paper, tags));
+  add(spread(new CylinderGeometry(12, 16, 124, 8).translate(0, 62, 0), wood, posts, true));
+
+  // paper lanterns adrift on the water
+  const N = 26,
+    lantern = new InstancedMesh(
+      new CylinderGeometry(20, 16, 40, 8, 1, false),
+      new MeshBasicMaterial({ color: new Color(2.1, 0.75, 0.3) }),
+      N,
+    );
+  lantern.instanceMatrix.setUsage(DynamicDrawUsage);
+  lantern.frustumCulled = false;
+  add(lantern);
+  // mist lying on the lake, in sheets
+  for (const [z, h, a] of [
+    [-620, 300, 0.32],
+    [-1700, 620, 0.5],
+    [-3300, 1100, 0.65],
+  ]) {
+    const m = new Mesh(new PlaneGeometry(9000, h), mistMaterial(s, '#7a1238', a));
+    m.position.set(0, WATER + h / 2, z);
+    m.renderOrder = 1;
+    add(m);
   }
-  c.restore();
+
+  // embers
+  const E = 130,
+    ember = new InstancedMesh(
+      new PlaneGeometry(5, 5),
+      new MeshBasicMaterial({ color: new Color(2.6, 0.7, 0.2) }),
+      E,
+    );
+  ember.instanceMatrix.setUsage(DynamicDrawUsage);
+  ember.frustumCulled = false;
+  add(ember);
+
+  const M = new Matrix4();
+  return {
+    object: root,
+    unreflected: [floor, water, ember],
+    update(t) {
+      lamps.forEach(
+        (l, i) => (l.intensity = 620 + 130 * Math.sin(t * 0.31 + i * 2) + 90 * Math.sin(t * 0.83 + i)),
+      );
+      for (let i = 0; i < N; i++) {
+        const x = ((((r(i) * 4600 + t * (0.25 + r(i + 3) * 0.3)) % 4600) + 4600) % 4600) - 2300,
+          z = -620 - r(i * 7 + 1) * 1900;
+        M.makeRotationZ(Math.sin(t * 0.02 + i) * 0.1).setPosition(
+          x,
+          WATER + 20 + Math.sin(t * 0.03 + i * 2) * 5,
+          z,
+        );
+        lantern.setMatrixAt(i, M);
+      }
+      lantern.instanceMatrix.needsUpdate = true;
+      for (let i = 0; i < E; i++) {
+        const life = (t * (0.0016 + r(i + 9) * 0.002) + r(i)) % 1,
+          k = Math.sin(life * Math.PI);
+        M.makeRotationZ(t * 0.05 + i)
+          .scale(v3(k, k, k))
+          .setPosition(
+            (r(i * 3) - 0.5) * 3400 + Math.sin(t * 0.013 + i) * 90,
+            life * (500 + r(i * 5) * 500),
+            -700 + r(i * 11) * 1000,
+          );
+        ember.setMatrixAt(i, M);
+      }
+      ember.instanceMatrix.needsUpdate = true;
+    },
+  };
+}
+
+/** A sacred stone, tied with a rope, that has opened one eye about being picked up. */
+function boulder(s: Shared): Prop<StageObject> {
+  const object = new Group(),
+    turn = new Group(),
+    stone = s.once('rock', rock),
+    hot = { value: 0 };
+  const g = s.once('boulder', () => {
+    const q = new IcosahedronGeometry(60, 9),
+      a = q.attributes.position,
+      v = new Vector3();
+    for (let i = 0; i < a.count; i++) {
+      v.fromBufferAttribute(a, i).normalize();
+      // flat facets, as if hacked into shape
+      let k = 1.12;
+      for (let j = 0; j < 22; j++) {
+        const y = 1 - (j + 0.5) / 11,
+          e = Math.sqrt(1 - y * y),
+          d = v.x * Math.cos(j * 2.4) * e + v.y * y + v.z * Math.sin(j * 2.4) * e;
+        if (d > 0.1) k = Math.min(k, (0.9 + r(j) * 0.1) / d);
+      }
+      v.multiplyScalar(62 * k);
+      a.setXYZ(i, v.x, v.y, v.z);
+    }
+    q.computeVertexNormals();
+    return q;
+  });
+  const m = new MeshStandardMaterial({ ...stone, color: '#a58cc0', roughness: 0.85 });
+  m.onBeforeCompile = (q) => {
+    q.uniforms.hot = hot;
+    q.vertexShader = q.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vRock;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRock = position;');
+    q.fragmentShader = q.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vRock; uniform float hot;')
+      .replace(
+        '#include <emissivemap_fragment>',
+        `vec3 c = vRock * .05; float f = abs(sin(c.x * 1.3 + sin(c.y * 2.1) * 1.4) + sin(c.y * 1.7 + c.z * 1.9 + sin(c.x * 3.) * .8));
+        totalEmissiveRadiance += hot * vec3(1.6, .08, .1) * smoothstep(.13, .0, f);`,
+      );
+  };
+  const ball = new Mesh(g, m),
+    cord = new Mesh(
+      s.once('cord', () => {
+        const q = new TorusGeometry(60, 6, 8, 40).rotateX(Math.PI / 2 - 0.1),
+          uv = q.attributes.uv;
+        for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 22, uv.getY(i) * 2);
+        return q.translate(0, -8, 0);
+      }),
+      s.once('cordMat', () => new MeshStandardMaterial({ map: straw(s), roughness: 0.9 })),
+    ),
+    tags = new Mesh(
+      s.once('tags', () =>
+        merge([-0.75, 0, 0.75, 2.4, 3.9].map((a) => charm().translate(0, -8, 67).rotateY(a))),
+      ),
+      s.once(
+        'tagMat',
+        () => new MeshStandardMaterial({ color: '#fff6ea', side: DoubleSide, roughness: 0.9 }),
+      ),
+    );
+  const eye = new Mesh(
+    new SphereGeometry(22, 24, 16),
+    s.once(
+      'eye',
+      () =>
+        new MeshStandardMaterial({
+          roughness: 0.15,
+          map: painted(256, 128, (c) => {
+            c.fillStyle = '#ffeee4';
+            c.fillRect(0, 0, 256, 128);
+            c.strokeStyle = '#c81030';
+            for (let i = 0; i < 26; i++) {
+              c.lineWidth = 0.6 + r(i) * 1.4;
+              c.beginPath();
+              c.moveTo(64 + Math.cos(i) * 60, 64 + Math.sin(i) * 60);
+              c.quadraticCurveTo(
+                64 + Math.cos(i + 0.3) * 42,
+                64 + Math.sin(i + 0.2) * 42,
+                64 + Math.cos(i) * 24,
+                64 + Math.sin(i) * 24,
+              );
+              c.stroke();
+            }
+            for (const [q, col] of [
+              [21, '#4a0010'],
+              [18, '#ff1f3c'],
+              [12, '#ff7a30'],
+              [8, '#000'],
+            ] as const) {
+              c.fillStyle = col;
+              c.beginPath();
+              c.arc(64, 64, q, 0, 7);
+              c.fill();
+            }
+          }),
+        }),
+    ),
+  );
+  const socket = new Group();
+  socket.position.set(2, 26, 42);
+  socket.rotation.x = -0.35;
+  const lids = [1, -1].map((q) => {
+    const l = new Mesh(new SphereGeometry(25, 20, 8, 0, Math.PI * 2, 0, Math.PI / 2), m);
+    l.scale.y = q;
+    socket.add(l);
+    return l;
+  });
+  socket.add(eye);
+  turn.add(ball, cord, tags, socket);
+  object.add(turn);
+  for (const q of [ball, cord, tags]) q.castShadow = q.receiveShadow = true;
+  let open = 0;
+  return {
+    object,
+    update(o, t) {
+      const rise = o.age / GROW,
+        awake = o.by !== null || o.y < 0;
+      open += ((awake ? 1 : 0.03) - open) * 0.25;
+      lids[0].rotation.x = 0.1 - open * 0.75;
+      lids[1].rotation.x = -0.1 + open * 0.6;
+      eye.rotation.set(0, Math.sin(t * 0.9) * 0.3 * open, 0);
+      turn.position.y = o.spec.height / 2 - (1 - rise) * 60;
+      turn.scale.setScalar(0.4 + rise * 0.6);
+      turn.rotation.z = -o.rot;
+      hot.value = o.hp < (o.spec.hp ?? 0) ? 0.75 + 0.25 * Math.sin(t * 0.2) : 0;
+    },
+  };
 }
 
 const SKY = `
@@ -171,81 +627,13 @@ vec3 sky(vec2 q){ // q: centred on the eye, y up
   c+=vec3(1.,.12,.3)*.09/(abs(sh)+.16)*(1.-in_);
   return c;
 }
-vec3 bg(vec2 u){
-  vec2 q=(u-vec2(.5,0.))*vec2(A,1.); float hz=horizon; vec2 eye=vec2(-camx*.00012,hz+.34);
-  if(u.y>=hz) return sky((q-eye)/mix(1.,zoom,.35));
-  float d=(hz-u.y); float ds=d/(hz+.001);
-  float rip=sin((d*150.)/(0.25+ds*1.5)+time*2.4+n(vec2(q.x*7./(.3+ds),time*.6))*7.)*.006*(.4+ds*2.);
-  vec2 m=vec2(q.x+rip*2.2+(n(vec2(q.x*9.,d*60.-time))-.5)*.02,hz+d*1.75+rip*3.);
-  vec3 c=sky((m-eye)/mix(1.,zoom,.35))*mix(vec3(.62,.22,.32),vec3(.55,.05,.12),.35+gore*.6);
-  c+=vec3(1.,.25,.38)*smoothstep(.0045,.0065,rip)*.16;
-  c=mix(vec3(.9,.2,.42),c,smoothstep(0.,.016,d)*.72+.28);
-  return c*mix(1.,.5,ds);
-}
 `;
 
 export const lake: Backdrop = {
   sky: SKY,
-  layers: [
-    {
-      width: 2600,
-      depth: 0.18,
-      scale: 0.62,
-      y: 0,
-      haze: 'rgba(255,70,130,.5)',
-      draw(c) {
-        for (let i = 0; i < 13; i++)
-          pagoda(
-            c,
-            90 + i * 205 + r(i) * 80,
-            110 + r(i + 5) * 80,
-            3 + Math.floor(r(i + 9) * 4),
-            '#1b0a3a',
-            'rgba(255,90,140,.75)',
-            i * 3,
-          );
-      },
-    },
-    {
-      width: 3200,
-      depth: 0.42,
-      scale: 0.8,
-      y: 6,
-      haze: 'rgba(190,20,80,.28)',
-      draw(c) {
-        for (const [x, w, h] of [
-          [420, 300, 330],
-          [1080, 220, 250],
-          [1620, 460, 430],
-          [2230, 230, 270],
-          [2800, 320, 340],
-        ])
-          torii(c, x, w, h, '#12041f', '#ff2f6a');
-        c.strokeStyle = '#12041f';
-        c.fillStyle = '#12041f'; // impaled skulls on poles
-        for (let i = 0; i < 22; i++) {
-          const x = 60 + i * 145 + r(i * 2) * 60,
-            h = 60 + r(i * 3) * 110;
-          c.lineWidth = 5;
-          c.beginPath();
-          c.moveTo(x, 0);
-          c.lineTo(x + (r(i) - 0.5) * 24, -h);
-          c.stroke();
-          const X = x + (r(i) - 0.5) * 24;
-          c.fillStyle = '#2a1238';
-          c.beginPath();
-          c.arc(X, -h - 8, 13, 0, 7);
-          c.fill();
-          c.fillRect(X - 7, -h, 14, 12);
-          c.fillStyle = '#ff2f6a';
-          c.beginPath();
-          c.arc(X - 5, -h - 7, 3, 0, 7);
-          c.arc(X + 5, -h - 7, 3, 0, 7);
-          c.fill();
-        }
-      },
-    },
-  ],
+  skyHeight: 0.235,
+  fog: { color: FOG, density: 0.00021 },
+  build,
   objects: { boulder },
   hazards: {},
 };
