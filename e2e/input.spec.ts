@@ -77,6 +77,32 @@ test('a 60 Hz screen with wobbly frame times runs exactly one step per frame', a
   expect(new Set(steps)).toEqual(new Set([1]));
 });
 
+test('every step of the fight is drawn once, whatever the screen', async ({ page }) => {
+  await page.goto('/?debug&step&seed=1');
+  await page.waitForFunction(() => 'g' in window);
+  const seen = await page.evaluate(() => {
+    const g = (window as any).g;
+    let drawn: number[] = [];
+    g.render = () => drawn.push(g.t);
+    g.begin('vesna', 'gozan', 'demo');
+    return [60, 75, 90, 120, 144, 240].flatMap((hz) =>
+      ['play', 'pause'].map((what) => {
+        g.paused = what === 'pause';
+        // out of step with whatever came before
+        g.frame(5);
+        drawn = [];
+        for (let n = 0; n < hz * 3; n++) g.frame(1000 / hz + (n % 2 ? 0.07 : -0.07));
+        return { hz, what, drawn: drawn.length, steps: new Set(drawn).size };
+      }),
+    );
+  });
+  for (const s of seen) {
+    const why = JSON.stringify(s);
+    expect(Math.abs(s.drawn - 180), why).toBeLessThan(4);
+    if (s.what === 'play') expect(s.drawn - s.steps, why).toBeLessThan(3);
+  }
+});
+
 test('the input overlay shows holds, buffer, move and frame', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));

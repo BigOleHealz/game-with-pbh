@@ -1190,7 +1190,7 @@ export class Game {
     // is drawn as often as it moves. The numbers behind this are in docs/performance.md.
     this.due += dt;
     if (this.due < STEP - 0.5 && (this.t === t || this.due < STEP / 2 - 0.5)) return;
-    this.due = 0;
+    this.due = this.t === t ? Math.min(this.due - STEP, STEP) : 0;
     this.render();
   }
 }
