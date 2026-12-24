@@ -25,13 +25,13 @@ test('a fight against the CPU starts from the title screen and runs with no cons
   await expect.poll(async () => (await state(page)).screen).toBe('select');
   await page.keyboard.press('Enter'); // FIGHT
   await expect.poll(async () => await state(page)).toMatchObject({ screen: 'fight', mode: '1p' });
-  await expect.poll(async () => (await state(page)).phase, { timeout: 60_000 }).toBe('fight');
+  await expect.poll(async () => (await state(page)).phase).toBe('fight');
 
   // Keep attacking until someone is hurt, so hit effects, blood and sound run too.
   await expect.poll(async () => {
     await page.keyboard.press('KeyF');
     return (await state(page)).hurt;
-  }, { timeout: 60_000 }).toBe(true);
+  }).toBe(true);
   await page.waitForTimeout(1000);
 
   expect(errors).toEqual([]);

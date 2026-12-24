@@ -4,7 +4,9 @@ const PORT = 4236;
 
 export default defineConfig({
   testDir: 'e2e',
-  timeout: 120_000,
+  // Frames can take seconds each when drawn without a graphics card, so waits are generous.
+  timeout: 180_000,
+  expect: { timeout: 60_000 },
   forbidOnly: !!process.env.CI,
   reporter: process.env.CI ? [['github'], ['list']] : 'list',
   use: {
