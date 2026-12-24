@@ -14,9 +14,18 @@
 // Other programs on this computer make it slower too. So every scene is played several times with the same dice, each
 // frame counts at its quickest, and a scene waits up to --patience seconds for the graphics card to be free. The last
 // column has every frame as it was measured, interference included. To compare two versions always use --against,
-// which takes turns between them. What only happens the first time, such as a shader being prepared, is under --worst.
+// which takes turns between them. Several copies of this tool wait for each other. What only happens the first time, such as a shader being prepared, is under --worst.
 import { execFileSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { createServer } from 'node:http';
 import { cpus, loadavg, tmpdir } from 'node:os';
 import { basename, extname, join, resolve } from 'node:path';
@@ -330,6 +339,28 @@ async function quiet() {
     if (card() < 25) return;
   }
 }
+/** Several copies of this tool take turns, or they would measure each other. */
+const TURN = join(tmpdir(), 'hemotrip-stress-turn');
+async function alone<T>(play: () => Promise<T>): Promise<T> {
+  for (;;)
+    try {
+      writeFileSync(TURN, String(process.pid), { flag: 'wx' });
+      break;
+    } catch {
+      try {
+        process.kill(Number(readFileSync(TURN, 'utf8')) || process.pid, 0);
+      } catch {
+        rmSync(TURN, { force: true }); // whoever had it is gone
+      }
+      await sleep(200 + Math.random() * 300);
+    }
+  try {
+    await quiet();
+    return await play();
+  } finally {
+    rmSync(TURN, { force: true });
+  }
+}
 type Frame = [rules: number, drawing: number, card: number, where: string];
 const cost = ([x, y, z]: Frame) => x + y + z;
 /** Each frame of a scene at its quickest. */
@@ -409,13 +440,15 @@ try {
         const all: [number, string][] = [];
         let scale = 0;
         for (let r = 0; r < Number(o.rounds); r++) {
-          const got = await page.evaluate(([n, x, y, s, k]) => (window as any).stress.live(n, x, y, s, k), [
-            scene,
-            a,
-            b,
-            stage,
-            5 + r,
-          ] as const);
+          const got = await alone(() =>
+            page.evaluate(([n, x, y, s, k]) => (window as any).stress.live(n, x, y, s, k), [
+              scene,
+              a,
+              b,
+              stage,
+              5 + r,
+            ] as const),
+          );
           all.push(...got.out);
           scale = got.scale;
         }
@@ -440,17 +473,15 @@ try {
       const got = new Map<string, Frame[][]>(pages.map((p) => [p.name, []]));
       for (let r = 0; r < Number(o.rounds); r++)
         for (const { name, page } of r % 2 ? [...pages].reverse() : pages) {
-          await quiet();
-          got
-            .get(name)!
-            .push(
-              await page.evaluate(([n, x, y, s]) => (window as any).stress.stepped(n, x, y, s, 5), [
-                scene,
-                a,
-                b,
-                stage,
-              ] as const),
-            );
+          const frames: Frame[] = await alone(() =>
+            page.evaluate(([n, x, y, s]) => (window as any).stress.stepped(n, x, y, s, 5), [
+              scene,
+              a,
+              b,
+              stage,
+            ] as const),
+          );
+          got.get(name)!.push(frames);
         }
       for (const [name, rounds] of got) {
         const f = best(rounds),
