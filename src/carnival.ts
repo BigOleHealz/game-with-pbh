@@ -133,10 +133,10 @@ function crowd(s: Shared) {
     ).flat(),
     N = seats.length,
     m = remote(s),
-    bodies = flock(regular(6), m, N),
-    hands = flock(arms(5), m, N),
+    bodies = flock(regular(8), m, N),
+    hands = flock(arms(8), m, N),
     heads = range(N, (i) => ({ kind: Math.floor(r(i + 60) * 3), from: i, to: i })),
-    kinds = HEADS.map((make, k) => flock(make(5.4), m, heads.filter((h) => h.kind === k).length));
+    kinds = HEADS.map((make, k) => flock(make(8.4), m, heads.filter((h) => h.kind === k).length));
   seats.forEach((_, i) => {
     const c = new Color(DYES[Math.floor(r(i * 3 + 7) * DYES.length)]);
     c.multiplyScalar(0.62);
@@ -300,8 +300,8 @@ function carousel(s: Shared) {
   // riders have stopped complaining
   const horses = flock(farHorse(s), m, N),
     poles = flock(brass(-80, 190), m, N),
-    riders = flock(regular(6), m, N),
-    faces = flock(HEADS[1](5), m, N),
+    riders = flock(regular(9), m, N),
+    faces = flock(HEADS[1](9), m, N),
     rim = bulbs(
       range(42, (i) => v3(Math.cos((i / 42) * TAU) * 372, 330, Math.sin((i / 42) * TAU) * 372)),
       8,
@@ -873,7 +873,8 @@ function build(s: Shared): Scenery {
   });
   return {
     object: root,
-    unreflected: [floor, ...small],
+    // puddles this small can do without whatever is far away
+    unreflected: [floor, fans.object, big.object, train.object, ...small],
     update(t, q) {
       lights.forEach((l, i) => (l.intensity = 620 * (1 + 0.25 * Math.sin(t * 0.05 + i * 3))));
       string.update(t, q.shock);

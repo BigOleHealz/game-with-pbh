@@ -15,7 +15,7 @@ export const PARTS = {
   offal,
   tiles,
   horse: () => horse(2.7),
-  farHorse: () => horse(5),
+  farHorse: () => horse(7.5),
   popcorn,
   jack: () => jackHead(3.4),
   clown: () => bigFace(6.5),
