@@ -14,11 +14,22 @@ export interface Input {
 }
 export const noInput = (): Input => ({ l: false, r: false, u: false, d: false, press: null });
 
+/** An attack waiting to come out, with the directions held when it was pressed. */
+export interface Press {
+  b: Btn;
+  l: boolean;
+  r: boolean;
+  d: boolean;
+  /** Ticks until it is forgotten. */
+  t: number;
+}
+
 export type State =
   | 'idle'
   | 'walk'
   | 'crouch'
   | 'jump'
+  | 'land'
   | 'dash'
   | 'attack'
   | 'lift'
@@ -56,8 +67,21 @@ export interface Fighter {
   combo: number;
   comboT: number;
   comboDmg: number;
-  buf: Btn | null;
-  bufT: number;
+  /** Oldest first, so buttons pressed in quick succession come out in that order. */
+  buf: Press[];
+  /** Up was pressed this recently, in ticks. */
+  upT: number;
+  /** A dash waiting for the fighter to be free, and for how long. */
+  dashDir: number;
+  dashT: number;
+  /** Lights in a row. */
+  lights: number;
+  /** Hit, and not free to act since. Hits on a reeling fighter are one combo. */
+  reel: boolean;
+  /** Spiked, so they bounce when they reach the floor. */
+  bounce: boolean;
+  /** How much of its damage the current ultimate does. Less at the end of a combo. */
+  cut: number;
   low: boolean;
   hidden: boolean;
   /** Killed by something heavy, and squashed under it. */
@@ -116,6 +140,33 @@ export type Ev =
   | { e: 'win'; who: 0 | 1; perfect: boolean; gore: boolean };
 
 const HP = 100;
+/** Ticks an attack or a jump pressed too early is remembered. */
+const BUFFER = 9;
+/** A combo without an ultimate ends at this many hits or this much health: the victim is knocked away
+ *  and can't be hit until they get up. */
+export const COMBO = { hits: 12, dmg: 40 };
+/** Hits a launched fighter can take before landing. */
+const JUGGLE = 6;
+/** Being hit goes on in these. Reaching any other state ends the combo. */
+const REELING: State[] = ['hurt', 'launched', 'held'];
+/** An attack chains into a stronger one, and lights into up to LIGHTS lights. */
+const RANK: Record<MoveId, number> = {
+  lp: 0,
+  cl: 0,
+  alp: 0,
+  lk: 1,
+  clk: 1,
+  alk: 1,
+  hp: 2,
+  chp: 2,
+  ahp: 2,
+  sp: 3,
+  fsp: 3,
+  super: 4,
+};
+const POWER: Record<Btn, number> = { lp: 0, lk: 1, hp: 2, gr: 2, sp: 3, su: 4 };
+const LIGHTS = 3;
+export const airborne = (mv: MoveId | null) => mv === 'alp' || mv === 'alk' || mv === 'ahp';
 /** Ticks to get an object overhead. A hit before or after makes the fighter drop it. */
 export const LIFT = 26;
 /** Throwing: ticks until it leaves the hands, then until the fighter can act again. */
@@ -176,8 +227,14 @@ export class Sim {
       combo: 0,
       comboT: 0,
       comboDmg: 0,
-      buf: null,
-      bufT: 0,
+      buf: [],
+      upT: 0,
+      dashDir: 0,
+      dashT: 0,
+      lights: 0,
+      reel: false,
+      bounce: false,
+      cut: 1,
       low: false,
       hidden: false,
       flat: false,
@@ -212,19 +269,14 @@ export class Sim {
     f.st = st;
     f.t = 0;
     if (st !== 'attack') f.mv = null;
+    if (!REELING.includes(st)) f.reel = f.bounce = false;
   }
   move(f: Fighter): Move | null {
     return f.mv ? CHARS[f.ch].moves[f.mv] : null;
   }
 
   step(inp: [Input, Input]) {
-    for (const f of this.f) {
-      const p = inp[f.id].press;
-      if (p) {
-        f.buf = p;
-        f.bufT = 9;
-      } else if (f.bufT > 0 && this.hitstop <= 0 && this.freeze <= 0 && --f.bufT === 0) f.buf = null;
-    }
+    for (const f of this.f) this.remember(f, inp[f.id]);
     if (this.freeze > 0) {
       this.freeze--;
       return;
@@ -240,7 +292,7 @@ export class Sim {
     }
     const live = this.phase === 'fight' || this.phase === 'dizzy';
     // if both reach for something on the same frame, chance decides who gets it
-    const both = this.f.every((f) => f.buf === 'gr') && this.rnd() < 0.5;
+    const both = this.f.every((f) => f.buf.some((p) => p.b === 'gr')) && this.rnd() < 0.5;
     for (const f of both ? [this.f[1], this.f[0]] : this.f) this.tick(f, live ? inp[f.id] : noInput(), live);
     this.push();
     this.hands();
@@ -248,6 +300,23 @@ export class Sim {
     this.contact(live);
     if (this.phase === 'fight') this.tickStage();
     this.flow();
+  }
+
+  /** Hold on to presses the fighter can't act on yet. */
+  private remember(f: Fighter, { press: b, l, r, u, d }: Input) {
+    if (this.hitstop <= 0 && this.freeze <= 0) {
+      if (f.upT > 0) f.upT--;
+      // the next hit of a combo can be pressed at any time before this one lands
+      const m = this.move(f);
+      if (!m || f.t >= m.s + m.a) f.buf = f.buf.filter((p) => --p.t > 0);
+    }
+    if (u) f.upT = BUFFER;
+    if (!b) return;
+    // a lift takes back the light or heavy that began it, and an ultimate can't wait
+    if (b === 'gr') f.buf = f.buf.filter((p) => p.b !== 'lp' && p.b !== 'hp');
+    if (b === 'su' && f.meter >= 100) f.buf = [];
+    f.buf.push({ b, l, r, d, t: BUFFER });
+    if (f.buf.length > 3) f.buf.shift();
   }
 
   /**
@@ -388,7 +457,7 @@ export class Sim {
       o = this.f[other(f.id)];
     f.t++;
     f.lag += (f.hp - f.lag) * (o.comboT > 0 ? 0.004 : 0.06);
-    if (f.comboT > 0 && --f.comboT === 0) {
+    if (f.comboT > 0 && !o.reel && --f.comboT === 0) {
       f.combo = 0;
       f.comboDmg = 0;
     }
@@ -399,10 +468,11 @@ export class Sim {
     // double tap to dash
     if (f.tapT > 0) f.tapT--;
     const tapped = i.r && !f.prevR ? 1 : i.l && !f.prevL ? -1 : 0;
-    let dash = 0;
+    if (f.dashT > 0) f.dashT--;
     if (tapped) {
       if (f.tapT > 0 && f.tapDir === tapped) {
-        dash = tapped;
+        f.dashDir = tapped;
+        f.dashT = BUFFER;
         f.tapT = 0;
       } else {
         f.tapDir = tapped;
@@ -417,19 +487,17 @@ export class Sim {
       case 'walk':
       case 'crouch': {
         f.low = i.d;
-        if (live && f.buf && this.tryAttack(f, i, fwd)) break;
-        if (dash) {
+        f.lights = 0;
+        if (live && this.tryAttack(f)) break;
+        if (f.dashT > 0) {
           this.set(f, 'dash');
-          f.vx = dash * c.speed * 2.9;
-          this.ev.push({ e: 'dash', x: f.x, dir: dash });
+          f.vx = f.dashDir * c.speed * 2.9;
+          f.dashT = 0;
+          this.ev.push({ e: 'dash', x: f.x, dir: f.dashDir });
           break;
         }
-        if (i.u) {
-          this.set(f, 'jump');
-          f.vy = -c.jump;
-          f.y = -1;
-          f.vx = (fwd ? f.face : back ? -f.face : 0) * c.speed * 1.35;
-          this.ev.push({ e: 'jump', x: f.x, dir: f.face });
+        if (f.upT > 0) {
+          this.leap(f, (fwd ? f.face : back ? -f.face : 0) * c.speed * 1.35);
           break;
         }
         const st: State = i.d ? 'crouch' : fwd !== back ? 'walk' : 'idle';
@@ -440,21 +508,25 @@ export class Sim {
       }
       case 'dash':
         f.vx *= 0.9;
-        if (live && f.buf && f.t > 4 && this.tryAttack(f, i, fwd)) break;
+        f.lights = 0;
+        if (live && f.t > 4 && this.tryAttack(f)) break;
+        if (f.t > 4 && f.upT > 0) {
+          this.leap(f, Math.sign(f.vx) * c.speed * 1.8);
+          break;
+        }
         if (f.t > 15) this.set(f, 'idle');
         break;
       case 'jump':
-        if (live && f.buf && f.buf !== 'su') {
-          f.buf = null;
-          f.st = 'attack';
-          f.mv = 'air';
-          f.t = 0;
-          f.landed = false;
-          this.ev.push({ e: 'whoosh', ch: f.ch, heavy: false });
-        }
+        f.lights = 0;
+        this.steer(f, i);
+        if (live) this.tryAir(f);
+        break;
+      case 'land':
+        f.vx = 0;
+        if (--f.stun <= 0) this.set(f, 'idle');
         break;
       case 'attack':
-        this.tickAttack(f, i, fwd, live);
+        this.tickAttack(f, i, live);
         break;
       case 'lift':
         f.vx = 0;
@@ -463,8 +535,8 @@ export class Sim {
       case 'carry':
         f.vx = fwd === back ? 0 : f.face * c.speed * (fwd ? 0.55 : -0.45);
         f.phase += f.vx * f.face * 0.04;
-        if (live && f.buf) {
-          f.buf = null;
+        if (live && f.buf.length) {
+          f.buf = [];
           f.vx = 0;
           this.set(f, Math.abs(o.x - f.x) < SLAM_RANGE && o.y > -200 ? 'smash' : 'hurl');
         }
@@ -503,17 +575,26 @@ export class Sim {
         break;
     }
     if (f.y < 0 && f.st !== 'held') {
-      f.vy += 0.95;
+      // jumps come down faster than they go up, so they don't float
+      f.vy += (f.st === 'jump' || airborne(f.mv)) && f.vy > 0 ? 1.3 : 0.95;
       f.y += f.vy;
       if (f.y >= 0) {
         f.y = 0;
         f.vy = 0;
-        if (f.st === 'launched') {
+        if (f.st === 'launched' && f.bounce && f.hp > 0) {
+          f.bounce = false;
+          f.y = -2;
+          f.vy = -14.5;
+          f.vx *= 0.4;
+          this.ev.push({ e: 'slam', x: f.x, dir: 1 });
+        } else if (f.st === 'launched') {
           this.set(f, this.phase === 'ko' && f.hp <= 0 ? 'dead' : 'down');
           f.juggle = 0;
           this.ev.push({ e: 'slam', x: f.x, dir: 1 });
-        } else if (f.st === 'jump' || f.mv === 'air') {
-          this.set(f, 'idle');
+        } else if (f.st === 'jump' || airborne(f.mv)) {
+          const m = this.move(f);
+          f.stun = m && !f.landed ? (m.land ?? 0) : 2;
+          this.set(f, 'land');
           f.vx = 0;
           this.ev.push({ e: 'land', x: f.x, dir: 1 });
         }
@@ -528,11 +609,48 @@ export class Sim {
     return this.arena.near(f.x, CHARS[f.ch].half);
   }
 
-  private tryAttack(f: Fighter, i: Input, fwd: boolean): boolean {
-    let b = f.buf;
-    f.buf = null;
-    f.bufT = 0;
-    if (!b) return false;
+  private leap(f: Fighter, vx: number) {
+    this.set(f, 'jump');
+    f.upT = 0;
+    f.vy = -CHARS[f.ch].jump;
+    f.y = Math.min(f.y, -1);
+    f.vx = vx;
+    this.ev.push({ e: 'jump', x: f.x, dir: f.face });
+  }
+
+  /** Bend a jump. Enough to stop short or reach a little further, not to turn around. */
+  private steer(f: Fighter, i: Input) {
+    const vx = f.vx + (+i.r - +i.l) * 0.22;
+    if (Math.abs(vx) <= CHARS[f.ch].speed * 1.35 || Math.abs(vx) < Math.abs(f.vx)) f.vx = vx;
+  }
+
+  /** Start the first remembered attack that is stronger than `over` and possible, forgetting those before it. */
+  private tryAttack(f: Fighter, over = -1): boolean {
+    for (;;) {
+      const n = f.buf.findIndex((p) => this.chains(f, p.b, over));
+      if (n < 0) return false;
+      if (this.start(f, f.buf.splice(0, n + 1)[n])) return true;
+    }
+  }
+  private chains(f: Fighter, b: Btn, over: number) {
+    return POWER[b] > over || (over === 0 && b === 'lp' && f.lights < LIGHTS);
+  }
+
+  private tryAir(f: Fighter, over = -1) {
+    const n = f.buf.findIndex((p) => p.b !== 'su' && Math.min(2, POWER[p.b]) > over);
+    if (n < 0) return;
+    const [{ b }] = f.buf.splice(0, n + 1).slice(-1);
+    f.st = 'attack';
+    f.mv = b === 'lp' ? 'alp' : b === 'lk' ? 'alk' : 'ahp';
+    f.t = 0;
+    f.landed = false;
+    f.face = this.f[other(f.id)].x >= f.x ? 1 : -1;
+    this.ev.push({ e: 'whoosh', ch: f.ch, heavy: f.mv === 'ahp' });
+  }
+
+  private start(f: Fighter, p: Press): boolean {
+    let b = p.b;
+    const fwd = f.face === 1 ? p.r : p.l;
     if (b === 'gr') {
       const thing = this.reachable(f);
       if (thing) {
@@ -550,7 +668,7 @@ export class Sim {
       if (f.meter < 100 || this.phase !== 'fight') return false;
       m = 'super';
     } else if (b === 'sp') m = fwd ? 'fsp' : 'sp';
-    else if (i.d) m = b === 'lp' ? 'cl' : b === 'hp' ? 'chp' : 'clk';
+    else if (p.d) m = b === 'lp' ? 'cl' : b === 'hp' ? 'chp' : 'clk';
     else m = b;
     // finisher input
     const o = this.f[other(f.id)];
@@ -578,6 +696,7 @@ export class Sim {
     f.landed = false;
     f.vx = 0;
     f.lock = 0;
+    if (RANK[m] === 0) f.lights++;
     f.low = m === 'cl' || m === 'clk';
     f.face = o.x >= f.x ? 1 : -1;
     if (m === 'super') {
@@ -588,12 +707,20 @@ export class Sim {
     return true;
   }
 
-  private tickAttack(f: Fighter, i: Input, fwd: boolean, live: boolean) {
-    const m = this.move(f)!;
-    if (f.mv === 'air') return;
+  private tickAttack(f: Fighter, i: Input, live: boolean) {
+    const m = this.move(f)!,
+      v = this.f[other(f.id)],
+      cancel = live && f.landed && f.t > m.s + 1;
+    if (airborne(f.mv)) {
+      this.steer(f, i);
+      if (cancel) this.tryAir(f, RANK[f.mv!]);
+      return;
+    }
     // the two buttons rarely go down on the same frame, so the first one may have started an attack
-    if (live && f.buf === 'gr' && f.t < m.s && (f.mv === 'lp' || f.mv === 'hp') && this.reachable(f)) {
-      this.tryAttack(f, i, fwd);
+    const lift = f.buf.find((p) => p.b === 'gr');
+    if (live && lift && f.t < m.s && (f.mv === 'lp' || f.mv === 'hp') && this.reachable(f)) {
+      f.buf = [];
+      this.start(f, lift);
       return;
     }
     if (f.lock > 0) {
@@ -621,13 +748,13 @@ export class Sim {
         dir: f.face,
       });
     }
-    // chains: lights cancel to anything, everything normal cancels to special
-    if (live && f.landed && f.buf && f.t > m.s + 1 && f.mv !== 'super' && f.mv !== 'fsp' && f.mv !== 'sp') {
-      const light = f.mv === 'lp' || f.mv === 'cl';
-      if (light || f.buf === 'sp' || f.buf === 'su') {
-        if (this.tryAttack(f, i, fwd)) return;
-      }
+    // jump after someone you launched, at a speed that brings you to them
+    if (cancel && m.up && !m.proj && f.upT > 0 && v.st === 'launched') {
+      const gap = Math.max(0, (v.x - f.x) * f.face - 80);
+      this.leap(f, f.face * Math.min(CHARS[f.ch].speed * 1.8, gap / 12 + 1.5));
+      return;
     }
+    if (cancel && this.tryAttack(f, RANK[f.mv!])) return;
     if (f.t >= m.s + m.a + m.r) {
       f.low = i.d;
       this.set(f, i.d ? 'crouch' : 'idle');
@@ -641,6 +768,7 @@ export class Sim {
     f.lock++;
     f.vx = 0;
     v.x += (f.x + f.face * 105 - v.x) * 0.3;
+    v.y = v.y > -2 ? 0 : v.y * 0.75; // caught in the air
     const n = f.lock;
     if (n <= u.hits * u.every && n % u.every === 0) {
       if (u.swap && n % (u.every * u.swap) === 0) {
@@ -693,9 +821,17 @@ export class Sim {
     }
   }
 
+  /** Every hit of a combo does less than the one before. */
+  private scale(a: Fighter) {
+    return Math.max(0.35, 1 - a.combo * 0.1);
+  }
+
   private damage(a: Fighter, v: Fighter, dmg: number, sup: boolean): number {
-    const scale = Math.max(0.35, 1 - a.combo * 0.09);
-    const d = dmg * CHARS[v.ch].dmgTaken * (a.lock || sup ? 1 : scale);
+    if (!v.reel) a.combo = a.comboDmg = 0;
+    v.reel = true;
+    const ult = !!a.lock || sup;
+    let d = dmg * CHARS[v.ch].dmgTaken * (ult ? a.cut : this.scale(a));
+    if (!ult) d = Math.min(d, Math.max(0, COMBO.dmg - a.comboDmg));
     v.hp = Math.max(sup ? 0 : a.lock ? 0.5 : 0, v.hp - d);
     a.combo++;
     a.comboT = 55;
@@ -738,7 +874,7 @@ export class Sim {
 
   private connect(f: Fighter, v: Fighter, m: Move, x: number, y: number, dir: number): boolean {
     if (v.st === 'down' || v.st === 'getup' || v.st === 'held' || v.st === 'dead' || v.hidden) return false;
-    if (v.st === 'launched' && v.juggle >= 4) return false;
+    if (v.st === 'launched' && v.juggle >= JUGGLE) return false;
     f.landed = true;
     const holdBack = v.face === 1 ? v.prevL : v.prevR;
     y = Math.max(-CHARS[v.ch].height + 40, Math.min(-30, y));
@@ -773,10 +909,10 @@ export class Sim {
       v.vx = dir * 9;
       return true;
     }
-    if (f.mv === 'super' && v.st !== 'launched') {
+    if (m === CHARS[f.ch].moves.super) {
       f.lock = 1;
+      f.cut = v.reel ? Math.max(0.6, this.scale(f)) : 1;
       this.set(v, 'held');
-      v.y = 0;
       v.vy = 0;
       v.face = f.face === 1 ? -1 : 1;
       this.ev.push({ e: 'hit', x, y, dir, gore: 3, kind: m.kind, vic: v.id, dmg: 1, heavy: true });
@@ -790,15 +926,27 @@ export class Sim {
     if (m.up || m.kd || air) {
       v.juggle = v.st === 'launched' ? v.juggle + 1 : 1;
       this.set(v, 'launched');
-      v.vy = m.up ? -m.up : air ? -9 : -8;
+      v.bounce = !!m.spike && air;
+      v.vy = v.bounce ? m.spike! : m.up ? -m.up : air ? -9 : -8;
       v.vx = dir * m.kb * 0.75;
       v.y = Math.min(v.y, -2);
     } else {
       this.set(v, 'hurt');
-      v.stun = m.hs;
+      // long combos stun for less and less, so nothing loops
+      v.stun = m.hs - (v.reel ? Math.max(0, f.combo - 2) * 1.5 : 0);
       v.vx = dir * m.kb;
     }
+    // hitting someone in the air keeps you up there with them
+    if (air && airborne(f.mv) && m === this.move(f)) f.vy = Math.min(f.vy, -5);
     this.damage(f, v, m.dmg, false);
+    if (this.phase === 'fight' && v.hp > 0 && (f.combo >= COMBO.hits || f.comboDmg >= COMBO.dmg)) {
+      this.set(v, 'launched');
+      v.reel = true;
+      v.juggle = JUGGLE;
+      v.vy = -11;
+      v.vx = dir * 12;
+      v.y = Math.min(v.y, -2);
+    }
     return true;
   }
 
@@ -914,7 +1062,7 @@ export class Sim {
       !['down', 'getup', 'held', 'dead'].includes(v.st) &&
       !v.hidden &&
       !v.lock &&
-      !(v.st === 'launched' && v.juggle >= 4)
+      !(v.st === 'launched' && v.juggle >= JUGGLE)
     );
   }
 
@@ -955,7 +1103,8 @@ export class Sim {
   private tickStage() {
     const body = (v: Fighter): Body => ({
       box: this.hurtbox(v),
-      open: !['down', 'getup', 'held'].includes(v.st) && !v.lock && !(v.st === 'launched' && v.juggle >= 4),
+      open:
+        !['down', 'getup', 'held'].includes(v.st) && !v.lock && !(v.st === 'launched' && v.juggle >= JUGGLE),
       flying: v.st === 'launched' && Math.abs(v.vx) > 4,
     });
     const [a, b] = this.f,

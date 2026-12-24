@@ -1,12 +1,14 @@
-import { CHARS } from './moves.ts';
+import { ComboPlayer } from './combos.ts';
+import { CHARS, type Combo, type ComboLevel } from './moves.ts';
 import type { StageObject } from './arena.ts';
-import { noInput, SLAM_RANGE, type Btn, type Fighter, type Input, type Sim } from './sim.ts';
+import { noInput, SLAM_RANGE, type Fighter, type Input, type Sim } from './sim.ts';
 
 /** CPU player: picks a short plan based on range, reacts to attacks with some probability. */
 export class AI {
   t = 0;
   plan: Input = noInput();
-  chain: Btn[] = [];
+  /** The combo under way, if any. */
+  combo = new ComboPlayer([]);
   id: 0 | 1;
   skill: number;
   constructor(id: 0 | 1, skill = 0.55) {
@@ -21,14 +23,17 @@ export class AI {
       fwd = o.x >= f.x ? 'r' : 'l',
       back = fwd === 'r' ? 'l' : 'r';
     if (s.phase !== 'fight' && s.phase !== 'dizzy') return noInput();
-    if (f.st === 'attack') {
-      const i = noInput();
-      if (f.landed && this.chain.length && s.hitstop === 0 && s.freeze === 0) {
-        i.press = this.chain.shift()!;
-        if (i.press === 'sp') i[fwd] = true;
+    if (!this.combo.done) {
+      // keep going while it works: a hit still has them reeling, or this one is on its way
+      if (o.reel || (f.st === 'attack' && !f.landed)) {
+        const i = s.hitstop > 0 || s.freeze > 0 ? noInput() : this.combo.think(f);
+        // weaker players drop theirs
+        if (i.press && s.rnd() > 0.72 + this.skill * 0.3) this.combo = new ComboPlayer([]);
+        return i;
       }
-      return i;
+      this.combo = new ComboPlayer([]);
     }
+    if (f.st === 'attack') return noInput();
     if (f.st === 'lift' || f.st === 'hurl' || f.st === 'smash') return noInput();
     if (--this.t > 0) {
       const p = { ...this.plan };
@@ -38,7 +43,6 @@ export class AI {
     const r = () => s.rnd();
     const i = noInput();
     this.t = (this.skill < 0.5 ? 15 : 7) + Math.floor(r() * 12); // weaker players hesitate
-    this.chain = [];
     if (s.phase === 'dizzy') {
       this.t = 6;
       if (s.pt < 70) return (this.plan = i);
@@ -92,12 +96,17 @@ export class AI {
         this.t = 4;
       } else i[back] = true;
     } else if (f.st === 'jump') {
-      if (o.y - f.y < 200) i.press = 'hp';
+      if (f.vy > 0 && o.y - f.y < 200) {
+        i.press = r() < 0.5 ? 'hp' : r() < 0.6 ? 'lk' : 'lp';
+        this.combo = new ComboPlayer(this.pick(f, r));
+      }
     } else {
       const k = r();
       if (k < 0.34) {
         i.press = 'lp';
-        this.chain = r() < this.skill ? ['lk', 'sp'] : ['hp'];
+        this.combo = new ComboPlayer(['lk', 'hp']);
+        const c = this.pick(f, r);
+        if (c[0] === 'lp') this.combo = new ComboPlayer(c.slice(1));
       } else if (k < 0.52) i.press = 'hp';
       else if (k < 0.64) i.press = 'lk';
       else if (k < 0.75) {
@@ -106,12 +115,20 @@ export class AI {
       } else if (k < 0.83) {
         i.d = true;
         i.press = 'hp';
+        this.combo = new ComboPlayer(CHARS[f.ch].combos.medium.slice(1));
       } else {
         i[back] = true;
       }
     }
     this.plan = { ...i, press: null };
     return i;
+  }
+
+  /** Better players go for harder combos. */
+  private pick(f: Fighter, r: () => number): Combo {
+    const k = r(),
+      level: ComboLevel = k < this.skill * 0.35 ? 'hard' : k < this.skill ? 'medium' : 'easy';
+    return CHARS[f.ch].combos[level];
   }
 
   /** Something to pick up that is closer than the opponent. */
