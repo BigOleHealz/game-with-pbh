@@ -3,7 +3,7 @@ import type { Layer } from '../audio.ts';
 import type { MoveId, Ultra } from '../moves.ts';
 import { CROUCH, type Atk, type Pose } from '../poses.ts';
 import { piglet } from '../piglet.ts';
-import { build, FLOORED, type Cue, type Show } from './show.ts';
+import { build, FLOORED, type Cue, type Show, snaps } from './show.ts';
 
 const BUMP = 20,
   BOUNCES = [62, 82, 100, 116],
@@ -147,6 +147,7 @@ export const show = (_: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
         },
       ]),
       [SKY - 14, (q) => q.snd.play([['heave', 1]])],
+      snaps(BOUNCES[3], 'ribs', { way: { x: 0, y: 1 } }),
       build(SKY - 12, DROP),
       [
         DROP,

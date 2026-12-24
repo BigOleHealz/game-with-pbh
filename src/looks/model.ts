@@ -233,6 +233,7 @@ export function modelLook(m: Puppet, d: ModelLook): Look {
       return { a: { x: j.h1.x + nx, y: j.h1.y + ny }, b: { x: j.h1.x - nx, y: j.h1.y - ny } };
     },
     actor: () => m.actor(),
+    butcher: () => m.butcher,
     stand: (v, a) => a.pose(figure(v)),
     drawBody(v, c) {
       const t = c.getTransform(),

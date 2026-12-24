@@ -9,7 +9,7 @@ import { CHARS, ROSTER, type Beat } from '../src/moves.ts';
 import { STAGES } from '../src/stages.ts';
 import type { Act, Cue, Show } from '../src/ultimates/show.ts';
 
-interface Heard { at: number; blow?: { stuff: StuffId; force: number; layers: Layer[] }; cry?: ['own' | 'foe', string | null]; dread?: boolean }
+interface Heard { at: number; blow?: { stuff: StuffId; force: number; layers: Layer[] }; cry?: ['own' | 'foe', string | null]; dread?: boolean; bones?: number }
 /** Something that can be called, read and written however deep, and does nothing. */
 const dummy: any = new Proxy(() => {}, {
   get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : k === Symbol.iterator ? [][Symbol.iterator].bind([]) : dummy),
@@ -25,6 +25,7 @@ function listen({ cues }: Act) {
       snd: new Proxy({}, { get: (_, k) => () => void (['build', 'hush', 'drop'].includes(String(k)) && out.push({ at, dread: true })) }),
       blow: (stuff: StuffId, force: number, layers: Layer[]) => void out.push({ at, blow: { stuff, force, layers } }),
       cry: (who: 'own' | 'foe', c: string | null) => void out.push({ at, cry: [who, c] }),
+      inside: (_: string, { breaks = 7 } = {}) => void out.push({ at, bones: at + breaks }),
       shake() {}, wave() {}, impact() {}, flash() {}, hang() {}, wound() {}, slow() {}, stare() {},
     } as unknown as Cue);
   return out;
@@ -94,4 +95,16 @@ test('the dead are quiet', () => {
     const last = listen(act).filter((h) => h.cry?.[0] === 'foe').at(-1);
     assert.ok(last, `${name}: not a sound out of them`);
   }
+});
+
+test('bones only break under a blow, with time to see it before the next look or the kill', () => {
+  let looks = 0;
+  for (const { name, act, kill, style } of scenes) {
+    const heard = listen(act),
+      frames = heard.flatMap((h) => (h.bones === undefined ? [] : [h.bones]));
+    looks += frames.length;
+    for (const at of frames) assert.ok(heard.some((h) => h.at === at && h.blow), `${name}: nothing hits them on frame ${at}`);
+    [...frames, ...(style ? [kill] : [])].forEach((at, i, all) => i && assert.ok(at - all[i - 1] >= 14, `${name}, frame ${at}`));
+  }
+  assert.ok(looks > 12, `only ${looks}`);
 });

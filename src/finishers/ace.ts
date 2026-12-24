@@ -3,7 +3,7 @@
 import type { Encore, Fatality } from '../moves.ts';
 import type { Pose } from '../poses.ts';
 import type { Layer } from '../audio.ts';
-import { between, build, FLOORED, LIMP, type Cut, type Prop } from '../ultimates/show.ts';
+import { between, build, FLOORED, LIMP, type Cut, type Prop, snaps } from '../ultimates/show.ts';
 import type { Placed } from '../world/props.ts';
 import type { Cuts } from './index.ts';
 import { erupt, guts, ramp, thump, times, type Attacks } from './kit.ts';
@@ -589,6 +589,8 @@ export const cuts: Cuts = (A) => ({
         },
       ],
       cues: [
+        snaps(34, 'leg', { force: 0.8 }),
+        snaps(62, 'ribs'),
         // a knee, a rib or six, and a face
         ...times([34, 62, 96], (q, i) => {
           q.blow(
