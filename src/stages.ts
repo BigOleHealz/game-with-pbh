@@ -1,5 +1,6 @@
 // What each arena is, as plain data: no DOM, no rendering. Its art is in backdrops.ts, its rules in arena.ts.
 import type { Finisher, Kind } from './moves.ts';
+import type { TrackId } from './music.ts';
 
 /** Something that stands in the arena. Sizes are world units, times are ticks (60 a second). */
 export interface ObjectSpec {
@@ -47,14 +48,6 @@ export interface HazardSpec {
   kb: number;
 }
 
-export interface Music {
-  bpm: number;
-  /** Bass note of each of the four bars, in Hz. */
-  roots: [number, number, number, number];
-  /** Melody notes, as multiples of the bass note. */
-  scale: number[];
-}
-
 export type BackdropId = 'lake' | 'abattoir';
 
 export interface StageDef {
@@ -66,7 +59,8 @@ export interface StageDef {
   splash: string[];
   /** What flies off the walls when someone hits them. */
   wall: 'stone' | 'steel';
-  music: Music;
+  /** Its track in music.ts. */
+  music: TrackId;
   objects: ObjectSpec[];
   hazards: HazardSpec[];
   /** A way to feed the loser to the scenery: light + kick up close, during END THEM. It has to work for every
@@ -81,11 +75,7 @@ export const STAGES = {
     half: 1000,
     splash: ['#ff9fc4', '#d42a5c', '#8a0f3c'],
     wall: 'stone',
-    music: {
-      bpm: 148,
-      roots: [41.2, 41.2, 49, 38.9],
-      scale: [1, 1.0595, 1.335, 1.498, 1.587, 2, 2.119],
-    },
+    music: 'lake',
     // one of each behind each player, the same distance away
     objects: [
       ...[-470, 470].map((x) => ({
@@ -140,11 +130,7 @@ export const STAGES = {
     half: 860,
     splash: ['#7df9ff', '#ff4fc3', '#b0103a'],
     wall: 'steel',
-    music: {
-      bpm: 164,
-      roots: [55, 55, 65.4, 49],
-      scale: [1, 1.189, 1.335, 1.498, 1.782, 2, 2.378],
-    },
+    music: 'abattoir',
     objects: [
       // light and quick
       ...[-400, 400].map((x) => ({

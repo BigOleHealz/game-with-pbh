@@ -124,7 +124,10 @@ export class Speaker {
     gain.gain.value = vol;
     src.connect(gain).connect(slot === 'boss' ? this.boss(c) : this.snd.voice);
     src.start(t + after);
-    this.now[slot] = { src, gain, rank, end: t + after + src.buffer.duration / src.playbackRate.value };
+    const long = src.buffer.duration / src.playbackRate.value;
+    this.now[slot] = { src, gain, rank, end: t + after + long };
+    // words have to be understood; cries only have to hurt
+    if (l.text) this.snd.makeRoom(after, long);
     return true;
   }
   private stop(slot: 'boss' | 0 | 1) {
@@ -149,9 +152,7 @@ export class Speaker {
     return from[d.next()];
   }
   private say(l: Line, rank = 1, after = 0) {
-    const ok = this.play('boss', ANNOUNCER, l, rank, 0.85, after);
-    if (ok) this.snd.dip(0.45, after + 1.4);
-    return ok;
+    return this.play('boss', ANNOUNCER, l, rank, 0.85, after);
   }
   /** The announcer. Returns whether anybody could hear it. */
   call(c: Call, rank = 1, after = 0) {
