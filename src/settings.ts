@@ -27,6 +27,8 @@ export interface Settings {
   /** Player 1's half of the keyboard, then player 2's. */
   keys: [KeyMap, KeyMap];
   pads: [PadMap, PadMap];
+  /** Fighters whose secret finisher has been seen. Until then the move list doesn't name it. */
+  found: string[];
 }
 
 /** The loudest a volume can be set. */
@@ -53,6 +55,7 @@ export function defaults(still = false): Settings {
       keyMap(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'KeyJ', 'KeyK', 'KeyL', 'KeyI', 'KeyO']),
     ],
     pads: [padMap(), padMap()],
+    found: [],
   };
 }
 
@@ -73,6 +76,7 @@ export function parse(saved: string | null, still = false): Settings {
   for (const k of ['muted', 'calm'] as const) if (typeof got[k] === 'boolean') s[k] = got[k];
   for (const k of ['shake', 'rumble'] as const) if (LEVELS.includes(got[k])) s[k] = got[k];
   if (QUALITIES.includes(got.quality)) s.quality = got.quality;
+  if (Array.isArray(got.found)) s.found = got.found.filter((x: unknown) => typeof x === 'string');
   const list = (v: unknown, ok: (x: unknown) => boolean) => Array.isArray(v) && v.length > 0 && v.every(ok);
   for (const i of [0, 1] as const) {
     for (const a of ACTIONS) {

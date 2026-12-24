@@ -141,3 +141,52 @@ test('the lake fills as blood is spilled, the eye turns to a big hit, and both s
   expect(r.fresh).toEqual([0, 0]);
   expect(errors).toEqual([]);
 });
+
+test('the slaughterhouse draws its saws, cleaver, carcasses and finisher without a hitch', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('pageerror', (e) => errors.push(e.message));
+  await setup(page);
+  const r = await run(page, (w) => {
+    const g = w.g;
+    g.begin('vesna', 'gozan', '2p', 'abattoir');
+    let press: string | null = null;
+    g.inputs = () => { const i = { ...w.noInput(), press }; press = null; return [i, w.noInput()]; };
+    w.step(200);
+    g.draw();
+    const { arena } = g.sim, [a, b] = g.sim.f, seen: string[] = [];
+    // each hazard as it warns, strikes and rests
+    for (const h of [arena.hazards[0], arena.hazards[2]]) {
+      a.x = -840; b.x = 840;
+      h.st = 'warn'; h.t = 12;
+      w.step(8); g.draw();
+      w.step(10); g.draw();
+      seen.push(`${h.spec.kind} ${h.st}`);
+      h.st = 'rest'; h.t = 9000;
+      w.step(4);
+    }
+    // a carcass and a drum burst into gore, and a wall smash throws sparks
+    const before = g.fx.gore.pieces.length;
+    arena.shatter(arena.objects[0], g.sim.ev);
+    arena.shatter(arena.objects[2], g.sim.ev);
+    g.on({ e: 'splat', x: 800, y: -150, dir: 1, vic: 1 });
+    w.step(3); g.draw();
+    const gore = g.fx.gore.pieces.length - before;
+    a.wins = 1;
+    for (let i = 0; i < 900 && g.sim.phase !== 'dizzy'; i++) {
+      if (g.sim.phase === 'fight') { b.hp = 1; a.x = b.x - 100; if (i % 30 === 0) press = 'lp'; }
+      w.step();
+    }
+    w.step(60);
+    a.x = b.x - 120;
+    press = 'th';
+    w.step(3);
+    const fed = g.sim.fed && g.sim.phase;
+    for (let i = 0; i < 1500 && g.sim.phase !== 'end'; i++) { w.step(); if (i % 40 === 0) g.draw(); }
+    return { seen, gore, fed, end: g.sim.phase };
+  });
+  expect(r.seen).toEqual(['saw on', 'cleaver on']);
+  expect(r.gore).toBeGreaterThan(10);
+  expect([r.fed, r.end]).toEqual(['finisher', 'end']);
+  expect(errors).toEqual([]);
+});

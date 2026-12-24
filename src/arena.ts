@@ -188,6 +188,11 @@ export class Arena {
         this.shatter(q, ev);
   }
 
+  /** How fast a hazard is moving, with its direction. */
+  static speed({ spec: { x = 0, to = x, on }, st }: Hazard) {
+    return st === 'on' ? (to - x) / on : 0;
+  }
+
   /** One tick of a live round. Returns the hazard that hurts each fighter on this tick, if any. */
   step(bodies: [Body, Body], ev: Out): [Hazard | null, Hazard | null] {
     for (const o of this.objects) this.tickObject(o, bodies, ev);
@@ -225,10 +230,11 @@ export class Arena {
   }
 
   private tickHazard(h: Hazard, [a, b]: [Body, Body], ev: Out) {
+    h.x += Arena.speed(h);
     if (--h.t > 0) return;
     const { kind, half, warn, on, rest } = h.spec;
-    if (h.st === 'rest' && h.spec.x === undefined)
-      h.x = this.clamp((a.box[0] + a.box[2] / 2 + b.box[0] + b.box[2] / 2) / 2, half);
+    if (h.st === 'rest')
+      h.x = h.spec.x ?? this.clamp((a.box[0] + a.box[2] / 2 + b.box[0] + b.box[2] / 2) / 2, half);
     const { x } = h;
     if (h.st === 'rest') {
       h.st = 'warn';

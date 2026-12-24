@@ -31,7 +31,10 @@ test('hazards can be switched off on the arena screen, by keyboard or controller
   expect(await see()).toEqual(['arena', true, 2]);
   await run(page, (w) => w.key('ArrowDown'));
   expect(await see()).toEqual(['arena', false, 0]);
-  await run(page, (w) => w.key('ArrowRight')); // only one arena: nowhere to go
+  // the choice holds for every arena
+  await run(page, (w) => w.key('ArrowRight'));
+  expect(await run(page, (w) => [w.g.stageId, w.g.sim.arena.hazards.length])).toEqual(['abattoir', 0]);
+  await run(page, (w) => w.key('ArrowLeft'));
   await run(page, (w) => w.key('Enter'));
   expect(await see()).toEqual(['fight', false, 0]);
   // and it stays off for the next fight, until someone switches it back on
@@ -43,7 +46,7 @@ test('hazards can be switched off on the arena screen, by keyboard or controller
 
 test('the arena screen comes after the fighters, and back returns to them', async ({ page }) => {
   await setup(page);
-  await run(page, (w) => { w.g.arenas = ['lake', 'lake']; w.key('Enter'); w.key('Enter'); w.key('Enter'); w.step(5); w.g.draw(); });
+  await run(page, (w) => { w.key('Enter'); w.key('Enter'); w.key('Enter'); w.step(5); w.g.draw(); });
   expect(await run(page, (w) => [w.g.screen, w.g.mode, w.g.arena])).toEqual(['arena', '1p', 'lake']);
   expect(await run(page, (w) => { w.key('ArrowLeft'); w.g.draw(); return w.g.arena; })).toBe('random');
   expect(await run(page, (w) => { w.key('Escape'); return [w.g.screen, w.g.locked]; })).toEqual(['select', [false, false]]);

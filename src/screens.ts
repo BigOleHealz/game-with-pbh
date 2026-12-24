@@ -372,13 +372,14 @@ function binds(game: Game, h: C2) {
 
 function moves(game: Game, h: C2) {
   const i = game.moveList,
-    C = CHARS[game.sim.f[i].ch],
+    { ch } = game.sim.f[i],
+    C = CHARS[ch],
     sets = fightKeys(game, i),
     k = menuKeys(game),
     /** The same move on each half of the keyboard. */
     on = (f: (m: FightKeys) => string) => sets.map(f).join('  or  '),
-    STEP = 23.6,
-    rows: [string, string][] = [
+    feast = game.sim.arena.def.finisher,
+    shared: [string, string][] = [
       ['LIGHT', on((m) => m.lp)],
       ['HEAVY', on((m) => m.hp)],
       ['KICK', on((m) => m.lk)],
@@ -386,30 +387,42 @@ function moves(game: Game, h: C2) {
       ['SWEEP', on((m) => `${m.d} + ${m.lk}`)],
       ['THROW, OR ESCAPE ONE', on((m) => `${m.lp} + ${m.lk}`)],
       ['BACK THROW', on((m) => `BACK + ${m.lp} + ${m.lk}`)],
-      ['LIFT A BOULDER, THEN SMASH IT', on((m) => `${m.lp} + ${m.hp}, THEN ANY ATTACK`)],
+      ['LIFT SOMETHING, THEN SMASH IT', on((m) => `${m.lp} + ${m.hp}, THEN ANY ATTACK`)],
       ['BREAK OUT OF A COMBO', `HALF THE METER, ${on((m) => `${m.lp} + ${m.lk}`)}`],
       ['BLOCK', 'HOLD BACK'],
-      ['PARRY', 'PRESS BACK JUST BEFORE THE HIT LANDS'],
-      ['ROLL AS YOU GET UP', 'HOLD FORWARD OR BACK ON THE FLOOR'],
+      ['PARRY', 'PRESS BACK JUST BEFORE THE HIT'],
+      ['ROLL AS YOU GET UP', 'HOLD FORWARD OR BACK'],
       ['DASH', 'DOUBLE TAP LEFT OR RIGHT'],
+    ],
+    own: [string, string][] = [
       [C.moves.sp.name!, on((m) => m.sp)],
       [C.moves.fsp.name!, on((m) => `FORWARD + ${m.sp}`)],
       [C.moves.dsp.name!, on((m) => `${m.d} + ${m.sp}`)],
       [C.moves.bsp.name!, on((m) => `BACK + ${m.sp}`)],
       ['POWERED-UP SPECIAL', `A THIRD OF THE METER, ${on((m) => `${m.hp} + ${m.sp}`)}`],
       [`ULTRA: ${C.ultra.name}`, `FULL METER, ${on((m) => m.su)}`],
-      [`FINISHER: ${C.finisher.name}`, `END THEM, GET CLOSE, ${on((m) => m.hp)}`],
-    ];
+    ],
+    // all of these are for END THEM, up close
+    ends: [string, string][] = [
+      [C.finisher.name, on((m) => m.hp)],
+      [C.endings.second.name, on((m) => m.lk)],
+      [settings.found.includes(ch) ? C.endings.secret.name : '? ? ?', on((m) => `${m.d} + ${m.lk}`)],
+      ...(feast ? ([[feast.name, on((m) => `${m.lp} + ${m.lk}`)]] as [string, string][]) : []),
+    ],
+    TOP = 182,
+    STEP = 34,
+    column = (rows: [string, string][], x: number, y: number, col: string) =>
+      rows.forEach(([name, s], n) => {
+        line(h, name, x, y + n * STEP, 24, col, { al: 'right', max: 285 });
+        line(h, s, x + 18, y + n * STEP, 22, '#fff', { al: 'left', max: 300 });
+      });
   drip(h, C.name, 640, 62, 74, 70);
   line(h, `◀   ${who(game, i)}   ▶`, 640, 122, 32, P_COL[i]);
-  rows.forEach(([name, s], n) => {
-    const y = 156 + n * STEP;
-    line(h, name, 610, y, 21, n > 17 ? '#ffec3d' : n > 12 ? '#36f0ff' : '#ff7a94', { al: 'right', max: 570 });
-    line(h, s, 650, y, 20, '#fff', { al: 'left', max: 600 });
-  });
-  line(h, `${C.trait.name}:  ${C.trait.tip}`, 640, 156 + rows.length * STEP + 6, 23, '#36f0ff', {
-    max: 1200,
-  });
+  column(shared, 312, TOP, '#ff7a94');
+  column(own, 940, TOP, '#36f0ff');
+  line(h, 'FINISHERS: AT END THEM, GET CLOSE AND PRESS', 950, TOP + own.length * STEP + 12, 23, '#ffec3d');
+  column(ends, 940, TOP + (own.length + 1) * STEP + 14, '#ffec3d');
+  line(h, `${C.trait.name}:  ${C.trait.tip}`, 640, 636, 23, '#36f0ff', { max: 1200 });
   hints(h, [
     [k.side, 'OTHER FIGHTER'],
     [k.back, 'BACK'],
