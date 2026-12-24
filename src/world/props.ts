@@ -203,10 +203,10 @@ const turned = (profile: [number, number][], col: string, n = 22) =>
   );
 
 const SHAPES = {
-  // one length of rope, 60 long, and a noose 40 wide
+  // one length of rope, 60 long, and a loop 40 wide
   rope: () => strands(60, 3, 2.7),
   ropes: () => strands(900, 45, 2.7),
-  noose: () => [
+  loop: () => [
     ...[0, 1, 2].map((s) =>
       tube(
         Array.from({ length: 73 }, (_, i) => {

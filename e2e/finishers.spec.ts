@@ -73,7 +73,7 @@ test('a finisher can be skipped, with the ultra button or from the pause menu, a
   await setup(page);
   const r = await run(page, (w) => {
     const g = w.g, seen: unknown[] = [];
-    for (const how of ['button', 'menu']) {
+    for (const how of ['watch', 'button', 'menu']) {
       g.begin('vesna', 'gozan', '2p', 'lake');
       let press: string | null = null;
       g.inputs = () => { const i = { ...w.noInput(), press }; press = null; return [i, w.noInput()]; };
@@ -89,12 +89,16 @@ test('a finisher can be skipped, with the ultra button or from the pause menu, a
       const early = g.sim.phase;
       w.step(60);
       if (how === 'button') { press = 'su'; w.step(3); }
+      else if (how === 'watch') { for (let i = 0; i < 1500 && g.sim.phase === 'finisher'; i++) w.step(); }
       else { w.key('KeyP'); w.key('ArrowDown'); w.key('Enter'); w.step(3); }
       g.draw();
-      seen.push([early, g.sim.phase, g.sim.winner, b.hidden || b.flat, g.paused]);
+      seen.push({ early, phase: g.sim.phase, winner: g.sim.winner, paused: g.paused, left: g.sim.f.map((f: any) => [f.x, f.y, f.hp, f.hidden, f.st]) });
     }
     return seen;
   });
-  expect(r).toEqual([['finisher', 'end', 0, true, false], ['finisher', 'end', 0, true, false]]);
+  const [watched, button, menu] = r;
+  expect(watched).toMatchObject({ early: 'finisher', phase: 'end', winner: 0, paused: false });
+  expect(button).toEqual(watched);
+  expect(menu).toEqual(watched);
   expect(errors).toEqual([]);
 });

@@ -219,8 +219,8 @@ export function roped(from: Place, to: Place, slack = 0, n = slack ? 8 : 1): Pla
   });
 }
 /** A loop of it round something, `wide` and `deep`, tilted by `turn` radians. */
-export const noose = (at: Place, wide: number, deep = wide * 0.8, turn = 0): Placed => ({
-  id: 'noose',
+export const loop = (at: Place, wide: number, deep = wide * 0.8, turn = 0): Placed => ({
+  id: 'loop',
   x: at.x,
   y: at.y,
   z: at.z ?? 0,

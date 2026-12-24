@@ -2,7 +2,7 @@
 import type { MoveId, Spot, Ultra } from '../moves.ts';
 import { wrestle, type Atk, type Pose } from '../poses.ts';
 import type { Layer } from '../audio.ts';
-import { between, build, FLOORED, noose, palm, roped, STANCE, type Cue, type Show, snaps } from './show.ts';
+import { between, build, FLOORED, loop, palm, roped, STANCE, type Cue, type Show, snaps } from './show.ts';
 
 /** Where he stands, and the frames on which the victim meets the floor: behind him, in front, and again. */
 const POST = -265,
@@ -306,7 +306,7 @@ export const show = (A: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
       turn = Math.atan2(chest.y - hip.y, chest.x - hip.x) + Math.PI / 2;
     // render.ts throws the rope, as for any move that pulls
     if (part === 'scene' && n < 92)
-      return [...roped(hand, at, n < 9 ? 30 - n * 3 : 0), noose(at, 38, 32, turn)];
+      return [...roped(hand, at, n < 9 ? 30 - n * 3 : 0), loop(at, 38, 32, turn)];
     if (part === 'fatal') {
       const cut = n >= 52,
         out = Math.min(1, Math.max(0, (n - 8) / 6)),
@@ -319,7 +319,7 @@ export const show = (A: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
           : { ...between(spin, at, out), z: 0 };
       return [
         ...roped(hand, to, cut ? 26 : 24 * (1 - tight)),
-        noose(to, cut ? 26 : 44 - tight * 32, cut ? 22 : 36 - tight * 25, cut ? 1.4 : 0),
+        loop(to, cut ? 26 : 44 - tight * 32, cut ? 22 : 36 - tight * 25, cut ? 1.4 : 0),
       ];
     }
     if (part !== 'scene' || n < 84 || n > 121) return [];

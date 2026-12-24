@@ -8,7 +8,7 @@ import {
   build,
   FLOORED,
   LIMP,
-  noose,
+  loop,
   palm,
   roped,
   STANCE,
@@ -633,7 +633,7 @@ const pinata = (P: Poses): Cut => ({
       hand = palm(own);
     if (n > 8 && n < 20) {
       const at = between(hand, between(hip, chest, 0.72), Math.min(1, (n - 8) / 8));
-      all.push(...roped(hand, at, 12), noose(at, 38));
+      all.push(...roped(hand, at, 12), loop(at, 38));
     } else if (n >= 20) {
       // over something high up, out of sight, and round the waist, like any other party decoration
       const held = n < BURST,
@@ -641,7 +641,7 @@ const pinata = (P: Poses): Cut => ({
         at = held ? { ...between(hip, chest, 0.72), z: 0 } : { x: hip.x + sway, y: -330, z: 0 };
       all.push(
         ...roped({ x: hip.x * 0.98, y: -1100, z: -60 }, { ...at, z: held ? -30 : 0 }),
-        noose(at, held ? 38 : 22, held ? 32 : 18, foe.pose[10] * 0.017 * (held ? 1 : 0)),
+        loop(at, held ? 38 : 22, held ? 32 : 18, foe.pose[10] * 0.017 * (held ? 1 : 0)),
       );
     }
     if (n >= 46 && n <= 214) all.push({ id: 'stick', ...hand, rz: aimed(own), rx: t * 0.02 });
