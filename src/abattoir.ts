@@ -30,8 +30,7 @@ import {
   Vector3,
 } from 'three';
 import { GROW, type Hazard, type StageObject, type Wall } from './arena.ts';
-import type { Backdrop, Prop, Scenery } from './backdrops.ts';
-import type { Sim } from './sim.ts';
+import type { Backdrop, Feast, Prop, Scenery } from './backdrops.ts';
 import {
   floorMaterial,
   mistMaterial,
@@ -1230,7 +1229,7 @@ function wall(s: Shared): Prop<Wall> {
 }
 
 /** A hook for the loser, and the cleaver for what hangs on it. */
-function finisher(s: Shared): Prop<Sim> {
+function finisher(s: Shared): Prop<Feast> {
   const object = new Group(),
     { object: blade, glow } = cleaver(s),
     rig = new Mesh(merge([hook(2.1), chain(1100).translate(38, 1270, 0)]), metal(s));
@@ -1239,15 +1238,26 @@ function finisher(s: Shared): Prop<Sim> {
   object.add(rig, blade);
   /** Height of the hook over the feet of whoever hangs on it. */
   const HANG = 205;
+  /** While it is on offer, the hook comes down and swings over the loser's head. */
+  let near = 0;
   return {
     object,
-    update(sim, t) {
+    update({ sim, part, n: at }, t) {
       const w = sim.f[sim.winner],
         v = sim.f[sim.winner ? 0 : 1],
-        n = sim.phase === 'finisher' ? sim.pt : 999,
+        n = part === 'scene' ? at : 0,
         { beats, kill } = sim.arena.def.finisher!,
         caught = beats.find((b) => b.do === 'fly')!,
         ready = -v.lift + HANG;
+      near += ((part === 'offer' ? 1 : 0) - near) * 0.08;
+      object.visible = part === 'scene' || near > 0.01;
+      blade.visible = part === 'scene';
+      rig.rotation.z = part === 'scene' ? 0 : Math.sin(t * 0.05) * 0.035;
+      if (part !== 'scene') {
+        rig.position.set(v.x, 322 + 900 * (1 - near), -60);
+        return;
+      }
+      rig.position.z = 26;
       if (n < caught.to) {
         rig.position.x = sim.arena.clamp(w.x + w.face * caught.x, 130);
         rig.position.y = caught.height + HANG + 700 * (1 - smooth((n - 18) / 36));

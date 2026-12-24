@@ -25,7 +25,7 @@ function listen({ cues }: Act) {
       snd: new Proxy({}, { get: (_, k) => () => void (['build', 'hush', 'drop'].includes(String(k)) && out.push({ at, dread: true })) }),
       blow: (stuff: StuffId, force: number, layers: Layer[]) => void out.push({ at, blow: { stuff, force, layers } }),
       cry: (who: 'own' | 'foe', c: string | null) => void out.push({ at, cry: [who, c] }),
-      shake() {}, wave() {}, impact() {}, flash() {}, hang() {}, wound() {}, slow() {},
+      shake() {}, wave() {}, impact() {}, flash() {}, hang() {}, wound() {}, slow() {}, stare() {},
     } as unknown as Cue);
   return out;
 }

@@ -4,6 +4,7 @@ import type { Aim } from './camera.ts';
 import type { FighterView } from './fighterView.ts';
 import { cut as abattoir } from './finishers/abattoir.ts';
 import { CUTS } from './finishers/index.ts';
+import { cut as lake } from './finishers/lake.ts';
 import { LOOKS } from './looks/index.ts';
 import { CHARS, type CharId, type Finisher } from './moves.ts';
 import type { Pt } from './rig.ts';
@@ -67,7 +68,7 @@ export function direct({ beats, kill, zoom }: Finisher): Angle[] {
   ];
   let side = 1;
   for (const b of beats) {
-    const at = ('at' in b ? b.at : 'from' in b ? b.from : 0) - 3,
+    const at = ('at' in b ? b.at : 'from' in b ? (b.from ?? 0) : 0) - 3,
       last = shots.at(-1)!;
     if (at - last.at < 26 || at > kill.at - 24) continue;
     if (b.do === 'hit' || b.do === 'blink')
@@ -127,7 +128,7 @@ export function cutsOf(ch: CharId) {
   return c;
 }
 /** How an arena's finisher looks, if it has more to it than its beats. */
-export const FEASTS: Partial<Record<BackdropId, Cut>> = { abattoir };
+export const FEASTS: Partial<Record<BackdropId, Cut>> = { lake, abattoir };
 const directed = new Map<Finisher, Cut>();
 
 export interface Reel {

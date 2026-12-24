@@ -826,6 +826,8 @@ export class Game {
     }
     return !!u && u.part !== 'omen' && u.act.cues.some(([at]) => at === u.n);
   }
+  /** How hard the sky glares at whoever is about to be fed to the arena. */
+  private stare = 0;
   /** Set off whatever an ultimate has planned for frame n. */
   private cue({ act, cut }: { act: Act; cut?: Scene['cut'] }, n: number, who: 0 | 1) {
     const [own, foe] = who ? [this.views[1], this.views[0]] : this.views,
@@ -857,6 +859,7 @@ export class Game {
         flash: (power, colour) => this.flash(power, colour),
         hang: () => this.gut(vic),
         wound: (at, force, slash = false) => foe.wound({ ...at, dir: this.sim.mark.dir, force, slash }),
+        stare: (power) => (this.stare = power),
         slow: (ticks) => (this.slow = Math.max(this.slow, ticks)),
         cry: (side, c) => {
           const by = side === 'own' ? who : vic;
@@ -974,6 +977,8 @@ export class Game {
       });
     else s.f.forEach((f, i) => this.views[i].still(f, s));
     const ult = this.ultimate();
+    // the arena would like them, if nobody else does
+    this.stare = s.phase === 'dizzy' && s.arena.def.finisher ? 0.35 : this.stare * 0.93;
     if (ult && ult.part !== 'omen' && ult.n !== this.cued && ult.n)
       this.cue(ult, (this.cued = ult.n), ult.who);
     // open wounds drip, more the more there are
@@ -1029,14 +1034,19 @@ export class Game {
     p.shock *= 0.972;
     const danger = s.phase === 'fight' ? s.arena.hazards.find((h) => h.st !== 'rest') : undefined,
       aim = danger?.spec.kind === 'glare' ? danger : null;
-    p.glare += ((aim ? (aim.st === 'on' ? 1 : 0.5) : 0) - p.glare) * (aim?.st === 'on' ? 0.5 : 0.06);
-    const keen = danger ? 0.14 : p.shock > 0.2 ? 0.22 : 0.05,
-      at = danger ? danger.x : this.shockAt,
+    p.glare += ((aim ? (aim.st === 'on' ? 1 : 0.5) : this.stare) - p.glare) * (aim?.st === 'on' ? 0.5 : 0.06);
+    const meal = this.stare > 0.1 ? this.views[s.winner ? 0 : 1].j.chest : null,
+      keen = danger || meal ? 0.14 : p.shock > 0.2 ? 0.22 : 0.05,
+      at = danger ? danger.x : meal ? meal.x : this.shockAt,
       lk =
         keen > 0.05
           ? (at - this.cam.x) / 420
           : (cx - this.cam.x) / 300 + Math.sin(this.t * 0.011) * 0.4 + (a.x + b.x) / 1400,
-      down = keen > 0.05 ? -1.1 : -0.6 + Math.sin(this.t * 0.017) * 0.25;
+      down = meal
+        ? Math.max(-1.1, Math.min(0.2, -meal.y / 330 - 1.4))
+        : keen > 0.05
+          ? -1.1
+          : -0.6 + Math.sin(this.t * 0.017) * 0.25;
     p.look = [
       p.look[0] + (Math.max(-1, Math.min(1, lk)) - p.look[0]) * keen,
       p.look[1] + (down - p.look[1]) * keen,

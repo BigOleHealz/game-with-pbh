@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { AI } from '../src/ai.ts';
+import { EAT } from '../src/finishers/lake.ts';
 import { ROSTER, type CharId } from '../src/moves.ts';
 import { HURL, LIFT, noInput, Sim, type Btn, type Ev, type Input } from '../src/sim.ts';
 import { STAGES, type StageDef } from '../src/stages.ts';
@@ -138,28 +139,43 @@ function won(id: CharId, me: 0 | 1, x: number, gap: number, stage = STAGE) {
   return { s, w, v };
 }
 
-test('light + kick in END THEM feeds the loser to the arena, for every winner, either side, anywhere', () => {
-  for (const id of ROSTER)
-    for (const me of BOTH)
-      for (const x of [-830, 0, 830]) {
-        const { s, v } = won(id, me, x, Math.abs(x) > 800 && Math.sign(x) === (me ? 1 : -1) ? -120 : 150);
-        press(s, me, { press: 'th' });
-        assert.deepEqual([s.phase, s.fed, s.finale.name], ['finisher', true, 'PRIME CUTS'], id);
-        const seen: Ev[] = [];
-        let hung = 0;
-        for (let i = 0; i < 900 && s.phase === 'finisher'; i++) {
-          idle(s);
-          seen.push(...s.ev.splice(0));
-          hung = Math.min(hung, v.lift);
-          assert.ok(Math.abs(v.x) <= STAGE.half, 'inside the arena');
+test('light + kick in END THEM feeds the loser to the arena, for every arena and winner, either side, anywhere', () => {
+  for (const stage of Object.values(STAGES) as StageDef[])
+    for (const id of ROSTER)
+      for (const me of BOTH)
+        for (const x of [30 - stage.half, 0, stage.half - 30]) {
+          const { s, w, v } = won(id, me, x, x && Math.sign(x) === (me ? 1 : -1) ? -120 : 150, stage),
+            { finisher } = stage,
+            label = `${stage.name} ${id} ${me} ${x}`;
+          assert.ok(finisher, `${stage.name} has a finisher of its own`);
+          press(s, me, { press: 'th' });
+          assert.deepEqual([s.phase, s.fed, s.finale.name], ['finisher', true, finisher.name], label);
+          const seen: Ev[] = [];
+          let hung = 0;
+          for (let i = 0; i < 1200 && s.phase === 'finisher'; i++) {
+            idle(s);
+            seen.push(...s.ev.splice(0));
+            hung = Math.min(hung, v.lift);
+            for (const f of [w, v]) assert.ok(Math.abs(f.x) <= stage.half, `${label} stays inside`);
+          }
+          assert.deepEqual([s.phase, s.winner, w.st], ['end', me, 'win'], label);
+          assert.ok(hung < -150, 'off the floor');
+          assert.equal(seen.filter((e) => e.e === 'dice').length, 1);
+          s.startRound();
+          assert.equal(s.fed, false);
         }
-        assert.equal(s.phase, 'end');
-        assert.equal(s.winner, me);
-        assert.ok(hung < -150, 'off the floor');
-        assert.equal(seen.filter((e) => e.e === 'dice').length, 1);
-        s.startRound();
-        assert.equal(s.fed, false);
-      }
+});
+
+test('the mouth of the lake swallows them up to the waist, clear of the winner, even against a wall', () => {
+  for (const me of BOTH)
+    for (const x of [30 - STAGES.lake.half, 0, STAGES.lake.half - 30]) {
+      const { s, w, v } = won('gozan', me, x, x && Math.sign(x) === (me ? 1 : -1) ? -120 : 150, STAGES.lake);
+      press(s, me, { press: 'th' });
+      while (s.phase === 'finisher' && s.pt < EAT.bites[0]) idle(s);
+      assert.ok(v.lift > 90, 'under the floor');
+      assert.ok(Math.abs(w.x - v.x) > 200, `the winner is ${Math.abs(w.x - v.x)} away`);
+      assert.equal(Math.sign(v.x - w.x), w.face);
+    }
 });
 
 test('the two buttons may be a few frames apart, and too far away they do nothing special', () => {
@@ -175,14 +191,11 @@ test('the two buttons may be a few frames apart, and too far away they do nothin
   assert.deepEqual([s.phase, s.fed], ['dizzy', false]);
 });
 
-test('heavy is still the fighter’s own finisher, and the lake has none of its own', () => {
+test('heavy is still the fighter’s own finisher', () => {
   const own = won('vesna', 0, 100, 150).s;
   press(own, 0, { press: 'hp' });
   assert.deepEqual([own.phase, own.fed], ['finisher', false]);
   assert.notEqual(own.finale.name, 'PRIME CUTS');
-  const lake = won('vesna', 0, 100, 150, STAGES.lake).s;
-  press(lake, 0, { press: 'th' });
-  assert.equal(lake.fed, false);
 });
 
 test('the CPU uses the arena finisher some of the time', () => {

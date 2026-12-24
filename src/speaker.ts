@@ -8,8 +8,8 @@ import {
   ANNOUNCER,
   CALLS,
   CRIES,
+  FEASTS,
   PAIN,
-  PRIME_CUTS,
   STEER,
   THROES,
   VOICES,
@@ -77,6 +77,7 @@ export class Speaker {
   warm() {
     const todo: [Throat, Line][] = [
       ...Object.values(CALLS).flat(),
+      ...Object.values(FEASTS),
       ...ROSTER.flatMap((c) => [wins(c), VOICES[c].finisher, ...Object.values(VOICES[c].endings)]),
     ].map((l) => [ANNOUNCER, l]);
     for (const c of ROSTER)
@@ -84,7 +85,8 @@ export class Speaker {
     // needed less often, so after everything else
     for (const c of ROSTER)
       for (const [k, ls] of Object.entries(THROES))
-        if (k !== 'moo' && (k !== 'burp' || c === 'gozan')) for (const l of ls) todo.push([VOICES[c].throat, l]);
+        if (k !== 'moo' && (k !== 'burp' || c === 'gozan'))
+          for (const l of ls) todo.push([VOICES[c].throat, l]);
     for (const l of THROES.moo) todo.push([STEER, l]);
     const next = () => {
       const one = todo.shift();
@@ -185,7 +187,8 @@ export class Speaker {
     const line: Line = this.pick(`${who}${c}`, { ...CRIES, ...THROES }[c]),
       throat = c === 'moo' ? STEER : VOICES[ch].throat;
     this.stop(who);
-    if (this.play(who, throat, line, PAIN.length, 0.85)) this.snd.dip(0.45, 0.5, this.now[who]!.src.buffer!.duration * 0.7);
+    if (this.play(who, throat, line, PAIN.length, 0.85))
+      this.snd.dip(0.45, 0.5, this.now[who]!.src.buffer!.duration * 0.7);
   }
   /** A fighter says their own line: the signature first, then the other, in turn. */
   boast(who: 0 | 1, ch: CharId, after = 0) {
@@ -197,7 +200,11 @@ export class Speaker {
   /** Call out the finisher that has just killed someone. */
   private name(sim: Sim) {
     const { finisher, endings } = VOICES[sim.f[sim.winner].ch];
-    return this.say(sim.ending ? endings[sim.ending] : sim.fed ? PRIME_CUTS : finisher, 1, 0.6);
+    return this.say(
+      sim.ending ? endings[sim.ending] : sim.fed ? FEASTS[sim.arena.def.backdrop] : finisher,
+      1,
+      0.6,
+    );
   }
 
   /** Something happened in the fight. Returns whether the announcer called it out loud, which means that

@@ -3,13 +3,14 @@ import { test } from 'node:test';
 import { CHARS, type CharId } from '../src/moves.ts';
 import { Deck } from '../src/speaker.ts';
 import { speak, VOICE_RATE, type Line, type Throat } from '../src/voice.ts';
-import { ANNOUNCER, CALLS, CRIES, PAIN, VOICES, wins } from '../src/voices.ts';
+import { ANNOUNCER, CALLS, CRIES, FEASTS, PAIN, VOICES, wins } from '../src/voices.ts';
 
 const IDS = Object.keys(VOICES) as CharId[];
 const secs = (d: Float32Array) => d.length / VOICE_RATE;
 const rms = (d: Float32Array) => Math.sqrt(d.reduce((a, x) => a + x * x, 0) / d.length);
 const all: [string, Throat, Line][] = [
   ...Object.entries(CALLS).flatMap(([k, ls]) => ls.map((l): [string, Throat, Line] => [`${k}: ${l.text}`, ANNOUNCER, l])),
+  ...Object.values(FEASTS).map((l): [string, Throat, Line] => [l.text, ANNOUNCER, l]),
   ...IDS.flatMap((id) => {
     const { throat, finisher, endings, lines } = VOICES[id];
     return [

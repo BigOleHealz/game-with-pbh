@@ -1,6 +1,7 @@
 // Who sounds like what, and everything they say. All lines were written for this game, and none of the voices
 // is meant to sound like a real person. `say` spells a line in the sounds listed in voice.ts.
 import type { CharId, Encore } from './moves.ts';
+import type { BackdropId } from './stages.ts';
 import type { Line, Throat } from './voice.ts';
 
 const line = (text: string, say: string, tune?: number[]): Line => ({ text, say, tune });
@@ -145,8 +146,11 @@ export const VOICES: Record<CharId, Voice> = {
     ],
   },
 };
-/** An arena's own finisher. */
-export const PRIME_CUTS = line('Prime cuts!', 'p r ay1 m k ah2 t s');
+/** Each arena's own finisher. */
+export const FEASTS: Record<BackdropId, Line> = {
+  lake: line('Feed the eye!', 'f iy1 d dh iy ay2'),
+  abattoir: line('Prime cuts!', 'p r ay1 m k ah2 t s'),
+};
 export const wins = (ch: CharId): Line =>
   line(`${ch} wins!`, `${VOICES[ch].name} w ih2 n z`, [1.05, 1.1, 1.15, 0.8]);
 
