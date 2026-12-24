@@ -1,0 +1,363 @@
+// How the menus look. What their buttons do is in menus.ts.
+import { H, W } from './camera.ts';
+import { FighterView } from './fighterView.ts';
+import { fightKeys, hints, line, menuKeys, type FightKeys } from './glyphs.ts';
+import { drip, text } from './hud.ts';
+import type { Game } from './main.ts';
+import { grid, items, type Pick } from './menus.ts';
+import { CHARS, type CharId } from './moves.ts';
+import { STAGES } from './stages.ts';
+
+type C2 = CanvasRenderingContext2D;
+const P_COL = ['#ffec3d', '#36f0ff'];
+
+/** The choices of the current list, from y down. */
+function list(game: Game, h: C2, y: number, gap = 56) {
+  items(game).forEach(({ name }, i) => {
+    const on = i === game.menu;
+    text(h, name, 640, y + i * gap, on ? 52 : 40, on ? '#ffec3d' : '#fff', {
+      al: 'center',
+      ink: on ? '#a8002c' : '#0a0014',
+    });
+  });
+}
+function shade(h: C2, a: number) {
+  h.fillStyle = `rgba(5,0,14,${a})`;
+  h.fillRect(0, 0, W, H);
+}
+
+export function title(game: Game, h: C2) {
+  if (game.page) return page(game, h);
+  const k = menuKeys(game),
+    g = h.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, 'rgba(5,0,14,.55)');
+  g.addColorStop(0.5, 'rgba(5,0,14,.12)');
+  g.addColorStop(1, 'rgba(5,0,14,.85)');
+  h.fillStyle = g;
+  h.fillRect(0, 0, W, H);
+  for (const [s, x] of [
+    ['血', 250],
+    ['幻', 1030],
+  ] as const)
+    text(h, s, x, 210, 330, 'rgba(255,255,255,.95)', {
+      jp: true,
+      al: 'center',
+      skew: 0,
+      ink: '#c4002a',
+      w: 20,
+    });
+  drip(h, 'HEMOTRIP', 640, 235, 178, game.t);
+  list(game, h, 420);
+  text(h, 'EXTREME CARTOON GORE, FLASHING LIGHTS', 640, 640, 24, '#e9c9ff', { al: 'center', skew: 0 });
+  hints(h, [
+    [k.move, 'CHOOSE'],
+    [k.ok, 'START'],
+  ]);
+}
+
+const views = new Map<string, FighterView>();
+/** A fighter's head and shoulders, for tiles and panels. `alt` is the second set of colours. */
+function portrait(
+  game: Game,
+  h: C2,
+  ch: CharId,
+  alt: boolean,
+  on: boolean,
+  y: number,
+  scale: number,
+  face: number,
+) {
+  const id = ch + alt;
+  let v = views.get(id);
+  if (!v) views.set(id, (v = new FighterView(ch, alt)));
+  v.time = game.t;
+  v.expr = on ? 'rage' : 'cool';
+  v.drawHead(h, 0, y, scale, 0, face);
+  return v;
+}
+/** Backing colours for a portrait. */
+function wall(h: C2, col: string, y0: number, y1: number) {
+  const g = h.createLinearGradient(0, y0, 0, y1);
+  g.addColorStop(0, col);
+  g.addColorStop(1, '#12001f');
+  h.fillStyle = g;
+}
+const glow = (ch: CharId, alt: boolean) => (views.get(ch + alt) ?? new FighterView(ch, alt)).pal.glow2;
+
+/** Whether player i's choice shows in the second colours: the same fighter twice. */
+const mirrored = (game: Game, i: 0 | 1) => i === 1 && game.pick[0] === game.pick[1];
+/** Whether player i has a cursor yet. */
+function active(game: Game, i: 0 | 1) {
+  return game.mode === '2p' ? !!game.seats.duo[i] : !i || game.locked[0];
+}
+
+export function select(game: Game, h: C2) {
+  const { cells, rows, cols } = grid(),
+    k = menuKeys(game),
+    solo = game.mode !== '2p';
+  shade(h, 0.66);
+  drip(
+    h,
+    game.mode === '1p' && game.locked[0] ? 'CHOOSE YOUR VICTIM' : 'CHOOSE YOUR BUTCHER',
+    640,
+    58,
+    74,
+    game.t,
+  );
+  for (const i of [0, 1] as const) panel(game, h, i);
+  const cw = Math.min(150, 540 / cols),
+    ch = Math.min(170, 420 / rows);
+  cells.forEach((p, n) => {
+    const row = Math.floor(n / cols),
+      inRow = Math.min(cols, cells.length - row * cols),
+      x = 640 + ((n % cols) - (inRow - 1) / 2) * cw,
+      y = 375 + (row - (rows - 1) / 2) * ch;
+    tile(game, h, p, x, y, cw - 14, ch - 14);
+  });
+  if (solo)
+    hints(h, [
+      [k.side, 'CHOOSE'],
+      [k.ok, 'LOCK IN'],
+      [k.go, 'FIGHT NOW'],
+      [k.back, 'BACK'],
+    ]);
+  else {
+    const pads = game.seats.duo.some((s) => s && s !== 'keys'),
+      keys = game.seats.duo.includes('keys') || !pads;
+    hints(h, [
+      [pads && keys ? '{b} / [ESC]' : pads ? '{b}' : '[ESC]', 'BACK'],
+      ...(pads ? [] : ([['{a}', 'JOIN WITH A CONTROLLER']] as [string, string][])),
+    ]);
+  }
+}
+
+function tile(game: Game, h: C2, p: Pick, x: number, y: number, w: number, t: number) {
+  const on = ([0, 1] as const).filter((i) => active(game, i) && game.pick[i] === p),
+    box = new Path2D();
+  box.roundRect(-w / 2, -t / 2, w, t, 8);
+  h.save();
+  h.translate(x, y);
+  h.save();
+  h.clip(box);
+  if (p === 'random') {
+    wall(h, '#5b1fff', -t / 2, t / 2);
+    h.fill(box);
+    text(h, '?', 0, 4, t * 0.75, '#fff', { al: 'center' });
+  } else {
+    wall(h, glow(p, false), -t / 2, t / 2);
+    h.fill(box);
+    portrait(game, h, p, false, on.length > 0, t * 0.12, t / 85, x > 640 ? -1 : 1);
+  }
+  h.restore();
+  h.lineWidth = 3;
+  h.strokeStyle = 'rgba(255,255,255,.8)';
+  h.stroke(box);
+  // two cursors on one tile sit inside each other
+  on.forEach((i, n) => {
+    const m = on.length > 1 ? 5 - n * 9 : 3;
+    h.strokeStyle = P_COL[i];
+    h.lineWidth = 8;
+    h.beginPath();
+    h.roundRect(-w / 2 - m, -t / 2 - m, w + m * 2, t + m * 2, 10);
+    h.stroke();
+  });
+  for (const i of on)
+    text(h, who(game, i), i ? w / 2 - 6 : -w / 2 + 6, -t / 2 + 8, game.mode === 'demo' ? 26 : 32, P_COL[i], {
+      al: i ? 'right' : 'left',
+      skew: 0,
+    });
+  h.restore();
+}
+function who(game: Game, i: 0 | 1) {
+  if (game.mode === 'demo') return `CPU ${i + 1}`;
+  return i && game.mode === '1p' ? 'CPU' : `P${i + 1}`;
+}
+
+/** One side of fighter select: who that player has, large, and what to press. */
+function panel(game: Game, h: C2, i: 0 | 1) {
+  const p = game.pick[i],
+    here = active(game, i),
+    ready = game.locked[i],
+    alt = mirrored(game, i),
+    box = new Path2D(i ? 'M-165,0 L165,0 L165,400 L-125,400 Z' : 'M-165,0 L165,0 L125,400 L-165,400 Z');
+  if (game.lit[i] > 0) game.lit[i]--;
+  h.save();
+  h.translate(i ? 1095 : 185, 112);
+  h.save();
+  h.clip(box);
+  if (here && p !== 'random') {
+    wall(h, glow(p, alt), 0, 400);
+    h.fill(box);
+    text(h, CHARS[p].kanji, i ? 50 : -50, 170, 290, 'rgba(255,255,255,.28)', {
+      jp: true,
+      al: 'center',
+      skew: 0,
+      w: 0.01,
+    });
+    portrait(game, h, p, alt, true, 225, 4.3, i ? -1 : 1);
+  } else {
+    wall(h, here ? '#5b1fff' : '#2a1040', 0, 400);
+    h.fill(box);
+    if (here) text(h, '?', 0, 200, 300, '#fff', { al: 'center' });
+  }
+  h.restore();
+  h.lineWidth = ready ? 9 : 5;
+  h.strokeStyle = here ? P_COL[i] : '#8b7f9c';
+  h.stroke(box);
+  text(h, who(game, i), i ? 150 : -150, 30, 54 + game.lit[i], P_COL[i], { al: i ? 'right' : 'left' });
+  if (ready) text(h, 'READY', 0, 366, 66, '#fff', { al: 'center', ink: '#c4002a' });
+  if (here) {
+    line(h, p === 'random' ? 'RANDOM' : CHARS[p].name, 0, 436, 50, '#fff', { max: 330 });
+    line(h, p === 'random' ? 'LEAVE IT TO FATE' : CHARS[p].title, 0, 478, 28, '#ffb3d0', { max: 330 });
+  }
+  const s = say(game, i);
+  if (s) line(h, s, 0, here ? 520 : 200, 30, P_COL[i], { max: here ? 340 : 270 });
+  h.restore();
+}
+/** What player i is holding and can press, or how to join. */
+function say(game: Game, i: 0 | 1) {
+  if (game.mode !== '2p') return '';
+  const s = game.seats.duo[i],
+    f = i ? '[J]' : '[F]',
+    ready = game.locked[i];
+  if (!s) return `{a} OR ${f}  JOIN`;
+  if (s === 'keys') {
+    const both = game.seats.keySeat(i ? 0 : 1) === i;
+    return `KEYBOARD    ${ready ? '[ESC]  UNDO' : `${both ? '[ENTER]' : f}  LOCK IN`}`;
+  }
+  if (s.lost) return 'LOST! PRESS {a} OR [ENTER]';
+  return `PAD ${s.pad + 1}    ${ready ? '{b}  UNDO' : '{a}  LOCK IN'}`;
+}
+
+/** The arena itself is on screen behind this, with the chosen fighters already at it. */
+export function arena(game: Game, h: C2) {
+  const k = menuKeys(game),
+    g = h.createLinearGradient(0, 0, 0, H),
+    n = [...game.arenas, 'random'].indexOf(game.arena);
+  g.addColorStop(0, 'rgba(5,0,14,.7)');
+  g.addColorStop(0.3, 'rgba(5,0,14,0)');
+  g.addColorStop(0.6, 'rgba(5,0,14,0)');
+  g.addColorStop(1, 'rgba(5,0,14,.92)');
+  h.fillStyle = g;
+  h.fillRect(0, 0, W, H);
+  if (game.arena === 'random') shade(h, 0.6);
+  drip(h, 'CHOOSE THE KILLING FLOOR', 640, 62, 74, game.t);
+  if (game.arena === 'random') text(h, '?', 640, 330, 330, '#fff', { al: 'center', ink: '#5b1fff' });
+  text(h, game.arena === 'random' ? 'RANDOM' : STAGES[game.arena].name, 640, 560, 86, '#ffec3d', {
+    al: 'center',
+    ink: '#a8002c',
+  });
+  for (let i = 0; i <= game.arenas.length; i++) {
+    h.fillStyle = i === n ? '#ffec3d' : 'rgba(255,255,255,.5)';
+    h.beginPath();
+    h.arc(640 + (i - game.arenas.length / 2) * 34, 625, i === n ? 9 : 6, 0, 7);
+    h.fill();
+  }
+  hints(h, [
+    [k.side, 'CHOOSE'],
+    [k.ok, 'FIGHT'],
+    [k.back, 'BACK'],
+  ]);
+}
+
+export function results(game: Game, h: C2) {
+  const s = game.sim,
+    w = s.f[s.winner],
+    k = menuKeys(game);
+  h.save();
+  h.globalAlpha = Math.min(1, s.pt / 20);
+  const g = h.createLinearGradient(0, 330, 0, H);
+  g.addColorStop(0, 'rgba(5,0,14,0)');
+  g.addColorStop(1, 'rgba(5,0,14,.92)');
+  h.fillStyle = g;
+  h.fillRect(0, 330, W, H - 330);
+  drip(h, `${CHARS[w.ch].name} FEASTS`, 640, 120, 100, s.pt);
+  if (w.hp >= 100) text(h, 'UNTOUCHED', 640, 200, 46, '#ffec3d', { al: 'center' });
+  // the choices show up once they work
+  h.globalAlpha = Math.max(0, Math.min(1, (s.pt - 40) / 10));
+  list(game, h, 640 - items(game).length * 56);
+  hints(h, [
+    [k.move, 'CHOOSE'],
+    [k.ok, 'SELECT'],
+  ]);
+  h.restore();
+}
+
+export function pauseMenu(game: Game, h: C2) {
+  shade(h, 0.74);
+  const gone = game.missing(),
+    k = menuKeys(game);
+  if (gone.length) {
+    const i = gone[0];
+    drip(h, 'CONTROLLER LOST', 640, 190, 110, 70);
+    line(
+      h,
+      game.mode === '1p' ? 'RECONNECT YOUR CONTROLLER' : `PLAYER ${i + 1}, RECONNECT YOUR CONTROLLER`,
+      640,
+      350,
+      54,
+      P_COL[i],
+    );
+    line(h, 'THEN PRESS ANY BUTTON ON IT', 640, 420, 38);
+    if (gone.length > 1) line(h, 'PLAYER 2 GOES NEXT', 640, 480, 32, P_COL[1]);
+    line(h, 'NO CONTROLLER?  [ENTER]  PLAY ON THE KEYBOARD', 640, 560, 32, '#8ff4ff');
+    hints(h, [['[ESC] / {view}', 'QUIT TO TITLE']]);
+    return;
+  }
+  if (game.page) return page(game, h);
+  drip(h, 'PAUSED', 640, 130, 120, game.pausedFor / 16);
+  list(game, h, 280, 68);
+  hints(h, [
+    [k.move, 'CHOOSE'],
+    [k.ok, 'SELECT'],
+    [game.device === 'pad' ? '{menu}' : '[P]', 'RESUME'],
+  ]);
+}
+
+/** Settings, or the move list. */
+function page(game: Game, h: C2) {
+  const k = menuKeys(game);
+  if (game.page === 'moves') return moves(game, h);
+  if (game.screen === 'title') shade(h, 0.74);
+  drip(h, 'SETTINGS', 640, 130, 110, 70);
+  list(game, h, 310, 76);
+  hints(h, [
+    [k.move, 'CHOOSE'],
+    [k.ok, 'CHANGE'],
+    [k.back, 'BACK'],
+  ]);
+}
+
+function moves(game: Game, h: C2) {
+  const i = game.moveList,
+    C = CHARS[game.sim.f[i].ch],
+    sets = fightKeys(game, i),
+    k = menuKeys(game),
+    /** The same move on each half of the keyboard. */
+    on = (f: (m: FightKeys) => string) => sets.map(f).join('  or  '),
+    rows: [string, string][] = [
+      ['LIGHT', on((m) => m.lp)],
+      ['HEAVY', on((m) => m.hp)],
+      ['KICK', on((m) => m.lk)],
+      ['SPECIAL', on((m) => m.sp)],
+      ['RUSH', on((m) => `FORWARD + ${m.sp}`)],
+      ['LAUNCHER', on((m) => `${m.d} + ${m.hp}`)],
+      ['SWEEP', on((m) => `${m.d} + ${m.lk}`)],
+      ['LIFT A BOULDER', on((m) => `${m.lp} + ${m.hp}`)],
+      ['BLOCK', 'HOLD BACK'],
+      ['DASH', 'DOUBLE TAP LEFT OR RIGHT'],
+      [`ULTRA: ${C.ultra.name}`, `FULL METER, ${on((m) => m.su)}`],
+      [`FINISHER: ${C.finisher.name}`, `END THEM, GET CLOSE, ${on((m) => m.hp)}`],
+    ];
+  drip(h, C.name, 640, 62, 74, 70);
+  line(h, `◀   ${who(game, i)}   ▶`, 640, 122, 32, P_COL[i]);
+  rows.forEach(([name, s], n) => {
+    const y = 172 + n * 42;
+    line(h, name, 610, y, 34, n > 9 ? '#ffec3d' : '#ff7a94', { al: 'right', max: 570 });
+    line(h, s, 650, y, 32, '#fff', { al: 'left', max: 600 });
+  });
+  hints(h, [
+    [k.side, 'OTHER FIGHTER'],
+    [k.back, 'BACK'],
+  ]);
+}
