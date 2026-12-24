@@ -36,7 +36,7 @@ import { GoreView } from './gore3d.ts';
 import { CRITTERS } from './critters.ts';
 import { domeMaterial, Shared } from './materials.ts';
 import { Props, type Placed } from './props.ts';
-import { slab } from './slab.ts';
+import { hide, slab } from './slab.ts';
 
 /** Where the lights are, relative to what the camera looks at. */
 const KEY = new Vector3(-520, 760, 900),
@@ -220,7 +220,7 @@ export class World {
     const px = document.createElement('canvas');
     px.width = px.height = 20;
     this.kept = [
-      slab(px, new Uint8ClampedArray(1600).fill(255), { x: 10, y: 10 }, 1, () => 9),
+      slab(hide(px), { x: 0, y: 0, w: 20, h: 20, solid: () => true }, { x: 10, y: 10 }, 1, () => 9),
       this.splashes.sample(),
     ];
     all.push(...this.kept);
@@ -261,8 +261,8 @@ export class World {
   }
 
   /** Put all blood and guts where they are now. */
-  bleed(fx: Fx) {
-    this.gore.update(fx);
+  bleed(fx: Fx, density: number) {
+    this.gore.update(fx, density);
     this.pools.update(this.gl, fx.stains, fx.wiped);
     if (fx.wiped) this.splashes.wipe();
     fx.wiped = false;

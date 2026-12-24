@@ -55,25 +55,48 @@ export function thickness({ width, height, data }: ImageData, density: number) {
   };
 }
 
-/** `px` holds the pixels of `img`, `mid` is the middle of the flesh in it, and `density` its pixels per world unit. */
+/** A picture that severed parts are cut from. They all wear it, so it only goes to the graphics card once. */
+export function hide(img: HTMLCanvasElement) {
+  const map = new CanvasTexture(img);
+  map.colorSpace = SRGBColorSpace;
+  map.anisotropy = 4;
+  return new MeshStandardMaterial({
+    map,
+    roughness: 0.55,
+    // the picture has been lit once already
+    emissive: '#ffffff',
+    emissiveMap: map,
+    emissiveIntensity: 0.22,
+  });
+}
+
+/** The part of a picture that belongs to one piece. */
+export interface Cutout {
+  /** Its top left corner in the picture, and its size. */
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  /** Whether there is any of the piece at a place in the picture. */
+  solid(x: number, y: number): boolean;
+}
+
+/** `mid` is the middle of the flesh in the picture, and `density` the picture's pixels per world unit. */
 export function slab(
-  img: HTMLCanvasElement,
-  px: Uint8ClampedArray,
+  skin: MeshStandardMaterial,
+  cut: Cutout,
   mid: { x: number; y: number },
   density: number,
   thick: (x: number, y: number) => number,
 ) {
+  const { width, height } = skin.map!.image as HTMLCanvasElement;
   // one row of corners more on every side, for the outline to be pulled in from
-  const w = Math.ceil(img.width / STEP) + 3,
-    h = Math.ceil(img.height / STEP) + 3,
+  const w = Math.ceil(cut.w / STEP) + 3,
+    h = Math.ceil(cut.h / STEP) + 3,
     solid = (x: number, y: number) =>
-      x >= 0 &&
-      y >= 0 &&
-      x < img.width &&
-      y < img.height &&
-      px[(Math.floor(y) * img.width + Math.floor(x)) * 4 + 3] > 128,
-    X = (i: number) => ((i % w) - 1) * STEP,
-    Y = (i: number) => (Math.floor(i / w) - 1) * STEP,
+      x >= cut.x && y >= cut.y && x < cut.x + cut.w && y < cut.y + cut.h && cut.solid(x, y),
+    X = (i: number) => cut.x + ((i % w) - 1) * STEP,
+    Y = (i: number) => cut.y + (Math.floor(i / w) - 1) * STEP,
     full = Uint8Array.from({ length: w * h }, (_, i) => +solid(X(i), Y(i))),
     pos: number[] = [],
     uv: number[] = [],
@@ -81,7 +104,7 @@ export function slab(
     corner = new Int32Array(w * h).fill(-1);
   const put = (x: number, y: number, z: number) => {
     pos.push((x - mid.x) / density, (mid.y - y) / density, z);
-    uv.push(x / img.width, 1 - y / img.height);
+    uv.push(x / width, 1 - y / height);
     return pos.length / 3 - 1;
   };
   /** The corner's place on the front. The one on the back follows it. Those outside move to the outline. */
@@ -114,7 +137,8 @@ export function slab(
     return corner[i];
   };
   /** Edges that only one triangle has are where the front ends. */
-  const rim = new Map<string, [number, number]>();
+  const rim = new Map<number, [number, number]>(),
+    edge = (p: number, q: number) => p * 2 ** 26 + q;
   for (let y = 0; y < h - 1; y++)
     for (let x = 0; x < w - 1; x++) {
       const o = y * w + x;
@@ -127,7 +151,7 @@ export function slab(
         index.push(...t, t[0] + 1, t[2] + 1, t[1] + 1);
         t.forEach((p, i) => {
           const q = t[(i + 1) % 3];
-          if (!rim.delete(`${q},${p}`)) rim.set(`${p},${q}`, [p, q]);
+          if (!rim.delete(edge(q, p))) rim.set(edge(p, q), [p, q]);
         });
       }
     }
@@ -136,23 +160,10 @@ export function slab(
   g.setAttribute('uv', new Float32BufferAttribute(uv, 2));
   g.setIndex(index);
   g.computeVertexNormals();
-  const map = new CanvasTexture(img);
-  map.colorSpace = SRGBColorSpace;
-  map.anisotropy = 4;
-  const m = new Mesh(
-    g,
-    new MeshStandardMaterial({
-      map,
-      roughness: 0.55,
-      // the picture has been lit once already
-      emissive: '#ffffff',
-      emissiveMap: map,
-      emissiveIntensity: 0.22,
-    }),
-  );
-  const cut = new Mesh(wall(pos, [...rim.values()]), flesh);
-  m.add(cut);
-  for (const q of [m, cut]) q.castShadow = q.receiveShadow = true;
+  const m = new Mesh(g, skin),
+    raw = new Mesh(wall(pos, [...rim.values()]), flesh);
+  m.add(raw);
+  for (const q of [m, raw]) q.castShadow = q.receiveShadow = true;
   return m;
 }
 
@@ -192,13 +203,15 @@ function wall(pos: number[], rim: [number, number][]) {
     first.set(p, (v = at.length / 3));
     const [ox, oy] = out.get(p)!,
       l = Math.hypot(ox, oy) || 1,
-      [x, y, z] = pos.slice(p * 3, p * 3 + 3),
+      x = pos[p * 3],
+      y = pos[p * 3 + 1],
+      z = pos[p * 3 + 2],
       // nothing bulges where the body simply ends
       much = Math.min(1, z / 8);
     LAYERS.forEach(([k, by], i) => {
       const lump = by * much * (0.5 + rand(p * 7 + i * 3) * 0.9);
       at.push(x + (ox / l) * lump, y + (oy / l) * lump, z * k);
-      color.push(...dyes[i].toArray());
+      color.push(dyes[i].r, dyes[i].g, dyes[i].b);
     });
     return v;
   };
