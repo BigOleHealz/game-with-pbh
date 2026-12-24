@@ -275,6 +275,7 @@ const SHAPES: Record<Exclude<Organ, 'eye' | 'stone'>, Shape> = {
   meat: {
     box: [21, 17, 12],
     cell: 2.29,
+    rough: 1,
     melt: 4,
     soft: 1,
     blobs: [
