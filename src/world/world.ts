@@ -199,6 +199,10 @@ export class World {
       slab(hide(px), { x: 0, y: 0, w: 20, h: 20, solid: () => true }, { x: 10, y: 10 }, 1, () => 9),
       this.splashes.sample(),
     ];
+    for (const id of ids) {
+      const flesh = LOOKS[id].butcher?.().sample();
+      if (flesh) this.kept.push(flesh);
+    }
     all.push(...this.kept);
     this.scene.add(...all);
     this.gl.shadowMap.needsUpdate = true;
@@ -325,10 +329,12 @@ export class World {
     under.projectionMatrixInverse.copy(under.projectionMatrix).invert();
     for (const o of stage.scenery.unreflected) o.visible = false;
     for (const { body } of this.cast) body.outline(false);
+    this.gore.detail(false);
     gl.shadowMap.needsUpdate = true;
     gl.setRenderTarget(this.mirror);
     gl.render(scene, under);
     for (const o of stage.scenery.unreflected) o.visible = true;
     for (const { body } of this.cast) body.outline(true);
+    this.gore.detail(true);
   }
 }

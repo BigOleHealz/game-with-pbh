@@ -25,6 +25,7 @@ import { Stage } from './stage.ts';
 import { STAGES, type StageDef, type StageId } from './stages.ts';
 import { Training } from './training.ts';
 import type { Act, Angle, Cue, Show } from './ultimates/show.ts';
+import { planId, type PlanId } from './world/plans.ts';
 import { World } from './world/world.ts';
 
 const params = new URLSearchParams(location.search);
@@ -1113,6 +1114,7 @@ export class Game {
     this.speaker.hush();
     this.start(a, b, mode);
     for (const v of this.views) this.fx.rehearse(v);
+    this.sharpen();
     this.screen = 'fight';
     this.paused = false;
     closeAll(this);
@@ -1120,6 +1122,24 @@ export class Game {
     // practice starts at once, with no round to announce
     if (this.practicing) this.resetPractice();
     else for (const e of this.sim.ev.splice(0)) this.on(e);
+  }
+  /** Every way in which this fight can end someone in pieces, worked out before anyone needs it. */
+  private sharpen() {
+    const all = new Map<CharId, PlanId[]>();
+    this.views.forEach((v, i) => {
+      const { finisher, endings, ultra } = CHARS[this.views[i ? 0 : 1].ch],
+        kills = [finisher, endings.second, endings.secret, ultra.fatal, STAGES[this.stageId].finisher],
+        ids = kills.flatMap((k): PlanId[] => {
+          const style = k?.kill.style;
+          return !style || style === 'gone' || style === 'stays' || style === 'flat' ? [] : [planId(style)];
+        });
+      all.set(v.ch, [...(all.get(v.ch) ?? []), ...ids]);
+    });
+    for (const [ch, ids] of all) {
+      const { butcher } = LOOKS[ch];
+      butcher?.().keep(ids);
+      butcher?.().prepare(ids);
+    }
   }
   /** The same fight from the top. */
   again() {

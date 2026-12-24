@@ -34,6 +34,8 @@ import { clamp, rad, type Pt } from './rig.ts';
 import { grain, rich, type Surface } from './surface.ts';
 import { INSIDE, MAX_WOUNDS, opened, type Blow, type Mark, type Splash, type Wounds } from './wounds.ts';
 import { SkinBlood } from './world/blood.ts';
+import type { PlanId } from './world/plans.ts';
+import { Butcher, Remains } from './world/remains.ts';
 import { screen } from './world/screen.ts';
 
 /** Largest picture, in pixels across. */
@@ -403,6 +405,8 @@ export interface Actor {
   pose(o: Shot3): void;
   /** The bone that carries the head, those that hang from it, and where the neck is on the model. */
   head: { bone: number; with: number[]; neck: [number, number, number] };
+  /** Cut it into pieces, as it is posed now. The figure itself stays whole, for whoever draws it to hide. */
+  carve(plan: PlanId): Remains;
   /** Blood on the skin. Whoever draws the scene has to update it. */
   blood: SkinBlood;
   /** Free what this figure alone holds on the graphics card. */
@@ -492,6 +496,7 @@ export class Puppet {
   private face: Features;
   /** How each hand is built: see measure(). */
   private built: Record<'L' | 'R', ReturnType<Puppet['measure']>>;
+  private cutter?: Butcher;
   /** The figure that render() photographs. */
   private sitter?: Actor;
 
@@ -702,6 +707,19 @@ export class Puppet {
     return this.rest[a].distanceTo(this.rest[b]) * this.scale;
   }
 
+  /** Whoever cuts this body up. */
+  get butcher() {
+    return (this.cutter ??= new Butcher({
+      name: this.geometry.uuid,
+      near: this.geometry,
+      far: this.far,
+      rest: this.rest,
+      joints: Object.keys(this.index),
+      brow: this.face.brow,
+      chin: this.face.chin,
+    }));
+  }
+
   /** A figure with its own pose, blood and dye. The mesh and textures are shared. */
   actor(): Actor {
     const blood = new SkinBlood(this.geometry);
@@ -884,6 +902,11 @@ export class Puppet {
           .filter((k) => /^(jaw|eye|lid)/.test(k))
           .map((k) => this.index[k]),
         neck: this.rest.head.toArray(),
+      },
+      carve: (plan) => {
+        // whatever was still catching up does so at once
+        u.smear.value = 0;
+        return new Remains(this.butcher, plan, skin, bones);
       },
       blood,
       dispose() {

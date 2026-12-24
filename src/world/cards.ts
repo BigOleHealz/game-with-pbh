@@ -119,6 +119,8 @@ export class FighterBody {
   private actor?: Actor;
   /** Whether the camera is close enough to show the difference between the full and the lighter model. */
   private near = false;
+  /** Whether they have been anywhere yet. */
+  private stood = false;
   /** Whether there was an outline before it was left out. */
   private inked = false;
   private card?: { c: C2; tex: CanvasTexture; mesh: Mesh; u: Record<string, { value: unknown }> };
@@ -126,13 +128,17 @@ export class FighterBody {
   constructor(view: FighterView, shared: Shared) {
     this.view = view;
     this.actor = view.look.actor?.();
-    if (this.actor) this.object.add(this.actor.object);
-    else this.card = this.makeCard(shared);
+    if (this.actor) {
+      const { object, carve } = this.actor;
+      this.object.add(object);
+      view.carve = (plan) => (this.stood ? carve(plan) : null);
+    } else this.card = this.makeCard(shared);
   }
 
   /** Free what this body holds on the graphics card. The mesh and textures of a model are shared, so they stay. */
   dispose() {
     this.card?.tex.dispose();
+    this.view.carve = undefined;
     this.actor?.dispose();
   }
   /** Paint the blood that has landed on them since the last frame. */
@@ -190,6 +196,7 @@ export class FighterBody {
     if (actor) {
       this.near = density > (this.near ? CLOSE * 0.9 : CLOSE);
       view.look.stand!(view, actor);
+      this.stood = true;
       if (view.jolt) {
         const by = new Matrix4().makeTranslation(view.jolt, 0, 0);
         for (const b of (actor.object as SkinnedMesh).skeleton.bones) b.matrixWorld.premultiply(by);

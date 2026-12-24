@@ -43,6 +43,8 @@ import { reel } from './cinema.ts';
 import type { Lips } from './voice.ts';
 import { within, Wounds, type Blow } from './wounds.ts';
 import type { Drop } from './fx.ts';
+import type { PlanId } from './world/plans.ts';
+import type { Remains } from './world/remains.ts';
 
 export interface Hand extends Pt {
   /** Towards the viewer. Only 3D fighters have a use for it. */
@@ -136,6 +138,9 @@ export class FighterView {
   private guise?: Expr;
   /** How far the figure is knocked sideways right now. It rattles during a hit pause. */
   jolt = 0;
+
+  /** Cuts a 3D fighter into pieces, as they stand right now. Set by whoever draws them. */
+  carve?: (plan: PlanId) => Remains | null;
 
   constructor(ch: CharId, alt: boolean) {
     this.ch = ch;
