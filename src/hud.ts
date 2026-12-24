@@ -1,5 +1,5 @@
 import { CHARS, type Trait } from './moves.ts';
-import { AMP, type Fighter, type Sim } from './sim.ts';
+import { AMP, BREAKER, type Fighter, type Sim } from './sim.ts';
 type C2 = CanvasRenderingContext2D;
 const LAT = 'Impact,"Haettenschweiler","Arial Narrow Bold","Anton",sans-serif',
   JP = '"Hiragino Mincho ProN","Hiragino Mincho StdN","Yu Mincho","Noto Serif CJK JP",serif';
@@ -81,7 +81,7 @@ export class Hud {
     if (this.call && (this.call.t += pace) >= this.call.life) this.call = null;
   }
 
-  private bar(c: C2, f: Fighter, t: number) {
+  private bar(c: C2, s: Sim, f: Fighter, t: number) {
     const L = f.id === 0,
       W = 500,
       x0 = L ? 20 : 1260,
@@ -177,7 +177,8 @@ export class Hud {
     const mx = x0,
       my = 704,
       mw = 300,
-      full = f.meter >= 100;
+      full = f.meter >= 100,
+      out = s.breakable(f) && t % 8 < 5; // flickers while it can buy a way out of the combo
     c.fillStyle = '#0a0014';
     c.beginPath();
     c.moveTo(mx - 3 * d, my - 3);
@@ -186,8 +187,8 @@ export class Hud {
     c.lineTo(mx - 3 * d, my + 9);
     c.closePath();
     c.fill();
-    c.strokeStyle = '#f7e9ff';
-    c.lineWidth = 1;
+    c.strokeStyle = out ? '#ffffff' : '#f7e9ff';
+    c.lineWidth = out ? 4 : 1;
     c.stroke();
     const g = c.createLinearGradient(mx, 0, mx + d * mw, 0);
     if (full) for (let i = 0; i <= 6; i++) g.addColorStop(i / 6, `hsl(${(t * 5 + i * 60) % 360} 100% 62%)`);
@@ -195,7 +196,7 @@ export class Hud {
       g.addColorStop(0, '#5b1fff');
       g.addColorStop(1, '#36f0ff');
     }
-    c.fillStyle = g;
+    c.fillStyle = out ? '#ffffff' : g;
     const mm = (mw * f.meter) / 100;
     c.beginPath();
     c.moveTo(mx, my);
@@ -205,12 +206,15 @@ export class Hud {
     c.fill();
     c.fillStyle = '#0a0014';
     for (let k = AMP; k < 99; k += AMP) c.fillRect(mx + (d * mw * k) / 100 - 1, my, 2, 6);
+    // and at half, the price of a combo breaker
+    c.fillStyle = f.meter >= BREAKER.cost ? '#ffffff' : 'rgba(255,255,255,.5)';
+    c.fillRect(mx + (d * mw * BREAKER.cost) / 100 - 1.5, my + 3, 3, 3);
   }
 
   draw(c: C2, s: Sim, t: number) {
     if (s.phase !== 'finisher' && s.phase !== 'end') {
-      this.bar(c, s.f[0], t);
-      this.bar(c, s.f[1], t);
+      this.bar(c, s, s.f[0], t);
+      this.bar(c, s, s.f[1], t);
       const n = Math.ceil(s.clock / 60);
       text(c, String(n).padStart(2, '0'), 640, 20, 28, n < 11 ? '#ff1f4b' : '#fff', {
         al: 'center',
