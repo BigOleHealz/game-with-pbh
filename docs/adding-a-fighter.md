@@ -10,13 +10,13 @@ Copy whichever existing fighter is closer: `vesna.ts` is fast with long reach, `
 
 Distances are in pixels with the fighter's feet at 0, and up is negative. Times are in frames, 60 to a second.
 
-**Moves.** All ten are needed:
+**Moves.** All twelve are needed:
 
 | Move | Input |
 |---|---|
 | `lp`, `hp`, `lk` | light, heavy, kick |
 | `cl`, `chp`, `clk` | the same while crouching. `chp` should launch (`up`), `clk` should sweep (`kd`, `lvl: 'low'`) |
-| `air` | any attack while jumping |
+| `alp`, `alk`, `ahp` | light, kick and heavy while jumping. `land` is how long a miss leaves them open on landing. Give `ahp` a `spike` so that it drives an airborne opponent into the floor and bounces them |
 | `sp`, `fsp` | special, and special while holding forward |
 | `super` | the lunge that starts the ultimate |
 
@@ -26,7 +26,19 @@ Distances are in pixels with the fighter's feet at 0, and up is negative. Times 
 proj: { y: -170, speed: 14, box: [-25, -80, 50, 150] }
 ```
 
-It works on any move except `air` and `super`. When `sp` fires, a fighter can only have one shot out, and pressing special again does `fsp`. The CPU uses `sp` from far away, so a projectile there suits it best.
+It works on any move except the air attacks and `super`. When `sp` fires, a fighter can only have one shot out, and pressing special again does `fsp`. The CPU uses `sp` from far away, so a projectile there suits it best.
+
+**Combos.** Three lists of moves, `easy` (three hits), `medium` (starts with a launcher) and `hard`. `'jump'` means holding up after the launcher hits. The CPU plays them, and `npm test` checks that every one works on every fighter, in the middle and in both corners.
+
+```ts
+combos: {
+  easy: ['lp', 'lk', 'hp'],
+  medium: ['chp', 'jump', 'alp', 'alk', 'ahp'],
+  hard: ['lp', 'lk', 'chp', 'jump', 'alp', 'alk', 'ahp', 'chp', 'fsp'],
+}
+```
+
+An attack chains into any stronger one: light, kick, heavy, special, ultimate. To make a combo reach, look at `kb` (how far a hit pushes), `adv` (how far the next one steps in) and `s` (how soon it lands).
 
 **Ultimate.** If `super` connects, `ultra` takes over. This one hits 10 times, 7 frames apart, then lands a last blow on frame 90. `end` must come after the other hits. `swap: 2` makes the fighter blink to the other side on every second hit.
 
@@ -67,7 +79,7 @@ If a finisher needs something new, add a kind of beat to `Beat` in `src/moves.ts
 This is the drawing: proportions, colours, poses, and a function for each body part. Copy a fighter again and change it piece by piece. `Look` in `src/rig.ts` lists every part.
 
 - **Colours** (`pal`) come in two sets. The second is used when both players pick the same fighter. A name ending in `S` is the shaded version of that colour.
-- **Poses** are lists of angles, explained at the top of `src/poses.ts`. `attacks` needs a wind-up and a hit for each of the ten moves.
+- **Poses** are lists of angles, explained at the top of `src/poses.ts`. `attacks` needs a wind-up and a hit for each of the twelve moves.
 - **`finisher(t)`** gives the pose for each frame, so its times should match the beats in step 1.
 - **`drawHead`** is also the portrait on fighter select and in the ultimate cut-in.
 

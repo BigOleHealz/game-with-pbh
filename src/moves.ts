@@ -33,13 +33,22 @@ export interface Move {
   up?: number;
   /** Knocks down. */
   kd?: boolean;
+  /** Drives an airborne opponent into the floor at this speed. They bounce, so the combo can go on. */
+  spike?: number;
+  /** Air attacks: frames stuck on landing if it hit nothing. */
+  land?: number;
   lvl?: 'low' | 'over';
   /** Forward speed while active. */
   adv?: number;
   /** Fires a projectile that carries this move's damage, instead of hitting with box. */
   proj?: Shot;
 }
-export type MoveId = 'lp' | 'hp' | 'lk' | 'cl' | 'chp' | 'clk' | 'air' | 'sp' | 'fsp' | 'super';
+export type MoveId =
+  'lp' | 'hp' | 'lk' | 'cl' | 'chp' | 'clk' | 'alp' | 'ahp' | 'alk' | 'sp' | 'fsp' | 'super';
+
+/** Moves in order. 'jump' is holding up after a launcher hits. */
+export type Combo = (MoveId | 'jump')[];
+export type ComboLevel = 'easy' | 'medium' | 'hard';
 
 export interface Shot {
   /** Height it flies at. 0 is the ground. */
@@ -97,6 +106,8 @@ export interface CharDef {
   height: number;
   dmgTaken: number;
   moves: Record<MoveId, Move>;
+  /** Known to work on everyone. The CPU uses them, and a test plays them. */
+  combos: Record<ComboLevel, Combo>;
   ultra: Ultra;
   finisher: Finisher;
 }

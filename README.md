@@ -28,11 +28,30 @@ Your browser opens on the title screen. Chrome is the best bet for frame rate.
 - Double tap a direction to dash.
 - **Boulders:** stand at one and press light + heavy to lift it. Any attack then throws it, or slams it down up close. Block it for a quarter of the damage, duck under a throw, or hit the carrier to make them drop it. If it kills, it flattens.
 - Down + heavy launches, down + kick sweeps.
-- Lights chain into anything on hit. Heavies and kicks chain into specials and ultras.
+- **Chains:** any attack that connects goes straight into a stronger one: light, kick, heavy, special, ultra. Up to three lights in a row. Press the next button early and it waits its turn.
+- **Air combos:** when a launcher hits, hold up to jump after them, then light, kick, heavy. The heavy slams them into the floor and they bounce, so there is time for more.
+- Light, heavy and kick are different attacks in the air. The harder the attack, the longer you are open if it misses.
 - **Finisher:** when END THEM appears, get close and press heavy.
 - `P` or `Esc` pauses, `M` mutes.
 - Two attacks pressed on the same frame: the stronger one comes out (ultra, special, heavy, kick, light).
 - `` ` `` (above Tab) shows the input overlay: what each player holds, the buffered attack, the current move and frame, and how long each press took to reach the fight.
+
+### Combos
+
+The first two work for everyone. ↓ is down, ↑ is up, → is towards the opponent.
+
+| | |
+|---|---|
+| Easy | light, kick, heavy |
+| Medium | ↓ heavy, ↑, light, kick, heavy |
+| Hard: Vesna | light, kick, ↓ heavy, ↑, light, kick, heavy, land, ↓ heavy, → special |
+| Hard: Gozan | kick, ↓ heavy, ↑, kick, heavy, land, ↓ heavy, ↑, heavy |
+| Hard: Dusty | light, kick, ↓ heavy, ↑, kick, heavy, land, ↓ heavy, special |
+| Hard: Ace | light, kick, ↓ heavy, ↑, light, kick, heavy, land, ↓ heavy, special |
+| Hard: Stache | light, ↓ heavy, ↑, kick, heavy, land, ↓ heavy, ↑, kick, heavy |
+| Hard: Snooze | light, kick, ↓ heavy, ↑, kick, heavy, land, kick, → special |
+
+Each hit does less than the one before. A combo ends after 12 hits or 40% of a health bar, not counting an ultra.
 
 **Xbox controllers** (one or two): stick or d-pad moves, `X` light, `Y` heavy, `A` kick, `B` special, `RB`/`RT` ultra, `Menu` pauses. In menus, `A` confirms and `B` goes back.
 
@@ -60,6 +79,7 @@ TypeScript, Vite and three.js, with no asset files. All art, animation, sound an
 | `src/camera.ts`, `src/render.ts` | Camera movement, and drawing each frame |
 | `src/world/` | The 3D scene: lights, shadows, the mirror in the floor, materials, and how 2D drawings stand in it |
 | `src/sim.ts`, `src/moves.ts`, `src/ai.ts` | Fight rules, frame data and CPU player. No rendering, so it can be tested in Node |
+| `src/combos.ts` | Plays a fighter's combos, for the CPU and the tests |
 | `src/stages.ts`, `src/arena.ts` | Each arena as data, and the rules for its objects and hazards. No rendering here either |
 | `src/fighters/` | Each fighter's moves, projectile, ultimate and finisher, as data |
 | `src/looks/` | Each fighter's colours, poses and drawing |
