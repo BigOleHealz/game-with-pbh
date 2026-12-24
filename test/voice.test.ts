@@ -79,11 +79,14 @@ test('a misspelled line is an error, not a silence', () => {
   assert.throws(() => speak(ANNOUNCER, { text: '', say: 'b l xx d' }), /no such sound: xx/);
 });
 
-test('a mouth moves for as long as the sound lasts, opens for it, and is shut at the end', () => {
+test('a mouth moves for as long as the sound lasts, and opens unless it is a hum', () => {
   for (const [name, who, l] of all) {
     const m = lips(who, l);
     assert.ok(Math.abs(m.length * SLICE - secs(speak(who, l))) < 0.15, `${name}: ${m.length * SLICE}`);
-    assert.ok(Math.max(...m.map(([open]) => open)) > 0.1, `${name} never opens`);
+    // a hum comes through the nose
+    const hum = l.say.split(' ').every((p) => /^(m|n|ng)\d?$/.test(p)),
+      most = Math.max(...m.map(([open]) => open));
+    assert.ok(hum ? most < 0.1 : most > 0.1, `${name} opens by ${most}`);
     for (const [open, wide] of m) assert.ok(open >= 0 && open <= 1.1 && Math.abs(wide) <= 1, name);
   }
 });
