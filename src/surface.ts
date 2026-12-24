@@ -130,6 +130,7 @@ export const rich = {
     fuzz = (1.0 - skin) * (1.0 - hair) * (1.0 - orm.b) * smoothstep(.5, .9, orm.g);
     restN = normalize(texture2D(normalMap, vMapUv).xyz * 2.0 - 1.0);
     bump = vec3(0);
+    if (hair > .5) diffuseColor.rgb *= .72 + .56 * noise(vRest * vec3(460.0, 36.0, 460.0));
     if (skin > .5 || weave > .5) {
       // laid on from the two sides that face the surface most, since the body's own texture is cut into scraps
       float layer = skin > .5 ? 0.0 : weave;
@@ -181,11 +182,11 @@ export const rich = {
       }
       if (hair > .5) {
         vec3 H = normalize(L + V);
-        float wrapped = saturate((dot(N, L) + .3) / 1.69), tilt = noise(vRest * 170.0) - .5;
+        float wrapped = saturate((dot(N, L) + .3) / 1.69), tilt = noise(vRest * vec3(460.0, 36.0, 460.0)) - .5; // streaks that run with the hair
         reflectedLight.directDiffuse += wrapped * directLight.color * BRDF_Lambert(material.diffuseColor);
         float a = dot(normalize(strand + N * (.12 + tilt * .5)), H), b = dot(normalize(strand + N * (-.16 + tilt * .7)), H);
         float s1 = pow(sqrt(max(0.0, 1.0 - a * a)), 90.0), s2 = pow(sqrt(max(0.0, 1.0 - b * b)), 24.0);
-        reflectedLight.directSpecular += wrapped * directLight.color * (s1 * .09 + s2 * .35 * material.diffuseColor);
+        reflectedLight.directSpecular += wrapped * directLight.color * (s1 * .035 + s2 * .3 * material.diffuseColor) * (.55 + tilt * .9);
         return;
       }
       RE_Direct_Physical(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);

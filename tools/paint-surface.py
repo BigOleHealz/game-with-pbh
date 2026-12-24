@@ -21,7 +21,7 @@ CHECK = sys.argv[4] if len(sys.argv) > 4 else None
 # name: roughness, metal, close-up pattern (0 none, 1 leather, 2 plain weave, 3 denim), colour in check.png
 KINDS = {
     "skin": (0.62, 0, 0, (255, 170, 140)),
-    "hair": (0.5, 0, 0, (120, 60, 200)),
+    "hair": (0.68, 0, 0, (120, 60, 200)),
     "cotton": (0.88, 0, 2, (240, 240, 220)),
     "denim": (0.8, 0, 3, (40, 80, 220)),
     "suede": (0.86, 0, 1, (120, 70, 30)),
@@ -123,6 +123,14 @@ colour = colour[tuple(nd.distance_transform_edt(~hit, return_distances=False, re
 crisp = blur(np.where(around, 1.5, np.where(face, 0.8, 0.45)), 2)[..., None]
 colour = np.clip(colour + crisp * (colour - blur(colour, 1.6)), 0, 1)
 # Light painted into the hair goes, and the gaps between locks get darker.
+# Skin painted among the hair on top of the head by mistake is dyed like the hair.
+locks = [lab(np.array([int(c[i : i + 2], 16) for i in (1, 3, 5)]) / 255) for r in rules["parts"] if r["kind"] == "hair" for c in r["colours"]]
+locks = np.array(locks)
+stray = look - locks.mean(0)
+stray = hair & (up > eye_up + 0.05) & (np.hypot(stray[..., 1], stray[..., 2]) > np.hypot(*np.ptp(locks, 0)[1:]) + 9)
+dyed = np.concatenate([np.minimum(look[..., :1], locks[:, 0].max()), np.broadcast_to(locks.mean(0)[1:], look.shape[:2] + (2,))], -1)
+soft = blur(stray, 1.5)[..., None]
+colour = colour * (1 - soft) + rgb(dyed) * soft
 soft = blur(hair, 1)[..., None]
 bright = colour @ [0.3, 0.59, 0.11]
 top = 0.42
