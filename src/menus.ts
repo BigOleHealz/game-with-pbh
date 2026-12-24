@@ -75,6 +75,21 @@ export function select(game: Game, h: CanvasRenderingContext2D) {
     tile(game, h, ch, heads[i], x > 640);
     h.restore();
   });
+  if (game.mode === 'demo') {
+    const n = game.locked[0] ? 2 : 1;
+    text(
+      h,
+      `LEFT/RIGHT      ENTER / PAD A   PICK FIGHTER ${n}      ESC / PAD B   BACK`,
+      640,
+      668,
+      27,
+      '#fff',
+      {
+        al: 'center',
+      },
+    );
+    return;
+  }
   if (game.mode !== '2p') {
     text(h, 'LEFT/RIGHT      ENTER / PAD A   FIGHT      ESC / PAD B   BACK', 640, 668, 27, '#fff', {
       al: 'center',
@@ -108,7 +123,10 @@ function tile(game: Game, h: CanvasRenderingContext2D, ch: CharId, v: FighterVie
   const C = CHARS[ch],
     two = game.mode === '2p',
     on = game.pick[0] === ch && (!two || !!game.seats.duo[0]),
-    on2 = game.pick[1] === ch && two && !!game.seats.duo[1];
+    watch = game.mode === 'demo',
+    // when watching, one person picks both: the second once the first is locked in
+    on2 = game.pick[1] === ch && ((two && !!game.seats.duo[1]) || (watch && game.locked[0])),
+    who = watch ? 'CPU ' : 'P';
   v.time++;
   v.expr = on || on2 ? 'rage' : 'cool';
   const box = new Path2D('M-250,0 L270,0 L240,370 L-280,370 Z');
@@ -134,8 +152,8 @@ function tile(game: Game, h: CanvasRenderingContext2D, ch: CharId, v: FighterVie
   h.restore();
   text(h, C.name, 0, 398, 56, '#fff', { al: 'center', ink: '#a8002c' });
   text(h, C.title, 0, 444, 25, '#ffb3d0', { al: 'center' });
-  if (on) text(h, game.locked[0] ? 'P1 LOCKED' : 'P1', -180, 26, 36, '#ffec3d', { al: 'center' });
-  if (on2) text(h, game.locked[1] ? 'P2 LOCKED' : 'P2', 180, 26, 36, '#36f0ff', { al: 'center' });
+  if (on) text(h, game.locked[0] ? `${who}1 LOCKED` : `${who}1`, -180, 26, 36, '#ffec3d', { al: 'center' });
+  if (on2) text(h, game.locked[1] ? `${who}2 LOCKED` : `${who}2`, 180, 26, 36, '#36f0ff', { al: 'center' });
 }
 
 export function results(game: Game, h: CanvasRenderingContext2D) {
@@ -269,7 +287,7 @@ export function padPress(game: Game, pad: Pad, n: number) {
                 : n === PAD.b
                   ? 'Escape'
                   : '';
-  if (game.screen === 'title' || (game.screen === 'select' && mode === '1p')) {
+  if (game.screen === 'title' || (game.screen === 'select' && mode !== '2p')) {
     if (asKey) key(game, asKey, pad);
     return;
   }
@@ -343,15 +361,12 @@ export function key(game: Game, k: string, pad?: PadId) {
     if (ok) {
       game.snd.ui();
       if (game.menu === 3) game.calm = !game.calm;
-      else if (game.menu === 2) {
-        game.mode = 'demo';
-        game.begin();
-      } else {
-        game.mode = game.menu ? '2p' : '1p';
+      else {
+        game.mode = (['1p', '2p', 'demo'] as const)[game.menu];
         game.locked = [false, false];
         game.screen = 'select';
         if (game.mode === '1p') game.seats.takeSolo(pad);
-        else {
+        else if (game.mode === '2p') {
           game.seats.freeKeys();
           if (pad) join(game, pad);
         }
@@ -359,7 +374,17 @@ export function key(game: Game, k: string, pad?: PadId) {
     }
   } else if (game.screen === 'select') {
     if (k === 'Escape') {
-      game.screen = 'title';
+      if (game.mode === 'demo' && game.locked[0]) game.locked[0] = false;
+      else game.screen = 'title';
+      return;
+    }
+    if (game.mode === 'demo') {
+      const i = game.locked[0] ? 1 : 0;
+      if (step) move(game, i, step);
+      else if (ok || k === 'KeyF' || k === 'KeyJ') {
+        lock(game, i);
+        game.snd.ui();
+      }
       return;
     }
     if (game.mode === '1p') {
