@@ -169,9 +169,38 @@ const along = (d: number[], k: number) => {
   return d.length < 2 ? d[0] : d[i] + (d[i + 1] - d[i]) * (x - i);
 };
 
+/** How a mouth looks: 0 is shut and 1 as far open as it goes, then from -1 for round lips to 1 for wide ones. */
+export type Lips = [open: number, wide: number];
+/** Slices of `say` last this long, in seconds. */
+export const SLICE = STEP / VOICE_RATE;
+const seeded = (who: Throat, line: Line, take: number) =>
+  dice(take * 7919 + line.say.length * 131 + Math.round(who.pitch));
+
+/** The mouth of someone saying the same take as speak() makes, one for each SLICE of it. */
+export function lips(who: Throat, line: Line, take = 0): Lips[] {
+  const rnd = seeded(who, line, take),
+    s = slices(line.say, who.speed * (1 + (rnd() - 0.5) * 0.08)),
+    unit = (v: number) => Math.max(0, Math.min(1, v)),
+    open = blur(
+      s.map((x) => {
+        // the first echo of a mouth rises as the jaw drops. Teeth are together for a hiss, and lips for a pause
+        const jaw = x.nose ? 0.03 : 0.12 + 0.88 * unit((x.mouth[0] - 270) / 450);
+        return jaw * unit(x.buzz * 1.3 + x.air) * (1 + x.stress * 0.12) + (x.hiss && !x.buzz ? 0.08 : 0);
+      }),
+      6,
+    ),
+    wide = blur(
+      s.map((x) =>
+        x.buzz || x.hiss ? unit((x.mouth[1] - 1650) / 600) * 0.8 - unit((1250 - x.mouth[1]) / 450) : 0,
+      ),
+      7,
+    );
+  return open.map((v, i) => [Math.min(1.1, v), wide[i]]);
+}
+
 /** One take of someone saying something. Another `take` is the same line a little differently. */
 export function speak(who: Throat, line: Line, take = 0): Float32Array<ArrayBuffer> {
-  const rnd = dice(take * 7919 + line.say.length * 131 + Math.round(who.pitch)),
+  const rnd = seeded(who, line, take),
     near = (v: number) => 1 + (rnd() - 0.5) * v,
     s = slices(line.say, who.speed * near(0.08)),
     n = s.length,

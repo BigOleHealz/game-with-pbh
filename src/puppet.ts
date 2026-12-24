@@ -17,21 +17,24 @@ import {
   Skeleton,
   SkinnedMesh,
   SRGBColorSpace,
+  Vector2,
   Vector3,
   Vector4,
-  WebGLRenderer,
+  WebGLRenderTarget,
   type BufferGeometry,
   type Object3D,
   type Texture,
 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { Face, Twist } from './acting.ts';
+import type { Hold } from './hands.ts';
 import type { Pose } from './poses.ts';
 import { REAL } from './post.ts';
 import { clamp, rad, type Pt } from './rig.ts';
 import { grain, rich, type Surface } from './surface.ts';
 import { INSIDE, MAX_WOUNDS, opened, type Blow, type Mark, type Splash, type Wounds } from './wounds.ts';
 import { SkinBlood } from './world/blood.ts';
+import { screen } from './world/screen.ts';
 
 /** Largest picture, in pixels across. */
 const MAX = 1700;
@@ -39,72 +42,67 @@ const MAX = 1700;
 /** Wounds that open as the match takes its toll, whatever was hit, plus the belly. */
 const TOLL = 9,
   COUNT = MAX_WOUNDS + TOLL;
-/** Where the parts of a face are on the model at rest, looking straight at it. x is 0 in the middle. */
-export interface Features {
-  /** The middle of each eye: the one on the viewer's left, then the right. */
-  eyes: [x: number, y: number][];
+/** What tools/rig-model.py writes down about a fighter: where the parts of the face are at rest, looking straight at it,
+ *  and the tips of the fingers. x is 0 in the middle. Eyes come in pairs, the one on the viewer's left first. */
+interface Features {
+  eyes: { colour: string; size: number }[];
+  /** How far the two lids of each eye have to turn to meet, in radians. */
+  shut: number[];
   /** Height of the eyebrows and of the tip of the chin. */
   brow: number;
   chin: number;
   /** Where the lips meet, half as wide as the mouth is, and how much lower that line is at the corners. */
   mouth: [x: number, y: number, half: number, droop: number];
+  tips: Record<'L' | 'R', [number, number, number][]>;
 }
+const FINGERS = ['index', 'middle', 'ring', 'little'] as const;
+/** What each vertex belongs to, in the first number of its `_part`. The second goes with the lips or eyes, and the third
+ *  is how deep in the mouth it is, how far down a tooth, or how near the lashes. Skin is 0. */
+const PART = /* glsl */ `
+    #define EYE 1
+    #define TOOTH 2
+    #define LINING 3
+    #define TONGUE 4
+    #define LID 5
+    #define CAP 6`;
 /** The muscles of the face, shared by the skin and its outline. A face at rest is left exactly as it is. */
 const muscles = /* glsl */ `
-    uniform vec4 eyesAt, lips, moodA, moodB; // open, bite, corner on the +x side, on the -x side | brow, arch, lids, wide
+    uniform vec4 lips, moodA, moodB; // open, bite, corner on the +x side, on the -x side | brow, arch, lids, wide
     uniform vec3 faceAt; // eyebrows, chin, and how far forward the lips are
-    uniform float alive, roll;
-    const float DROP = .034;
     float lipLine(float x) { return lips.y - lips.w * x * x; }
     float hump(vec2 q) { return exp(-dot(q, q)); }`;
 const pull = /* glsl */ `
-    if (alive > 0. && position.y > faceAt.y - .05) {
+    int part = int(_part.x + .5);
+    if (part != EYE && part != TOOTH && part != TONGUE && position.y > faceAt.y - .05) {
       vec3 p = position;
-      float x = p.x - lips.x, line = lipLine(x), t = clamp(abs(x) / lips.z, 0., 1.), bell = 1. - t * t;
-      // the jaw swings down, the front of it furthest
-      float below = smoothstep(line + .003, line - .003, p.y), ahead = smoothstep(faceAt.z - .1, faceAt.z - .012, p.z);
-      float jaw = mix(bell, 1. - smoothstep(.05, .1, abs(x)), clamp((line - p.y) / .03, 0., 1.));
       vec3 by = vec3(0);
-      by.y -= moodA.x * DROP * below * jaw * ahead * smoothstep(faceAt.y - .045, faceAt.y - .004, p.y);
-      by.z -= moodA.x * .008 * below * jaw * ahead;
       float face = smoothstep(faceAt.z - .085, faceAt.z - .05, p.z);
-      by.y += (1. - below) * bell * moodA.x * .005 * face * hump(vec2(0., (p.y - line) / .02));
+      if (part == LINING) face = 1. - smoothstep(.1, .6, _part.z);
+      // the jaw is a bone. The lips draw back from the teeth on their own
+      float bare = moodA.x * (.0022 + moodA.y * .0045);
+      by.y += max(_part.y, 0.) * bare + min(_part.y, 0.) * bare * .9;
+      by.z += abs(_part.y) * max(-moodB.w, 0.) * .005;
+      if (part == LID) by = vec3(0);
       for (int i = 0; i < 2; i++) {
         float s = i == 0 ? 1. : -1., lift = i == 0 ? moodA.z : moodA.w;
         float corner = hump(vec2(p.x - lips.x - s * lips.z, p.y - lipLine(lips.z)) / .017) * face;
         by.xy += vec2(s * moodB.w * .007, lift * .010) * corner;
-        vec2 eye = i == 0 ? eyesAt.zw : eyesAt.xy, q = p.xy - eye;
         // cheeks bunch up under a grin or a grimace
-        by.y += (max(lift, 0.) * .005 + max(-moodB.z, 0.) * .003) * hump((p.xy - vec2(eye.x * 1.05, eye.y - .032)) / .02) * face;
-        by.y += (q.y * (moodB.z < 0. ? moodB.z * .86 : moodB.z * .55) + min(moodB.z, 0.) * .0015) * hump(q / vec2(.03, .0125)) * face;
+        by.yz += vec2(.7, .5) * (max(lift, 0.) * .005 + max(-moodB.z, 0.) * .003) * hump((p.xy - vec2(s * .038, faceAt.x - .045)) / .02) * face;
         float inner = hump((p.xy - vec2(s * .018, faceAt.x)) / vec2(.015, .013)) * face, outer = hump((p.xy - vec2(s * .046, faceAt.x)) / vec2(.018, .013)) * face;
         by.xy += vec2(s * min(moodB.x, 0.) * .004, moodB.x * (moodB.x < 0. ? .0075 : .010)) * inner;
         by.y += moodB.y * .0075 * outer;
       }
-      transformed += by * alive;
+      // the nose wrinkles over bared teeth
+      by.y += moodA.x * moodA.y * .003 * hump((p.xy - vec2(lips.x, mix(lips.y, faceAt.x, .42))) / vec2(.02, .014)) * face;
+      transformed += by;
     }`;
-/** What the face shows that stretching the skin can't: the inside of the mouth, the whites of the eyes, and creases. */
+/** Creases where the face is pushed together, which are too fine for the shape itself. */
 const mask = /* glsl */ `
-    if (alive > 0. && vRest.z > faceAt.z - .075 && vRest.y > faceAt.y - .01) {
+    if ((part == 0 || part == LID) && vRest.z > faceAt.z - .075 && vRest.y > faceAt.y - .01) {
       vec2 at = vFelt.xy;
-      vec3 skinned = diffuseColor.rgb;
-      float px = max(fwidth(at.y), .0002);
       for (int i = 0; i < 2; i++) {
         float s = i == 0 ? 1. : -1.;
-        vec2 eye = i == 0 ? eyesAt.zw : eyesAt.xy, q = at - eye;
-        float show = max(smoothstep(.35, .8, moodB.z), roll);
-        if (show > .01 && abs(q.x) < .02) {
-          float u = q.x / .0165, tall = (.0058 + max(moodB.z, 0.) * .0034 + min(moodB.z, 0.) * .006) * (1. - u * u);
-          float in1 = smoothstep(-px, px, tall - abs(q.y));
-          vec2 look = vec2(q.x - .001, q.y - roll * .011);
-          float iris = 1. - smoothstep(.0046, .0046 + px * 1.5, length(look)), pupil = 1. - smoothstep(.0021, .0021 + px * 1.5, length(look));
-          vec3 white = mix(vec3(.82, .76, .72), vec3(.62, .16, .13), smoothstep(.45, 1., abs(u)) * .7);
-          vec3 c = mix(mix(white, vec3(.16, .09, .05), iris), vec3(.004), pupil);
-          c *= .55 + .45 * smoothstep(tall, tall * .1, q.y);
-          float rim = smoothstep(.0032, .0, abs(abs(q.y) - tall)) * step(abs(u), 1.05);
-          diffuseColor.rgb = mix(mix(diffuseColor.rgb, vec3(.03, .012, .01), rim * show * .75), c, in1 * show);
-        }
-        // skin folds where it is pushed together
         float frown = max(-moodB.x, 0.) * hump((at - vec2(s * .0065, faceAt.x - .001)) / vec2(.0016, .008));
         float fold = max(max(moodA.z, moodA.w), max(moodA.y * moodA.x * 2.2, max(-moodB.z - .4, 0.)));
         vec2 f = at - vec2(lips.x + s * (lips.z + .009), lips.y + .012);
@@ -112,25 +110,47 @@ const mask = /* glsl */ `
         float brow = max(moodB.x, 0.) * hump(vec2(at.x / .035, 1.)) * 2.7 * smoothstep(.35, .9, cos((at.y - faceAt.x) * 6.2832 / .0085)) * smoothstep(.008, .013, at.y - faceAt.x) * smoothstep(.036, .026, at.y - faceAt.x);
         diffuseColor.rgb *= 1. - .55 * min(1., frown + brow * .5);
       }
-      float x = at.x - lips.x, w = lips.z * (1. + moodB.w * .22), u = x / w;
-      if (moodA.x > .03 && abs(u) < 1.15 && vRest.y < lipLine(x) + .0045) {
-        float bell = 1. - u * u, mid = lipLine(x) + (u > 0. ? moodA.z : moodA.w) * .009 * u * u;
-        float top = mid + bell * moodA.x * .004, low = mid - bell * moodA.x * DROP * .97, gap = max(top - low, .0001);
-        float in1 = smoothstep(-px, px, min(top - at.y, at.y - low));
-        float away = min(abs(top - at.y), abs(at.y - low));
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.12, .012, .015), (1. - smoothstep(0., .0028, away)) * step(abs(u), 1.) * .8);
-        float bite = moodA.y, tooth = mix(.0068, gap * .5, bite), under = mix(.0045, gap * .5, bite);
-        vec3 c = vec3(.035, .0, .004);
-        float tongue = smoothstep(1., .8, length(vec2(u / .62, (at.y - low - gap * .1) / (gap * .42))));
-        c = mix(c, vec3(.42, .06, .07) * (.6 + .4 * smoothstep(low, mid, at.y)), tongue * (1. - bite));
-        float gum = min(top - at.y, at.y - low), upper = step(top - tooth, at.y), lower = step(at.y, low + under);
-        float cut = smoothstep(.28, .5, abs(fract(x / mix(.0052, .0044, 1. - upper) + .5 * (1. - upper)) - .5));
-        vec3 enamel = vec3(.86, .8, .66) * (1. - cut * .6) * (.6 + .4 * smoothstep(.0, .003, gum)) * (1. - .45 * abs(u));
-        enamel *= 1. - bite * (1. - smoothstep(.0003, .0014, abs(at.y - (low + under))));
-        c = mix(c, enamel, max(upper, lower));
-        diffuseColor.rgb = mix(diffuseColor.rgb, c, in1);
+    }`;
+/** Eyes, teeth, tongue and the inside of the mouth, which no texture covers. */
+const organs = /* glsl */ `
+    dark = 1.0; gloss = -1.0;
+    if (part == LID || part == 0) {
+      // lashes, and the wet edge of the lips
+      if (part == LID) diffuseColor.rgb *= 1.0 - .88 * smoothstep(.12, .7, vPart.z);
+    } else if (part == EYE) {
+      int i = int(vPart.y + .5);
+      vec2 q = vMapUv - .5;
+      float size = iris[i].w, r = length(q) / size, px = fwidth(r), turn = atan(q.y, q.x);
+      float ring = noise(vec3(cos(turn) * 9.0, sin(turn) * 9.0, 3.0 + r)), fine = noise(vec3(cos(turn) * 24.0, sin(turn) * 24.0, r * 2.0));
+      vec3 ball = mix(vec3(.70, .655, .60), vec3(.56, .27, .23), smoothstep(2.0, 3.3, r) * .75);
+      ball = mix(ball, vec3(.5, .07, .06), smoothstep(.62, .78, noise(vec3(q * 330.0, 1.0)) * .6 + noise(vec3(q * 900.0, 4.0)) * .4) * smoothstep(1.3, 2.4, r) * (.35 + dmg * .5));
+      vec3 colour = iris[i].rgb * (.55 + ring * .8 + fine * .5) * mix(1.5, .75, smoothstep(.35, .95, r));
+      colour *= 1.0 - .8 * smoothstep(.78, 1.0, r);
+      float hole = pupil;
+      colour = mix(vec3(.003), colour, smoothstep(hole - px, hole + px + .06, r));
+      ball = mix(colour, ball, smoothstep(1.0 - px - .05, 1.0 + px + .04, r));
+      // the upper lid keeps the light off the top of it
+      float below = lidAt[i] - (q.y + gaze.y);
+      dark = mix(mix(.3, .7, cloudy), 1.0, smoothstep(-.005, .085, below));
+      ball = mix(ball, vec3(grey(ball)) * vec3(1.12, 1.03, .95), cloudy);
+      diffuseColor.rgb = ball;
+      gloss = r < 1.1 ? .05 : .16;
+    } else if (part == TOOTH) {
+      float side = abs(vRest.x - lips.x) / lips.z;
+      if (vPart.z > 1.5) { diffuseColor.rgb = vec3(.44, .12, .12) * (.8 + .4 * noise(vRest * 190.0)); gloss = .2; }
+      else {
+        diffuseColor.rgb = mix(vec3(.74, .69, .58), vec3(.58, .46, .3), smoothstep(.35, .95, vPart.z));
+        gloss = .16;
       }
-      diffuseColor.rgb = mix(skinned, diffuseColor.rgb, alive);
+      dark = 1.0 - .72 * smoothstep(.35, 1.0, side);
+    } else if (part == LINING) {
+      diffuseColor.rgb = mix(mix(diffuseColor.rgb * .0 + flesh * vec3(.62, .3, .28), vec3(.36, .055, .06), smoothstep(.05, .4, vPart.z)), vec3(.05, .003, .006), smoothstep(.4, .95, vPart.z));
+      dark = (1.0 - .8 * smoothstep(.1, .8, vPart.z)) * (1.0 - .8 * smoothstep(.04, .2, vPart.z) * smoothstep(.5, .95, abs(vRest.x - lips.x) / lips.z));
+      gloss = .24;
+    } else if (part == TONGUE) {
+      diffuseColor.rgb = mix(vec3(.47, .13, .13), vec3(.2, .025, .03), smoothstep(.3, .9, vPart.z)) * (.75 + .5 * noise(vRest * 700.0));
+      dark = 1.0 - .75 * smoothstep(.25, .8, vPart.z);
+      gloss = .27;
     }`;
 /** Whatever moved a long way since a moment ago is dragged out behind itself in uneven strands: a smear frame. */
 const smearPars = /* glsl */ `
@@ -165,7 +185,7 @@ const crater = /* glsl */ `
     }
     float woundOpen(int i) { return smoothstep(.2, .8, woundCut[i].w); }`;
 const sink = /* glsl */ `
-    for (int i = 0; i < wounds; i++) {
+    if (_part.x < .5 || _part.x > 4.5) for (int i = 0; i < wounds; i++) {
       vec3 k, q = position - woundAt[i].xyz; float s = woundDist(i, q, k);
       if (s > 1.) continue;
       float hard = abs(woundIn[i].w - 2.5) < 1. ? .16 : .42;
@@ -181,24 +201,34 @@ const torn = /* glsl */ `
       vec3 slope = sign(det) * (dFdx(relief) * r1 + dFdy(relief) * r2) * size;
       normal = normalize(abs(det) * normal - slope);
     }`;
+const PARTS = PART + '\nattribute vec3 _part;',
+  WHICH = '\npart = int(vPart.x + .5);';
 /** Changes to three.js's own lit material, so any light, shadow or fog in the scene still works on it. */
 const dress = {
   vertexPars: /* glsl */ `
-    attribute float _shade;
     varying mat3 vBone;
-    varying vec3 vRest, vFelt;
-    varying float vShade;`,
+    varying vec3 vRest, vFelt, vPart, vSmooth;
+    varying float vShade;
+    attribute float _shade;`,
   vertex: /* glsl */ `
     vBone = mat3(skinMatrix);
     vRest = position;
+    vPart = _part;
+    vSmooth = normal;
     vShade = _shade;`,
   fragmentPars: /* glsl */ `
     uniform vec3 rim, tint, flesh;
     uniform float dmg, alt, sleeve, side;
+    uniform vec4 iris[2]; // colour, and how big it is
+    uniform vec2 gaze, lidAt;
+    uniform float pupil, cloudy;
     uniform sampler2D spat;
     varying mat3 vBone;
-    varying vec3 vRest, vFelt;
+    varying vec3 vRest, vFelt, vPart, vSmooth;
     varying float vShade;
+    ${PART}
+    int part;
+    float dark, gloss; // how little light gets in there, and how wet it is
     ${muscles}
     float hash(vec3 p) { p = fract(p * vec3(.1031, .1030, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
     float noise(vec3 p) {
@@ -211,20 +241,21 @@ const dress = {
     float relief; // height of torn flesh and bone, in model units
     float grey(vec3 c) { return dot(c, vec3(.2126, .7152, .0722)); }`,
   colour: /* glsl */ `
+    ${organs}
     // the second player's clothes are dyed. Heads and bare arms are left alone
     float arm = step(.235, abs(vRest.x)) * step(-.2, vRest.y) * (1.0 - smoothstep(sleeve - .01, sleeve + .01, vRest.y));
     float cloth = alt * (1.0 - smoothstep(.6, .64, vRest.y)) * (1.0 - arm);
     diffuseColor.rgb = mix(diffuseColor.rgb, (sqrt(grey(diffuseColor.rgb)) * 1.1 + .06) * tint, cloth * .75);
     // blood soaks in as health drops, running downwards. Less on faces
     float wet = 0.0;
-    if (dmg > .1) {
+    if (dmg > .1 && part != EYE) {
       float b = noise(vRest * vec3(17, 11, 17)) * .62 + noise(vRest * vec3(46, 13, 46) + 9.0) * .38;
       float edge = 1.0 - dmg * .5 + smoothstep(.6, .7, vRest.y) * .07;
       wet = smoothstep(edge, edge + .012, b);
       diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.13, .0, .008), vec3(.5, .0, .014), smoothstep(edge + .02, edge + .05, b)), wet * .95);
     }
     // blood that landed on them, from anyone
-    float spatter = texture2D(spat, vMapUv).r, spattered = smoothstep(.06, .1, spatter);
+    float spatter = part == 0 || part > TONGUE ? texture2D(spat, vMapUv).r : 0.0, spattered = smoothstep(.06, .1, spatter);
     diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.36, .0, .012), vec3(.17, .0, .008), smoothstep(.15, .6, spatter)), spattered * .94);
     wet = max(wet, spattered);
     ${mask}
@@ -232,7 +263,7 @@ const dress = {
     float raw = -1.0, hole = 0.0, hem = 0.0, sore = 0.0, run = 0.0;
     int which = -1;
     vec3 rawK = vec3(0);
-    if (wounds > 0) {
+    if (wounds > 0 && (part == 0 || part > TONGUE)) {
       float n1 = noise(vRest * 42.0), n2 = noise(vRest * 115.0 + 5.0),
         line = noise(vec3(vRest.x * 95.0, vRest.y * 5.0, vRest.z * 95.0));
       for (int i = 0; i < wounds; i++) {
@@ -302,12 +333,15 @@ const dress = {
       }
     }`,
   normal: /* glsl */ `
-    normal = normalize(normalMatrix * (vBone * (texture2D(normalMap, vNormalMapUv).xyz * 2.0 - 1.0)));
+    normal = normalize(normalMatrix * (vBone * (part > 0 ? vSmooth : texture2D(normalMap, vNormalMapUv).xyz * 2.0 - 1.0)));
 ${torn}`,
   rough: /* glsl */ `
+    if (gloss > 0.0) roughnessFactor = gloss;
     roughnessFactor = mix(roughnessFactor, .22, wet);`,
   light: /* glsl */ `
     // direct light falls in soft steps, like a cel, while the colours stay those of the model
+    reflectedLight.directDiffuse *= dark;
+    reflectedLight.indirectDiffuse *= dark;
     float lit = grey(reflectedLight.directDiffuse) * PI / max(grey(diffuseColor.rgb), .002);
     float steps = lit * 2.5, stepped = (floor(steps) + smoothstep(.3, .7, fract(steps))) / 2.5;
     reflectedLight.directDiffuse *= mix(1.0, stepped / max(lit, .001), .55) * mix(.55, 1.0, vShade);
@@ -339,8 +373,10 @@ export interface Shot3 {
   headTurn: number;
   /** How the body turns about its own spine on top of that. Without it, the arms alone decide. */
   twist?: Twist;
-  /** 1 is a clenched fist, 0 an open hand. */
-  fist: number;
+  /** The shape of the near and the far hand. */
+  hold: readonly [Hold, Hold];
+  /** Degrees the eyes turn towards the opponent, and up. */
+  gaze: readonly [number, number];
   alt: boolean;
   /** How far down the arms the clothes go, in model units. Below this they are bare. */
   sleeve: number;
@@ -361,10 +397,12 @@ export interface Shot3 {
 /** One fighter's figure, for a three.js scene. Leave `object` at the root, without a transform of its own. */
 export interface Actor {
   object: Object3D;
+  /** Switch between the full model and the lighter one. A new figure starts with the full one. */
+  detail(near: boolean): void;
   /** Vertices end up in world units: x right, y up, the ground at 0, z towards the viewer, the fight at z = 0. */
   pose(o: Shot3): void;
-  /** The bone that carries the head, and where the neck is on the model. */
-  head: { bone: number; neck: [number, number, number] };
+  /** The bone that carries the head, those that hang from it, and where the neck is on the model. */
+  head: { bone: number; with: number[]; neck: [number, number, number] };
   /** Blood on the skin. Whoever draws the scene has to update it. */
   blood: SkinBlood;
   /** Free what this figure alone holds on the graphics card. */
@@ -383,21 +421,56 @@ const X = new Vector3(1, 0, 0),
   Z = new Vector3(0, 0, 1),
   DOWN = new Vector3(0, -1, 0);
 const rot = (axis: Vector3, deg: number) => new Quaternion().setFromAxisAngle(axis, deg * rad);
+/** 0 below a, 1 above b, and smooth between them. */
+const ease = (a: number, b: number, v: number) => {
+  const t = clamp((v - a) / (b - a));
+  return t * t * (3 - 2 * t);
+};
+/** Which limb a bone is part of, for wounds. The skeleton has more bones than there are places to be hurt. */
+const partOf = (bone: string) =>
+  /^(thumb|index|middle|ring|little)/.test(bone)
+    ? 'hand'
+    : /^(jaw|eye|lid)/.test(bone)
+      ? 'head'
+      : ({ elbow: 'farm', knee: 'shin' }[bone.replace(/[LR]$/, '')] ?? bone.replace(/\d?[LR]$/, ''));
 const chain = (...q: Quaternion[]) => q.reduce((a, b) => a.clone().multiply(b));
+
+/** How far a bone is turned about its own length, compared with the one it hangs from. In degrees. Folded right back,
+ *  there is no telling, so it fades out before that. */
+function twisted(parent: Quaternion, q: Quaternion, axis: Vector3) {
+  const r = parent.clone().invert().multiply(q),
+    by = (2 * Math.atan2(r.x * axis.x + r.y * axis.y + r.z * axis.z, r.w)) / rad,
+    fold = axis.angleTo(axis.clone().applyQuaternion(r)) / rad;
+  return clamp(by - 360 * Math.round(by / 360), -110, 110) * (1 - ease(105, 155, fold));
+}
 
 /** Lights and camera for pictures. A scene that holds an actor brings its own. */
 function studio() {
-  const gl = new WebGLRenderer({ alpha: true, antialias: true }),
-    scene = new Scene(),
+  const scene = new Scene(),
     camera = new PerspectiveCamera(),
     key = new DirectionalLight('#fff4e6', 3.5),
     back = new DirectionalLight('#ffd0e0', 1.1);
-  gl.setSize(MAX, MAX, false);
-  gl.setClearColor(0, 0);
   scene.add(new HemisphereLight('#ffffff', '#7a5a80', 1.4), key, back);
-  return { gl, scene, camera, key, back };
+  return { scene, camera, key, back };
 }
 let shared: ReturnType<typeof studio> | undefined;
+/** The graphics card starts at the bottom and darkens see-through edges. Canvases do neither. */
+function develop({ data, width, height }: ImageData) {
+  const line = width * 4,
+    spare = new Uint8ClampedArray(line);
+  for (let a = 0, b = (height - 1) * line; a < b; a += line, b -= line) {
+    spare.set(data.subarray(a, a + line));
+    data.copyWithin(a, b, b + line);
+    data.set(spare, b);
+  }
+  for (let i = 3; i < data.length; i += 4) {
+    const a = data[i];
+    if (!a) continue;
+    // nearly solid is how the skin is marked for the main picture
+    if (a > 245) data[i] = 255;
+    else for (let k = i - 3; k < i; k++) data[k] = (data[k] * 255) / a;
+  }
+}
 
 export class Puppet {
   /** World units per model unit. */
@@ -407,6 +480,8 @@ export class Puppet {
   /** Where solve() puts its answer, one matrix for each bone. */
   private mats: Matrix4[];
   private geometry: BufferGeometry;
+  /** The same body with a third of the triangles, for when the camera is not close. */
+  private far: BufferGeometry;
   private map: Texture;
   private detail: Texture;
   /** Left out for models that were prepared without one. */
@@ -414,48 +489,57 @@ export class Puppet {
   private skin: Skin;
   /** Wounds that open with the toll of the match: where, from what level, and how deep they get. */
   private toll: { mark: Mark; from: number; most: number }[];
-  private features?: Features;
+  private face: Features;
+  /** How each hand is built: see measure(). */
+  private built: Record<'L' | 'R', ReturnType<Puppet['measure']>>;
   /** The figure that render() photographs. */
   private sitter?: Actor;
 
-  static async load(url: string, height: number, features?: Features) {
+  static async load(url: string, height: number) {
     const file = await new GLTFLoader().loadAsync(url);
-    let mesh: SkinnedMesh | undefined;
+    let mesh: SkinnedMesh | undefined, far: SkinnedMesh | undefined;
     file.scene.traverse((o) => {
-      if ((o as SkinnedMesh).isSkinnedMesh) mesh = o as SkinnedMesh;
+      const m = o as SkinnedMesh;
+      if (!m.isSkinnedMesh) return;
+      if (m.userData.fighter) mesh = m;
+      else far = m;
     });
     const m = mesh?.material as MeshStandardMaterial | undefined;
-    if (!mesh || !m?.normalMap || !mesh.geometry.attributes._shade)
+    if (!mesh || !far || !m?.normalMap || !mesh.geometry.attributes._part)
       throw new Error(`${url} is not ready for the game. Run tools/rig-model.py on the Meshy file again.`);
     const surface = m.metalnessMap && m.emissiveMap && { orm: m.metalnessMap, kind: m.emissiveMap };
-    return new Puppet(mesh, m.map!, m.normalMap, height, features, surface || undefined);
+    return new Puppet(
+      mesh,
+      far.geometry,
+      m.map!,
+      m.normalMap,
+      height,
+      JSON.parse(mesh.userData.fighter as string) as Features,
+      surface || undefined,
+    );
   }
 
   private constructor(
     skinned: SkinnedMesh,
+    far: BufferGeometry,
     map: Texture,
     detail: Texture,
     height: number,
-    features?: Features,
+    face: Features,
     surface?: Surface,
   ) {
-    this.features = features;
+    this.face = face;
     this.surface = surface;
     this.geometry = skinned.geometry;
+    this.far = far;
     this.map = map;
     this.detail = detail;
     this.scale = height / 1.9;
     map.colorSpace = SRGBColorSpace;
     map.anisotropy = detail.anisotropy = 8;
-    const { gl } = (shared ??= studio());
-    gl.initTexture(map); // now, not in the middle of a fight
-    gl.initTexture(detail);
     if (surface) {
       surface.kind.colorSpace = NoColorSpace;
-      for (const t of [surface.orm, surface.kind]) {
-        t.anisotropy = 8;
-        gl.initTexture(t);
-      }
+      surface.orm.anisotropy = surface.kind.anisotropy = 8;
     }
     this.mats = skinned.skeleton.bones.map((b, i) => {
       this.index[b.name] = i;
@@ -464,14 +548,24 @@ export class Puppet {
       );
       return new Matrix4();
     });
+    // where a hand takes hold of things: the middle of it
+    for (const n of ['L', 'R'] as const) {
+      const wrist = this.rest['hand' + n],
+        tip = new Vector3(...face.tips[n][2]);
+      this.rest['palm' + n] = wrist.clone().lerp(tip, 0.09 / (wrist.y - tip.y));
+    }
+    this.built = { L: this.measure('L'), R: this.measure('R') };
     this.skin = this.sample();
     this.toll = this.weak();
   }
 
   private sample(): Skin {
-    const { position, normal, skinIndex, skinWeight } = this.geometry.attributes,
-      STEP = 4,
-      n = Math.floor(position.count / STEP),
+    const { position, normal, skinIndex, skinWeight, _part } = this.geometry.attributes,
+      STEP = 4;
+    let count = position.count;
+    // eyes and teeth come last, and no wound starts on those
+    while (_part.getX(count - 1) > 0) count--;
+    const n = Math.floor(count / STEP),
       s: Skin = { at: new Float32Array(n * 3), normal: new Float32Array(n * 3), bone: new Uint8Array(n) };
     for (let i = 0; i < n; i++) {
       const v = i * STEP;
@@ -552,8 +646,8 @@ export class Puppet {
       if (d < near) [best, near] = [i, d];
     }
     const name = Object.keys(this.index).find((k) => this.index[k] === bone[best])!,
-      part = name.replace(/[LR]$/, ''),
-      side = name.slice(part.length),
+      part = partOf(name),
+      side = name.slice(-1),
       next = { uarm: 'farm', farm: 'hand', thigh: 'shin', shin: 'foot' }[part],
       n = new Vector3().fromArray(normal, best * 3),
       // slashes run any way across the skin
@@ -569,7 +663,13 @@ export class Puppet {
       r: b.slash ? 0.014 + b.force * 0.017 : 0.028 + b.force * 0.04,
       depth: wounds.bite(b.force),
       cut: cut.toArray(),
-      grain: next ? this.rest[next + side].clone().sub(this.rest[name]).normalize().toArray() : [0, 1, 0],
+      grain: next
+        ? this.rest[next + side]
+            .clone()
+            .sub(this.rest[part + side])
+            .normalize()
+            .toArray()
+        : [0, 1, 0],
       inside: next
         ? 'limb'
         : part === 'head'
@@ -621,26 +721,24 @@ export class Puppet {
       woundAt: { value: Array.from({ length: COUNT }, () => new Vector4()) },
       woundCut: { value: Array.from({ length: COUNT }, () => new Vector4()) },
       woundIn: { value: Array.from({ length: COUNT }, () => new Vector4()) },
-      eyesAt: { value: new Vector4() },
       lips: { value: new Vector4() },
       faceAt: { value: new Vector3() },
       moodA: { value: new Vector4() },
       moodB: { value: new Vector4() },
-      roll: { value: 0 },
-      alive: { value: 0 },
+      iris: { value: this.face.eyes.map((e) => new Vector4(...new Color(e.colour).toArray(), e.size)) },
+      gaze: { value: new Vector2() },
+      lidAt: { value: new Vector2() },
+      pupil: { value: 0.4 },
+      cloudy: { value: 0 },
       smear: { value: 0 },
       wasBones: { value: null as Texture | null },
       glow: { value: new Color() },
       aura: { value: 0 },
     };
-    const look = this.features;
-    if (look) {
-      const { eyes, brow, chin, mouth } = look;
-      u.eyesAt.value.set(...eyes[0], ...eyes[1]);
-      u.lips.value.set(...mouth);
-      // beside the middle, where there may be a moustache in the way
-      u.faceAt.value.set(brow, chin, this.front(mouth[0], mouth[1] - 0.008).z);
-    }
+    const { brow, chin, mouth } = this.face;
+    u.lips.value.set(...mouth);
+    // beside the middle, where there may be a moustache in the way
+    u.faceAt.value.set(brow, chin, this.front(mouth[0], mouth[1] - 0.008).z);
     const belly: Mark = {
       at: this.front(0.015, this.rest.pelvis.y * 0.55 + this.rest.chest.y * 0.45).toArray(),
       r: 0.06,
@@ -675,7 +773,7 @@ export class Puppet {
       const after = (code: string, chunk: string, add: string) =>
         code.replace(`#include <${chunk}>`, `#include <${chunk}>\n${add}`);
       s.vertexShader = after(
-        after(s.vertexShader, 'common', dress.vertexPars + crater + muscles + smearPars),
+        after(s.vertexShader, 'common', PARTS + dress.vertexPars + crater + muscles + smearPars),
         'skinnormal_vertex',
         dress.vertex,
       );
@@ -693,14 +791,14 @@ export class Puppet {
         f = f.replace('#include <roughnessmap_fragment>', rich.roughness + dress.rough);
         f = f.replace('#include <metalnessmap_fragment>', rich.metal);
         f = after(f, 'common', rich.pars);
-        f = after(f, 'map_fragment', rich.colour + dress.colour + rich.under);
+        f = after(f, 'map_fragment', WHICH + rich.colour + dress.colour + rich.under);
         f = after(f, 'lights_physical_pars_fragment', rich.light);
         f = f.replace('#include <normal_fragment_maps>', rich.normal + torn);
         f = after(f, 'lights_fragment_end', rich.finish);
         s.fragmentShader = after(f, 'dithering_fragment', `gl_FragColor.a = ${REAL.toFixed(2)};`);
         return;
       }
-      f = after(f, 'map_fragment', dress.colour);
+      f = after(f, 'map_fragment', WHICH + dress.colour);
       f = after(f, 'roughnessmap_fragment', dress.rough);
       f = f.replace('#include <normal_fragment_maps>', dress.normal);
       s.fragmentShader = after(f, 'lights_fragment_end', dress.light);
@@ -709,14 +807,18 @@ export class Puppet {
     line.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, u);
       s.vertexShader = s.vertexShader
-        .replace('#include <common>', `#include <common>\nuniform float ink;${crater}${muscles}${smearPars}`)
+        .replace(
+          '#include <common>',
+          `#include <common>\nuniform float ink;${PARTS}${crater}${muscles}${smearPars}`,
+        )
         .replace(
           '#include <begin_vertex>',
           `#include <begin_vertex>${sink}${pull}\nvec3 unposed = transformed;`,
         )
         .replace(
           '#include <skinning_vertex>',
-          `#include <skinning_vertex>${smearBody}\ntransformed += normalize(objectNormal) * ink;`,
+          `#include <skinning_vertex>${smearBody}\ntransformed += normalize(objectNormal) * ink;
+          if (part > 0 && part < LID) transformed = vec3(0); // nothing inside the head has an outline`,
         )
         // set a little further back, so it outlines limbs and bodies but stays off noses and lips
         .replace(
@@ -747,10 +849,12 @@ export class Puppet {
       past: { mats: Matrix4[]; hip: Pt; face: number }[] = [];
     const limbs = new Set(
       Object.keys(this.index)
-        .filter((k) => !/^(pelvis|spine|chest|neck|head)$/.test(k))
+        .filter((k) => !/^(pelvis|spine|chest|neck|head|jaw|eye|lid)/.test(k))
         .map((k) => this.index[k]),
     );
-    const legs = ['L', 'R'].map((n) => ['thigh', 'shin', 'foot'].map((k) => this.index[k + n])),
+    const legs = ['L', 'R'].map((n) =>
+        ['thigh', 'shin', 'foot', 'thigh0', 'thigh1', 'knee'].map((k) => this.index[k + n]),
+      ),
       sole = new Vector3(),
       // a kick smears, but a leg that is only being stood on hardly does
       planted = (n: number) =>
@@ -771,7 +875,16 @@ export class Puppet {
     object.add(outline);
     return {
       object,
-      head: { bone: this.index.head, neck: this.rest.head.toArray() },
+      detail: (near) => {
+        object.geometry = outline.geometry = near ? this.geometry : this.far;
+      },
+      head: {
+        bone: this.index.head,
+        with: Object.keys(this.index)
+          .filter((k) => /^(jaw|eye|lid)/.test(k))
+          .map((k) => this.index[k]),
+        neck: this.rest.head.toArray(),
+      },
       blood,
       dispose() {
         blood.dispose();
@@ -817,10 +930,16 @@ export class Puppet {
         }
         const f = o.mood,
           left = o.face < 0; // the near side of the face is on the model's left when they look left
-        u.alive.value = look ? 1 : 0;
         u.moodA.value.set(f.open, f.bite, left ? f.near : f.far, left ? f.far : f.near);
         u.moodB.value.set(f.brow, f.arch, f.lids, f.wide);
-        u.roll.value = f.roll;
+        const [ahead, up] = this.look(o);
+        u.gaze.value.set(Math.sin(ahead * rad), Math.sin(up * rad)).multiplyScalar(0.5);
+        // height of the upper lid on the ball, for the shade under it
+        this.face.shut.forEach((shut, i) =>
+          u.lidAt.value.setComponent(i, (Math.sin(shut * 0.55) - this.lids(f.lids)[0] * shut) * 0.5),
+        );
+        u.pupil.value = 0.4 - 0.13 * clamp(f.lids) + f.roll * 0.12;
+        u.cloudy.value = f.roll * 0.6;
         u.glow.value.set(o.glow);
         u.aura.value = Math.min(1, o.aura * 1.2);
         for (const b of o.wounds.fresh.splice(0)) o.wounds.mark(this.land(b, bones, o.wounds));
@@ -884,24 +1003,24 @@ export class Puppet {
       chestTurn = o.turn - w.chest,
       headTurn = o.headTurn + w.head,
       side = (k: number) => rot(X, w.roll * k);
-    this.place(
-      'pelvis',
-      new Vector3(o.hip.x, -o.hip.y, 0),
-      chain(all, side(0.4), lean(0.35), facing(hipTurn)),
-    );
+    const hipQ = chain(all, side(0.4), lean(0.35), facing(hipTurn)),
+      chestQ = chain(all, side(1.5), lean(1.25), facing(chestTurn));
+    this.place('pelvis', new Vector3(o.hip.x, -o.hip.y, 0), hipQ);
     this.place(
       'spine',
       this.follow('pelvis', 'spine'),
       chain(all, side(1), lean(0.9), facing((hipTurn + chestTurn) / 2)),
     );
-    this.place('chest', this.follow('spine', 'chest'), chain(all, side(1.5), lean(1.25), facing(chestTurn)));
+    this.place('chest', this.follow('spine', 'chest'), chestQ);
     const head = p[0] * 0.45 + p[1] * 0.8;
     this.place(
       'neck',
       this.follow('chest', 'neck'),
       chain(all, rot(Z, -s * (p[0] * 0.6 + head * 0.4)), facing((headTurn * 2 + chestTurn) / 3)),
     );
-    this.place('head', this.follow('neck', 'head'), chain(all, rot(Z, -s * head), facing(headTurn)));
+    const headQ = chain(all, rot(Z, -s * head), facing(headTurn));
+    this.place('head', this.follow('neck', 'head'), headQ);
+    this.expression(o, headQ);
 
     const still = new Quaternion();
     /** Turns that bring a hand to where it holds someone. The elbow stays on the side the pose has it. */
@@ -917,7 +1036,7 @@ export class Puppet {
         fore = DOWN.clone().applyQuaternion(chain(all, rot(Z, s * b), rot(X, out * 0.4))),
         shoulder = this.follow(from, 'uarm' + n),
         ua = this.length('uarm' + n, 'farm' + n),
-        fa = this.length('farm' + n, 'fing' + n),
+        fa = this.length('farm' + n, 'palm' + n),
         way = new Vector3(to.x, -to.y, to.z).sub(shoulder),
         len = Math.max(Math.abs(ua - fa) + 4, Math.min(ua + fa - 1, way.length()));
       way.normalize();
@@ -947,42 +1066,34 @@ export class Puppet {
     ) => {
       const twist = facing(turn),
         [fixA, fixB] = hand?.k ? reach(n, hand, a, b, from, out) : [still, still];
-      this.place(
-        up + n,
-        this.follow(from, up + n),
-        chain(fixA, all, rot(Z, s * a), rot(X, out), twist, this.hang(up + n, lo + n)),
-      );
+      const top = chain(fixA, all, rot(Z, s * a), rot(X, out), twist, this.hang(up + n, lo + n));
+      this.place(up + n, this.follow(from, up + n), top);
       const q = chain(fixB, all, rot(Z, s * b), rot(X, out * 0.4), twist, this.hang(lo + n, end + n));
       this.place(lo + n, this.follow(up + n, lo + n), q);
-      return q;
+      return [top, q];
     };
     for (const [n, i, z] of [
       [near, 2, -1],
       [far, 4, 1],
     ] as const) {
-      const q = limb(
-        n,
-        'uarm',
-        'farm',
-        'hand',
-        p[i],
-        p[i + 1],
-        'chest',
-        z * 9,
-        chestTurn,
-        o.hands?.[i === 2 ? 0 : 1],
-      );
-      const inward = (deg: number) => rot(Z, (n === 'L' ? -1 : 1) * deg * o.fist);
-      this.place('hand' + n, this.follow('farm' + n, 'hand' + n), q);
-      this.place('fing' + n, this.follow('hand' + n, 'fing' + n), chain(q, inward(80)));
-      this.place('fend' + n, this.follow('fing' + n, 'fend' + n), chain(q, inward(172)));
+      const held = o.hands?.[i === 2 ? 0 : 1],
+        q = limb(n, 'uarm', 'farm', 'hand', p[i], p[i + 1], 'chest', z * 9, chestTurn, held);
+      this.shareOut('uarm' + n, 'farm' + n, chestQ, q[0]);
+      // an arm thrown out straight turns the back of the hand up
+      const out = 1 - ease(12, 52, Math.abs(p[i + 1] - p[i])),
+        level = ease(38, 72, p[i + 1]) * (1 - ease(118, 158, p[i + 1])),
+        over = 76 * out * level * (1 - (held?.k ?? 0)) * (n === 'L' ? 1 : -1);
+      this.forearm(n, q[0], q[1], over);
+      this.grasp(n, o.hold[i === 2 ? 0 : 1]);
     }
     for (const [n, i, z] of [
       [near, 6, -1],
       [far, 8, 1],
     ] as const) {
       const turn = (o.turn - w.hips * 0.7) * 0.8;
-      const q = limb(n, 'thigh', 'shin', 'foot', p[i], p[i + 1], 'pelvis', z * 5, turn);
+      const [top, q] = limb(n, 'thigh', 'shin', 'foot', p[i], p[i + 1], 'pelvis', z * 5, turn);
+      this.shareOut('thigh' + n, 'shin' + n, hipQ, top);
+      this.place('knee' + n, this.follow('thigh' + n, 'shin' + n), top.clone().slerp(q, 0.5));
       // feet lie flat as they near the ground
       const at = this.follow('shin' + n, 'foot' + n),
         flat = clamp(1 - (at.y - 16) / 40) * (Math.abs(p[10]) > 30 ? 0 : 1);
@@ -991,9 +1102,116 @@ export class Puppet {
     }
   }
 
-  /** Draws the character and returns the picture, whose top left square of `size` pixels holds it. */
+  /** How far each lid turns, as parts of the way that would shut the eye. */
+  private lids(k: number): [top: number, low: number] {
+    return k < 0 ? [-k * 0.84, k * 0.2] : [-k * 0.42, k * 0.16];
+  }
+  private look({ gaze: [ahead, up], face, mood }: Shot3): [number, number] {
+    return [clamp(ahead, -16, 16) * face, clamp(up, -10, 10) + mood.roll * 21];
+  }
+  /** Jaw, eyes and eyelids. The shader does what muscles do on top of that. */
+  private expression(o: Shot3, q: Quaternion) {
+    const { open, lids } = o.mood,
+      put = (name: string, by: Quaternion) => this.place(name, this.follow('head', name), chain(q, by)),
+      [top, low] = this.lids(lids),
+      [ahead, up] = this.look(o);
+    put('jaw', rot(X, clamp(open, 0, 1.15) * 17));
+    ['R', 'L'].forEach((n, i) => {
+      const shut = this.face.shut[i] / rad;
+      put('eye' + n, chain(rot(Y, ahead), rot(X, -up)));
+      put('lidTop' + n, rot(X, top * shut - up * 0.25 * (lids < -0.5 ? 0 : 1)));
+      put('lidLow' + n, rot(X, low * shut));
+    });
+  }
+  /** Turn a limb's upper bone where it meets the body as little as possible, and more and more along its length, so that
+   *  it doesn't wring itself thin. */
+  private shareOut(up: string, lo: string, parent: Quaternion, q: Quaternion) {
+    const axis = this.rest[lo].clone().sub(this.rest[up]).normalize(),
+      by = twisted(parent, q, axis),
+      name = up.slice(0, -1),
+      n = up.slice(-1),
+      at = this.follow(up, up);
+    this.place(name + 0 + n, at, chain(q, rot(axis, -by)));
+    this.place(name + 1 + n, at, chain(q, rot(axis, -by / 2)));
+  }
+  /** `over` turns the back of the hand up: the whole of it at the wrist and none at the elbow. */
+  private forearm(n: 'L' | 'R', top: Quaternion, q: Quaternion, over: number) {
+    const axis = this.rest['hand' + n]
+        .clone()
+        .sub(this.rest['farm' + n])
+        .normalize(),
+      by = twisted(top, q, axis),
+      at = this.follow('uarm' + n, 'farm' + n),
+      start = chain(q, rot(axis, -by));
+    this.place('farm' + n, at, start);
+    this.place('elbow' + n, at, top.clone().slerp(start, 0.5));
+    this.place('farm1' + n, at, chain(q, rot(axis, (over - by) / 2)));
+    this.place('farm2' + n, at, chain(q, rot(axis, over)));
+    this.wrist[n].copy(chain(q, rot(axis, over)));
+  }
+  private wrist = { L: new Quaternion(), R: new Quaternion() };
+  /** What a hand is like at rest: which way it points, faces and lies, and how far each finger is bent already. */
+  private measure(n: 'L' | 'R') {
+    const r = this.rest,
+      tips = this.face.tips[n].map((t) => new Vector3(...t)),
+      along = r['middle1' + n]
+        .clone()
+        .sub(r['hand' + n])
+        .normalize(),
+      flat = (v: Vector3) => v.addScaledVector(along, -v.dot(along)).normalize(),
+      // turning about this bends a finger towards the palm
+      axis = flat(r['little1' + n].clone().sub(r['index1' + n])).multiplyScalar(n === 'L' ? 1 : -1),
+      palm = axis.clone().cross(along),
+      inner = flat(r['index1' + n].clone().sub(r['little1' + n])),
+      bones = (f: string, i: number) => {
+        const at = [1, 2, 3].map((k) => r[f + k + n]);
+        return [at[1].clone().sub(at[0]), at[2].clone().sub(at[1]), tips[i].clone().sub(at[2])].map((v) =>
+          v.normalize(),
+        );
+      },
+      fingers = FINGERS.map((f, i) => {
+        const way = bones(f, i + 1),
+          hinge = axis.clone().addScaledVector(way[0], -axis.dot(way[0])).normalize(),
+          bent = [along, ...way].map((a, k, all) => {
+            const b = all[k + 1];
+            return b ? Math.atan2(hinge.dot(a.clone().cross(b)), a.dot(b)) / rad : 0;
+          });
+        return { hinge, bent: [clamp(bent[0], -12, 32), clamp(bent[1], 0, 40), clamp(bent[2], 0, 40)] };
+      });
+    return { axis, palm, along, inner, fingers, thumb: bones('thumb', 0) };
+  }
+  /** Bend the fingers into a shape. */
+  private grasp(n: 'L' | 'R', hold: Hold) {
+    const { axis, palm, along, inner, fingers, thumb } = this.built[n],
+      hand = chain(this.wrist[n], rot(axis, -hold[25]));
+    this.place('hand' + n, this.follow('farm2' + n, 'hand' + n), hand);
+    fingers.forEach(({ hinge, bent }, f) => {
+      let from = 'hand' + n,
+        // leaning towards the index finger's side is a turn about the palm's own direction
+        q = chain(hand, rot(palm, hold[12 + f] * (n === 'L' ? 1 : -1)));
+      for (let k = 0; k < 3; k++) {
+        const name = FINGERS[f] + (k + 1) + n;
+        q = chain(q, rot(hinge, hold[f * 3 + k] - bent[k]));
+        this.place(name, this.follow(from, name), q);
+        from = name;
+      }
+    });
+    let from = 'hand' + n,
+      turn = new Quaternion();
+    thumb.forEach((way, k) => {
+      const name = 'thumb' + (k + 1) + n,
+        [a, b, c] = hold.slice(16 + k * 3, 19 + k * 3),
+        to = along.clone().multiplyScalar(a).addScaledVector(palm, b).addScaledVector(inner, c).normalize();
+      turn = chain(turn, new Quaternion().setFromUnitVectors(way, to.applyQuaternion(turn.clone().invert())));
+      this.place(name, this.follow(from, name), chain(hand, turn));
+      from = name;
+    });
+  }
+
+  /** Draws the character and returns the picture, which is `size` pixels wide and high. */
   render(o: Shot3) {
-    const { gl, scene, camera, key, back } = (shared ??= studio()),
+    const gl = screen.gl!,
+      { scene, camera, key, back } = (shared ??= studio()),
       size = Math.min(MAX, Math.ceil(o.half * 2 * o.density)),
       sitter = (this.sitter ??= this.actor()),
       away = 1500;
@@ -1006,9 +1224,19 @@ export class Puppet {
     camera.position.set(o.mid.x, -o.mid.y, away);
     camera.updateProjectionMatrix();
     scene.add(sitter.object);
-    gl.setViewport(0, MAX - size, size, size); // where drawImage counts from
+    const film = new WebGLRenderTarget(size, size, { samples: 4, colorSpace: SRGBColorSpace }),
+      was = gl.getRenderTarget(),
+      picture = new ImageData(size, size);
+    gl.setRenderTarget(film);
     gl.render(scene, camera);
+    gl.readRenderTargetPixels(film, 0, 0, size, size, picture.data);
+    gl.setRenderTarget(was);
+    film.dispose();
     scene.remove(sitter.object);
-    return { image: gl.domElement, size };
+    develop(picture);
+    const image = document.createElement('canvas');
+    image.width = image.height = size;
+    image.getContext('2d')!.putImageData(picture, 0, 0);
+    return { image, size };
   }
 }

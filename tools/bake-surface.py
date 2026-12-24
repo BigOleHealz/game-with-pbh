@@ -6,6 +6,7 @@ The second half is tools/paint-surface.py.
 """
 import sys
 
+import bmesh
 import bpy
 import numpy as np
 
@@ -18,6 +19,16 @@ body = next(o for o in bpy.data.objects if o.type == "MESH" and len(o.data.verti
 for o in bpy.data.objects:
     if o.type == "ARMATURE":
         o.data.pose_position = "REST"
+
+# Eyes, teeth and whatever else rig-model.py made have no place of their own in the texture. Eyelids do.
+parts = np.empty(len(body.data.vertices) * 3, np.float32)
+body.data.attributes["_PART"].data.foreach_get("vector", parts)
+made = np.isin(np.round(parts[::3]), (1, 2, 3, 4, 6))
+b = bmesh.new()
+b.from_mesh(body.data)
+bmesh.ops.delete(b, geom=[v for v in b.verts if made[v.index]], context="VERTS")
+b.to_mesh(body.data)
+b.free()
 
 # The original, at the size and place that rig-model.py gives a fighter.
 bpy.ops.import_scene.gltf(filepath=RAW)
