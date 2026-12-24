@@ -242,6 +242,88 @@ export const TRACKS = {
       { layer: 'frenzy', drum: 'kick', vol: 0.5, hits: '------x-------x-' },
     ],
   },
+  /** A circus gallop in C minor, played by a barrel organ that has lost its mind. */
+  carnival: {
+    bpm: 172,
+    bar: 16,
+    bars: 16,
+    parts: [
+      { layer: 'base', drum: 'kick', vol: 0.6, hits: 'x-------x-------' },
+      {
+        layer: 'base',
+        on: 'bass',
+        vol: 0.5,
+        notes: `${x(2, 'C2 - - . . . . . G1 - - . . . . .')} | ${x(2, 'G1 - - . . . . . D2 - - . . . . .')} |
+          ${x(2, 'G1 - - . . . . . D2 - - . . . . .')} | ${x(2, 'C2 - - . . . . . G1 - - . . . . .')} |
+          ${x(2, 'F1 - - . . . . . C2 - - . . . . .')} | ${x(2, 'C2 - - . . . . . D#2 - - . . . . .')} |
+          G#1 - - . . . . . D#2 - - . . . . . | G1 - - . . . . . B1 - - . . . . . |
+          C2 - - . . . . . G1 - - . . . . . | G1 - - . A1 - - . B1 - - . D2 - - .`,
+      },
+      {
+        layer: 'base',
+        on: 'choir',
+        vol: 0.4,
+        notes: `C3+D#3+G3 ${'- '.repeat(31)} | B2+D3+G3 ${'- '.repeat(31)} | B2+F3+G3 ${'- '.repeat(31)} |
+          C3+D#3+G3 ${'- '.repeat(31)} | C3+F3+G#3 ${'- '.repeat(31)} | C3+D#3+G3 ${'- '.repeat(31)} |
+          C3+D#3+F#3 ${'- '.repeat(15)} | B2+D3+F3 ${'- '.repeat(15)} | C3+D#3+G3 ${'- '.repeat(15)} | B2+D3+F3 ${'- '.repeat(15)}`,
+      },
+      {
+        layer: 'base',
+        on: 'box',
+        vol: 0.62,
+        notes: `C5 . D#5 . G5 . D#5 . C6 - B5 - C6 - - - | G5 . D#5 . C5 . G4 . A5 - G#5 - G5 - - - |
+          F5 . D5 . B4 . D5 . G#5 - G5 - F5 - D5 - | G5 F5 D5 B4 G5 F5 D5 B4 G#5 - G5 - - - - - |
+          B4 . D5 . F5 . D5 . B5 - A#5 - B5 - - - | F5 . D5 . B4 . G4 . G#5 - G5 - F#5 - F5 - |
+          D#5 . G5 . C6 . G5 . D#6 - D6 - C6 - G5 - | C6 C5 C6 C5 B5 B4 B5 B4 C6 - - - . . . . |
+          G#5 - - G5 - - F5 - C6 - - - G#5 - - - | F5 - - G5 - - G#5 - F6 - - - C6 - - - |
+          G5 - - F#5 - - G5 - D#6 - - - C6 - - - | G5 D#5 C5 D#5 G5 D#5 C5 D#5 C6 - - - G5 - - - |
+          F#5 . G#5 . C6 . G#5 . F#5 - D#5 - C5 - D#5 - | F5 . G5 . B5 . G5 . F5 - D5 - B4 - G4 - |
+          C5 . . . G5 . . . C6 . C6 . C6 . . . | B5 A#5 A5 G#5 G5 F#5 F5 E5 D#5 D5 C#5 C5 B4 - - -`,
+      },
+      { layer: 'beat', drum: 'snare', vol: 0.75, hits: `${x(3, '----x-------x---')} | ----x--o----x-xx` },
+      { layer: 'beat', drum: 'hat', vol: 0.55, hits: '--x---x---x---x-' },
+      { layer: 'beat', drum: 'crash', vol: 0.55, hits: `X--------------- | ${x(7, '-'.repeat(16))}` },
+      // the pah of the oom-pah
+      {
+        layer: 'beat',
+        on: 'pluck',
+        vol: 0.8,
+        notes: `${x(2, '. . . . G4+C5+D#5 . . . . . . . G4+C5+D#5 . . .')} | ${x(4, '. . . . G4+B4+F5 . . . . . . . G4+B4+F5 . . .')} |
+          ${x(2, '. . . . G4+C5+D#5 . . . . . . . G4+C5+D#5 . . .')} | ${x(2, '. . . . G#4+C5+F5 . . . . . . . G#4+C5+F5 . . .')} |
+          ${x(2, '. . . . G4+C5+D#5 . . . . . . . G4+C5+D#5 . . .')} | . . . . G#4+C5+F#5 . . . . . . . G#4+C5+F#5 . . . |
+          . . . . G4+B4+F5 . . . . . . . G4+B4+F5 . . . | . . . . G4+C5+D#5 . . . . . . . G4+C5+D#5 . . . |
+          . . . . G4+B4+F5 . . . . . . . G4+B4+F5 . . .`,
+      },
+      // laughs on the way down
+      {
+        layer: 'lead',
+        on: 'lead',
+        vol: 0.62,
+        notes: `C5 - - - - - D5 - D#5 - - - G5 - - - | D#5 - D5 - C5 - - - - - - - . . . . |
+          B4 - - - - - C5 - D5 - - - F5 - - - | G#5 . G5 . F5 . D5 . B4 - - - . . . . |
+          D5 - - - - - D#5 - F5 - - - G#5 - - - | G5 - F5 - D5 - - - - - - - . . . . |
+          C5 - - - - - G5 - D#5 - - - C6 - - - | B5 . C6 . B5 . C6 . G5 - - - . . . . |
+          F5 - - - - - G5 - G#5 - - - C6 - - - | C6 - A#5 - G#5 - - - F5 - - - - - - - |
+          D#5 - - - - - F5 - G5 - - - C6 - - - | D#6 . D6 . C6 . G5 . D#5 - - - - - - - |
+          C6 - - - G#5 - - - F#5 - - - D#5 - - - | B5 - - - G5 - - - F5 - - - D5 - - - |
+          C5 - D#5 - G5 - C6 - D#6 - - - C6 - - - | B5 . . B5 . . B5 . G5 - - - . . . .`,
+      },
+      {
+        layer: 'frenzy',
+        on: 'pluck',
+        vol: 0.85,
+        notes: `${x(2, 'C5 G5 D#5 G5 C5 G5 D#5 G5 C6 G5 D#5 G5 C6 B5 C6 G5')} | ${x(4, 'B4 G5 D5 G5 B4 G5 D5 G5 F5 G5 D5 G5 G#5 G5 F5 D5')} |
+          ${x(2, 'C5 G5 D#5 G5 C5 G5 D#5 G5 C6 G5 D#5 G5 D#6 D6 C6 G5')} | ${x(2, 'C5 G#5 F5 G#5 C5 G#5 F5 G#5 C6 G#5 F5 G#5 F6 C6 G#5 F5')} |
+          ${x(2, 'C5 G5 D#5 G5 C5 G5 D#5 G5 C6 G5 D#5 G5 D#6 D6 C6 G5')} | C5 G#5 F#5 G#5 C5 G#5 F#5 G#5 C6 G#5 F#5 G#5 D#6 C6 G#5 F#5 |
+          B4 G5 F5 G5 B4 G5 F5 G5 B5 G5 F5 G5 D6 B5 G5 F5 | C5 D#5 G5 C6 C5 D#5 G5 C6 C5 D#5 G5 C6 D#6 C6 G5 D#5 |
+          B5 A#5 B5 A#5 A5 G#5 A5 G#5 G5 F#5 G5 F#5 F5 E5 D#5 D5`,
+      },
+      { layer: 'frenzy', drum: 'snare', vol: 0.75, hits: `${x(3, 'o-oo--oo-ooo--oo')} | x-xxx-xxxxxxXXXX` },
+      { layer: 'frenzy', drum: 'hat', vol: 0.6, hits: 'x-x-x-x-x-x-x-x-' },
+      { layer: 'frenzy', drum: 'anvil', vol: 0.45, hits: `----X------X---- | ----X-------X-X-` },
+      { layer: 'frenzy', drum: 'kick', vol: 0.5, hits: '----x-------x---' },
+    ],
+  },
 } satisfies Record<string, Track>;
 export type TrackId = keyof typeof TRACKS;
 

@@ -1,4 +1,5 @@
 // What each arena is, as plain data: no DOM, no rendering. Its art is in backdrops.ts, its rules in arena.ts.
+import { grab } from './finishers/carnival.ts';
 import { feast } from './finishers/lake.ts';
 import type { Finisher, Kind } from './moves.ts';
 import type { TrackId } from './music.ts';
@@ -76,7 +77,7 @@ export interface HazardSpec {
   kb: number;
 }
 
-export type BackdropId = 'lake' | 'abattoir';
+export type BackdropId = 'lake' | 'abattoir' | 'carnival';
 
 export interface StageDef {
   name: string;
@@ -86,7 +87,7 @@ export interface StageDef {
   /** Colours of what feet and falling bodies kick up. */
   splash: string[];
   /** What flies off the walls when someone hits them. */
-  wall: 'stone' | 'steel';
+  wall: 'stone' | 'steel' | 'wood';
   /** Its track in music.ts. */
   music: TrackId;
   objects: ObjectSpec[];
@@ -288,6 +289,70 @@ export const STAGES = {
         { at: 246, zoom: 1.4, orbit: 0.3, on: 0, h: 220, rise: -110, cut: true, to: { orbit: 0, zoom: 1.6 } },
       ],
     },
+  },
+  carnival: {
+    name: 'GUTS & GIGGLES',
+    backdrop: 'carnival',
+    half: 920,
+    splash: ['#ffd98a', '#ff7aa0', '#a01028'],
+    wall: 'wood',
+    music: 'carnival',
+    objects: [
+      ...[-430, 430].map((x) => ({
+        kind: 'horse',
+        x,
+        half: 76,
+        height: 120,
+        hp: 2,
+        back: 700,
+        lift: { dmg: 22, slam: 26, speed: 21, kb: 18 },
+      })),
+      ...[-690, 690].map((x) => ({
+        kind: 'popcorn',
+        x,
+        half: 52,
+        height: 124,
+        hp: 1,
+        back: 950,
+        lift: { dmg: 25, slam: 29, speed: 17, kb: 16 },
+      })),
+      // the prize that everybody wins and nobody wants
+      ...pair('fish', 560),
+    ],
+    hazards: [
+      // a clown on a spring under each of two trapdoors
+      ...[-240, 240].map((x) => ({
+        kind: 'jack',
+        x,
+        half: 78,
+        height: 230,
+        first: 620,
+        warn: 92,
+        on: 20,
+        rest: 888,
+        dmg: 11,
+        gore: 5,
+        hit: 'blunt' as const,
+        up: 21,
+        kb: 5,
+      })),
+      {
+        kind: 'mallet',
+        half: 100,
+        height: 300,
+        first: 1120,
+        warn: 90,
+        on: 16,
+        rest: 894,
+        dmg: 14,
+        gore: 7,
+        hit: 'blunt',
+        up: 14,
+        kb: 9,
+      },
+    ],
+    // out of the claw machine
+    finisher: grab,
   },
 } satisfies Record<string, StageDef>;
 export type StageId = keyof typeof STAGES;

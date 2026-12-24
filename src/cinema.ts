@@ -3,6 +3,7 @@
 import type { Aim } from './camera.ts';
 import type { FighterView } from './fighterView.ts';
 import { cut as abattoir } from './finishers/abattoir.ts';
+import { cut as carnival } from './finishers/carnival.ts';
 import { CUTS } from './finishers/index.ts';
 import { cut as lake } from './finishers/lake.ts';
 import { LOOKS } from './looks/index.ts';
@@ -128,7 +129,7 @@ export function cutsOf(ch: CharId) {
   return c;
 }
 /** How an arena's finisher looks, if it has more to it than its beats. */
-export const FEASTS: Partial<Record<BackdropId, Cut>> = { lake, abattoir };
+export const FEASTS: Partial<Record<BackdropId, Cut>> = { lake, abattoir, carnival };
 const directed = new Map<Finisher, Cut>();
 
 export interface Reel {

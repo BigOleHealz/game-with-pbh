@@ -41,7 +41,7 @@ test('every track plays past its end and into the next without a gap', async ({ 
   await page.keyboard.press('KeyB'); // a real press: made-up ones don't count for the browser
   await page.waitForFunction(() => (window as any).g.snd.band);
   const quietest = await run(page, async (w) => {
-    const rate = 22050, each = 29, ids = ['menu', 'lake', 'abattoir'], // the longest loop is 26 seconds
+    const rate = 22050, each = 29, ids = ['menu', 'lake', 'abattoir', 'carnival'], // the longest loop is 26 seconds
       c = new OfflineAudioContext(1, each * ids.length * rate, rate),
       band = new w.g.snd.band.constructor(c, c.destination);
     // called only now and then, like by a game that stutters

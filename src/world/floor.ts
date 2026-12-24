@@ -7,7 +7,15 @@ import { detailMap, HAZE, LAMPS } from './stuff.ts';
 export const FIELD = { back: -170, front: 330 };
 
 /** The floor the fight happens on: wet, mirroring, and stained by whatever has bled on it. */
-export function floorMaterial(s: Shared, tex: Rock, mirror: number, ripple: string, color: string, rain = 0) {
+export function floorMaterial(
+  s: Shared,
+  tex: Rock,
+  mirror: number,
+  ripple: string,
+  color: string,
+  rain = 0,
+  boards = false,
+) {
   const m = new MeshStandardMaterial({ ...tex, color, metalness: 0, roughness: 0.8 });
   m.normalScale.set(1.1, 1.1);
   m.onBeforeCompile = (q) => {
@@ -57,8 +65,8 @@ export function floorMaterial(s: Shared, tex: Rock, mirror: number, ripple: stri
         '#include <map_fragment>',
         `#include <map_fragment>
         // what the stone looks like from up close, which the big picture has no room for
-        vec4 d1 = texture(detail, vec3(vAt.xz * .0071, 0.)), d2 = texture(detail, vec3(vAt.zx * .031 + .3, 0.));
-        grain = (d1.xy + d2.yx - 1.) * 1.7; float high = d1.z * .55 + d2.z * .45;
+        vec4 d1 = texture(detail, vec3(vAt.xz * .0071, ${boards ? '1.' : '0.'})), d2 = texture(detail, vec3(vAt.${boards ? 'xz' : 'zx'} * .031 + .3, ${boards ? '1.' : '0.'}));
+        grain = (d1.xy + d2.${boards ? 'xy' : 'yx'} - 1.) * 1.7; float high = d1.z * .55 + d2.z * .45;
         diffuseColor.rgb *= mix(.55, 1.42, high) * mix(.8, 1.15, d1.w);
         diffuseColor.a = clamp(diffuseColor.a + (.42 - high) * .9, 0., 1.);
         drops = rain > 0. ? (patter(vAt.xz * .021) + patter(vAt.xz * .034 + 5.3)) * rain : vec2(0.);

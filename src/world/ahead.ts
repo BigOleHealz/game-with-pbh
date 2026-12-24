@@ -2,7 +2,8 @@
 // without a wait. Whatever isn't ready by then is made on the spot.
 import { BufferAttribute, BufferGeometry } from 'three';
 import { entrails, hog, offal, severed } from './butchery.ts';
-import { texture, tiles, type Rock } from './materials.ts';
+import { bigFace, horse, jackHead, popcorn } from './fairground.ts';
+import { boards, texture, tiles, type Rock } from './materials.ts';
 import { fishShape, headShape, lanternShape, poleShape } from './oddments.ts';
 
 export const PARTS = {
@@ -14,6 +15,12 @@ export const PARTS = {
   severed: () => severed(5),
   offal,
   tiles,
+  horse: () => horse(2.7),
+  farHorse: () => horse(7.5),
+  popcorn,
+  jack: () => jackHead(3.4),
+  clown: () => bigFace(6.5),
+  boards,
   /** Things to throw. */
   pole: poleShape,
   lantern: lanternShape,

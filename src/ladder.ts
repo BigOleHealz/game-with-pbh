@@ -65,8 +65,9 @@ export function climb(
 
 export const foe = (r: Run) => r.foes[r.at];
 export const atTop = (r: Run) => r.at === r.foes.length - 1;
-/** Hog Heaven belongs to the boss. The way there goes back and forth. */
-export const arenaOf = (r: Run): StageId => (atTop(r) || r.at % 2 ? 'abattoir' : 'lake');
+const WAY: StageId[] = ['lake', 'abattoir', 'carnival'];
+/** Hog Heaven belongs to the boss. The way there passes through everywhere. */
+export const arenaOf = (r: Run): StageId => (atTop(r) ? 'abattoir' : WAY[r.at % WAY.length]);
 
 /** A CPU part of the way between two difficulties. */
 export function between(grade: number): Level {

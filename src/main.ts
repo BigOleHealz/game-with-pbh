@@ -60,6 +60,10 @@ const LAST_BLOW: Angle[] = [
   { at: 112, zoom: 1.45, orbit: 0.3, on: 0, h: 220, rise: -120, cut: true, to: { orbit: 0.05 } },
 ];
 
+/** What flies off things at the carnival. */
+const SPLINTERS = ['#d9a35a', '#fff1d0', '#8a4a20', '#b81a24'],
+  CONFETTI = ['#ffd98a', '#ff5a8a', '#4ad8c0', '#ffffff', '#ff9a30'];
+
 export class Game {
   world = new World($('gl'));
   hudC = $('hud').getContext('2d')!;
@@ -325,6 +329,8 @@ export class Game {
   }
   /** Something violent at x: the stage takes notice. `blood` is about how much health it cost. */
   shock(x: number, power: number, blood = 0) {
+    // the stands at the carnival have a lot to say about it
+    if (power > 0.42 && this.p.shock < 0.3 && this.stage.def.backdrop === 'carnival') this.snd.crowd();
     this.p.shock = Math.max(this.p.shock, power);
     if (power) this.shockAt = x;
     this.spilt = Math.min(1, this.spilt + blood / 260);
@@ -712,6 +718,15 @@ export class Game {
             fx.butcher(e.x, e.y, e.kind === 'barrel' ? 3 : 1);
             snd.gore();
             snd.chop();
+          } else if (e.kind === 'horse' || e.kind === 'popcorn') {
+            fx.butcher(e.x, e.y, 1);
+            if (e.kind === 'popcorn')
+              for (const s of [1, -1])
+                fx.gore.spill(e.x, e.y - 80, s, 6, 1.3, ['eye', 'tooth', 'eye', 'tooth', 'brain', 'tooth']);
+            fx.sparks(e.x, e.y - 60, 1, 30, SPLINTERS);
+            fx.sparks(e.x, e.y - 60, -1, 30, SPLINTERS);
+            snd.gore();
+            snd.whack();
           } else {
             if (e.kind !== 'gate') fx.rubble(e.x, e.y, 14);
             snd.crash();
@@ -767,6 +782,34 @@ export class Game {
           snd.boom();
           break;
         }
+        if (e.kind === 'jack') {
+          if (e.st === 'warn') {
+            // the two of them play it together
+            if (e.x < 0) snd.windUp();
+            break;
+          }
+          for (const s of [1, -1]) fx.sparks(e.x, -60, s, 30, CONFETTI);
+          fx.ring(e.x, -10, 170, '#ffd98a');
+          fx.gore.jolt(e.x, 170, 15);
+          this.cam.shake = Math.max(this.cam.shake, 9);
+          if (e.x < 0) snd.pop();
+          break;
+        }
+        if (e.kind === 'mallet') {
+          if (e.st === 'warn') {
+            snd.whoosh(true);
+            break;
+          }
+          for (const s of [1, -1]) fx.sparks(e.x, -14, s, 40, SPLINTERS);
+          fx.ring(e.x, -10, 230, '#ffd98a');
+          fx.gore.jolt(e.x, 320, 20);
+          this.cam.shake = Math.max(this.cam.shake, 20);
+          this.wave(e.x, -30, 1.4);
+          this.shock(e.x, 0.7);
+          snd.whack();
+          snd.boom();
+          break;
+        }
         fx.gore.jolt(e.x, 240, e.st === 'on' ? 16 : 5);
         fx.splash(e.x, e.st === 'on' ? 40 : 16, 1.5);
         this.cam.shake = Math.max(this.cam.shake, e.st === 'on' ? 12 : 5);
@@ -783,6 +826,10 @@ export class Game {
         if (this.stage.def.wall === 'steel') {
           fx.sparks(x, e.y, -e.dir, 46, ['#fff', '#9ff3ff', '#ffe14a']);
           snd.chop();
+        } else if (this.stage.def.wall === 'wood') {
+          fx.sparks(x, e.y, -e.dir, 40, SPLINTERS);
+          fx.sparks(x, e.y, -e.dir, 24, CONFETTI);
+          snd.honk();
         } else fx.rubble(x, e.y, 7);
         fx.mist(x, e.y, 5, 1, 30);
         if (sim.f[e.vic].hp > 0) this.gut(e.vic);

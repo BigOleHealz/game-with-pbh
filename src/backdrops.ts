@@ -2,6 +2,7 @@
 import type { Object3D } from 'three';
 import { abattoir } from './abattoir.ts';
 import type { Hazard, StageObject, Wall } from './arena.ts';
+import { carnival } from './carnival.ts';
 import type { FighterView } from './fighterView.ts';
 import type { Piece } from './gore.ts';
 import { lake } from './lake.ts';
@@ -70,4 +71,4 @@ export interface Backdrop {
   finisher?: (s: Shared) => Prop<Feast>;
 }
 
-export const BACKDROPS: Record<BackdropId, Backdrop> = { lake, abattoir };
+export const BACKDROPS: Record<BackdropId, Backdrop> = { lake, abattoir, carnival };

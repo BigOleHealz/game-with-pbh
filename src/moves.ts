@@ -217,14 +217,15 @@ export type Encore = 'second' | 'secret';
 
 /** One thing that happens during a finisher. Frames count from its start, and `to` is included. */
 export type Beat =
-  | { do: 'close'; from?: number; to: number; gap: number } // slide in, or back, to stand `gap` away
+  | { do: 'close'; from?: number; to: number; gap: number; room?: number } // slide in, or back, to stand `gap` away, and `room` from the walls
   | { do: 'blink'; at: number; past: number } // teleport `past` beyond the victim
   | { do: 'hit'; at: number; y: number; gore: number; kind: Kind }
   | { do: 'cut'; from: number; to: number; every: number } // slashes all over the victim
   | { do: 'lift'; from: number; to: number; over: number; height: number; turn: number } // hoist overhead
   | { do: 'strain'; from: number; to: number; every: number; y: number } // blood squeezed out at height y
   | { do: 'act'; at: number; st: 'lift' | 'hurl' | 'win' } // strike a pose that every fighter has
-  | { do: 'fly'; from: number; to: number; x: number; height: number; turn: number }; // the victim goes to x in front of the killer
+  // the victim goes to x in front of the killer, and stays this far from the walls
+  | { do: 'fly'; from: number; to: number; x: number; height: number; turn: number; room?: number };
 
 export interface Finisher {
   name: string;

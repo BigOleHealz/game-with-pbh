@@ -26,7 +26,7 @@ test('tracks fill their loop: every beat has something on it, whatever the layer
     });
     for (const h of steps.flat()) if ('on' in h) assert.ok(h.pitches.every((f) => f > 30 && f < 2100), id);
   }
-  for (const id of ['lake', 'abattoir'] as const)
+  for (const id of ['lake', 'abattoir', 'carnival'] as const)
     for (const l of LAYERS) assert.ok(compile(TRACKS[id]).flat().some((h) => h.layer === l), `${id} ${l}`);
 });
 
