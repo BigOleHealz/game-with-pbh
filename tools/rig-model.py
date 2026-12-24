@@ -12,7 +12,7 @@ from mathutils import Vector
 
 args = sys.argv[sys.argv.index("--") + 1 :]
 SRC, OUT = args[0], args[1]
-TRIS = int(args[2]) if len(args) > 2 else 26000
+TRIS = int(args[2]) if len(args) > 2 else 90000
 TEX = int(args[3]) if len(args) > 3 else 2048
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -40,6 +40,10 @@ bpy.ops.mesh.select_all(action="SELECT")
 bpy.ops.mesh.remove_doubles(threshold=1e-5)
 bpy.ops.mesh.delete_loose()
 bpy.ops.object.mode_set(mode="OBJECT")
+full = body.copy()  # every detail of the original, for the bake below
+full.data = body.data.copy()
+bpy.context.scene.collection.objects.link(full)
+full.select_set(False)
 d = body.modifiers.new("d", "DECIMATE")
 d.ratio = min(1, TRIS / sum(len(p.vertices) - 2 for p in body.data.polygons))
 d.use_collapse_triangulate = True
@@ -147,7 +151,7 @@ for _ in range(200):
         break
     W[empty] = spread(W)[empty]
 W /= np.maximum(W.sum(1, keepdims=True), 1e-9)
-for _ in range(3):
+for _ in range(8):
     W = 0.5 * W + 0.5 * spread(W)
 for n, s in (("L", 1), ("R", -1)):
     thumb = side * s < J["tip" + n].x * s - 0.032
@@ -171,30 +175,46 @@ print("TEXTURE", tuple(img.size))
 if img.size[0] > TEX:
     img.scale(TEX, TEX)
 
-def flatten(px, r):
-    """Kuwahara filter: smooths photo grain into flat patches but keeps edges sharp, like paint on a cel."""
-    h, w = px.shape[:2]
-    pad = np.pad(px.astype(np.float64), ((r, r), (r, r), (0, 0)), mode="edge")
-    def box(a):  # mean of every (r+1) square, by its top left corner
-        c = np.pad(a.cumsum(0).cumsum(1), ((1, 0), (1, 0), (0, 0)))
-        n = r + 1
-        return (c[n:, n:] - c[:-n, n:] - c[n:, :-n] + c[:-n, :-n]) / n**2
-    mean = box(pad)
-    var = (box(pad**2) - mean**2).sum(2)
-    corners = [(0, 0), (0, r), (r, 0), (r, r)]
-    best = np.argmin([var[y : y + h, x : x + w] for y, x in corners], axis=0)
-    out = np.empty_like(px)
-    for i, (y, x) in enumerate(corners):
-        out[best == i] = mean[y : y + h, x : x + w][best == i]
-    return out
+# Put back the detail lost in the cut: bake the original's surface directions into a texture. They are stored in the
+# model's own space, already turned the way glTF points its axes, so the game can use them without tangents.
+scene = bpy.context.scene
+scene.render.engine = "CYCLES"
+scene.cycles.samples = 1
+rig.data.pose_position = "REST"
+detail = bpy.data.images.new("detail", TEX, TEX, is_data=True)
+nodes = body.data.materials[0].node_tree.nodes
+links = body.data.materials[0].node_tree.links
+target = nodes.new("ShaderNodeTexImage")
+target.image = detail
+nodes.active = target
+full.data.materials.clear()
+full.data.materials.append(bpy.data.materials.new("plain"))
+full.data.polygons.foreach_set("use_smooth", np.ones(len(full.data.polygons), dtype=bool))
+for o in bpy.data.objects:
+    o.select_set(o in (full, body))
+bpy.context.view_layer.objects.active = body
+bpy.ops.object.bake(type="NORMAL", normal_space="OBJECT", normal_r="POS_X", normal_g="POS_Z", normal_b="NEG_Y",
+                    use_selected_to_active=True, cage_extrusion=0.006, max_ray_distance=0.015, margin=6)
+detail.pack()
+tangent = nodes.new("ShaderNodeNormalMap")  # only so that the exporter includes the picture
+links.new(target.outputs["Color"], tangent.inputs["Color"])
+links.new(tangent.outputs["Normal"], next(n for n in nodes if n.type == "BSDF_PRINCIPLED").inputs["Normal"])
 
-px = np.empty(img.size[0] * img.size[1] * 4, dtype=np.float32)
-img.pixels.foreach_get(px)
-px = px.reshape(img.size[1], img.size[0], 4)
-px[..., :3] = flatten(px[..., :3], max(1, TEX // 512))
-img.pixels.foreach_set(px.ravel())
-img.update()
-img.pack()
+# Soft shade where surfaces crowd together: under a hat brim, inside a hood, between the fingers.
+bpy.data.objects.remove(full)
+scene.cycles.samples = 48
+scene.world = bpy.data.worlds.new("w")
+scene.world.light_settings.distance = 0.18
+shade = body.data.color_attributes.new("shade", "FLOAT_COLOR", "POINT")
+body.data.color_attributes.active_color = shade
+bpy.ops.object.bake(type="AO", target="VERTEX_COLORS")
+ao = np.empty(len(body.data.vertices) * 4, dtype=np.float32)
+shade.data.foreach_get("color", ao)
+body.data.attributes.new("_SHADE", "FLOAT", "POINT").data.foreach_set("value", ao[::4].copy())
+body.data.color_attributes.remove(body.data.color_attributes["shade"])
+for o in bpy.data.objects:
+    o.select_set(o in (rig, body))
 bpy.ops.export_scene.gltf(filepath=OUT, export_format="GLB", export_yup=True, export_animations=False, export_image_format="JPEG",
-                          export_jpeg_quality=88, export_tangents=False, export_skins=True, export_def_bones=False)
+                          export_jpeg_quality=93, export_tangents=False, export_skins=True, export_def_bones=False,
+                          export_attributes=True)
 print("DONE tris", len(body.data.polygons), {k: tuple(round(c, 3) for c in v) for k, v in J.items()})
