@@ -4,6 +4,7 @@ import { AI, CPU } from '../src/ai.ts';
 import { CHARS, type CharId } from '../src/moves.ts';
 import { DIFFICULTIES, type Difficulty } from '../src/settings.ts';
 import { noInput, Sim, type Input } from '../src/sim.ts';
+import { STAGES } from '../src/stages.ts';
 
 const IDS = Object.keys(CHARS) as CharId[];
 
@@ -86,16 +87,17 @@ test('a harder CPU gets caught by fewer ultimates', () => {
   assert.ok(easy > 30 && nightmare < 10 && normal < easy && hard < normal, `${easy} ${normal} ${hard} ${nightmare}`);
 });
 
-/** Matches between two levels, over every pairing, with the sides swapped halfway. */
+/** Matches between two levels, over every pairing and arena, with the sides swapped halfway. */
 function duel(a: Difficulty, b: Difficulty) {
   let wins = 0,
     matches = 0;
-  const used = new Set<string>();
+  const used = new Set<string>(),
+    stages = Object.values(STAGES);
   for (const x of IDS)
     for (const y of IDS)
       for (let seed = 1; seed <= 2; seed++) {
         const first = seed === 1 ? 0 : 1,
-          s = new Sim(x, y, seed),
+          s = new Sim(x, y, seed, stages[(IDS.indexOf(x) + seed) % stages.length]),
           ais = [new AI(0, CPU[first ? b : a]), new AI(1, CPU[first ? a : b])] as const;
         for (let n = 0; n < 72000 && s.f[0].wins < 2 && s.f[1].wins < 2; n++) {
           s.step([ais[0].think(s), ais[1].think(s)]);

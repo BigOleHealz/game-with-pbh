@@ -379,8 +379,8 @@ function moves(game: Game, h: C2) {
     k = menuKeys(game),
     /** The same move on each half of the keyboard. */
     on = (f: (m: FightKeys) => string) => sets.map(f).join('  or  '),
-    STEP = 23.6,
-    rows: [string, string][] = [
+    feast = game.sim.arena.def.finisher,
+    rows = [
       ['LIGHT', on((m) => m.lp)],
       ['HEAVY', on((m) => m.hp)],
       ['KICK', on((m) => m.lk)],
@@ -388,7 +388,7 @@ function moves(game: Game, h: C2) {
       ['SWEEP', on((m) => `${m.d} + ${m.lk}`)],
       ['THROW, OR ESCAPE ONE', on((m) => `${m.lp} + ${m.lk}`)],
       ['BACK THROW', on((m) => `BACK + ${m.lp} + ${m.lk}`)],
-      ['LIFT A BOULDER, THEN SMASH IT', on((m) => `${m.lp} + ${m.hp}, THEN ANY ATTACK`)],
+      ['LIFT SOMETHING, THEN SMASH IT', on((m) => `${m.lp} + ${m.hp}, THEN ANY ATTACK`)],
       ['BREAK OUT OF A COMBO', `HALF THE METER, ${on((m) => `${m.lp} + ${m.lk}`)}`],
       ['BLOCK', 'HOLD BACK'],
       ['PARRY', 'PRESS BACK JUST BEFORE THE HIT LANDS'],
@@ -401,7 +401,11 @@ function moves(game: Game, h: C2) {
       ['POWERED-UP SPECIAL', `A THIRD OF THE METER, ${on((m) => `${m.hp} + ${m.sp}`)}`],
       [`ULTRA: ${C.ultra.name}`, `FULL METER, ${on((m) => m.su)}`],
       [`FINISHER: ${C.finisher.name}`, `END THEM, GET CLOSE, ${on((m) => m.hp)}`],
+      ...(feast
+        ? [[`ARENA FINISHER: ${feast.name}`, `END THEM, GET CLOSE, ${on((m) => `${m.lp} + ${m.lk}`)}`]]
+        : []),
     ];
+  const STEP = 472 / rows.length;
   drip(h, C.name, 640, 62, 74, 70);
   line(h, `◀   ${who(game, i)}   ▶`, 640, 122, 32, P_COL[i]);
   rows.forEach(([name, s], n) => {

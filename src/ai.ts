@@ -10,7 +10,7 @@ import {
   type MoveId,
   type SpecialId,
 } from './moves.ts';
-import type { Hazard, StageObject } from './arena.ts';
+import { Arena, type Hazard, type StageObject } from './arena.ts';
 import type { Difficulty } from './settings.ts';
 import {
   AMP,
@@ -23,6 +23,9 @@ import {
   type Proj,
   type Sim,
 } from './sim.ts';
+
+/** How far off something that has to be jumped is when the CPU leaves the ground. */
+const LEAP = 95;
 
 /** How well a CPU chosen on the menu plays. It only ever changes what the CPU sees and decides,
  *  never health or damage. */
@@ -171,16 +174,20 @@ export class AI {
       this.combo = new ComboPlayer([]);
     }
     // out of the way of a hazard that is about to strike, if they notice it
-    const trap = s.arena.hazards.find(
-      (h) => h.st !== 'rest' && Math.abs(f.x - h.x) < h.spec.half + CHARS[f.ch].half + 25,
-    );
+    const trap = s.arena.hazards.find((h) => {
+      const run = Arena.speed(h),
+        near = h.spec.half + CHARS[f.ch].half + 25,
+        ahead = (f.x - h.x) * Math.sign(run);
+      return h.st !== 'rest' && (run ? ahead > -near && ahead < near + LEAP : Math.abs(f.x - h.x) < near);
+    });
     if (trap && s.phase === 'fight' && !['attack', 'lift', 'hurl', 'smash', 'grab', 'throw'].includes(f.st)) {
       if (this.fled !== trap) this.wary = s.rnd() < 0.3 + this.skill * 0.7;
       this.fled = trap;
       if (this.wary) {
         const i = noInput(),
           side = f.x === trap.x ? (this.id ? 1 : -1) : Math.sign(f.x - trap.x);
-        i[side > 0 ? 'r' : 'l'] = true;
+        if (Arena.speed(trap)) i.u = true;
+        else i[side > 0 ? 'r' : 'l'] = true;
         return i;
       }
     } else if (!trap) this.fled = null;
@@ -207,7 +214,7 @@ export class AI {
       this.t = 6;
       if (s.pt < 70) return (this.plan = i);
       if (d > 190) i[fwd] = true;
-      else i.press = 'hp';
+      else i.press = s.arena.def.finisher && r() < 0.5 ? 'th' : 'hp';
       this.plan = { ...i, press: null };
       return i;
     }
