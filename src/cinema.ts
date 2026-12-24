@@ -3,10 +3,12 @@
 import type { Aim } from './camera.ts';
 import type { FighterView } from './fighterView.ts';
 import { CUTS } from './finishers/index.ts';
+import { cut as lake } from './finishers/lake.ts';
 import { LOOKS } from './looks/index.ts';
 import { CHARS, type CharId, type Finisher } from './moves.ts';
 import type { Pt } from './rig.ts';
 import type { Sim } from './sim.ts';
+import type { BackdropId } from './stages.ts';
 import type { Act, Angle, Cut } from './ultimates/show.ts';
 
 const smooth = (k: number) => k * k * (3 - 2 * k);
@@ -65,7 +67,7 @@ export function direct({ beats, kill, zoom }: Finisher): Angle[] {
   ];
   let side = 1;
   for (const b of beats) {
-    const at = ('at' in b ? b.at : 'from' in b ? b.from : 0) - 3,
+    const at = ('at' in b ? b.at : 'from' in b ? (b.from ?? 0) : 0) - 3,
       last = shots.at(-1)!;
     if (at - last.at < 26 || at > kill.at - 24) continue;
     if (b.do === 'hit' || b.do === 'blink')
@@ -124,6 +126,8 @@ export function cutsOf(ch: CharId) {
   if (!c) cuts.set(ch, (c = CUTS[ch](staged ?? attacks, poses)));
   return c;
 }
+/** How an arena's finisher looks, if it has more to it than its beats. */
+const FEASTS: Partial<Record<BackdropId, Cut>> = { lake };
 const directed = new Map<Finisher, Cut>();
 
 export interface Reel {
@@ -162,12 +166,13 @@ export function reel(s: Sim): Reel | null {
   const own = s.arena.def.finisher;
   let cut = cutsOf(ch).first;
   if (s.fed && own) {
-    cut = directed.get(own) ?? {
-      dye: [1.1, 0.8, 0.8],
-      wash: 0.25,
-      kal: 0.3,
-      act: { poses: [], shots: own.shots ?? direct(own), cues: [] },
-    };
+    cut = FEASTS[s.arena.def.backdrop] ??
+      directed.get(own) ?? {
+        dye: [1.1, 0.8, 0.8],
+        wash: 0.25,
+        kal: 0.3,
+        act: { poses: [], shots: own.shots ?? direct(own), cues: [] },
+      };
     directed.set(own, cut);
   }
   return { who, cut, act: cut.act, n: s.pt, part: 'finale' };
