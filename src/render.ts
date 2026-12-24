@@ -91,6 +91,7 @@ function props(game: Game, c: CanvasRenderingContext2D, r: Reel | null) {
 export function render(game: Game) {
   const { cam, world, fx, sim: s } = game,
     sh = cam.shake * { full: 1, reduced: 0.4, off: 0 }[settings.shake];
+  cam.clear = game.xray;
   cam.place((Math.random() - 0.5) * sh * 2, (Math.random() - 0.5) * sh * 2);
   game.stage.update(s, game.t, game.p, game.views, fx.gore.pieces);
   const active: State[] = ['attack', 'finish', 'grab', 'throw'];
@@ -109,6 +110,7 @@ export function render(game: Game) {
   );
   world.front.paint(cam, (c) => {
     shown.begin(c);
+    if (game.xray) return;
     for (const i of seen) game.views[i].drawTrail(c);
     projectiles(game, c);
     lasso(game, c);
@@ -117,16 +119,19 @@ export function render(game: Game) {
     fx.drawBits(c);
   });
   world.set([...(r?.cut.set?.(scene(game, r)) ?? []), ...game.antics.placed]);
-  world.bleed(fx, game.scale * cam.z);
+  world.bleed(fx, game.scale * cam.z, !game.xray);
   world.render(
     cam,
     game.p,
-    seen.map((i) => ({
-      i,
-      flat: s.f[i].flat && s.f[i].st === 'dead',
-      front: s.f[i].st === 'throw' || star === i,
-      behind: star !== undefined && star !== i,
-    })),
+    // a drawing has no depth, and would be flat in front of the bones
+    seen
+      .filter((i) => !game.xray || game.views[i].peek || game.views[i].look.actor)
+      .map((i) => ({
+        i,
+        flat: s.f[i].flat && s.f[i].st === 'dead',
+        front: s.f[i].st === 'throw' || star === i,
+        behind: star !== undefined && star !== i,
+      })),
     game.scale,
   );
   const h = game.hudC,

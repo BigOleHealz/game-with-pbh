@@ -9,6 +9,7 @@ import type { Atk, Pose } from '../poses.ts';
 import type { C2, Grapple, Pt } from '../rig.ts';
 import type { Fighter } from '../sim.ts';
 import type { Cry } from '../voices.ts';
+import type { Peek, Spot } from '../world/inside.ts';
 import type { Placed } from '../world/props.ts';
 
 /** What the camera does from one frame until the next of these. */
@@ -60,6 +61,12 @@ export interface Cue {
   wound(at: Pt, force: number, slash?: boolean): void;
   /** Slow motion for this many ticks. */
   slow(ticks: number): void;
+  /** Look inside the victim, at the bones in one place, and see them break. Call it `breaks` ticks before the blow
+   *  that does it, which is 7 unless told otherwise. Drawn fighters have no bones to show, and nothing happens. */
+  inside(
+    spot: Spot,
+    how?: Partial<Pick<Peek, 'breaks' | 'force' | 'size'>> & { hold?: number; way?: Pt },
+  ): void;
   /** What watches from the sky turns to the victim, and glares this hard. Call it on every frame. */
   stare(power: number): void;
   /** Someone makes a noise, or goes quiet for good. */
@@ -115,6 +122,11 @@ export const build = (from: number, blow: number): Act['cues'][0] => [
   from,
   (q) => q.snd.build((blow - from - 5) / 60),
 ];
+/** A look inside the victim, at bones that break on a frame. It opens a few frames before that. */
+export const snaps = (at: number, spot: Spot, how: Parameters<Cue['inside']>[1] = {}): Act['cues'][0] => {
+  const breaks = how.breaks ?? 7;
+  return [at - breaks, (q) => q.inside(spot, { ...how, breaks })];
+};
 /** One blow after another: a short wind-up before each frame in `at`, going through the attacks in turn. */
 export function flurry(at: number[], attacks: Atk[], lead = 4, hold = 4): Poses {
   return at.flatMap((n, i): Poses => {

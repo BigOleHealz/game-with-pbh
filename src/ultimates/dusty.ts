@@ -2,7 +2,7 @@
 import type { MoveId, Spot, Ultra } from '../moves.ts';
 import { wrestle, type Atk, type Pose } from '../poses.ts';
 import type { Layer } from '../audio.ts';
-import { between, build, cord, FLOORED, rope, STANCE, type Cue, type Show } from './show.ts';
+import { between, build, cord, FLOORED, rope, STANCE, type Cue, type Show, snaps } from './show.ts';
 
 /** Where he stands, and the frames on which the victim meets the floor: behind him, in front, and again. */
 const POST = -265,
@@ -128,6 +128,7 @@ export const show = (A: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
           q.cry('foe', 'choke');
         },
       ],
+      snaps(20, 'ribs'),
       [
         20,
         (q) => {

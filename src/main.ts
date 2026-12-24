@@ -1,3 +1,4 @@
+import { Vector3 } from 'three';
 import { AI, CPU } from './ai.ts';
 import { ANTIC_IDS, Antics, type AnticId } from './antics.ts';
 import { Sound } from './audio.ts';
@@ -25,6 +26,8 @@ import { Stage } from './stage.ts';
 import { STAGES, type StageDef, type StageId } from './stages.ts';
 import { Training } from './training.ts';
 import type { Act, Angle, Cue, Show } from './ultimates/show.ts';
+import { SHUT } from './world/inside.ts';
+import { planId, type PlanId } from './world/plans.ts';
 import { World } from './world/world.ts';
 
 const params = new URLSearchParams(location.search);
@@ -153,6 +156,8 @@ export class Game {
   cineT = 0;
   /** The last frame of an ultimate whose sounds and gore have been set off. */
   private cued = 0;
+  /** The camera is up close, on bones that break. Nothing may get in front of them. */
+  xray = false;
   /** This tick belongs to a scene that has something planned for it, sound included, so the usual noises of a
    *  hit would only get in its way. */
   private staged = false;
@@ -904,6 +909,20 @@ export class Game {
         wound: (at, force, slash = false) => foe.wound({ ...at, dir: this.sim.mark.dir, force, slash }),
         stare: (power) => (this.stare = power),
         slow: (ticks) => (this.slow = Math.max(this.slow, ticks)),
+        inside: (spot, { breaks = 7, hold = 14, force = 1, size = 1, way = { x: q.dir, y: 0 } } = {}) => {
+          // drawings have no bones, and nobody should have to wait for them
+          if (!foe.look.actor || !foe.look.butcher?.().boned) return;
+          const l = Math.hypot(way.x, way.y) || 1;
+          foe.peek = {
+            spot,
+            t: 0,
+            breaks,
+            shuts: breaks + hold,
+            way: new Vector3(way.x / l, -way.y / l, 0.25),
+            force,
+            size,
+          };
+        },
         cry: (side, c) => {
           const by = side === 'own' ? who : vic;
           if (c) this.speaker.act(by, this.sim.f[by].ch, c);
@@ -920,7 +939,42 @@ export class Game {
    *  players to see the distance, then wherever the scene wants it. */
   private aim(): Aim | null {
     const u = this.ultimate(),
-      s = this.sim;
+      s = this.sim,
+      close = this.closeUp();
+    if (close || this.xray) {
+      const was = this.xray;
+      this.xray = !!close;
+      if (close) return { ...close, cut: !was };
+      // and straight back to wherever the camera belongs
+      const back = this.shot(u, s);
+      return back && { ...back, cut: true };
+    }
+    return this.shot(u, s);
+  }
+  /** Right up to the bones that are about to break. */
+  private closeUp(): Aim | null {
+    const i = this.views.findIndex((v) => v.peek?.at && v.peek.t <= v.peek.shuts),
+      p = this.views[i]?.peek,
+      // with less motion, it stays where it is
+      { at, wide } = p ?? {};
+    if (!p || !at || !wide || this.calm || this.sim.f[i].hidden) return null;
+    const towards = Math.sign(this.sim.f[i ? 0 : 1].x - this.sim.f[i].x) || 1,
+      since = Math.max(0, p.t - p.breaks);
+    return {
+      x: at.x,
+      h: at.y,
+      zoom:
+        (178 / wide) *
+        (1 + Math.min(1, p.t / p.breaks) * 0.08 - (since ? 0.1 * (1 - Math.exp(-since * 0.2)) : 0)),
+      orbit: towards * (0.34 + p.t * 0.004),
+      rise: -48,
+      roll: towards * 0.05,
+      cut: false,
+      // thrown about, they don't get to leave the picture
+      ease: Math.min(1, 0.3 + Math.hypot(at.x - this.cam.x, p.fast ?? 0) / (wide * 1.2)),
+    };
+  }
+  private shot(u: Scene | null, s: Sim): Aim | null {
     if (!u) {
       if (!this.last() || s.f[s.winner ? 0 : 1].flat) return null;
       const w = s.winner as 0 | 1,
@@ -1043,6 +1097,7 @@ export class Game {
       this.fx.blood(v.j.chest.x, v.j.chest.y + 30, this.t % 4 < 2 ? 1 : -1, 2, 0.25, 2);
     }
     this.rattle();
+    if (!frozen) for (const v of this.views) this.snapBones(v);
     if (!frozen || this.t % 4 === 0) this.fx.update();
     if (!frozen) this.antics.update();
     // the prizes are nailed up one by one
@@ -1085,6 +1140,11 @@ export class Game {
       .map(([x, y, q, w]) => [x, y, q + 0.028, w] as [number, number, number, number])
       .filter((w) => w[2] < 1);
     p.impact = this.imp.shift() ?? 0;
+    if (this.xray) {
+      p.impact = p.lines = 0;
+      p.flash *= 0.4;
+      p.dark = 0.5;
+    }
     const bl = this.t % 420;
     p.blink = bl < 14 && p.shock < 0.1 && p.glare < 0.05 ? Math.sin((bl / 14) * Math.PI) : 0;
     // the sky watches the fight, turns to anything violent, and stares at whatever hazard is waking
@@ -1111,6 +1171,23 @@ export class Game {
     ];
   }
 
+  /** Bones that a scene is showing break, and the skin closes over them again. */
+  private snapBones(v: FighterView) {
+    const p = v.peek;
+    if (!p) return;
+    p.t++;
+    if (p.t === p.breaks) {
+      this.snd.play([
+        ['crack', 0.5 + p.force * 0.5],
+        ['pop', p.force * 0.6, 0.02],
+        ['grind', p.force * 0.5, 0.05],
+      ]);
+      this.cam.shake = Math.max(this.cam.shake, 8 + p.force * 14);
+      this.slow = Math.max(this.slow, p.shuts - p.breaks);
+    }
+    if (p.t > p.shuts + SHUT) v.peek = null;
+  }
+
   render() {
     render(this);
   }
@@ -1122,6 +1199,7 @@ export class Game {
     this.speaker.hush();
     this.start(a, b, mode);
     for (const v of this.views) this.fx.rehearse(v);
+    this.sharpen();
     this.screen = 'fight';
     this.paused = false;
     closeAll(this);
@@ -1129,6 +1207,28 @@ export class Game {
     // practice starts at once, with no round to announce
     if (this.practicing) this.resetPractice();
     else for (const e of this.sim.ev.splice(0)) this.on(e);
+  }
+  /** Every way in which this fight can end someone in pieces, worked out before anyone needs it. */
+  private sharpen() {
+    const all = new Map<CharId, PlanId[]>();
+    this.views.forEach((v, i) => {
+      const { finisher, endings, ultra } = CHARS[this.views[i ? 0 : 1].ch],
+        kills = [finisher, endings.second, endings.secret, ultra.fatal, STAGES[this.stageId].finisher],
+        ids = kills.flatMap((k): PlanId[] => {
+          const style = k?.kill.style;
+          if (!style || style === 'flat') return [];
+          // scenes that do it themselves may still want the head
+          return style === 'gone' || style === 'stays' ? ['head torn'] : [planId(style)];
+        });
+      // something heavy can fall on anyone
+      all.set(v.ch, [...(all.get(v.ch) ?? []), ...ids, 'burst crushed']);
+    });
+    for (const [ch, ids] of all) {
+      const { butcher } = LOOKS[ch];
+      butcher?.().keep(ids);
+      butcher?.().prepare(ids);
+      butcher?.().bone();
+    }
   }
   /** The same fight from the top. */
   again() {

@@ -119,3 +119,12 @@ test('cloth lies on the floor, not in it', () => {
 test('more links than the shaders have room for are refused', () => {
   assert.throws(() => new Cloth(Array.from({ length: LINKS }, () => hem)), /room for/);
 });
+
+test('the clothes of someone in pieces come to rest on them', () => {
+  const c = new Cloth([hem, string]);
+  for (let i = 0; i < 20; i++) c.update(body(i * 24), i);
+  const was = swing(c);
+  assert.ok(was > 0.01);
+  for (let i = 0; i < 60; i++) c.settle();
+  assert.ok(swing(c) < was * 0.01, `${was} to ${swing(c)}`);
+});

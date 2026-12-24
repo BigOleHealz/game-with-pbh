@@ -2,7 +2,7 @@
 import type { MoveId, Ultra } from '../moves.ts';
 import { CROUCH, wrestle, type Atk, type Pose } from '../poses.ts';
 import type { Layer } from '../audio.ts';
-import { build, FLOORED, flurry, type Cue, type Show } from './show.ts';
+import { build, FLOORED, flurry, type Cue, type Show, snaps } from './show.ts';
 
 const FISTS = [46, 55, 63, 70, 76, 81, 85];
 const DROP = 122;
@@ -170,6 +170,7 @@ export const show = (A: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
           q.wave(q.gut, 0.9);
         },
       ],
+      snaps(FISTS[4], 'ribs', { way: { x: 0, y: 1 } }),
       ...FISTS.map((at, i): [number, (q: Cue) => void] => [
         at,
         (q) => {

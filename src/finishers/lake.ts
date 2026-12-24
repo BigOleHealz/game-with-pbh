@@ -2,7 +2,7 @@
 // and then it eats. `feast` is what happens and when, `cut` is how it looks and sounds, and the mouth and its feelers
 // are in ../maw.ts.
 import type { Finisher } from '../moves.ts';
-import { build, LIMP, type Cue, type Cut, type Poses } from '../ultimates/show.ts';
+import { build, LIMP, type Cue, type Cut, type Poses, snaps } from '../ultimates/show.ts';
 import type { Placed } from '../world/props.ts';
 import { erupt, give, ramp, thump, times } from './kit.ts';
 
@@ -318,6 +318,17 @@ export const cut: Cut = {
         },
       ],
       build(E.toss + 3, E.kill),
+      // the teeth close on the spine
+      snaps(E.kill - 14, 'spine', { size: 1.2 }),
+      [
+        E.kill - 14,
+        (q) =>
+          q.blow('bone', 0.7, [
+            ['chew', 0.9],
+            ['spine', 0.8, 0.01],
+            ['wet', 0.5, 0.04],
+          ]),
+      ],
       [
         E.kill,
         (q) => {

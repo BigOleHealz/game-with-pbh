@@ -107,6 +107,12 @@ export class Cloth {
     for (let i = 0; i < first; i++) this.write(i, M.identity());
   }
 
+  /** Let everything come down on the body it belongs to, a bit further each time. For one who is in pieces. */
+  settle() {
+    const { rows } = this;
+    for (let i = 0; i < this.links * 12; i++) rows[i] += ((i % 12) % 5 ? -rows[i] : 1 - rows[i]) * 0.16;
+  }
+
   private write(link: number, m: Matrix4) {
     const e = m.elements,
       r = this.rows,
@@ -167,7 +173,7 @@ export class Cloth {
       p.add(way).add(down);
       if (air) p.add(air);
       was[i].copy(old);
-      p.lerp(this.settle(c, i), stiff);
+      p.lerp(this.unbent(c, i), stiff);
       this.keep(c, i);
     }
   }
@@ -194,7 +200,7 @@ export class Cloth {
     }
   }
   /** Where the end of a link would be if it were not bent, given where the link before it is. Leaves it in `want`. */
-  private settle(c: Chain, i: number) {
+  private unbent(c: Chain, i: number) {
     const { rest, now } = c;
     want.copy(rest[i + 1]);
     if (i) {

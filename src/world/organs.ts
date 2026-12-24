@@ -10,6 +10,7 @@ import {
 } from 'three';
 import type { PieceKind } from '../gore.ts';
 import { rand } from './materials.ts';
+import { net } from './nets.ts';
 
 type P3 = [number, number, number];
 type Tint = string | ((x: number, y: number, z: number) => string);
@@ -498,7 +499,7 @@ const SHAPES: Record<Exclude<Organ, 'eye' | 'stone'>, Shape> = {
   },
 };
 
-/** Turn a shape into triangles: one corner in every cell that the surface passes through ("surface nets"). */
+/** Turn a shape into triangles. */
 function mesh({ blobs, box, cell, melt, soft, bumps }: Shape): BufferGeometry {
   const add = blobs.filter((b) => !b.cut),
     cut = blobs.filter((b) => b.cut);
@@ -528,85 +529,35 @@ function mesh({ blobs, box, cell, melt, soft, bumps }: Shape): BufferGeometry {
     for (let y = 0; y < ny; y++)
       for (let x = 0; x < nx; x++) grid[id(x, y, z)] = dist(at(x, nx), at(y, ny), at(z, nz));
 
-  const pos: number[] = [],
+  const { position: pos, index } = net(grid, [nx, ny, nz], [at(0, nx), at(0, ny), at(0, nz)], cell),
     nor: number[] = [],
     col: number[] = [],
-    index: number[] = [],
-    corner = new Int32Array(grid.length).fill(-1),
     n = new Vector3(),
-    c = new Color();
-  for (let z = 0; z < nz - 1; z++)
-    for (let y = 0; y < ny - 1; y++)
-      for (let x = 0; x < nx - 1; x++) {
-        // the middle of all the places where the surface crosses an edge of this cell
-        let px = 0,
-          py = 0,
-          pz = 0,
-          hits = 0;
-        for (let e = 0; e < 12; e++) {
-          const axis = e >> 2,
-            u = e & 1,
-            v = (e >> 1) & 1,
-            a: P3 = axis === 0 ? [0, u, v] : axis === 1 ? [u, 0, v] : [u, v, 0],
-            b: P3 = [a[0], a[1], a[2]];
-          b[axis] = 1;
-          const da = grid[id(x + a[0], y + a[1], z + a[2])],
-            db = grid[id(x + b[0], y + b[1], z + b[2])];
-          if (da < 0 === db < 0) continue;
-          const t = da / (da - db);
-          px += a[0] + (b[0] - a[0]) * t;
-          py += a[1] + (b[1] - a[1]) * t;
-          pz += a[2] + (b[2] - a[2]) * t;
-          hits++;
-        }
-        if (!hits) continue;
-        const X = at(x + px / hits, nx),
-          Y = at(y + py / hits, ny),
-          Z = at(z + pz / hits, nz),
-          E = cell * 0.4;
-        corner[id(x, y, z)] = pos.length / 3;
-        pos.push(X, Y, Z);
-        n.set(
-          dist(X + E, Y, Z) - dist(X - E, Y, Z),
-          dist(X, Y + E, Z) - dist(X, Y - E, Z),
-          dist(X, Y, Z + E) - dist(X, Y, Z - E),
-        ).normalize();
-        nor.push(n.x, n.y, n.z);
-        // the nearest blobs colour it
-        c.setRGB(0, 0, 0);
-        let sum = 0;
-        for (const b of add) {
-          const w = Math.exp(-Math.max(0, b.d(X, Y, Z)) * 1.7) + 1e-6,
-            q = colour(b.tint, X, Y, Z);
-          sum += w;
-          c.r += q.r * w;
-          c.g += q.g * w;
-          c.b += q.b * w;
-        }
-        c.multiplyScalar(1 / sum);
-        for (const b of cut) if (b.d(X, Y, Z) < cell * 0.5) c.copy(colour(b.tint, X, Y, Z));
-        col.push(c.r, c.g, c.b);
-      }
-  // two triangles across every edge of the grid that the surface crosses
-  const apart = (a: number, b: number) =>
-    Math.hypot(...[0, 1, 2].map((k) => pos[a * 3 + k] - pos[b * 3 + k]));
-  const face = (a: number, b: number, c2: number, d: number, flip: boolean) => {
-    // split along the shorter way, so that narrow folds don't turn inside out
-    const t = apart(a, d) < apart(b, c2) ? [a, b, d, a, d, c2] : [a, b, c2, b, d, c2];
-    index.push(...(flip ? t.reverse() : t));
-  };
-  for (let z = 1; z < nz - 1; z++)
-    for (let y = 1; y < ny - 1; y++)
-      for (let x = 1; x < nx - 1; x++) {
-        const inside = grid[id(x, y, z)] < 0,
-          q = (i: number, j: number, k: number) => corner[id(x - i, y - j, z - k)];
-        if (inside !== grid[id(x + 1, y, z)] < 0)
-          face(q(0, 1, 1), q(0, 0, 1), q(0, 1, 0), q(0, 0, 0), !inside);
-        if (inside !== grid[id(x, y + 1, z)] < 0)
-          face(q(1, 0, 1), q(1, 0, 0), q(0, 0, 1), q(0, 0, 0), !inside);
-        if (inside !== grid[id(x, y, z + 1)] < 0)
-          face(q(1, 1, 0), q(0, 1, 0), q(1, 0, 0), q(0, 0, 0), !inside);
-      }
+    c = new Color(),
+    E = cell * 0.4;
+  for (let i = 0; i < pos.length; i += 3) {
+    const [X, Y, Z] = [pos[i], pos[i + 1], pos[i + 2]];
+    n.set(
+      dist(X + E, Y, Z) - dist(X - E, Y, Z),
+      dist(X, Y + E, Z) - dist(X, Y - E, Z),
+      dist(X, Y, Z + E) - dist(X, Y, Z - E),
+    ).normalize();
+    nor.push(n.x, n.y, n.z);
+    // the nearest blobs colour it
+    c.setRGB(0, 0, 0);
+    let sum = 0;
+    for (const b of add) {
+      const w = Math.exp(-Math.max(0, b.d(X, Y, Z)) * 1.7) + 1e-6,
+        q = colour(b.tint, X, Y, Z);
+      sum += w;
+      c.r += q.r * w;
+      c.g += q.g * w;
+      c.b += q.b * w;
+    }
+    c.multiplyScalar(1 / sum);
+    for (const b of cut) if (b.d(X, Y, Z) < cell * 0.5) c.copy(colour(b.tint, X, Y, Z));
+    col.push(c.r, c.g, c.b);
+  }
   const g = new BufferGeometry();
   g.setAttribute('position', new Float32BufferAttribute(pos, 3));
   g.setAttribute('normal', new Float32BufferAttribute(nor, 3));

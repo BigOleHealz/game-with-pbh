@@ -1,13 +1,6 @@
 // The material that all innards are made of.
 import { DoubleSide, MeshPhysicalMaterial, type WebGLProgramParametersWithUniforms } from 'three';
-
-const NOISE3 = /* glsl */ `
-  float h3(vec3 p) { p = fract(p * vec3(.1031, .1030, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
-  float n3(vec3 p) {
-    vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); vec2 e = vec2(0, 1);
-    return mix(mix(mix(h3(i), h3(i + e.yxx), f.x), mix(h3(i + e.xyx), h3(i + e.yyx), f.x), f.y),
-               mix(mix(h3(i + e.xxy), h3(i + e.yxy), f.x), mix(h3(i + e.xyy), h3(i + e.yyy), f.x), f.y), f.z);
-  }`;
+import { NOISE3 } from './raw.ts';
 
 /** Raw flesh and bone, wet with blood. Shapes say with `rest` where on them a pixel is, however they are bent, and
  *  with `soft` what they are made of: 1 is flesh, 0 bone and -1 dry stone. Severed 3D parts can use it for cuts. */
