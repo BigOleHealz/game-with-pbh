@@ -198,7 +198,7 @@ export class FighterBody {
     view.drawBody(c);
     card.tex.needsUpdate = true;
     card.u.lead.value = 10 + order * 6;
-    mesh.renderOrder = order;
+    mesh.renderOrder = Math.max(4, order);
     mesh.scale.set(half * 2, half * 2, 1);
     mesh.rotation.x = flat ? TIP : 0;
     if (flat) mesh.position.set(x, -y * Math.cos(TIP) + 6, 130 + y * -Math.sin(TIP));

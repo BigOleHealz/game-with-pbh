@@ -20,6 +20,7 @@ import {
 } from './rig.ts';
 import { drawScars } from './scars.ts';
 import { GRAB, HURL, LIFT, SMASH, type Fighter, type Sim } from './sim.ts';
+import type { Act } from './ultimates/show.ts';
 import { Wounds, type Blow } from './wounds.ts';
 
 export interface Hand extends Pt {
@@ -65,20 +66,37 @@ export class FighterView {
     ({ back: this.back, scarf: this.scarf, tails: this.tails } = this.look.chains());
   }
 
+  /** The ultimate this fighter is in the middle of, on either end, and its current frame. */
+  private act(f: Fighter, s: Sim): { act: Act; n: number; mine: boolean } | null {
+    if (s.fatal) {
+      const mine = f.id === s.winner;
+      if (!mine && f.flat) return null;
+      return { act: LOOKS[s.f[s.winner].ch].ultra.fatal, n: s.pt, mine };
+    }
+    if (f.mv === 'super' && f.landed) {
+      const m = moveOf(this.ch, 'super'),
+        after = f.t - m.s - m.a;
+      if (f.lock) return { act: this.look.ultra.scene, n: f.lock, mine: true };
+      return after < m.r * 0.6
+        ? { act: this.look.ultra.scene, n: CHARS[this.ch].ultra.end.at + after, mine: true }
+        : null;
+    }
+    const foe = s.f[f.id ? 0 : 1];
+    return foe.lock && f.st === 'held' ? { act: LOOKS[foe.ch].ultra.scene, n: foe.lock, mine: false } : null;
+  }
+
   private target(f: Fighter, s: Sim): [Pose, number] {
     const P = this.look.poses,
       A = this.look.attacks,
       t = this.time;
+    if (s.freeze > 0 && f.mv === 'super') return [this.look.ultra.omen.pose, 0.22];
+    const ult = this.act(f, s),
+      beat = (ult?.mine ? ult.act.poses : ult?.act.foe)?.find(([until]) => ult!.n < until);
+    if (beat) return [beat[1], beat[2]];
     if (f.st === 'finish') return this.look.finisher(s.pt);
     if (f.st === 'attack' && f.mv) {
       const m = moveOf(this.ch, f.mv, f.amp),
         a = A[f.mv];
-      if (f.lock) {
-        const { every, hits, end } = CHARS[this.ch].ultra,
-          q = [A.hp, A.lp, A.chp, A.lk][Math.floor(f.lock / every) % 4];
-        if (f.lock > every * hits + 4) return f.lock < end - 2 ? [A.chp.wind, 0.4] : [A.chp.hit, 0.9];
-        return f.lock % every < 3 ? [q.wind, 0.7] : [q.hit, 0.85];
-      }
       if (f.t < m.s - 2) return [a.wind, 0.45];
       if (f.t < m.s + m.a) return [a.hit, 0.62];
       const caught = m.parry && f.landed;
@@ -238,10 +256,12 @@ export class FighterView {
     return f.st === 'attack' && isSpecial(f.mv) && !!moveOf(this.ch, f.mv).armor && f.pips > 0;
   }
 
-  /** Bend the arms to where a throw's hands should be, and bring the victim along if they fall short.
+  /** Bend the arms to where a throw's or ultimate's hands should be, and bring the victim along if they fall short.
    *  Call once both fighters have been updated, and before their cloth. */
-  hold(f: Fighter, foe: FighterView) {
-    const grips = f.st === 'throw' ? this.look.throws[f.toss].grips : [],
+  hold(f: Fighter, foe: FighterView, s: Sim) {
+    const ult = this.act(f, s),
+      now = ult ? ult.n : f.t,
+      grips = (f.st === 'throw' ? this.look.throws[f.toss].grips : ult?.mine && ult.act.grips) || [],
       { ua, fa } = this.look.dim,
       p = this.pose,
       cos = Math.cos(p[10] * rad),
@@ -249,7 +269,7 @@ export class FighterView {
     let any = false;
     this.hands.forEach((h, n) => {
       const g = grips.find(
-        ([from, until, , on]) => f.t >= from && f.t < until && (on === 'both' || on === (n ? 'far' : 'near')),
+        ([from, until, , on]) => now >= from && now < until && (on === 'both' || on === (n ? 'far' : 'near')),
       );
       h.k = g ? h.k + (1 - h.k) * 0.4 : 0;
       if (!g) return;
@@ -467,7 +487,7 @@ export class FighterView {
     };
   }
 
-  /** Head is drawn in its own space so it can be reused at any size for super cut-ins. */
+  /** Head is drawn in its own space so it can be reused at any size for portraits. */
   drawHead(c: C2, x: number, y: number, scale: number, rot: number, face: number) {
     c.save();
     c.translate(x, y);

@@ -4,6 +4,7 @@ import type { MoveId } from './moves.ts';
 import type { Atk, Pose } from './poses.ts';
 import type { Actor } from './puppet.ts';
 import type { Proj } from './sim.ts';
+import type { Show } from './ultimates/show.ts';
 
 export interface Pt {
   x: number;
@@ -195,6 +196,8 @@ export interface Look {
   finisher(t: number): [Pose, number];
   /** Frames of the finisher that leave a weapon trail (both ends excluded). */
   finisherTrail?: [number, number];
+  /** How this fighter's ultimate looks and sounds. */
+  ultra: Show;
   /** Offsets across the chest: near, far, and how far down. */
   shoulders: [number, number, number];
   /** Offsets across the hips: near, far. */
