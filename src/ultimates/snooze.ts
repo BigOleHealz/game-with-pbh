@@ -1,7 +1,8 @@
 // RUDE AWAKENING. He falls asleep on them. The alarm goes off, and their face is the snooze button.
 import type { MoveId, Ultra } from '../moves.ts';
 import { CROUCH, wrestle, type Atk, type Pose } from '../poses.ts';
-import { FLOORED, flurry, shape, snore, STANCE, type Cue, type Show } from './show.ts';
+import type { Layer } from '../audio.ts';
+import { build, FLOORED, flurry, shape, snore, STANCE, type Cue, type Show } from './show.ts';
 
 const FLOP = 25,
   TOSSES = [40, 53],
@@ -114,42 +115,61 @@ export const show = (_: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
       { at: 106, zoom: 1.2, orbit: 0, on: 0.8, h: 190, rise: -60, ease: 0.2 },
     ],
     cues: [
-      [10, (q) => q.snd.hush(1)],
+      [6, (q) => q.cry('own', 'grunt')],
       [28, (q) => q.snd.snore()],
       [54, (q) => q.snd.snore()],
       ...[FLOP, ...TOSSES].map((at, i): [number, (q: Cue) => void] => [
         at,
         (q) => {
-          q.snd.fall();
+          q.blow('blunt', 0.6 + i * 0.05, [
+            ['fall', 1],
+            ['cloth', 0.6],
+            [(['crunch', 'pop', 'crack'] as const)[i], 0.9, 0.01],
+            ['squish', 0.8, 0.03],
+          ]);
+          if (i < 2) q.cry('foe', i ? 'muffled' : 'choke');
           q.fx.splash(q.gut.x, 26, 1.4);
-          q.fx.gore.jolt(q.gut.x, 260, 9);
           // squeezed out at both ends
           q.fx.gutSpill(face(q).x, -30, q.dir, i ? 1 : 0);
           if (i) q.fx.gutSpill(q.gut.x, -30, -q.dir, 1);
-          q.shake(12);
         },
       ]),
       ...[ALARM, ALARM + 9, ALARM + 18, ALARM + 27].map((at): [number, (q: Cue) => void] => [at, ring]),
       ...SLAPS.map((at, i): [number, (q: Cue) => void] => [
         at,
         (q) => {
-          const { x } = face(q);
+          const { x } = face(q),
+            layers: Layer[] = [
+              ['smack', 1],
+              [(['crack', 'skull', 'snap'] as const)[i], 0.9, 0.005],
+              [(['teeth', 'wet', 'squish'] as const)[i], 0.8, 0.04],
+            ];
+          q.blow('bone', 0.45 + i * 0.1, layers, { x, y: -40 });
+          if (i < 2) q.cry('foe', i ? 'gurgle' : 'yell');
           q.fx.gore.spill(x, -30, i % 2 ? -1 : 1, 2, 1, ['tooth', 'eye', 'tooth', 'meat']);
           q.fx.blood(x, -30, i % 2 ? -1 : 1, 20, 0.9, 2);
           q.wave(face(q), 0.6);
-          q.shake(11 + i * 4);
         },
       ]),
-      [102, (q) => q.snd.hush(0.5)],
+      build(102, STOMP),
       [
         STOMP,
         (q) => {
-          q.snd.crash(0.9);
-          q.fx.rubble(face(q).x, -4, 8);
-          q.fx.splash(face(q).x, 40, 1.6);
+          q.cry('foe', null);
+          q.blow(
+            'stone',
+            1,
+            [
+              ['skull', 1],
+              ['shatter', 0.7],
+              ['sub', 1],
+              ['squish', 1, 0.02],
+              ['teeth', 0.8, 0.1],
+            ],
+            { x: face(q).x, y: -20 },
+          );
           q.fx.gutSpill(q.gut.x, -30, -q.dir, 2);
           q.wave(face(q), 1.6);
-          q.shake(26);
         },
       ],
     ],
@@ -172,9 +192,31 @@ export const show = (_: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
     ],
     cues: [
       [2, (q) => q.snd.hush(0.3)],
-      ...[16, 23, 30, 37].map((at): [number, (q: Cue) => void] => [at, ring]),
-      [120, (q) => q.snd.snore()],
-      [165, (q) => q.snd.snore()],
+      ...[16, 23, 30].map((at): [number, (q: Cue) => void] => [at, ring]),
+      [20, (q) => q.cry('foe', 'plea')],
+      [36, (q) => q.snd.hush(0.12)],
+      [
+        46,
+        (q) => {
+          // off
+          q.cry('foe', null);
+          q.blow(
+            'flesh',
+            1,
+            [
+              ['pop', 1],
+              ['skull', 1],
+              ['squish', 1, 0.01],
+              ['sub', 1],
+              ['splat', 1, 0.04],
+            ],
+            { x: face(q).x, y: -30 },
+          );
+        },
+      ],
+      [112, (q) => q.snd.play([['cloth', 0.7]])],
+      [130, (q) => q.snd.snore()],
+      [175, (q) => q.snd.snore()],
     ],
   },
   draw(c, { own, foe, part, n, t, dir }) {

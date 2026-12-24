@@ -86,8 +86,7 @@ export class Take {
     });
   }
   /** One bone breaking: a click, and a short dry knock after it. */
-  bone(at: number, v: number) {
-    const f = this.in(700, 1500);
+  bone(at: number, v: number, f = this.in(700, 1500)) {
     this.noise(at, 0.006, 'high', 2500, 2500, 0.8, v * 1.2);
     this.ring(at, 0.045, [f, f * 1.62, f * 2.41, f * 3.7], v * 0.55);
     this.noise(at, 0.03, 'band', f * 2.4, f, 2, v);
@@ -103,6 +102,15 @@ export class Take {
     const f = this.in(420, 1900);
     this.ring(at, 0.05, [f, f * 1.37, f * 2.23], v * 0.4);
     this.noise(at, 0.04, 'band', f * 1.6, f * 0.8, 2.5, v);
+  }
+  /** Something held back by its own grip: it sticks, slips and sticks again, from `f0` to `f1` in pitch.
+   *  `rate` is slips a second at the start and the end. */
+  creak(at: number, len: number, f0: number, f1: number, [r0, r1]: [number, number], q: number, v: number) {
+    for (let k = 0; k < 1;) {
+      const f = f0 * (f1 / f0) ** k * this.in(0.94, 1.06);
+      this.noise(at + k * len, 0.035, 'band', f, f * 0.9, q, v * this.in(0.5, 1) * (0.4 + 0.6 * k));
+      k += this.in(0.6, 1.4) / (r0 + (r1 - r0) * k) / len;
+    }
   }
   /** `n` of something between two moments, bunched up early on, each quieter than the last or so. */
   many(n: number, from: number, to: number, one: (at: number, v: number) => void) {
@@ -266,6 +274,218 @@ const RECIPES = {
       const f = t.in(1500, 2900);
       t.ring(at, 0.07, [f, f * 1.52, f * 2.3], v * 0.4);
     });
+  }),
+
+  // bone: dry, hard and short
+  /** One big bone, and the splinters off it. */
+  snap: recipe(0.32, 4, 2.8, (t) => {
+    t.noise(0, 0.01, 'high', 1800, 1800, 0.7, 1.4);
+    t.bone(0, 1.5, t.in(380, 560));
+    t.bone(0.013, 1);
+    t.drum(0, 0.12, 240, 110, 0.7);
+    t.many(5, 0.04, 0.25, (at, v) => t.bone(at, v * 0.35, t.in(1300, 2200)));
+  }),
+  /** A joint leaving its socket. */
+  pop: recipe(0.16, 5, 2.4, (t) => {
+    t.noise(0, 0.006, 'high', 2200, 2200, 0.8, 0.9);
+    t.drum(0, 0.08, t.in(400, 540), 150, 1.4, 14);
+    t.noise(0, 0.04, 'low', 900, 200, 1, 0.7);
+    t.blob(0.014, 0.9);
+  }),
+  /** Hollow, with something in it. */
+  skull: recipe(0.3, 4, 2.6, (t) => {
+    const f = t.in(390, 480);
+    t.noise(0, 0.008, 'high', 2600, 2600, 0.8, 1.2);
+    t.ring(0, 0.12, [f, f * 1.73, f * 2.9], 1.1);
+    t.bone(0.01, 1);
+    t.many(3, 0.03, 0.14, (at, v) => t.bone(at, v * 0.5));
+    t.many(3, 0.03, 0.22, (at, v) => t.blob(at, v * 0.6));
+  }),
+  /** Small hard things bouncing on a floor. */
+  teeth: recipe(0.75, 4, 1.8, (t) =>
+    t.many(11, 0, 0.68, (at, v) => {
+      const f = t.in(2600, 4600);
+      t.ring(at, 0.035, [f, f * 1.61], v * 0.8);
+      t.noise(at, 0.007, 'high', 5000, 5000, 1, v * 0.7);
+    }),
+  ),
+  /** A backbone coming out, one link after another, faster and faster. */
+  spine: recipe(0.8, 3, 2.4, (t) => {
+    for (let at = 0, gap = 0.085; at < 0.7; at += gap, gap = Math.max(0.028, gap * 0.88)) {
+      t.drum(at, 0.045, t.in(380, 540), 170, 0.9, 14);
+      t.bone(at, 0.7, t.in(600, 950));
+      t.blob(at + 0.012, 0.4);
+    }
+  }),
+  /** Bone turning against bone. */
+  grind: recipe(0.62, 4, 2.2, (t) => {
+    t.creak(0, 0.56, t.in(300, 380), t.in(480, 640), [26, 44], 5, 1.4);
+    t.many(5, 0.05, 0.5, (at, v) => t.bone(at, v * 0.3));
+  }),
+
+  // flesh: soft and low, and never quite still
+  /** Something pointed going in, and being held on to. */
+  stab: recipe(0.26, 4, 2.2, (t) => {
+    t.noise(0, 0.02, 'high', 4200, 3000, 0.8, 0.8);
+    t.drum(0, 0.13, t.in(155, 185), 72, 1.2);
+    t.noise(0, 0.09, 'band', 1700, 380, 1, 1.4);
+    t.blob(0.03, 1.1);
+    t.blob(0.08, 0.8);
+  }),
+  /** A long wet thing pulled out of a hole that fits it. */
+  slurp: recipe(0.56, 4, 2, (t) => {
+    t.noise(0, 0.47, 'band', t.in(330, 430), t.in(1300, 1700), 5, 1.7, swell(0.7));
+    for (let at = 0; at < 0.44; at += t.in(0.02, 0.05)) t.blob(at, 0.5 + at);
+    t.noise(0.44, 0.09, 'low', 2200, 260, 0.9, 1.6);
+  }),
+  /** Pressed until it comes out somewhere else. */
+  squish: recipe(0.4, 5, 2, (t) => {
+    t.noise(0, 0.24, 'low', 1000, 210, 1.2, 1.3, swell(0.15));
+    t.many(15, 0, 0.34, (at, v) => t.blob(at, v * 0.9));
+  }),
+  /** An artery: three beats of it, each weaker. */
+  gush: recipe(1.1, 3, 1.8, (t) => {
+    for (let i = 0; i < 3; i++) {
+      const at = i * t.in(0.24, 0.29),
+        v = 1 - i * 0.27;
+      t.noise(at, 0.36, 'high', 2000, 1300, 0.7, 0.22 * v, swell(0.15));
+      t.noise(at, 0.3, 'band', 1000, 480, 1, 1.1 * v, swell(0.15));
+    }
+    t.many(16, 0.08, 1, (at, v) => t.blob(at, v * 0.45));
+  }),
+  /** The last of it, into a puddle. */
+  drip: recipe(0.95, 4, 1.5, (t) =>
+    t.many(6, 0, 0.88, (at, v) => {
+      t.drum(at, 0.055, t.in(480, 760), t.in(1100, 1700), v, 5);
+      t.noise(at, 0.008, 'high', 3000, 3000, 1, v * 0.3);
+    }),
+  ),
+  /** Skin pulled as far as it goes, and then some. */
+  stretch: recipe(0.55, 4, 2, (t) => {
+    t.creak(0, 0.5, t.in(320, 400), t.in(1000, 1300), [38, 95], 9, 1.6);
+    t.noise(0, 0.5, 'band', 300, 700, 2, 0.4, swell(0.85));
+  }),
+  /** Three bites, with bones in. */
+  chew: recipe(0.72, 3, 2.4, (t) => {
+    for (const at of [0, t.in(0.2, 0.24), t.in(0.42, 0.48)]) {
+      t.noise(at, 0.14, 'low', 1200, 240, 1, 1);
+      t.many(5, at, at + 0.12, (a, v) => t.bone(a, v * 0.7));
+      t.many(4, at + 0.02, at + 0.18, (a, v) => t.blob(a, v));
+    }
+  }),
+  /** Down in one. */
+  gulp: recipe(0.4, 3, 2, (t) => {
+    t.drum(0, 0.17, t.in(270, 330), t.in(82, 100), 1.3, 5);
+    t.blob(0.04, 0.9);
+    t.drum(0.18, 0.14, t.in(95, 115), t.in(190, 230), 0.9, 5);
+    t.blob(0.2, 0.7);
+  }),
+
+  // steel
+  /** The guard meets the mouth of the scabbard. */
+  click: recipe(0.36, 3, 1.8, (t) => {
+    const f = t.in(1150, 1300);
+    t.noise(0, 0.004, 'high', 4000, 4000, 0.8, 1.2);
+    t.ring(0, 0.06, [f, f * 1.7, f * 2.75], 0.8);
+    t.drum(0, 0.045, 380, 220, 0.6);
+    t.ring(0, 0.34, [5200, 7430], 0.1);
+  }),
+  /** A long blade going home. */
+  slide: recipe(0.42, 3, 1.4, (t) => {
+    t.noise(0, 0.41, 'high', t.in(3000, 3600), 7000, 2, 0.7, swell(0.7));
+    const f = t.in(3000, 3500);
+    t.ring(0, 0.4, [f, f * 1.51], 0.1);
+  }),
+
+  // wood, rope and cloth
+  /** The sweet spot of a bat. */
+  wood: recipe(0.2, 4, 2.4, (t) => {
+    const f = t.in(560, 700);
+    t.noise(0, 0.006, 'high', 2600, 2600, 0.8, 1);
+    t.ring(0, 0.11, [f, f * 1.71, f * 2.73, f * 4.1], 1);
+    t.noise(0, 0.03, 'band', 2800, 1200, 1.2, 1.1);
+    t.drum(0, 0.09, 260, 140, 0.7);
+  }),
+  /** A rope with somebody's weight on it. */
+  rope: recipe(0.58, 3, 1.8, (t) => t.creak(0, 0.53, t.in(640, 760), t.in(760, 940), [16, 30], 9, 1.6)),
+  /** The end of a rope, faster than sound. */
+  lash: recipe(0.24, 4, 2.2, (t) => {
+    t.noise(0, 0.014, 'high', 4600, 4600, 0.7, 1.7);
+    t.noise(0, 0.09, 'band', 4200, 900, 1, 0.9);
+    t.noise(0.02, 0.2, 'high', 3000, 6000, 1, 0.2);
+  }),
+  cloth: recipe(0.34, 4, 1.4, (t) => {
+    t.noise(0, 0.17, 'band', t.in(1200, 1500), 2600, 0.9, 0.9, swell(0.25));
+    t.noise(0.13, 0.19, 'band', 2500, t.in(1000, 1300), 0.9, 0.8, swell(0.25));
+  }),
+  /** Cloth torn: higher and finer than meat, with nothing under it. */
+  shred: recipe(0.4, 3, 1.8, (t) => {
+    for (let at = 0; at < 0.36; at += t.in(0.004, 0.012))
+      t.noise(at, 0.01, 'band', t.in(2400, 4400), 2400, 2, t.in(0.5, 1.2));
+    t.noise(0, 0.36, 'high', 3000, 4200, 0.8, 0.35, swell(0.8));
+  }),
+  /** One pull on a zip. */
+  zip: recipe(0.17, 5, 1.8, (t) => {
+    for (let i = 0; i < 15; i++) {
+      const at = i * 0.0098 * t.in(0.96, 1.04);
+      t.noise(at, 0.006, 'high', 2800 + i * 190, 2800, 1, 1);
+      t.ring(at, 0.009, [2100 + i * 120], 0.7);
+    }
+  }),
+
+  // everything else people get killed with
+  hoof: recipe(0.24, 5, 2.4, (t) => {
+    const f = t.in(500, 680);
+    t.ring(0, 0.055, [f, f * 1.6, f * 2.6], 0.9);
+    t.drum(0, 0.2, t.in(115, 140), 52, 1.3);
+    t.noise(0, 0.06, 'low', 1400, 300, 0.8, 1);
+  }),
+  /** Nine tons of beef, passing. */
+  herd: recipe(2.7, 2, 2, (t) => {
+    for (let at = 0; at < 2.5; at += t.in(0.022, 0.06)) {
+      const near = Math.sin((at / 2.6) * Math.PI) ** 1.5;
+      t.drum(at, 0.13, t.in(88, 135), 44, near * t.in(0.5, 1.1));
+      if (t.rnd() < 0.4) t.ring(at, 0.045, [t.in(480, 700), t.in(900, 1200)], near * 0.35);
+    }
+    t.noise(0, 2.6, 'low', 130, 210, 0.9, 1.1, swell(0.5));
+  }),
+  /** Every spring in a mattress. */
+  springs: recipe(0.6, 4, 1.8, (t) => {
+    for (let i = 0; i < 7; i++) {
+      const f = t.in(210, 720);
+      t.ring(i * t.in(0.02, 0.05), 0.32, [f, f * 1.47, f * 2.71], 0.5);
+    }
+    t.creak(0, 0.2, 900, 1300, [30, 40], 7, 0.6);
+  }),
+  /** Out of a bottle that is nearly empty. */
+  squirt: recipe(0.36, 4, 2, (t) => {
+    t.creak(0, 0.3, t.in(480, 580), t.in(800, 1000), [60, 85], 3, 1.5);
+    t.many(6, 0, 0.3, (at, v) => t.blob(at, v * 0.6));
+  }),
+  /** Sweets on a floor. */
+  sweets: recipe(1, 3, 1.6, (t) =>
+    t.many(20, 0, 0.92, (at, v) => {
+      const f = t.in(1300, 2500);
+      t.ring(at, 0.03, [f, f * 1.33], v * 0.7);
+      t.noise(at, 0.014, 'band', 3600, 3000, 1.5, v * 0.5);
+    }),
+  ),
+  /** Air leaving something with lips. */
+  balloon: recipe(1.35, 3, 2, (t) => {
+    const wob = t.in(9, 13);
+    for (let at = 0; at < 1.3;) {
+      const k = at / 1.3,
+        f = (1250 - 650 * k) * (1 + 0.2 * Math.sin(at * wob));
+      t.noise(at, 0.012, 'band', f, f * 0.8, 3, 1.4 * (1 - k * 0.6));
+      at += 1 / ((150 - 85 * k) * (1 + 0.16 * Math.sin(at * wob * 1.7)));
+    }
+    t.noise(0, 1.3, 'high', 3000, 2000, 0.8, 0.14);
+  }),
+  /** Fire catching. */
+  flame: recipe(0.95, 3, 1.5, (t) => {
+    t.noise(0, 0.9, 'low', 420, 1000, 0.8, 1.2, swell(0.12));
+    t.noise(0, 0.9, 'band', 900, 1700, 0.8, 0.4, swell(0.2));
+    t.many(12, 0.05, 0.85, (at, v) => t.noise(at, 0.008, 'high', 2500, 2500, 0.8, v * 0.7));
   }),
 } satisfies Record<string, Recipe>;
 export type Foley = keyof typeof RECIPES;

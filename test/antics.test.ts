@@ -82,7 +82,7 @@ for (const id of ANTIC_IDS)
             for (const p of antics.placed) {
               shown++;
               for (const v of [p.x, p.y, p.z, p.rx ?? 0, p.ry ?? 0, p.rz ?? 0, ...[p.s ?? 1].flat()]) assert.ok(Number.isFinite(v), `${p.id} is nowhere`);
-              assert.ok(p.z! < -50, `${p.id} comes too close: z ${p.z}`);
+              assert.ok(p.z! < -55, `${p.id} comes too close: z ${p.z}`);
               // birds may come from outside
               if (id !== 'crow') assert.ok(Math.abs(p.x) < stage.half + 60, `${p.id} is in the wall at ${p.x}`);
             }

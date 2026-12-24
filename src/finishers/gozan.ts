@@ -2,8 +2,9 @@
 // SECOND HELPING: he swallows them whole. It repeats on him.
 import type { Encore, Fatality } from '../moves.ts';
 import { CROUCH, wrestle, type Pose } from '../poses.ts';
-import { FLOORED, LIMP, type Cut } from '../ultimates/show.ts';
+import { build, FLOORED, LIMP, type Cut } from '../ultimates/show.ts';
 import { backbone, erupt, give, neck, organ, ramp, severed, stump, thump, times, type Cues } from './kit.ts';
+import type { Layer } from '../audio.ts';
 import type { Placed } from '../world/props.ts';
 import type { Cuts } from './index.ts';
 
@@ -94,10 +95,15 @@ const legs: Pose = [40, -8, -34, -48],
 
 const backboneCut = (P: Record<string, Pose>): Cut => {
   const strains: Cues = times(PULLS, (q, i) => {
-    give(q, neck(q.foe), 0.25 + i * 0.17);
+    // skin first, then the joints of the neck, one by one
+    give(q, neck(q.foe), 0.25 + i * 0.17, [
+      ['stretch', 0.6 + i * 0.1],
+      ['pop', 0.4 + i * 0.15, 0.02],
+      ...(i > 2 ? [['rip', 0.3 + i * 0.1] as Layer] : []),
+    ]);
     q.foe.warp.tall = 1.02 + i * 0.025;
     if (i === 0) q.cry('foe', 'scream');
-    if (i === 3) q.cry('foe', 'death');
+    if (i === 2) q.cry('foe', 'choke');
   });
   return {
     dye: [0.62, 0.5, 0.78],
@@ -199,10 +205,17 @@ const backboneCut = (P: Record<string, Pose>): Cut => {
         },
       ],
       cues: [
-        [10, (q) => q.snd.grab()],
-        [26, (q) => (q.hang(), q.cry('foe', 'grunt'))],
-        [44, (q) => q.snd.hush(0.8)],
+        [
+          10,
+          (q) =>
+            q.snd.play([
+              ['grab', 0.9],
+              ['cloth', 0.5, 0.04],
+            ]),
+        ],
+        [26, (q) => (q.hang(), q.snd.play([['heave', 0.5]]), q.cry('foe', 'choke'))],
         ...strains,
+        build(48, RIP),
         [
           RIP,
           (q) => {
@@ -210,30 +223,71 @@ const backboneCut = (P: Record<string, Pose>): Cut => {
             q.foe.warp.head = 0;
             q.foe.warp.tall = 1;
             q.cry('foe', null);
-            q.snd.dismember();
+            q.blow(
+              'bone',
+              1,
+              [
+                ['pop', 1],
+                ['spine', 1],
+                ['rip', 0.8],
+                ['sub', 1],
+                ['splat', 0.8, 0.06],
+              ],
+              at,
+            );
             erupt(q, at);
             q.fx.gore.spill(at.x, at.y, q.dir, 5, 1.1, ['meat', 'strip', 'tooth', 'bone', 'meat']);
           },
         ],
-        [RIP + 9, (q) => thump(q, q.gut.x, 0.3)],
-        [122, (q) => q.snd.beat()],
-        ...times([136, 148, 160], (q) => q.snd.squelch(0.7)),
-        [140, (q) => q.snd.beat()],
+        [
+          RIP + 9,
+          (q) => {
+            q.snd.play([
+              ['fall', 0.8],
+              ['squish', 0.5, 0.02],
+            ]);
+            thump(q, q.gut.x, 0.3);
+          },
+        ],
+        // it goes on pumping, for as long as there is anything to pump
+        ...times([RIP + 20, 150, 190], (q, i) => q.snd.play([['gush', 0.5 - i * 0.12]])),
+        ...times([122, 140], (q) => q.snd.beat()),
+        // patting where it was
+        ...times([136, 148, 160], (q) => q.snd.play([['squish', 0.55]])),
         [
           CRACK,
           (q) => {
             // with their own spine
-            q.snd.whip();
-            q.snd.hit(true, 'special');
+            q.blow('bone', 0.85, [
+              ['lash', 1],
+              ['spine', 0.7],
+              ['cleave', 0.6],
+              ['thud', 0.8],
+              ['squish', 0.8, 0.04],
+            ]);
             q.fx.slash(q.gut.x, q.gut.y, 0.5, 330, '#ff1f4b', 20);
             q.fx.gutSpill(q.gut.x, q.gut.y, q.dir, 3);
             q.wound(q.gut, 1, true);
             q.wave(q.gut, 1);
-            q.shake(18);
           },
         ],
-        [DROP, (q) => (q.snd.fall(), q.snd.squelch(1), thump(q, q.gut.x, 0.6))],
-        [252, (q) => q.cry('own', 'yell')],
+        [
+          DROP,
+          (q) => {
+            q.blow(
+              'blunt',
+              0.45,
+              [
+                ['fall', 1],
+                ['crack', 0.4, 0.02],
+                ['squish', 0.8, 0.03],
+              ],
+              { x: q.gut.x, y: -20 },
+            );
+            thump(q, q.gut.x, 0.6);
+          },
+        ],
+        [252, (q) => (q.snd.play([['spine', 0.3]]), q.cry('own', 'yell'))],
       ],
     },
     each(q, n) {
@@ -342,23 +396,51 @@ const helping = (P: Record<string, Pose>): Cut => ({
       { at: 262, zoom: 1.2, orbit: 0.3, on: 0, ahead: 130, h: 200, rise: -130, cut: true, to: { orbit: 0 } },
     ],
     cues: [
-      [10, (q) => q.snd.grab()],
-      [22, (q) => (q.snd.hurl(), q.cry('foe', 'scream'))],
+      [10, (q) => q.snd.play([['grab', 0.9]])],
+      [
+        22,
+        (q) => {
+          q.snd.play([
+            ['heave', 0.7],
+            ['cloth', 0.5],
+          ]);
+          q.cry('foe', 'plea');
+        },
+      ],
       ...times(HEAVES, (q, i) => {
         const at = q.own.j.head;
-        q.snd.strain();
-        q.snd.bite();
-        if (i === 1) q.cry('foe', 'death');
+        q.blow(
+          'bone',
+          0.42 + i * 0.08,
+          [
+            [i % 2 ? 'crunch' : 'chew', 1],
+            ['squish', 0.7],
+            ['snap', 0.3 + i * 0.15, 0.03],
+            ['gulp', 0.6, 0.1],
+          ],
+          at,
+        );
+        if (!i) q.cry('foe', 'scream');
+        if (i === 1) q.cry('foe', 'muffled');
         for (const s of [1, -1]) q.fx.blood(at.x, at.y - 20, s, 16 + i * 5, 0.7, 2);
         q.fx.gore.spill(at.x, at.y - 20, q.dir, 1 + i, 0.9, ['strip', 'meat', 'bone']);
-        q.shake(10 + i * 2);
       }),
+      build(54, GULP),
       [
         GULP,
         (q) => {
           q.cry('foe', null);
-          q.snd.squelch(1);
-          q.snd.crush();
+          q.blow(
+            'flesh',
+            0.92,
+            [
+              ['gulp', 1],
+              ['slurp', 0.9],
+              ['crunch', 0.8, 0.02],
+              ['sub', 0.9],
+            ],
+            q.own.j.head,
+          );
           erupt(q, q.own.j.head, 0.6);
         },
       ],
@@ -366,20 +448,37 @@ const helping = (P: Record<string, Pose>): Cut => ({
       [124, (q) => q.snd.beat()],
       ...times(RUMBLES, (q, i) => {
         // somebody is not going quietly
-        q.snd.strain();
-        q.snd.knock();
+        q.blow(
+          'flesh',
+          0.2 + i * 0.05,
+          [
+            ['gulp', 0.6],
+            ['stretch', 0.35 + i * 0.1],
+            ['thud', 0.6],
+          ],
+          q.own.j.hip,
+        );
+        if (i === 0 || i === 2) q.cry('foe', 'muffled');
         q.fx.ring(q.own.j.hip.x, q.own.j.hip.y - 40, 90 + i * 20, '#ff8a1f');
-        q.shake(5 + i * 2);
       }),
-      [RUMBLES[3], (q) => q.cry('own', 'grunt')],
+      [RUMBLES[3], (q) => q.cry('own', 'choke')],
+      [RUMBLES[3] + 8, (q) => (q.cry('foe', null), q.snd.hush(0.2))],
       [
         BURP,
         (q) => {
           const { x, y } = q.own.j.head,
             at = { x: x + q.dir * 30, y };
-          q.cry('own', 'yell');
-          q.snd.boom();
-          q.snd.gore();
+          q.cry('own', 'burp');
+          q.blow(
+            'flesh',
+            0.92,
+            [
+              ['splat', 1],
+              ['gush', 1],
+              ['sub', 0.9],
+            ],
+            at,
+          );
           q.fx.burst(at.x, at.y, q.dir, 420);
           q.fx.blood(at.x, at.y, q.dir, 80, 1.5, 1.2);
           q.fx.gore.spill(at.x, at.y, q.dir, 12, 1.7, [
@@ -401,11 +500,13 @@ const helping = (P: Record<string, Pose>): Cut => ({
           q.shake(26);
         },
       ],
-      ...times(
-        [BURP + 34, BURP + 42],
-        (q, i) => (q.snd.knock(), thump(q, q.own.j.hip.x + q.dir * (240 + i * 60), 0.1)),
-      ),
-      [276, (q) => q.snd.beat()],
+      // the big ones, landing: the skull, and then the rest of it
+      ...times([BURP + 34, BURP + 42], (q, i) => {
+        const x = q.own.j.hip.x + q.dir * (360 + i * 20);
+        q.blow('bone', 0.3, [[i ? 'snap' : 'skull', 0.9]], { x, y: -26 });
+        thump(q, x, 0.1);
+      }),
+      [276, (q) => q.cry('own', 'laugh')],
     ],
   },
   each(q, n) {
@@ -493,11 +594,58 @@ export const cuts: Cuts = (_, P) => ({
         },
       ],
       cues: [
-        [24, (q) => (q.snd.grab(), q.cry('foe', 'grunt'))],
-        [58, (q) => q.snd.hush(0.4)],
-        [80, (q) => q.cry('foe', 'scream')],
+        [
+          24,
+          (q) => {
+            q.blow('blunt', 0.45, [
+              ['grab', 1],
+              ['thud', 0.8],
+              ['cloth', 0.6, 0.05],
+            ]);
+            q.cry('foe', 'grunt');
+          },
+        ],
+        [
+          40,
+          (q) =>
+            q.snd.play([
+              ['heave', 0.6],
+              ['cloth', 0.4],
+            ]),
+        ],
+        [54, (q) => q.cry('foe', 'plea')],
+        ...times(
+          Array.from({ length: 11 }, (_, i) => 78 + i * 6),
+          (q, i) => {
+            const { hip } = q.foe.j;
+            q.blow(
+              i < 5 ? 'flesh' : 'bone',
+              0.2 + i * 0.03,
+              [
+                [i % 2 ? 'grind' : 'stretch', 0.5 + i * 0.05],
+                ...(i > 3 ? [['pop', 0.3 + i * 0.06, 0.02] as Layer] : []),
+                ...(i > 7 ? [['rip', 0.5] as Layer] : []),
+              ],
+              hip,
+            );
+            if (!i) q.cry('foe', 'scream');
+            if (i === 5) q.cry('foe', 'shriek');
+          },
+        ),
         [110, (q) => q.hang()],
-        [140, (q) => q.snd.crash(0.8)],
+        build(96, 140),
+        [
+          140,
+          (q) =>
+            q.blow('flesh', 1, [
+              ['snap', 1],
+              ['rip', 1],
+              ['sub', 1],
+              ['crunch', 0.8, 0.02],
+              ['splat', 1, 0.07],
+            ]),
+        ],
+        [150, (q) => q.snd.play([['gush', 0.7]])],
         [230, (q) => q.cry('own', 'yell')],
       ],
     },

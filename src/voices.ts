@@ -186,6 +186,61 @@ export const CRIES = {
     cry('n ow2 aa2 ah1 g l uh', [2, 2.7, 3, 1.9, 0.9, 0.7], 0.6),
   ],
 } satisfies Record<string, Line[]>;
-export type Cry = keyof typeof CRIES;
+/** Noises for one moment of a scene. */
+export const THROES = {
+  /** They have just seen what is coming. */
+  gasp: [
+    cry('hh2 ah hh', [1.6, 1.8, 1.4], 0.1),
+    cry('hh2 eh hh', [1.8, 2, 1.5], 0.1),
+    cry('hh2 ih hh', [1.7, 2, 1.6], 0.1),
+  ],
+  /** Begging. */
+  plea: [
+    cry('n ow1 _ n ow1 n ow1', [1.7, 1.9, 2.2, 1.9], 0.15),
+    cry('n ow1 n ow1 _ n ow1', [1.9, 1.7, 2.1, 1.6], 0.15),
+    cry('w ey1 t _ n ow1 n ow1', [1.8, 1.6, 2.1, 1.9], 0.15),
+  ],
+  whimper: [
+    cry('m1 ih m n m', [2, 2.2, 1.9, 1.6], 0.15),
+    cry('n1 uh n1 m', [2.1, 1.8, 2, 1.5], 0.15),
+    cry('m1 m ih n1', [1.9, 2.3, 2, 1.7], 0.15),
+  ],
+  /** With something in the throat that shouldn't be. */
+  choke: [
+    cry('k hh1 g ax k g', [1.5, 1.2, 1.4, 0.9], 0.7),
+    cry('g ah g k hh1 g', [1.6, 1.3, 1.1, 1], 0.7),
+    cry('k ax g l k hh1 g', [1.4, 1.5, 1.1, 0.9], 0.7),
+  ],
+  /** Breath through blood. */
+  gurgle: [
+    cry('g l ah g l uh g l ax l', [1.2, 1, 0.9, 0.7], 0.8),
+    cry('ah g l w uh g l ax g', [1.3, 1, 0.8, 0.7], 0.8),
+    cry('uh l g ah l g l uh', [1.1, 1.1, 0.8, 0.6], 0.8),
+  ],
+  /** A scream from inside of something. */
+  muffled: [
+    cry('m2 n2 m', [2.3, 2.9, 2.6, 1.7], 0.4),
+    cry('n2 m2 n', [2.5, 2.8, 2.9, 1.6], 0.4),
+    cry('m2 ng2 m', [2.2, 3, 2.5, 1.8], 0.4),
+  ],
+  /** Higher and longer than any scream in a fight. */
+  shriek: [
+    cry('ae2 iy2 ae2', [2.6, 3.4, 3.7, 3.2], 0.35),
+    cry('hh ah2 ae2 iy2', [2.4, 3.1, 3.8, 3.3], 0.35),
+    cry('eh2 ae2 ah2', [2.8, 3.5, 3.6, 2.6], 0.4),
+  ],
+  laugh: [
+    cry('hh ah1 hh ah1 hh ah1 hh ah', [1.7, 1.5, 1.3, 1], 0.1),
+    cry('hh eh1 hh ah1 hh ah1', [1.4, 1.6, 1.3, 1], 0.1),
+    cry('hh ah hh ah1 hh ao1', [1.3, 1.6, 1.4, 0.9], 0.1),
+  ],
+  burp: [cry('b uh2 ao2 r uh1', [1.1, 1.2, 0.9, 0.7], 0.9), cry('b ao2 uh2 r ax1', [1, 1.3, 1, 0.6], 0.9)],
+  /** Not a person. */
+  moo: [cry('m1 uw2 uw2', [0.9, 1.25, 1.1, 0.7], 0.45), cry('m1 ao2 uw2', [1, 1.3, 1.05, 0.65], 0.45)],
+} satisfies Record<string, Line[]>;
+/** The throat of a steer that has been dead for a while. */
+export const STEER: Throat = { pitch: 88, size: 0.62, growl: 0.5, breath: 0.5, speed: 0.72, drive: 2 };
+export type Pain = keyof typeof CRIES;
+export type Cry = Pain | keyof typeof THROES;
 /** From the least to the most pain. A bigger one cuts a smaller one off. */
-export const PAIN = Object.keys(CRIES) as Cry[];
+export const PAIN = Object.keys(CRIES) as Pain[];

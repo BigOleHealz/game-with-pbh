@@ -1,7 +1,8 @@
 // PERFECT GAME. A pop fly, three strikes, and one that leaves the park. It comes down eventually.
 import type { MoveId, Ultra } from '../moves.ts';
 import type { Atk, Pose } from '../poses.ts';
-import { between, shape, STANCE, type Cue, type Show } from './show.ts';
+import type { Layer } from '../audio.ts';
+import { between, build, shape, STANCE, type Cue, type Show } from './show.ts';
 
 const MOUND = -430,
   /** When each ball leaves his hand, and when it arrives. */
@@ -113,10 +114,39 @@ export const show = (A: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
       { at: DOWN - 14, zoom: 0.98, orbit: 0, on: 0.6, ease: 0.3 },
     ],
     cues: [
-      ...PITCHES.map(([out]): [number, (q: Cue) => void] => [out, (q) => q.snd.hurl()]),
+      [
+        3,
+        (q) => {
+          q.blow(
+            'bone',
+            0.5,
+            [
+              ['smack', 1],
+              ['crack', 0.9],
+              ['teeth', 0.8, 0.04],
+            ],
+            q.foe.j.head,
+          );
+          q.cry('foe', 'yell');
+        },
+      ],
+      ...PITCHES.map(([out]): [number, (q: Cue) => void] => [
+        out,
+        (q) =>
+          q.snd.play([
+            ['heave', 0.7],
+            ['flame', 0.35],
+          ]),
+      ]),
       ...PITCHES.map(([, at], i): [number, (q: Cue) => void] => [
         at,
         (q) => {
+          q.blow('bone', 0.5 + i * 0.08, [
+            ['thud', 1],
+            [(['snap', 'crunch', 'skull'] as const)[i], 1, 0.005],
+            [(['wet', 'squish', 'teeth'] as const)[i], 0.7, 0.03],
+          ]);
+          if (i) q.cry('foe', i > 1 ? 'choke' : 'scream');
           q.fx.ring(q.gut.x, q.gut.y, 120 + i * 40, '#ff8a1f');
           q.fx.sparks(q.gut.x, q.gut.y, q.dir, 18, ['#ff8a1f', '#ffe14a', '#fff']);
           q.fx.gore.spill(q.gut.x, q.gut.y, q.dir, 2, 1.1, ['tooth', 'meat']);
@@ -124,29 +154,38 @@ export const show = (A: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
           q.wave(q.gut, 0.5);
         },
       ]),
-      [84, (q) => q.snd.hush(0.4)],
+      build(74, SWING),
       [
         SWING,
         (q) => {
-          q.snd.bat();
+          q.blow('wood', 0.95, [
+            ['wood', 1],
+            ['thud', 1],
+            ['spine', 0.9, 0.01],
+            ['sub', 1],
+            ['splat', 0.6, 0.04],
+          ]);
           q.snd.cheer();
           q.fx.ring(q.gut.x, q.gut.y, 280, '#ffffff');
           q.fx.sparks(q.gut.x, q.gut.y, q.dir, 50, ['#fff', '#ffe14a', '#8ff4ff']);
           q.wave(q.gut, 1.6);
-          q.shake(24);
         },
       ],
-      [DOWN - 32, (q) => q.snd.drop(0.62)],
+      [SWING + 4, (q) => q.cry('foe', 'shriek')],
+      [DOWN - 32, (q) => q.snd.drop(0.5)],
       [
         DOWN,
         (q) => {
-          q.snd.crash(1);
-          q.fx.rubble(q.gut.x, -4, 12);
-          q.fx.splash(q.gut.x, 50, 1.8);
-          q.fx.gore.jolt(q.gut.x, 420, 16);
+          q.cry('foe', null);
+          q.blow('stone', 1, [
+            ['fall', 1],
+            ['shatter', 0.8],
+            ['crunch', 1, 0.01],
+            ['sub', 1],
+            ['splat', 1, 0.03],
+          ]);
           for (const s of [1, -1]) q.fx.gutSpill(q.gut.x, -30, s, 1);
           q.wave(q.gut, 1.8);
-          q.shake(30);
         },
       ],
     ],
@@ -173,14 +212,22 @@ export const show = (A: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
       { at: 140, zoom: 1.35, orbit: 0.34, on: 0.2, h: 220, rise: -90, ease: 0.03 },
     ],
     cues: [
-      [30, (q) => q.snd.hush(0.7)],
+      [22, (q) => q.cry('foe', 'whimper')],
+      build(28, 54),
       [
         54,
         (q) => {
-          q.snd.bat();
+          const layers: Layer[] = [
+            ['wood', 1],
+            ['skull', 1],
+            ['pop', 0.9, 0.01],
+            ['sub', 1],
+            ['gush', 0.9, 0.06],
+          ];
+          q.cry('foe', null);
+          q.blow('wood', 1, layers, q.foe.j.head);
           q.snd.cheer();
           q.flash(0.5, [0.8, 0.9, 1]);
-          q.shake(26);
         },
       ],
     ],

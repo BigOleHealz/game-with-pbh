@@ -84,6 +84,8 @@ export class Fx {
   wiped = false;
   /** Fighters, walls and objects. */
   solids: Solid[] = [];
+  /** Told of every piece that hits the floor. main.ts gives it a sound. */
+  landed: (p: Piece) => void = () => {};
   /** Organs, bones, severed parts and intestines. */
   gore = new Gore({
     stain: (x, z, r, vx, vz) => this.stain(x, z, r, vx, vz),
@@ -93,6 +95,7 @@ export class Fx {
     smack: (p) => {
       if (p.wait === 0 && p.y < -40) this.blood(p.x, p.y, Math.sign(p.vx) || 1, 6, 1, 1, p.z);
       else {
+        this.landed(p);
         this.blood(p.x, -6, 1, p.shape ? 6 : 2, 0.45, 3, p.z);
         this.stain(p.x, p.z, p.shape ? 22 : 11);
       }

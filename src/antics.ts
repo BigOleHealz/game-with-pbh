@@ -312,7 +312,8 @@ function* teeth(q: Cue): Antic {
     dir: number = way;
   const z = NEAR,
     draw = (y: number, open: number, tilt = 0): Placed[] => {
-      const p: Pose = { x, y: y - 20 * size, z, ry: facing(dir, 0.55), rz: tilt };
+      // the bigger it gets, the further back it stands, so that its feet stay out of the fight
+      const p: Pose = { x, y: y - 20 * size, z: z - (size - 1.3) * 22, ry: facing(dir, 0.55), rz: tilt };
       return [
         { id: 'gums', ...on(p, 0, 0), ry: p.ry, rz: tilt - open * 0.25, s: size },
         // the same again, upside down
