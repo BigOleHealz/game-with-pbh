@@ -38,8 +38,8 @@ Your browser opens on the title screen. Chrome is the best bet for frame rate.
   - A **temple bell** (lake) goes over their head. They stand there ringing for a second, open to a hit.
   - An **impaling pole** (lake) flies far, sticks in them, slows them down and makes them bleed.
   - A **stone lantern** (lake) sets the floor on fire where it breaks, for both of you.
-  - A **hog's head** (slaughterhouse and carnival) bounces off them, the walls and the floor, and can hit again.
-  - An **angry fish** (slaughterhouse) bites and hangs on. If it misses, it hops after them.
+  - A **hog's head** (slaughterhouse) bounces off them, the walls and the floor, and can hit again.
+  - An **angry fish** (slaughterhouse and carnival) bites and hangs on. If it misses, it hops after them.
 
   Something stuck in you? Press light + heavy to pull it out, and throw it back. What a pole, a fish or a fire does over time never takes the last of anyone's health.
 - **Throws:** light + kick up close, and hold back to throw them behind you. A throw goes straight through a block, but loses to jumps and light attacks. Grabbed? Press light + kick at once to break free.

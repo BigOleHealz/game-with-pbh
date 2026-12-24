@@ -316,8 +316,8 @@ export const STAGES = {
         back: 950,
         lift: { dmg: 25, slam: 29, speed: 17, kb: 16 },
       })),
-      // from the crowd, or from somewhere
-      ...pair('head', 560),
+      // the prize that everybody wins and nobody wants
+      ...pair('fish', 560),
     ],
     hazards: [
       // a clown on a spring under each of two trapdoors
