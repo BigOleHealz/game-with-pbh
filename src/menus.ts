@@ -20,6 +20,7 @@ import {
   type Action,
   type Attack,
 } from './settings.ts';
+import { CHALLENGES, DUMMIES } from './training.ts';
 
 /** What the cursor can sit on: a fighter, or the dice. */
 export type Pick = CharId | 'random';
@@ -71,9 +72,11 @@ export function items(game: Game): Item[] {
       cpuFight(game),
       { name: 'TWO PLAYERS', go: (pad) => choose(game, '2p', pad) },
       { name: 'WATCH A SLAUGHTER', go: () => choose(game, 'demo') },
+      { name: 'TRAINING', go: (pad) => choose(game, '1p', pad, true) },
       { name: 'SETTINGS', go: () => open(game, 'settings') },
     ];
   if (game.screen !== 'fight') return [];
+  if (game.paused && game.practicing) return practiceItems(game);
   if (game.paused)
     return [
       { name: 'RESUME', go: () => pause(game, false) },
@@ -87,6 +90,43 @@ export function items(game: Game): Item[] {
     { name: 'REMATCH', go: () => game.again() },
     { name: 'CHANGE FIGHTERS', go: () => reselect(game) },
     home,
+  ];
+}
+
+/** The pause menu of a practice fight, where the dummy and the challenges are set. */
+function practiceItems(game: Game): Item[] {
+  const t = game.training,
+    you = game.sim.f[0].ch;
+  return [
+    { name: 'RESUME', go: () => pause(game, false) },
+    {
+      name: 'RESET POSITIONS',
+      go: () => {
+        game.resetPractice();
+        pause(game, false);
+      },
+    },
+    option('DUMMY', DUMMIES, t.dummy, (v) => (t.dummy = v)),
+    option(
+      'COMBO CHALLENGE',
+      CHALLENGES,
+      t.challenge,
+      (v) => {
+        t.challenge = v;
+        t.clear();
+      },
+      (v) => (t.cleared.has(`${you} ${v}`) ? `${v} ✓` : v),
+    ),
+    option(
+      'HITBOXES AND FRAMES',
+      [false, true],
+      t.boxes,
+      (v) => (t.boxes = v),
+      (v) => (v ? 'on' : 'off'),
+    ),
+    { name: 'MOVE LIST', go: () => open(game, 'moves') },
+    { name: 'SETTINGS', go: () => open(game, 'settings') },
+    { name: 'QUIT', go: () => game.home() },
   ];
 }
 
@@ -233,8 +273,9 @@ function pause(game: Game, on: boolean) {
   game.menu = 0;
   clearQueue();
 }
-function choose(game: Game, mode: Mode, pad?: PadId) {
+function choose(game: Game, mode: Mode, pad?: PadId, practice = false) {
   game.mode = mode;
+  game.practicing = practice;
   reselect(game);
   if (mode === '1p') {
     game.seats.takeSolo(pad);
@@ -373,9 +414,13 @@ export function padPress(game: Game, pad: Pad, n: number) {
     else if (asKey && game.pausedFor >= 500) key(game, asKey, pad);
   } else if (game.screen === 'arena' || game.sim.phase === 'end') {
     if (asKey) key(game, asKey, pad);
-  } else if (n === PAD.menu) key(game, 'KeyP', pad);
+  } else if (n === PAD.view && game.practicing) game.resetPractice();
+  else if (n === PAD.menu) key(game, 'KeyP', pad);
   else if (mode !== 'demo') queuePad(n, seats.player(mode, pad.index) as 0 | 1, pad.at);
 }
+
+/** Whether a key has been given something to do in a fight. */
+const inUse = (k: string) => settings.keys.some((m) => Object.values(m).some((codes) => codes.includes(k)));
 
 /** One key press, on whichever screen is up. Most controller presses arrive here as keys, with the pad. */
 export function key(game: Game, k: string, pad?: PadId) {
@@ -405,7 +450,8 @@ export function key(game: Game, k: string, pad?: PadId) {
       if (k === 'KeyP' || k === 'Escape') {
         pause(game, true);
         game.snd.ui();
-      } else queueKey(k, game.seats, game.mode);
+      } else if (k === 'Backspace' && game.practicing && !inUse(k)) game.resetPractice();
+      else queueKey(k, game.seats, game.mode);
       return;
     }
     // whoever is still mashing when the winner is called must not skip past it
