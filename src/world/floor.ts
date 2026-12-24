@@ -1,7 +1,7 @@
 // The floor of an arena: wet stone that mirrors the scene, takes blood, and is worn and pitted up close.
 import { Color, MeshStandardMaterial } from 'three';
 import { keep, NOISE, type Rock, type Shared } from './materials.ts';
-import { detailMap, HAZE } from './stuff.ts';
+import { detailMap, HAZE, LAMPS } from './stuff.ts';
 
 /** The strip of floor that keeps blood, from the back of the arena to the front. */
 export const FIELD = { back: -170, front: 330 };
@@ -36,6 +36,7 @@ export function floorMaterial(s: Shared, tex: Rock, mirror: number, ripple: stri
         vAt = (modelMatrix * vec4(transformed, 1.)).xyz; vMirror = mirrorAt * vec4(vAt, 1.);`,
       );
     q.fragmentShader = keep(q.fragmentShader, 0.6)
+      .replace('#include <lights_fragment_begin>', `#define SOFT\n${LAMPS}`)
       .replace(
         '#include <common>',
         `#include <common>

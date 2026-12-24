@@ -238,21 +238,30 @@ const table = (k: number) => {
 };
 
 /** The lamps, in place of the usual sum, which costs more than all of the wear and dirt together. Scenery is rough and
- *  dirty, so it needs no exact highlights. Lamp 0 stands behind the fighters and casts shadows, lamp 1 in front. */
-const LAMPS = /* glsl */ `
+ *  dirty, so it needs no exact highlights. Lamp 0 stands behind the fighters and casts shadows, lamp 1 in front.
+ *  With SOFT both cast shadows with soft edges, which the floor needs. */
+export const LAMPS = /* glsl */ `
+  // how much of a lamp at l is mirrored. Wet floors seen from low down need the exact sum
+  #ifdef SOFT
+    #define GLINT(l, nl) (a2 * RECIPROCAL_PI / pow2(pow2(saturate(dot(normal, normalize(l + geometryViewDir)))) * (a2 - 1.) + 1.) * .5 / max(mix(2. * nl * nv, nl + nv, sqrt(a2)), .001))
+  #else
+    #define GLINT(l, nl) (a2 * RECIPROCAL_PI / pow2(pow2(saturate(dot(normal, normalize(l + geometryViewDir)))) * (a2 - 1.) + 1.) * (.25 + .25 / (material.roughness + .3)))
+  #endif
   vec3 geometryPosition = -vViewPosition, geometryNormal = normal, geometryViewDir = normalize(vViewPosition), geometryClearcoatNormal = vec3(0.);
   {
     vec3 lit = vec3(0.), shine = vec3(0.);
     #ifndef FAR
       material.dfg = textureLod(dfgLUT, vec2(material.roughness, saturate(dot(normal, geometryViewDir))), 0.).rg;
-      float a2 = pow4(material.roughness);
+      float a2 = pow4(material.roughness), nv = saturate(dot(normal, geometryViewDir));
     #endif
     #if NUM_DIR_LIGHTS > 0
-      vec3 c, l; float nl, nh;
+      vec3 c, l; float nl;
       #pragma unroll_loop_start
       for (int i = 0; i < NUM_DIR_LIGHTS; i++) {
         l = directionalLights[i].direction; nl = saturate(dot(normal, l)); c = directionalLights[i].color * nl;
-        #if UNROLLED_LOOP_INDEX == 0 && defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0 && !defined(FAR)
+        #if defined(SOFT) && defined(USE_SHADOWMAP) && UNROLLED_LOOP_INDEX < NUM_DIR_LIGHT_SHADOWS
+          if (receiveShadow && nl > 0.) c *= getShadow(directionalShadowMap[i], directionalLightShadows[i].shadowMapSize, directionalLightShadows[i].shadowIntensity, directionalLightShadows[i].shadowBias, directionalLightShadows[i].shadowRadius, vDirectionalShadowCoord[i]);
+        #elif UNROLLED_LOOP_INDEX == 0 && defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0 && !defined(FAR)
           if (receiveShadow && nl > 0.) {
             vec3 s = vDirectionalShadowCoord[0].xyz / vDirectionalShadowCoord[0].w;
             if (all(lessThan(abs(s - .5), vec3(.5)))) c *= texture(directionalShadowMap[0], vec3(s.xy, s.z + directionalLightShadows[0].shadowBias));
@@ -260,8 +269,7 @@ const LAMPS = /* glsl */ `
         #endif
         lit += c;
         #ifndef FAR
-          nh = saturate(dot(normal, normalize(l + geometryViewDir))); nh = nh * nh * (a2 - 1.) + 1.;
-          shine += c * (a2 * RECIPROCAL_PI / (nh * nh)) * (.25 + .25 / (material.roughness + .3));
+          shine += c * GLINT(l, nl);
         #endif
       }
       #pragma unroll_loop_end
@@ -272,7 +280,13 @@ const LAMPS = /* glsl */ `
       #pragma unroll_loop_start
       for (int i = 0; i < NUM_POINT_LIGHTS; i++) {
         to = pointLights[i].position - geometryPosition; dd = dot(to, to); k = dd / pow2(pointLights[i].distance);
-        if (k < 1.) lit += pointLights[i].color * (saturate(dot(normal, to * inversesqrt(dd))) * pow(dd, -.5 * pointLights[i].decay) * pow2(1. - k * k));
+        if (k < 1.) {
+          to *= inversesqrt(dd); dd = saturate(dot(normal, to)) * pow(dd, -.5 * pointLights[i].decay) * pow2(1. - k * k);
+          lit += pointLights[i].color * dd;
+          #ifdef SOFT
+            shine += pointLights[i].color * dd * GLINT(to, saturate(dot(normal, to)));
+          #endif
+        }
       }
       #pragma unroll_loop_end
     #endif
@@ -280,7 +294,11 @@ const LAMPS = /* glsl */ `
       reflectedLight.directDiffuse += lit * BRDF_Lambert(material.diffuseColor);
     #else
       reflectedLight.directDiffuse += lit * BRDF_Lambert(material.diffuseContribution);
-      reflectedLight.directSpecular += shine * material.specularColorBlended;
+      vec3 gloss = material.specularColorBlended;
+      #ifdef SOFT
+        gloss += (1. - gloss) * pow(1. - nv, 5.) * pow2(1. - material.roughness); // from low down all that is wet mirrors
+      #endif
+      reflectedLight.directSpecular += shine * gloss;
     #endif
   }
   vec3 irradiance = getAmbientLightIrradiance(ambientLightColor);
