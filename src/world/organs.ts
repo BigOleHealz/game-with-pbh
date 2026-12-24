@@ -26,6 +26,8 @@ interface Shape {
   box: P3;
   /** Size of the details that survive. */
   cell: number;
+  /** How much larger they may be from far away, if not `ROUGH`. Thin shapes fall apart sooner. */
+  rough?: number;
   /** How far neighbouring blobs melt together. */
   melt: number;
   /** 1 is wet flesh, 0 is bone. */
@@ -286,6 +288,7 @@ const SHAPES: Record<Exclude<Organ, 'eye' | 'stone'>, Shape> = {
   strip: {
     box: [32, 10, 7],
     cell: 2.03,
+    rough: 1.5,
     melt: 3,
     soft: 1,
     blobs: [
@@ -345,6 +348,7 @@ const SHAPES: Record<Exclude<Organ, 'eye' | 'stone'>, Shape> = {
   ribs: {
     box: [31, 27, 17],
     cell: 2.16,
+    rough: 1,
     melt: 1.6,
     soft: 0,
     blobs: [
@@ -386,6 +390,7 @@ const SHAPES: Record<Exclude<Organ, 'eye' | 'stone'>, Shape> = {
   spine: {
     box: [39, 14, 12],
     cell: 2.03,
+    rough: 1.5,
     melt: 1.4,
     soft: 0,
     blobs: [
@@ -481,6 +486,7 @@ const SHAPES: Record<Exclude<Organ, 'eye' | 'stone'>, Shape> = {
   tooth: {
     box: [6, 9, 5],
     cell: 1.22,
+    rough: 1.5,
     melt: 1.4,
     soft: 0,
     blobs: [
@@ -636,9 +642,9 @@ function dyed(g: BufferGeometry, tint: (at: Vector3) => string) {
   q.setAttribute('color', new Float32BufferAttribute(col, 3));
   return q;
 }
-function eye() {
+function eye(rough: boolean) {
   const R = 9,
-    g = new SphereGeometry(R, 28, 30).rotateX(Math.PI / 2),
+    g = new SphereGeometry(R, ...(rough ? ([14, 24] as const) : ([28, 30] as const))).rotateX(Math.PI / 2),
     p = g.attributes.position;
   for (let i = 0; i < p.count; i++) {
     const z = p.getZ(i) / R;
@@ -680,8 +686,15 @@ function stone() {
   );
 }
 
+/** How much larger the triangles of rough shapes are. */
+const ROUGH = 1.7;
+
 export type Organ = Exclude<PieceKind, 'body'> | 'vertebra' | 'skull';
-export function organs(): Record<Organ, BufferGeometry> {
-  const made = Object.entries(SHAPES).map(([k, s]) => [k, mesh(s)]);
-  return { ...Object.fromEntries(made), eye: eye(), stone: stone() } as Record<Organ, BufferGeometry>;
+/** All shapes. `rough` ones have about a third of the triangles, for when they are small on the screen. */
+export function organs(rough = false): Record<Organ, BufferGeometry> {
+  const made = Object.entries(SHAPES).map(([k, s]) => [
+    k,
+    mesh(rough ? { ...s, cell: s.cell * (s.rough ?? ROUGH) } : s),
+  ]);
+  return { ...Object.fromEntries(made), eye: eye(rough), stone: stone() } as Record<Organ, BufferGeometry>;
 }

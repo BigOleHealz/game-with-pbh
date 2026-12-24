@@ -117,7 +117,7 @@ export function render(game: Game) {
     fx.drawBits(c);
   });
   world.set([...(r?.cut.set?.(scene(game, r)) ?? []), ...game.antics.placed]);
-  world.bleed(fx);
+  world.bleed(fx, game.scale * cam.z);
   world.render(
     cam,
     game.p,

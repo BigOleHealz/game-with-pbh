@@ -169,13 +169,19 @@ const CORDS = 6,
   RINGS = 150;
 /** Drawn after the sheet in front of the fighters. */
 const HELD = 32;
+/** Screen pixels to a world unit from which loose organs need all of their triangles. In a fight there are 1.6 to
+ *  2.5, and only a finisher comes closer. */
+const CLOSE = 2.7;
 /** How much smaller a drop is drawn than the stain it makes. */
 const DROP = 0.62;
 
 export class GoreView {
   readonly object = new Group();
   private pieces: BatchedMesh;
-  private ids = {} as Record<Organ, number>;
+  /** Each organ's place in the batch, in full and roughly. */
+  private ids = {} as Record<Organ, [fine: number, rough: number]>;
+  /** Which of the two is shown. */
+  private rough = false;
   /** Which place in the batch each piece has, for as long as it exists. */
   private slots = new Map<Piece, number>();
   private free: number[] = [];
@@ -194,8 +200,9 @@ export class GoreView {
 
   constructor(shared: Shared) {
     this.organs = organs();
-    const shapes = Object.entries(this.organs) as [Organ, BufferGeometry][],
-      total = (f: (g: BufferGeometry) => number) => shapes.reduce((s, [, g]) => s + f(g), 0);
+    const far = organs(true),
+      shapes = [...Object.values(this.organs), ...Object.values(far)],
+      total = (f: (g: BufferGeometry) => number) => shapes.reduce((s, g) => s + f(g), 0);
     this.pieces = new BatchedMesh(
       MAX_PIECES,
       total((g) => g.attributes.position.count),
@@ -203,9 +210,10 @@ export class GoreView {
       flesh,
     );
     this.pieces.sortObjects = this.pieces.perObjectFrustumCulled = false;
-    for (const [k, g] of shapes) this.ids[k] = this.pieces.addGeometry(g);
+    for (const k of Object.keys(far) as Organ[])
+      this.ids[k] = [this.pieces.addGeometry(this.organs[k]), this.pieces.addGeometry(far[k])];
     for (let i = 0; i < MAX_PIECES; i++) {
-      this.free.push(this.pieces.addInstance(this.ids.heart));
+      this.free.push(this.pieces.addInstance(this.ids.heart[0]));
       this.pieces.setVisibleAt(i, false);
     }
     const gut = [new Color('#d9837f'), new Color('#b9525a'), new Color('#e6a594')];
@@ -284,8 +292,11 @@ export class GoreView {
     }
   }
 
-  update(fx: Fx) {
-    this.drawPieces(fx.gore.pieces);
+  /** `density` is screen pixels per world unit on the fight line. */
+  update(fx: Fx, density: number) {
+    const rough = density < CLOSE;
+    this.drawPieces(fx.gore.pieces, rough, rough !== this.rough);
+    this.rough = rough;
     this.drawRopes(fx.gore.ropes);
     this.drawStrands(fx.strands);
     this.drawDrops(fx);
@@ -342,7 +353,7 @@ export class GoreView {
     return long;
   }
 
-  private drawPieces(pieces: Piece[]) {
+  private drawPieces(pieces: Piece[], rough: boolean, changed: boolean) {
     const now = new Set(pieces);
     for (const [p, slot] of this.slots)
       if (!now.has(p)) {
@@ -363,12 +374,14 @@ export class GoreView {
         p.shape.scale.setScalar(p.s);
         continue;
       }
-      let slot = this.slots.get(p);
+      let slot = this.slots.get(p),
+        fresh = changed;
       if (slot === undefined) {
         slot = this.free.pop()!;
         this.slots.set(p, slot);
-        this.pieces.setGeometryIdAt(slot, this.ids[p.kind as Organ]);
+        fresh = true;
       }
+      if (fresh) this.pieces.setGeometryIdAt(slot, this.ids[p.kind as Organ][+rough]);
       this.pieces.setVisibleAt(slot, !p.wait);
       // squash toward the floor, whichever way up it is
       const wide = 1 + p.sq * 0.45;
@@ -377,6 +390,8 @@ export class GoreView {
       M.setPosition(p.x, -p.y - KINDS[p.kind].r * p.s * p.sq, p.z);
       this.pieces.setMatrixAt(slot, M);
     }
+    const worn = new Set<unknown>();
+    for (const s of this.shapes) if (kept.has(s)) s.traverse((o) => worn.add((o as Mesh).material));
     for (const s of this.shapes) {
       if (kept.has(s)) continue;
       this.shapes.delete(s);
@@ -385,7 +400,8 @@ export class GoreView {
         const m = o as Mesh<BufferGeometry, MeshStandardMaterial>;
         if (!m.isMesh) return;
         m.geometry.dispose();
-        if (m.material === (flesh as Material)) return; // everyone's
+        // some are everyone's, or still worn by other parts of the same body
+        if (m.material === (flesh as Material) || worn.has(m.material)) return;
         m.material.map?.dispose();
         m.material.dispose();
       });
