@@ -5,3 +5,6 @@ dist/
 .env*
 test-results/
 playwright-report/
+
+# 3D fighters. They are likenesses of real people, so they stay off GitHub.
+models/
