@@ -1,7 +1,10 @@
 import { AI, CPU } from './ai.ts';
+import { ANTIC_IDS, Antics, type AnticId } from './antics.ts';
 import { Sound } from './audio.ts';
+import { Awards, type Award } from './awards.ts';
 import { Camera, H, W, type Aim } from './camera.ts';
 import { FighterView } from './fighterView.ts';
+import { STUFF, duckFor } from './blow.ts';
 import { frame, reel, type Reel } from './cinema.ts';
 import { Fx, type Drop } from './fx.ts';
 import { Hud } from './hud.ts';
@@ -13,6 +16,7 @@ import { CHARS, ROSTER, type CharId } from './moves.ts';
 import { tension } from './music.ts';
 import type { PostState } from './post.ts';
 import { $, mk, render } from './render.ts';
+import { PRIZE_AT } from './screens.ts';
 import { Seats, type Mode } from './seats.ts';
 import { save, settings, type Action } from './settings.ts';
 import { noInput, OMEN, Sim, SPLAT, type Ev, type Input } from './sim.ts';
@@ -131,6 +135,12 @@ export class Game {
     dark: 0,
     waves: [],
   };
+  /** Surprises in the background of a fight, and the ones players have had lately. */
+  antics!: Antics;
+  private had: AnticId[] = [];
+  /** Counts what the prizes on the results screen are for. */
+  awards = new Awards();
+  prizes: Award[] = [];
   imp: number[] = [];
   tripKick = 0;
   /** Blood spilled this match, 0 to 1. `p.spill` follows it. */
@@ -141,6 +151,11 @@ export class Game {
   cineT = 0;
   /** The last frame of an ultimate whose sounds and gore have been set off. */
   private cued = 0;
+  /** This tick belongs to a scene that has something planned for it, sound included, so the usual noises of a
+   *  hit would only get in its way. */
+  private staged = false;
+  /** The hardest that a scene has shaken the controllers on this tick. */
+  private felt = 0;
   hot = 0;
   /** Watching frame times, to lower the resolution if that helps. */
   private adapt = {
@@ -153,6 +168,8 @@ export class Game {
   private struck: { who: 0 | 1; by: number; of: number }[] = [];
 
   constructor() {
+    this.snd.pace = () => (this.slow > 0 ? 1 / SLOW : 1);
+    this.fx.landed = (p) => this.snd.land(p.kind, Math.min(1, Math.abs(p.vy) / 16));
     this.start(ROSTER[0], ROSTER[1], 'demo');
     this.screen = 'title';
     this.setQuality();
@@ -196,18 +213,15 @@ export class Game {
     this.setStage(STAGES[this.stageId]);
     this.fx.clear(true);
     this.hud.call = null;
+    this.snd.release();
     this.struck = [];
     this.p.gore = this.p.spill = this.spilt = this.p.shock = 0;
     this.imp = [];
     this.p.waves = [];
     this.world.set([]);
-    this.sim = new Sim(
-      a,
-      b,
-      params.has('seed') ? Number(params.get('seed')) : (Math.random() * 1e9) | 0,
-      this.stage.def,
-      this.hazards,
-    );
+    const seed = params.has('seed') ? Number(params.get('seed')) : (Math.random() * 1e9) | 0;
+    this.sim = new Sim(a, b, seed, this.stage.def, this.hazards);
+    this.surprise(seed);
     this.views = [new FighterView(a, false), new FighterView(b, a === b)];
     this.world.setCast(this.views);
     this.fx.solids = [
@@ -219,6 +233,25 @@ export class Game {
     ];
     this.ais = [new AI(0, 0.6), this.opponent(mode)];
     this.snap();
+  }
+  /** Get the next match's surprises ready. All of them come round before any comes back. */
+  private surprise(seed: number) {
+    this.antics?.stop();
+    this.had.push(...(this.antics?.done ?? []));
+    if (this.had.length > ANTIC_IDS.length - 3) this.had = this.had.slice(-2);
+    const { fx, snd } = this;
+    this.antics = new Antics(
+      seed,
+      {
+        gore: fx.gore,
+        blood: (x, y, z, dir, n, pow) => fx.blood(x, y, dir, n, pow, 1.4, z),
+        stain: (x, z, r) => fx.stains.push({ x, z, r, vx: 0, vz: 0 }),
+        sound: (s) => snd.antic(s),
+      },
+      this.had,
+    );
+    this.awards = new Awards();
+    this.prizes = [];
   }
   private opponent(mode: Mode) {
     return new AI(1, mode === '1p' ? CPU[settings.cpu] : 0.5);
@@ -369,10 +402,11 @@ export class Game {
           slash: e.kind === 'slash',
         });
         fx.mist(e.x, e.y, 1 + g, 0.7 + g * 0.1, live ? 30 : 55);
-        fx.sparks(e.x, e.y, e.dir, feel.sparks, ['#fff', '#ff5a78', '#ffe14a']);
+        // a scene knows what they were hit with, and what flies off it
+        if (!this.staged) fx.sparks(e.x, e.y, e.dir, feel.sparks, ['#fff', '#ff5a78', '#ffe14a']);
         if (e.kind === 'slash')
           fx.slash(e.x, e.y, -0.5 * e.dir + (Math.random() - 0.5), 110 + g * 34, '#ff1f4b');
-        else if (big || !this.ultimate()) fx.ring(e.x, e.y, 70 + g * 24, '#ffd0a0');
+        else if (!this.staged) fx.ring(e.x, e.y, 70 + g * 24, '#ffd0a0');
         this.cam.shake = Math.max(this.cam.shake, feel.shake, g * 3);
         this.p.ca = Math.max(this.p.ca, 0.35 + g * 0.22);
         this.tripKick = Math.min(1, this.tripKick + 0.04 * g);
@@ -382,7 +416,7 @@ export class Game {
         this.p.gore = Math.min(1, this.p.gore + g * 0.009);
         this.shock(e.x, { light: 0, heavy: counter ? 0.7 : 0.35, special: 0.8, kill: 1 }[e.power], e.dmg);
         this.land(e.vic, feel);
-        snd.hit(e.kind === 'slash', e.power, counter);
+        if (!this.staged) snd.hit(e.kind === 'slash', e.power, counter);
         if (counter) {
           fx.ring(e.x, e.y, 150, '#36f0ff');
           fx.ring(e.x, e.y, 230, '#ffffff');
@@ -410,7 +444,7 @@ export class Game {
           e.who,
         );
         this.cued = 0;
-        snd.gore();
+        if (!this.staged) snd.gore();
         fx.mist(e.x, e.y, 12, 1.6);
         fx.gutSpill(e.x, e.y, Math.random() < 0.5 ? 1 : -1, 2);
         this.wave(e.x, e.y, 1.6);
@@ -459,7 +493,7 @@ export class Game {
           );
         if (!busy) this.impact([1, 1]);
         snd.whoosh(true);
-        snd.ching();
+        if (!busy) snd.ching();
         break;
       }
       case 'cut':
@@ -468,14 +502,14 @@ export class Game {
         fx.gore.spill(e.x, e.y, Math.random() < 0.5 ? 1 : -1, 1, 0.8, ['strip', 'meat']);
         this.gut(e.vic);
         this.views[e.vic].wound({ x: e.x, y: e.y, dir: 1, force: 0.5, slash: true });
-        snd.cut();
+        if (!this.staged) snd.cut();
         this.cam.shake = 5;
         this.p.ca = 0.7;
         break;
       case 'strain':
         fx.blood(e.x, e.y, Math.random() < 0.5 ? 1 : -1, 7, 0.35, 3);
         fx.gutHit(e.x, e.y, Math.random() < 0.5 ? 1 : -1, 2);
-        snd.strain();
+        if (!this.staged) snd.strain();
         this.cam.shake = Math.max(this.cam.shake, 6);
         break;
       case 'dice': {
@@ -485,8 +519,10 @@ export class Game {
         // the scenes that leave these to be drawn make their own mess, and noise
         if (e.style !== 'stays' && e.style !== 'gone') {
           fx.dismember(v, e.style, w.face);
-          snd.dismember();
+          if (!this.staged) snd.dismember();
         }
+        snd.release();
+        this.land(e.vic, hitFeel('kill'));
         this.impact([1, 1, 2, 2, 3, 3, 1, 2]);
         this.slow = 70;
         this.cam.shake = 34;
@@ -602,7 +638,9 @@ export class Game {
         hud.say(sim.ending ? sim.finale.name : 'FLATTENED');
         fx.gore.drop(e.vic);
         fx.crush(e.x);
-        snd.crush();
+        if (!this.staged) snd.crush();
+        snd.release();
+        this.land(e.vic, hitFeel('kill'));
         this.impact([1, 1, 2, 2, 3, 3, 1, 2]);
         this.slow = 70;
         this.cam.shake = 34;
@@ -715,7 +753,7 @@ export class Game {
       }
     }
     // what the announcer says out loud doesn't need to cover the screen too
-    if (this.screen === 'fight' && this.speaker.on(e, sim)) hud.call = null;
+    if (this.screen === 'fight' && this.speaker.on(e, sim, this.staged)) hud.call = null;
   }
 
   /** What a fighter's own trick looks like when it comes off. */
@@ -809,6 +847,16 @@ export class Game {
     settings.found.push(ch);
     save();
   }
+  /** Whether whoever wrote the scene that is on has planned something for this tick. */
+  private planned(ev: Ev[]) {
+    const end = ev.find((e) => e.e === 'superEnd'),
+      u = ev.length && !end ? this.ultimate() : null;
+    if (end) {
+      const { ch, look } = this.views[end.who];
+      return look.ultra.scene.cues.some(([at]) => at === CHARS[ch].ultra.end.at);
+    }
+    return !!u && u.part !== 'omen' && u.act.cues.some(([at]) => at === u.n);
+  }
   /** How hard the sky glares at whoever is about to be fed to the arena. */
   private stare = 0;
   /** Set off whatever an ultimate has planned for frame n. */
@@ -823,6 +871,20 @@ export class Game {
         foe,
         gut: { x: (hip.x + chest.x) / 2, y: (hip.y + chest.y) / 2 },
         dir: this.sim.mark.dir,
+        blow: (stuff, force, layers, at = q.gut) => {
+          const s = STUFF[stuff],
+            duck = duckFor(force),
+            [strong, weak] = s.rumble;
+          // the small ones hold back, so that cries can be heard over them and the last one towers above
+          this.snd.play(layers, 0.5 + force / 2);
+          if (duck) this.snd.dip(duck[0], duck[2], duck[1]);
+          s.show(this.fx, at, q.dir, force);
+          q.shake(s.shake * force);
+          if (this.mode === 'demo' || force <= this.felt) return;
+          this.felt = force;
+          for (const p of [0, 1] as const)
+            rumble(this.seats.padOf(this.mode, p), strong * force, 60 + force * 390, weak * force);
+        },
         shake: (by) => (this.cam.shake = Math.max(this.cam.shake, by)),
         wave: (at, power) => this.wave(at.x, at.y, power),
         impact: (frames) => this.impact(frames),
@@ -833,7 +895,7 @@ export class Game {
         slow: (ticks) => (this.slow = Math.max(this.slow, ticks)),
         cry: (side, c) => {
           const by = side === 'own' ? who : vic;
-          if (c) this.speaker.cry(by, this.sim.f[by].ch, c);
+          if (c) this.speaker.act(by, this.sim.f[by].ch, c);
           else {
             this.speaker.silence(by);
             this.views[by].spent = true;
@@ -897,7 +959,7 @@ export class Game {
   /** What the fighters and players feel of a hit on `vic`: the rattle, and both controllers. */
   private land(vic: 0 | 1, feel: Feel) {
     this.struck.push({ who: vic, by: feel.jolt, of: feel.stop });
-    if (this.mode === 'demo') return;
+    if (this.mode === 'demo' || this.staged) return;
     const [strong, weak, ms] = feel.rumble,
       at = (p: 0 | 1, k: number) => rumble(this.seats.padOf(this.mode, p), strong * k, ms * k, weak * k);
     at(vic, 1);
@@ -931,7 +993,15 @@ export class Game {
     const frozen = s.hitstop > 0 || s.freeze > 0;
     s.step((this.inp = this.inputs()));
     const ev = s.ev.splice(0);
-    for (const e of ev) if (this.screen === 'fight' || (e.e !== 'round' && e.e !== 'win')) this.on(e);
+    this.staged = this.planned(ev);
+    this.felt = 0;
+    for (const e of ev) {
+      if (this.screen === 'fight' || (e.e !== 'round' && e.e !== 'win')) this.on(e);
+      this.awards.on(e, s);
+      if (this.screen === 'fight' && !this.practicing) this.antics.on(e, s);
+      if (e.e === 'win') this.prizes = this.awards.give(s, this.antics.done);
+    }
+    if (!frozen) this.awards.tick(s);
     if (this.inPractice) this.training.after(s);
     const [v, w] = this.views;
     if (!frozen) {
@@ -961,6 +1031,9 @@ export class Game {
     }
     this.rattle();
     if (!frozen || this.t % 4 === 0) this.fx.update();
+    if (!frozen) this.antics.update();
+    // the prizes are nailed up one by one
+    if (this.screen === 'fight' && s.phase === 'end' && this.prizes[PRIZE_AT.indexOf(s.pt)]) this.snd.nail();
     this.hud.update(this.slow > 0 ? 1 / SLOW : 1);
     if (this.screen !== 'fight' && s.phase === 'end' && s.pt > 150) {
       if (this.screen === 'arena') this.preview();

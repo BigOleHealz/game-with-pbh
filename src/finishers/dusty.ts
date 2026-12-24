@@ -2,7 +2,7 @@
 // PINATA: a rope, a stick, and somebody full of surprises.
 import type { Encore, Fatality } from '../moves.ts';
 import type { Pose } from '../poses.ts';
-import { between, FLOORED, LIMP, rope, shape, STANCE, type Cut } from '../ultimates/show.ts';
+import { between, build, FLOORED, LIMP, rope, shape, STANCE, type Cut } from '../ultimates/show.ts';
 import type { Placed } from '../world/props.ts';
 import type { Cuts } from './index.ts';
 import { erupt, guts, organ, ramp, thump, times, type Attacks, type Poses } from './kit.ts';
@@ -187,50 +187,95 @@ const cattle = (A: Attacks): Cut => ({
       },
     ],
     cues: [
-      [BOOT, (q) => q.cry('foe', 'grunt')],
-      [38, (q) => (q.snd.fall(), thump(q, q.gut.x, 0.2))],
+      [
+        BOOT,
+        (q) => {
+          q.blow('blunt', 0.5, [
+            ['thud', 1],
+            ['cloth', 0.6],
+            ['smack', 0.5],
+            ['crack', 0.5, 0.015],
+          ]);
+          q.cry('foe', 'grunt');
+        },
+      ],
+      [
+        38,
+        (q) => {
+          q.snd.play([
+            ['fall', 0.9],
+            ['cloth', 0.4],
+          ]);
+          thump(q, q.gut.x, 0.2);
+        },
+      ],
       [WHISTLE, (q) => q.snd.whistle()],
+      [62, (q) => q.snd.play([['herd', 0.9]])],
       ...times([58, 64, 70, 75, 80, 84, 88, 91, 94], (q, i) => {
-        q.snd.beat();
+        q.snd.play([['hoof', 0.15 + i * 0.05]]);
         q.fx.gore.jolt(q.gut.x, 300, 2 + i * 0.8);
         q.shake(3 + i * 1.4);
       }),
-      [82, (q) => q.cry('foe', 'scream')],
+      [68, (q) => q.cry('foe', 'gasp')],
+      [82, (q) => q.cry('foe', 'plea')],
+      // no two hooves land on the same thing
       ...times(TRAMPLES, (q, i) => {
-        q.snd.boom();
-        q.snd.strain();
+        q.blow(
+          i % 2 ? 'bone' : 'blunt',
+          0.5 + i * 0.03,
+          [
+            ['hoof', 1],
+            ['thud', 0.7],
+            [(['snap', 'crunch', 'pop', 'crack', 'skull'] as const)[i], 1, 0.01],
+            ['squish', 0.6, 0.03],
+          ],
+          { x: q.gut.x, y: -40 },
+        );
         q.fx.gutSpill(q.gut.x, -24, i % 2 ? 1 : -1, i % 2);
         thump(q, q.gut.x, 0.5);
-        if (i === 1) q.cry('foe', 'scream');
+        if (i === 0) q.cry('foe', 'scream');
+        if (i === 3) q.cry('foe', 'choke');
       }),
+      [130, (q) => q.snd.play([['herd', 0.8]])],
       [
         GORE,
         (q) => {
-          q.snd.squelch(1);
-          q.snd.bite();
-          q.cry('foe', 'death');
+          q.blow('flesh', 0.75, [
+            ['stab', 1],
+            ['pop', 0.7, 0.01],
+            ['rip', 0.8, 0.02],
+            ['gush', 0.7, 0.06],
+          ]);
+          q.cry('foe', 'shriek');
           q.hang();
           q.fx.burst(q.gut.x, q.gut.y, q.dir, 320);
           q.shake(20);
         },
       ],
-      [GORE + 14, (q) => q.cry('foe', 'scream')],
+      build(GORE + 4, CRASH),
       [
         CRASH,
         (q) => {
           // it comes back in pieces
           const at = { x: q.gut.x, y: q.gut.y };
           q.cry('foe', null);
-          q.snd.crash(1);
-          q.snd.dismember();
+          q.blow('stone', 1, [
+            ['shatter', 1],
+            ['crunch', 1],
+            ['sub', 1],
+            ['splat', 1, 0.05],
+          ]);
           erupt(q, at, 0.8);
           for (const pow of [1.1, 1.6, 2.1])
             q.fx.gore.spill(at.x, at.y, -q.dir, 6, pow, ['ribs', 'spine', 'bone', 'eye', 'meat', 'liver']);
           q.fx.fountain(at.x, at.y, 60, -q.dir);
         },
       ],
-      [236, (q) => q.snd.hush(0.8)],
-      ...times([262, 284, 306], (q) => q.snd.strain()),
+      [234, (q) => q.snd.hush(0.8)],
+      ...times([238, 250], (q) => q.snd.play([['hoof', 0.4]])),
+      ...times([266, 290], (q) => q.snd.play([['chew', 0.6]])),
+      [282, (q) => q.cry('own', 'moo')],
+      [312, (q) => q.snd.play([['slurp', 0.6]])],
     ],
   },
   set({ own, foe, n, t, dir }) {
@@ -362,14 +407,40 @@ const pinata = (P: Poses): Cut => ({
       { at: 236, zoom: 1.7, orbit: 0.3, on: 0, h: 260, cut: true, to: { orbit: 0.1, zoom: 2 } },
     ],
     cues: [
-      [1, (q) => q.snd.whip()],
-      [18, (q) => (q.snd.whip(), q.snd.grab())],
-      [24, (q) => (q.snd.scrape(), q.cry('foe', 'yell'))],
-      [MISS, (q) => q.snd.whoosh(true)],
+      [1, (q) => q.snd.play([['whoosh', 0.45]])],
+      [
+        18,
+        (q) =>
+          q.blow('cloth', 0.7, [
+            ['lash', 0.9],
+            ['cloth', 0.8],
+            ['rope', 0.6, 0.05],
+          ]),
+      ],
+      [
+        26,
+        (q) => {
+          q.snd.play([
+            ['heave', 0.6],
+            ['rope', 0.9],
+          ]);
+          q.cry('foe', 'yell');
+        },
+      ],
+      [48, (q) => q.snd.play([['rope', 0.6]])],
+      [MISS, (q) => q.snd.play([['heave', 0.8]])],
       [MISS + 8, (q) => q.cry('own', 'grunt')],
+      // it is not that kind of party
+      [MISS + 14, (q) => q.cry('foe', 'laugh')],
       ...times(WHACKS, (q, i) => {
-        q.snd.bat();
-        q.cry('foe', i ? 'scream' : 'yell');
+        q.blow('wood', 0.5 + i * 0.12, [
+          ['wood', 1],
+          ['thud', 0.6],
+          [(['crack', 'crunch', 'snap'] as const)[i], 0.9, 0.008],
+          ['squish', 0.3 + i * 0.2, 0.03],
+          ['sweets', 0.5, 0.12],
+        ]);
+        q.cry('foe', (['yell', 'scream', 'choke'] as const)[i]);
         q.fx.gore.spill(q.gut.x, q.gut.y, i % 2 ? -1 : 1, 2 + i, 1, [
           'tooth',
           'kidney',
@@ -380,15 +451,21 @@ const pinata = (P: Poses): Cut => ({
         q.fx.petals(q.gut.x, q.gut.y - 60, 14 + i * 8);
         if (i) q.hang();
         q.wave(q.gut, 0.6 + i * 0.2);
-        q.shake(12 + i * 4);
       }),
-      [BURST - 14, (q) => (q.snd.hush(0.5), q.cry('foe', 'scream'))],
+      ...times([94, 113], (q) => q.snd.play([['rope', 0.7]])),
+      build(BURST - 22, BURST),
+      [BURST - 14, (q) => q.cry('foe', 'whimper')],
       [
         BURST,
         (q) => {
           q.cry('foe', null);
-          q.snd.bat();
-          q.snd.dismember();
+          q.blow('flesh', 1, [
+            ['wood', 1],
+            ['rip', 1, 0.01],
+            ['sub', 1],
+            ['splat', 1, 0.04],
+            ['sweets', 0.8, 0.1],
+          ]);
           q.snd.cheer();
           q.fx.butcher(q.gut.x, q.gut.y + 40, 3);
           erupt(q, q.gut);
@@ -396,16 +473,22 @@ const pinata = (P: Poses): Cut => ({
           q.flash(0.4, [1, 0.8, 0.3]);
         },
       ],
-      ...times([184, 190, 195, 201, 206], (q) => q.snd.squelch(0.5)),
+      // the sweets, coming down
+      ...times([194, 206], (q) => q.snd.play([['sweets', 0.7]])),
+      ...times([184, 216], (q) => q.snd.play([['rope', 0.5]])),
+      ...times([238, 248], (q) => q.snd.beat()),
       [
         258,
         (q) => {
           const { head } = q.own.j;
-          q.snd.bite();
+          q.snd.play([
+            ['squish', 0.9],
+            ['chew', 0.8, 0.05],
+          ]);
           q.fx.blood(head.x + q.dir * 20, head.y + 14, q.dir, 12, 0.5, 1.4);
         },
       ],
-      [270, (q) => q.snd.strain()],
+      [296, (q) => q.snd.play([['gulp', 0.7]])],
     ],
   },
   set({ foe, n, dir }) {
@@ -532,17 +615,69 @@ export const cuts: Cuts = (A, P) => ({
         },
       ],
       cues: [
-        [30, (q) => q.cry('foe', 'grunt')],
+        [
+          30,
+          (q) => {
+            // a boot to the shin
+            q.blow(
+              'bone',
+              0.5,
+              [
+                ['thud', 0.9],
+                ['snap', 1],
+                ['cloth', 0.4],
+              ],
+              { x: q.gut.x, y: -120 },
+            );
+            q.cry('foe', 'yell');
+          },
+        ],
         [
           62,
-          (q) => (
-            q.snd.bat(),
-            q.fx.gore.spill(q.foe.j.head.x, q.foe.j.head.y, q.dir, 3, 1.1, ['tooth', 'tooth', 'eye'])
-          ),
+          (q) => {
+            q.blow(
+              'bone',
+              0.65,
+              [
+                ['smack', 1],
+                ['skull', 1],
+                ['teeth', 0.8, 0.07],
+              ],
+              q.foe.j.head,
+            );
+            q.fx.gore.spill(q.foe.j.head.x, q.foe.j.head.y, q.dir, 3, 1.1, ['tooth', 'tooth', 'eye']);
+          },
         ],
-        [74, (q) => (q.snd.hush(0.8), q.cry('foe', 'scream'))],
+        // a face with a fist in it, giving way
+        ...times(
+          Array.from({ length: 9 }, (_, i) => 68 + i * 6),
+          (q, i) =>
+            q.blow(
+              i % 2 ? 'flesh' : 'bone',
+              0.18 + i * 0.02,
+              [
+                [i % 2 ? 'squish' : 'grind', 0.5 + i * 0.04],
+                [i % 3 === 2 ? 'pop' : 'crack', 0.3 + i * 0.05, 0.02],
+              ],
+              q.foe.j.head,
+            ),
+        ),
+        [70, (q) => q.cry('foe', 'muffled')],
+        build(80, 124),
+        [106, (q) => q.cry('foe', 'gurgle')],
         [112, (q) => q.hang()],
-        [124, (q) => (q.snd.boom(), q.snd.crash(0.6))],
+        [
+          124,
+          (q) =>
+            q.blow('blunt', 1, [
+              ['smack', 1],
+              ['thud', 1],
+              ['crunch', 1, 0.01],
+              ['sub', 1],
+              ['splat', 1, 0.03],
+              ['gush', 0.7, 0.1],
+            ]),
+        ],
       ],
     },
   },

@@ -1,8 +1,41 @@
 // FIVE ROUND FUNERAL. A bell, a beating, a bell. In the fifth he goes in for the heart, and comes out with it.
 import type { MoveId, Ultra } from '../moves.ts';
 import { wrestle, type Atk, type Pose } from '../poses.ts';
-import { flurry, STANCE, type Cue, type Show } from './show.ts';
+import type { Layer } from '../audio.ts';
+import { build, flurry, STANCE, type Cue, type Show } from './show.ts';
 
+/** The liver and the ribs, two knees to the belly, two elbows to the face. */
+const BODY: Layer[][] = [
+  [
+    ['smack', 0.7],
+    ['thud', 1],
+    ['squish', 0.8, 0.01],
+  ],
+  [
+    ['smack', 0.6],
+    ['thud', 0.8],
+    ['crack', 1, 0.005],
+  ],
+  [
+    ['thud', 1],
+    ['crunch', 1, 0.01],
+  ],
+  [
+    ['thud', 1],
+    ['pop', 0.9, 0.01],
+    ['gush', 0.5, 0.05],
+  ],
+  [
+    ['smack', 1],
+    ['skull', 0.8],
+    ['teeth', 0.8, 0.05],
+  ],
+  [
+    ['skull', 1],
+    ['snap', 0.9, 0.01],
+    ['wet', 0.7, 0.03],
+  ],
+];
 const BELLS = [3, 25, 45, 65, 86],
   JABS = [8, 12, 16, 20],
   HOOKS = [31, 39],
@@ -133,10 +166,27 @@ export const show = (A: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
     ],
     cues: [
       ...BELLS.map((at, i): [number, (q: Cue) => void] => [at, (q) => q.snd.bell(i === 4 ? 3 : 1)]),
+      ...JABS.map((at, i): [number, (q: Cue) => void] => [
+        at,
+        (q) => {
+          q.blow(
+            'blunt',
+            0.2 + i * 0.03,
+            [
+              ['smack', 0.8],
+              [(['cloth', 'crack', 'teeth', 'pop'] as const)[i], 0.6, 0.01],
+            ],
+            q.foe.j.head,
+          );
+          if (i === 1) q.cry('foe', 'grunt');
+        },
+      ]),
       ...[...HOOKS, ...KNEES, ...ELBOWS].map((at, i): [number, (q: Cue) => void] => [
         at,
         (q) => {
-          q.shake(9 + i);
+          q.blow(i % 2 || i > 3 ? 'bone' : 'blunt', 0.42 + i * 0.03, BODY[i], i > 3 ? q.foe.j.head : q.gut);
+          if (i === 0 || i === 3) q.cry('foe', i ? 'choke' : 'yell');
+          if (i === 5) q.cry('foe', 'scream');
           q.fx.gore.spill(
             q.gut.x,
             q.gut.y,
@@ -153,6 +203,13 @@ export const show = (A: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
         THROUGH,
         (q) => {
           // out of the back
+          q.cry('foe', 'choke');
+          q.blow('flesh', 0.85, [
+            ['stab', 1],
+            ['crunch', 1],
+            ['rip', 0.7, 0.01],
+            ['gush', 0.8, 0.05],
+          ]);
           q.fx.burst(q.gut.x + q.dir * 40, q.gut.y - 20, q.dir, 380);
           q.fx.blood(q.gut.x + q.dir * 30, q.gut.y - 20, q.dir, 60, 1.2);
           q.fx.gore.spill(q.gut.x + q.dir * 40, q.gut.y - 20, q.dir, 4, 1.3, [
@@ -161,21 +218,40 @@ export const show = (A: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
             'meat',
             'lung',
           ]);
-          q.snd.strain();
           q.wave(q.gut, 1.5);
-          q.shake(22);
         },
       ],
-      [108, (q) => q.snd.hush(0.7)],
-      ...[111, 116, 121].map((at): [number, (q: Cue) => void] => [
+      build(106, RIP),
+      // feeling around for it
+      ...[111, 116, 121].map((at, i): [number, (q: Cue) => void] => [
         at,
         (q) => {
-          q.snd.strain();
-          q.fx.blood(q.gut.x, q.gut.y - 20, -q.dir, 14, 0.7, 2);
-          q.shake(6);
+          q.blow(
+            'flesh',
+            0.3 + i * 0.06,
+            [
+              [(['squish', 'grind', 'slurp'] as const)[i], 0.9],
+              ['stretch', 0.3 + i * 0.2],
+            ],
+            { x: q.gut.x, y: q.gut.y - 20 },
+          );
+          q.snd.beat();
         },
       ]),
-      [RIP, (q) => q.hang()],
+      [
+        RIP,
+        (q) => {
+          q.cry('foe', 'gasp');
+          q.blow('flesh', 1, [
+            ['slurp', 1],
+            ['rip', 1, 0.01],
+            ['pop', 1, 0.02],
+            ['sub', 1],
+            ['gush', 1, 0.06],
+          ]);
+          q.hang();
+        },
+      ],
     ],
   },
   fatal: {
@@ -194,21 +270,44 @@ export const show = (A: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
       { at: 100, zoom: 1.35, orbit: 0.34, on: 0.2, h: 210, rise: -80, ease: 0.03 },
     ],
     cues: [
+      // it has not stopped
       ...[8, 18, 26].map((at): [number, (q: Cue) => void] => [at, (q) => q.snd.beat()]),
+      [12, (q) => q.cry('foe', 'gurgle')],
       [
         36,
         (q) => {
           const { x, y } = q.own.j.h1;
-          q.snd.strain();
-          q.snd.squelch(1);
+          q.blow(
+            'flesh',
+            0.6,
+            [
+              ['squish', 1],
+              ['pop', 0.9, 0.01],
+              ['gush', 0.7, 0.04],
+            ],
+            { x, y },
+          );
           for (const s of [1, -1]) {
             q.fx.blood(x, y, s, 34, 0.8, 2.2);
             q.fx.gore.spill(x, y, s, 2, 0.6, ['meat', 'strip']);
           }
-          q.shake(12);
         },
       ],
-      [58, (q) => q.snd.bell(3)],
+      build(37, 60),
+      [
+        60,
+        (q) => {
+          q.cry('foe', null);
+          q.blow('blunt', 1, [
+            ['smack', 1],
+            ['crunch', 1],
+            ['pop', 0.9, 0.01],
+            ['sub', 1],
+            ['splat', 1, 0.03],
+          ]);
+        },
+      ],
+      [96, (q) => q.snd.bell(3)],
     ],
   },
   // still beating

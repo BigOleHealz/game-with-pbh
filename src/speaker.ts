@@ -4,7 +4,23 @@ import { ROSTER, type CharId } from './moves.ts';
 import { settings } from './settings.ts';
 import type { Ev, Sim } from './sim.ts';
 import { speak, VOICE_RATE, type Line, type Throat } from './voice.ts';
-import { ANNOUNCER, CALLS, CRIES, FEASTS, PAIN, VOICES, wins, type Call, type Cry } from './voices.ts';
+import {
+  ANNOUNCER,
+  CALLS,
+  CRIES,
+  FEASTS,
+  PAIN,
+  STEER,
+  THROES,
+  VOICES,
+  wins,
+  type Call,
+  type Cry,
+  type Pain,
+} from './voices.ts';
+
+/** Cries with little breath behind them, which would drown in the noise around them. */
+const FAINT = new Set<Cry>(['choke', 'gurgle', 'whimper', 'muffled', 'gasp', 'plea']);
 
 /** Something being said, and when it is over. */
 interface Said {
@@ -69,6 +85,12 @@ export class Speaker {
     ].map((l) => [ANNOUNCER, l]);
     for (const c of ROSTER)
       for (const l of [...VOICES[c].lines, ...Object.values(CRIES).flat()]) todo.push([VOICES[c].throat, l]);
+    // needed less often, so after everything else
+    for (const c of ROSTER)
+      for (const [k, ls] of Object.entries(THROES))
+        if (k !== 'moo' && (k !== 'burp' || c === 'gozan'))
+          for (const l of ls) todo.push([VOICES[c].throat, l]);
+    for (const l of THROES.moo) todo.push([STEER, l]);
     const next = () => {
       const one = todo.shift();
       if (!one) return;
@@ -159,8 +181,17 @@ export class Speaker {
   call(c: Call, rank = 1, after = 0) {
     return this.say(this.pick(c, CALLS[c]), rank, after);
   }
-  cry(who: 0 | 1, ch: CharId, c: Cry) {
+  cry(who: 0 | 1, ch: CharId, c: Pain) {
     this.play(who, VOICES[ch].throat, this.pick(`${who}${c}`, CRIES[c]), PAIN.indexOf(c), 0.75);
+  }
+  /** A scene has them make a noise. It knows best, so this cuts off anything else they were saying, and the
+   *  music makes way. */
+  act(who: 0 | 1, ch: CharId, c: Cry) {
+    const line: Line = this.pick(`${who}${c}`, { ...CRIES, ...THROES }[c]),
+      throat = c === 'moo' ? STEER : VOICES[ch].throat;
+    this.stop(who);
+    if (this.play(who, throat, line, PAIN.length, FAINT.has(c) ? 1 : 0.85))
+      this.snd.dip(0.45, 0.5, this.now[who]!.src.buffer!.duration * 0.7);
   }
   /** A fighter says their own line: the signature first, then the other, in turn. */
   boast(who: 0 | 1, ch: CharId, after = 0) {
@@ -180,8 +211,9 @@ export class Speaker {
   }
 
   /** Something happened in the fight. Returns whether the announcer called it out loud, which means that
-   *  there is no need to put it on the screen as well. */
-  on(e: Ev, sim: Sim): boolean {
+   *  there is no need to put it on the screen as well. In a scene, which says itself who makes what noise
+   *  and when, `staged` leaves the fighters to it. */
+  on(e: Ev, sim: Sim, staged = false): boolean {
     const ch = (who: 0 | 1) => sim.f[who].ch,
       foe = (who: 0 | 1) => (who ? 0 : 1);
     switch (e.e) {
@@ -209,6 +241,7 @@ export class Speaker {
           combo = by.mv === 'super' ? undefined : COMBOS[by.combo];
         // dying is left to the events that end the round
         if (
+          !staged &&
           (sim.f[e.vic].hp > 0 || sim.phase === 'dizzy' || sim.phase === 'finisher') &&
           Math.random() < often
         )
@@ -220,30 +253,27 @@ export class Speaker {
         this.cry(e.vic, ch(e.vic), 'scream');
         return false;
       case 'cut':
-        this.cry(e.vic, ch(e.vic), 'yell');
+        if (!staged) this.cry(e.vic, ch(e.vic), 'yell');
         return false;
       case 'superStart':
         this.boast(e.who, ch(e.who));
         return false;
       case 'finishThem':
         return this.call('finish', 1, 0.25);
-      case 'finisherStart':
-        this.cry(foe(e.who), ch(foe(e.who)), 'scream');
-        return false;
       case 'draw':
         return this.call('draw', 1, 0.4);
       case 'ko':
         for (const f of sim.f) if (f.hp <= 0) this.cry(f.id, f.ch, 'death');
         return sim.drawn ? this.heard : this.call('ko', 1, 0.5);
       case 'crush':
-        if (sim.phase === 'finisher') this.cry(e.vic, ch(e.vic), 'death');
+        if (staged) this.stop(e.vic);
+        else if (sim.phase === 'finisher') this.cry(e.vic, ch(e.vic), 'death');
         if (sim.ending) return this.name(sim);
         return sim.drawn ? this.heard : this.call('crush', 1, 0.4);
       case 'dice':
-        // nobody screams without a head
-        if (e.style === 'head' || e.style === 'pop' || e.style === 'thirds') this.stop(e.vic);
-        // a scene of its own says when they scream
-        else if (!sim.ending) this.cry(e.vic, ch(e.vic), 'death');
+        // nobody screams without a head, and a scene of its own says when they do
+        if (staged || e.style === 'head' || e.style === 'pop' || e.style === 'thirds') this.stop(e.vic);
+        else this.cry(e.vic, ch(e.vic), 'death');
         return sim.fatal ? this.call('burst', 1, 0.6) : this.name(sim);
       case 'win':
         this.boast(e.who, ch(e.who), e.perfect ? 2.6 : 1.7);
