@@ -10,6 +10,8 @@ export const LEVELS = ['full', 'reduced', 'off'] as const;
 export type Level = (typeof LEVELS)[number];
 export const QUALITIES = ['auto', 'high', 'medium', 'low'] as const;
 export type Quality = (typeof QUALITIES)[number];
+export const DIFFICULTIES = ['easy', 'normal', 'hard', 'nightmare'] as const;
+export type Difficulty = (typeof DIFFICULTIES)[number];
 
 /** Keyboard codes for each action. */
 export type KeyMap = Record<Action, string[]>;
@@ -24,6 +26,8 @@ export interface Settings {
   shake: Level;
   rumble: Level;
   quality: Quality;
+  /** How hard the CPU fights a lone player. */
+  cpu: Difficulty;
   /** Player 1's half of the keyboard, then player 2's. */
   keys: [KeyMap, KeyMap];
   pads: [PadMap, PadMap];
@@ -50,6 +54,7 @@ export function defaults(still = false): Settings {
     shake: still ? 'reduced' : 'full',
     rumble: 'full',
     quality: 'auto',
+    cpu: 'normal',
     keys: [
       keyMap(['KeyA', 'KeyD', 'KeyW', 'KeyS', 'KeyF', 'KeyG', 'KeyH', 'KeyR', 'KeyT']),
       keyMap(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'KeyJ', 'KeyK', 'KeyL', 'KeyI', 'KeyO']),
@@ -77,6 +82,7 @@ export function parse(saved: string | null, still = false): Settings {
   for (const k of ['shake', 'rumble'] as const) if (LEVELS.includes(got[k])) s[k] = got[k];
   if (QUALITIES.includes(got.quality)) s.quality = got.quality;
   if (Array.isArray(got.found)) s.found = got.found.filter((x: unknown) => typeof x === 'string');
+  if (DIFFICULTIES.includes(got.cpu)) s.cpu = got.cpu;
   const list = (v: unknown, ok: (x: unknown) => boolean) => Array.isArray(v) && v.length > 0 && v.every(ok);
   for (const i of [0, 1] as const) {
     for (const a of ACTIONS) {

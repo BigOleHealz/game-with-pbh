@@ -1,12 +1,80 @@
 import { ComboPlayer } from './combos.ts';
-import { CHARS, lands, moveOf, SPECIALS, type Combo, type ComboLevel, type SpecialId } from './moves.ts';
+import {
+  CHARS,
+  lands,
+  moveOf,
+  SPECIALS,
+  type Combo,
+  type ComboLevel,
+  type Move,
+  type MoveId,
+  type SpecialId,
+} from './moves.ts';
 import { Arena, type Hazard, type StageObject } from './arena.ts';
-import { AMP, ESCAPE, GRAB, noInput, SLAM_RANGE, type Fighter, type Input, type Sim } from './sim.ts';
+import type { Difficulty } from './settings.ts';
+import {
+  AMP,
+  ESCAPE,
+  GRAB,
+  noInput,
+  SLAM_RANGE,
+  type Fighter,
+  type Input,
+  type Proj,
+  type Sim,
+} from './sim.ts';
 
 /** How far off something that has to be jumped is when the CPU leaves the ground. */
 const LEAP = 95;
 
-/** CPU player: picks a short plan based on range, reacts to attacks with some probability. */
+/** How well a CPU chosen on the menu plays. It only ever changes what the CPU sees and decides,
+ *  never health or damage. */
+export interface Level {
+  /** From 0 to 1: blocking, noticing hazards, escaping throws, finishing combos and picking harder ones. */
+  skill: number;
+  /** Frames before it notices what the opponent has done. */
+  see: number;
+  /** Frames between decisions, and how many more at random. */
+  wait: [number, number];
+  /** Chance of just standing there instead of deciding. */
+  idle: number;
+  /** Chance of answering an attack or a shot as soon as it notices it. */
+  guard: number;
+  /** Chance of going for the opening after an attack that didn't hit it. */
+  punish: number;
+  /** Chance that a special is powered up, when there is meter for it. */
+  amp: number;
+  /** Chance of using its fighter's trick, and its surroundings, when the moment is right. */
+  trick: number;
+}
+export const CPU: Record<Difficulty, Level> = {
+  easy: { skill: 0.18, see: 28, wait: [22, 20], idle: 0.3, guard: 0.1, punish: 0, amp: 0, trick: 0.1 },
+  normal: {
+    skill: 0.42,
+    see: 17,
+    wait: [13, 12],
+    idle: 0.08,
+    guard: 0.3,
+    punish: 0.2,
+    amp: 0.2,
+    trick: 0.35,
+  },
+  hard: { skill: 0.7, see: 14, wait: [7, 9], idle: 0, guard: 0.65, punish: 0.6, amp: 0.45, trick: 0.7 },
+  nightmare: { skill: 1, see: 11, wait: [4, 5], idle: 0, guard: 0.92, punish: 0.95, amp: 0.65, trick: 1 },
+};
+
+/** What can be seen of the opponent. It reaches a CPU with a level late. */
+type Seen = Pick<Fighter, 'st' | 'mv' | 'amp' | 't' | 'stun' | 'y' | 'hidden' | 'landed'>;
+/** Free to start something. */
+const FREE = ['idle', 'walk', 'crouch', 'dash'];
+
+/**
+ * CPU player: picks a short plan based on range, reacts to attacks with some probability.
+ *
+ * Given a number it is the reference CPU, which sees everything at once. The balance check, the recorded
+ * fights and the demo use it, so what it does must only change on purpose. Given a level it is an
+ * opponent for a person: it sees late, and answers what it sees.
+ */
 export class AI {
   t = 0;
   plan: Input = noInput();
@@ -28,14 +96,32 @@ export class AI {
   private wary = false;
   id: 0 | 1;
   skill: number;
-  constructor(id: 0 | 1, skill = 0.55) {
+  level: Level | null;
+  /** The opponent over the last few frames, oldest first. */
+  private past: Seen[] = [];
+  /** The attack last seen, to tell a new one from more of the same. */
+  private last: Seen | null = null;
+  /** Going for the opening that attack leaves. */
+  private eager = false;
+  private noticed = new WeakSet<Proj>();
+  private hitting = false;
+  constructor(id: 0 | 1, level: number | Level = 0.55) {
     this.id = id;
-    this.skill = skill;
+    this.level = typeof level === 'number' ? null : level;
+    this.skill = typeof level === 'number' ? level : level.skill;
   }
 
   think(s: Sim): Input {
+    const i = this.decide(s);
+    // the screen stops as an ultimate begins. Nobody mashes into that: they watch, and hold a direction
+    if (this.level && s.freeze > 0) i.press = null;
+    return i;
+  }
+
+  private decide(s: Sim): Input {
     const f = s.f[this.id],
-      o = s.f[this.id ? 0 : 1];
+      real = s.f[this.id ? 0 : 1],
+      o = this.level ? this.recall(real) : real;
     const d = Math.abs(o.x - f.x),
       fwd = o.x >= f.x ? 'r' : 'l',
       back = fwd === 'r' ? 'l' : 'r';
@@ -47,7 +133,7 @@ export class AI {
         : this.wall * (o.st === 'attack' || o.reel ? 0.985 : 0.998);
     if (f.st === 'held') {
       const i = noInput();
-      if (o.st === 'throw' && !this.tried && o.t >= 5 && o.t < ESCAPE) {
+      if (o.st === 'throw' && !this.tried && real.t >= 5 && real.t < ESCAPE) {
         this.tried = true;
         if (s.rnd() < this.skill * 0.6) i.press = 'th';
       }
@@ -75,12 +161,14 @@ export class AI {
       return i;
     }
     this.stalk = o.reel || f.reel ? 0 : Math.max(0, this.stalk - 1);
+    if (this.level) this.cash(s, f, o);
     if (!this.combo.done) {
       // keep going while it works: a hit still has them reeling, or this one is on its way
       if (o.reel || (f.st === 'attack' && !f.landed)) {
         const i = s.hitstop > 0 || s.freeze > 0 ? noInput() : this.combo.think(f);
         // weaker players drop theirs
         if (i.press && s.rnd() > 0.72 + this.skill * 0.3) this.combo = new ComboPlayer([]);
+        if (this.level && i.press === 'sp' && f.meter >= AMP && s.rnd() < this.level.amp) i.press = 'ex';
         return i;
       }
       this.combo = new ComboPlayer([]);
@@ -103,6 +191,10 @@ export class AI {
         return i;
       }
     } else if (!trap) this.fled = null;
+    if (this.level) {
+      const answer = this.reflex(s, f, o, d, fwd, back);
+      if (answer) return answer;
+    }
     if (f.st === 'attack' || f.st === 'grab' || f.st === 'throw') return noInput();
     if (f.st === 'lift' || f.st === 'hurl' || f.st === 'smash') return noInput();
     if (--this.t > 0) {
@@ -114,7 +206,10 @@ export class AI {
     const r = () => s.rnd();
     this.fumble = 0;
     const i = noInput();
-    this.t = (this.skill < 0.5 ? 15 : 7) + Math.floor(r() * 12); // weaker players hesitate
+    const [wait, more] = this.level?.wait ?? [this.skill < 0.5 ? 15 : 7, 12];
+    this.t = wait + Math.floor(r() * more); // weaker players hesitate
+    if (this.level && s.phase === 'fight' && f.st !== 'carry' && r() < this.level.idle)
+      return (this.plan = i);
     if (s.phase === 'dizzy') {
       this.t = 6;
       if (s.pt < 70) return (this.plan = i);
@@ -134,38 +229,35 @@ export class AI {
       this.plan = { ...i, press: null };
       return i;
     }
-    if (o.st === 'splat' && d < 420 && r() < 0.35 + this.skill * 0.5) {
-      // stuck to the wall: one free hit
+    if ((o.st === 'splat' || (this.level && o.st === 'asleep')) && d < 420 && r() < 0.35 + this.skill * 0.5) {
+      // stuck to the wall, or asleep: one free hit
       i[fwd] = true;
       if (d < 170) i.press = 'hp';
       this.t = 3;
       this.plan = { ...i, press: null };
       return i;
     }
-    const rock = s.arena.objects.find((q) => q.hot === o.id);
+    const rock = s.arena.objects.find((q) => q.hot === o.id),
+      see = this.level?.see ?? 0;
     const crush =
       (rock && Math.abs(rock.x - f.x) < 330) || (o.st === 'smash' && d < 240) || (o.st === 'hurl' && d < 330);
     const m = o.mv ? moveOf(o.ch, o.mv, o.amp) : null;
     const danger =
       crush ||
-      (o.st === 'attack' && m && o.t < m.s + m.a && d < 290) ||
-      s.proj.some((p) => p.owner !== this.id && p.vx && Math.abs(p.x - f.x) < 260);
+      (o.st === 'attack' && m && o.t < m.s + m.a && d < this.threat(f, o, m)) ||
+      s.proj.some((p) => p.owner !== this.id && p.vx && p.t >= see && Math.abs(p.x - f.x) < 260);
     const snare = s.proj.some(
-      (p) => p.owner !== this.id && !p.vx && (p.x - f.x) * (o.x - f.x) > 0 && Math.abs(p.x - f.x) < 170,
+      (p) =>
+        p.owner !== this.id &&
+        !p.vx &&
+        p.t >= see &&
+        (p.x - f.x) * (o.x - f.x) > 0 &&
+        Math.abs(p.x - f.x) < 170,
     );
     if (danger && r() < this.skill) {
-      const out = r() < 0.22 && !crush && this.escape(f, o, d);
-      if (out) this.aim(i, out, fwd, back);
-      else if (m?.lvl === 'crush' && f.st !== 'jump') {
-        i.u = true;
-        i[back] = true;
-      } else {
-        i[back] = true;
-        i.d = m?.lvl !== 'over';
-        this.t = 16;
-        // perfect timing is for good players, and even they don't always have it
-        if (r() > this.skill * 0.2) this.fumble = 2;
-      }
+      this.defend(s, f, o, d, i, fwd, back, !!crush, m);
+      // and an ultimate is blocked until it is over
+      if (this.level && o.mv === 'super' && m) this.t = s.freeze + m.s + m.a;
     } else if (snare && f.st !== 'jump' && r() < this.skill) {
       i.u = true;
       i[fwd] = true;
@@ -173,6 +265,8 @@ export class AI {
     } else if (o.y < -90 && d < 170 && r() < this.skill) {
       i.d = true;
       i.press = 'hp';
+    } else if (this.level && this.trick(s, f, o, d, i, fwd, back)) {
+      // the fighter's own trick
     } else if (f.meter >= 100 && d < 330 && r() < 0.4) i.press = 'su';
     else if (d > 260 && s.reachable(f) && r() < 0.6) i.press = 'gr';
     else if (d > 260 && this.fetch(s, f, d) && r() < 0.35) {
@@ -204,7 +298,7 @@ export class AI {
       const near = d < CHARS[f.ch].half + CHARS[o.ch].half + GRAB.reach;
       if (near && !(o.st === 'block' && o.stun > GRAB.from)) {
         i.press = 'th';
-        if (r() < 0.4) i[back] = true;
+        if (this.level ? this.throwsBack(s, f, o) : r() < 0.4) i[back] = true;
         this.stalk = 0;
       } else {
         this.stalk ||= 50;
@@ -249,7 +343,7 @@ export class AI {
     let k = s.rnd() * odds.reduce((a, b) => a + b, 0);
     const mv = SPECIALS.find((_, n) => (k -= odds[n]) < 0);
     if (!mv) i[fwd] = true;
-    else this.aim(i, mv, fwd, back, f.meter >= AMP && s.rnd() < 0.3);
+    else this.aim(i, mv, fwd, back, f.meter >= AMP && s.rnd() < (this.level?.amp ?? 0.3));
   }
   /** How good an idea a special is from here. 0 is a waste of time. */
   private suits(s: Sim, f: Fighter, o: Fighter, d: number, mv: SpecialId): number {
@@ -264,7 +358,7 @@ export class AI {
       if (shot.life) return d > 110 && d < 90 + shot.speed * shot.life ? 1 : 0;
       return d > 230 && (trait.kind !== 'ammo' || f.pips) ? 1.4 : 0;
     }
-    const reach = m.box[0] + m.box[2] + (m.adv ?? 0) * m.a + CHARS[o.ch].half;
+    const reach = this.reach(f, o, mv);
     if (m.blink) return d > 200 ? 0.8 : 0.2;
     if (d > reach) return 0;
     if (m.lvl === 'crush') return 0.35 + this.wall * 3;
@@ -272,6 +366,180 @@ export class AI {
     if (m.pull) return d > 210 ? 1.4 : 0;
     return 1;
   }
+  /** The opponent as a CPU with a level knows them: where they are now, doing what they did a moment ago. */
+  private recall(o: Fighter): Fighter {
+    const { st, mv, amp, t, stun, y, hidden, landed } = o;
+    this.past.push({ st, mv, amp, t, stun, y, hidden, landed });
+    while (this.past.length > this.level!.see + 1) this.past.shift();
+    return { ...o, ...this.past[0] };
+  }
+
+  /** How close an attack has to be to worry about. With a level, shots and ultimates worry from further off. */
+  private threat(f: Fighter, o: Fighter, m: Move): number {
+    if (!this.level) return 290;
+    if (o.mv === 'super') return this.reach(o, f, 'super') + 60;
+    return m.proj?.speed ? 560 : 290;
+  }
+
+  /** Block, jump or get out of the way of what is coming. */
+  private defend(
+    s: Sim,
+    f: Fighter,
+    o: Fighter,
+    d: number,
+    i: Input,
+    fwd: 'l' | 'r',
+    back: 'l' | 'r',
+    crush: boolean,
+    m: Move | null,
+  ) {
+    // nothing catches an ultimate, so a CPU with a level doesn't try
+    const out = s.rnd() < 0.22 && !crush && !(this.level && o.mv === 'super') && this.escape(f, o, d);
+    if (out) this.aim(i, out, fwd, back);
+    else if (m?.lvl === 'crush' && f.st !== 'jump') {
+      i.u = true;
+      i[back] = true;
+    } else {
+      i[back] = true;
+      i.d = m?.lvl !== 'over';
+      // a person can be fooled about how high to block
+      if (this.level && (m?.lvl === 'low' || m?.lvl === 'over') && s.rnd() > 0.4 + this.skill * 0.6)
+        i.d = !i.d;
+      this.t = 16;
+      // perfect timing is for good players, and even they don't always have it
+      if (s.rnd() > this.skill * 0.2) this.fumble = 2;
+    }
+  }
+
+  /** What a CPU with a level does the moment it notices something, without waiting for its next decision. */
+  private reflex(s: Sim, f: Fighter, o: Fighter, d: number, fwd: 'l' | 'r', back: 'l' | 'r'): Input | null {
+    const l = this.level!,
+      seen = this.past[0],
+      attack = seen.st === 'attack' && !!seen.mv,
+      fresh = attack && (this.last?.st !== 'attack' || this.last.mv !== seen.mv || seen.t < this.last.t),
+      volley = s.proj.find(
+        (p) =>
+          p.owner !== this.id &&
+          p.t >= l.see &&
+          (f.x - p.x) * p.vx > 0 &&
+          Math.abs(p.x - f.x) < 320 &&
+          !this.noticed.has(p),
+      );
+    this.last = seen;
+    if (!attack) this.eager = false;
+    if (fresh) this.eager = s.rnd() < l.punish;
+    if (s.phase !== 'fight' || !(FREE.includes(f.st) || f.st === 'block')) return null;
+    // one look at each shot, taken as soon as it is free to do something about it
+    if (volley) this.noticed.add(volley);
+    const m = attack ? moveOf(o.ch, seen.mv!, seen.amp) : null,
+      // having seen it start, it knows how far along it must be by now
+      now = seen.t + l.see;
+    // an attack that missed it, or an ultimate it blocked, which leaves them open for a long time
+    if (this.eager && m && (!seen.landed || seen.mv === 'super') && now >= m.s + m.a && FREE.includes(f.st)) {
+      const left = m.s + m.a + m.r - now;
+      const b = (['hp', 'lk', 'lp'] as const).find((b) => {
+        const q = moveOf(f.ch, b);
+        return q.s < left && d <= this.reach(f, o, b);
+      });
+      if (b) {
+        this.eager = false;
+        const i = noInput();
+        i.press = b;
+        const c = this.pick(f, () => s.rnd());
+        this.combo = new ComboPlayer(c[0] === b ? c.slice(1) : []);
+        this.t = 6;
+        this.plan = noInput();
+        return i;
+      }
+    }
+    // jump a shot, and come down closer to whoever threw it
+    if (volley && f.st !== 'block' && d > 240 && s.rnd() < l.trick * 0.7) {
+      const i = noInput();
+      i.u = true;
+      i[fwd] = true;
+      this.t = 4;
+      this.plan = { ...i, press: null };
+      return i;
+    }
+    // a swing within reach, or someone winding up to throw: the shot is coming before it can be seen
+    const shot = m?.proj?.speed,
+      strike =
+        fresh &&
+        !!m &&
+        seen.t < m.s + m.a &&
+        !(m.proj && !shot) &&
+        d < this.threat(f, { ...o, mv: seen.mv }, m);
+    if (!(strike || volley) || s.rnd() >= l.guard) return null;
+    const i = noInput();
+    // how long to keep it up: past the shot's arrival, or the whole of an ultimate
+    let hold = 14;
+    if (strike && shot) hold = Math.min(45, Math.max(0, m.s - now) + Math.round(d / shot) + 4);
+    if (strike && seen.mv === 'super') hold = s.freeze + m.s + m.a;
+    // armor that is left is better spent swinging than cowering, though it does nothing against an ultimate
+    const armored =
+      CHARS[f.ch].trait.kind === 'plates' && f.pips && seen.mv !== 'super'
+        ? SPECIALS.find((mv) => moveOf(f.ch, mv).armor && d <= this.reach(f, o, mv))
+        : undefined;
+    if (strike && armored && m.lvl !== 'crush' && s.rnd() < l.trick * 0.5) this.aim(i, armored, fwd, back);
+    else this.defend(s, f, o, d, i, fwd, back, false, strike ? m : null);
+    this.t = hold;
+    this.plan = { ...i, press: null };
+    return i;
+  }
+
+  /** A full meter goes on the end of a combo, where it can't be blocked. */
+  private cash(s: Sim, f: Fighter, o: Fighter) {
+    const hit = f.st === 'attack' && f.landed && f.mv !== 'super';
+    if (hit && !this.hitting && f.meter >= 100 && o.st !== 'block' && this.combo.done)
+      if (s.rnd() < this.level!.trick * 0.8) this.combo = new ComboPlayer(['super']);
+    this.hitting = hit;
+  }
+
+  /** Use what only this fighter has, when the moment has come. */
+  private trick(
+    s: Sim,
+    f: Fighter,
+    o: Fighter,
+    d: number,
+    i: Input,
+    fwd: 'l' | 'r',
+    back: 'l' | 'r',
+  ): boolean {
+    const { kind, max, spend, from } = CHARS[f.ch].trait;
+    if (s.phase !== 'fight' || f.st === 'jump' || s.rnd() >= this.level!.trick) return false;
+    // every cut there can be: open them all
+    if (kind === 'wounds' && spend && f.pips >= max && d <= this.reach(f, o, spend)) {
+      this.aim(i, spend, fwd, back);
+      return true;
+    }
+    // a temper about to boil over: the next special comes powered up for nothing
+    if (kind === 'temper' && f.pips >= max && d < 330) {
+      this.special(s, f, o, d, i, fwd, back);
+      return !!i.press;
+    }
+    // one hit short of the big one
+    if (kind === 'count' && from && f.pips === max - 1) {
+      const b = (['lk', 'hp'] as const).find((b) => from[b] && d <= this.reach(f, o, b));
+      if (b) i.press = b;
+      return !!b;
+    }
+    return false;
+  }
+
+  /** How far away this move still connects. */
+  private reach(f: Fighter, o: Fighter, mv: MoveId): number {
+    const m = moveOf(f.ch, mv);
+    return m.box[0] + m.box[2] + (m.adv ?? 0) * m.a + CHARS[o.ch].half;
+  }
+
+  /** Which way to throw: into a hazard that is about to strike, or else into the nearer wall. */
+  private throwsBack(s: Sim, f: Fighter, o: Fighter): boolean {
+    if (s.rnd() >= this.level!.trick) return s.rnd() < 0.4;
+    const trap = s.arena.hazards.find((h) => h.st !== 'rest'),
+      to = trap && Math.abs(trap.x - f.x) > 60 ? trap.x : (f.x || 1) * Infinity;
+    return Math.sign(to - f.x) !== Math.sign(o.x - f.x);
+  }
+
   /** A special that gets out of trouble: one that catches a strike, or that nothing can touch. */
   private escape(f: Fighter, o: Fighter, d: number): SpecialId | undefined {
     return SPECIALS.find((mv) => {

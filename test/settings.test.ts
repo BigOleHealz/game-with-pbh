@@ -16,6 +16,7 @@ test('saved choices come back, and bad ones are dropped one by one', () => {
       calm: true,
       rumble: 'off',
       quality: 'low',
+      cpu: 'nightmare',
       keys: [{ lp: ['KeyV'], hp: ['Escape'] }],
       pads: [null, { su: [4], lp: [9] }],
       found: ['gozan', 7],
@@ -23,7 +24,8 @@ test('saved choices come back, and bad ones are dropped one by one', () => {
   );
   assert.deepEqual(s.found, ['gozan']);
   assert.deepEqual(s.volume, { master: 3, music: 0, effects: 10, voices: 10 });
-  assert.deepEqual([s.calm, s.rumble, s.quality], [true, 'off', 'low']);
+  assert.deepEqual([s.calm, s.rumble, s.quality, s.cpu], [true, 'off', 'low', 'nightmare']);
+  assert.equal(parse('{"cpu":"impossible"}').cpu, 'normal');
   assert.deepEqual([s.keys[0].lp, s.keys[0].hp], [['KeyV'], ['KeyG']]);
   assert.deepEqual([s.pads[1].su, s.pads[1].lp], [[4], [2]]);
 });

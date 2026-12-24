@@ -52,6 +52,7 @@ export function title(game: Game, h: C2) {
   text(h, 'EXTREME CARTOON GORE, FLASHING LIGHTS', 640, 640, 24, '#e9c9ff', { al: 'center', skew: 0 });
   hints(h, [
     [k.move, 'CHOOSE'],
+    ...(game.menu === 0 ? ([[k.side, 'DIFFICULTY']] as [string, string][]) : []),
     [k.ok, 'START'],
   ]);
 }
@@ -205,7 +206,8 @@ function panel(game: Game, h: C2, i: 0 | 1) {
   h.lineWidth = ready ? 9 : 5;
   h.strokeStyle = here ? P_COL[i] : '#8b7f9c';
   h.stroke(box);
-  text(h, who(game, i), i ? 150 : -150, 30, 54 + game.lit[i], P_COL[i], { al: i ? 'right' : 'left' });
+  const name = i && game.mode === '1p' ? `${settings.cpu.toUpperCase()} CPU` : who(game, i);
+  text(h, name, i ? 150 : -150, 30, 54 + game.lit[i], P_COL[i], { al: i ? 'right' : 'left' });
   if (ready) text(h, 'READY', 0, 366, 66, '#fff', { al: 'center', ink: '#c4002a' });
   if (here) {
     line(h, p === 'random' ? 'RANDOM' : CHARS[p].name, 0, 436, 50, '#fff', { max: 330 });
