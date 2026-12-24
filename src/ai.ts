@@ -1,6 +1,6 @@
 import { ComboPlayer } from './combos.ts';
 import { CHARS, type Combo, type ComboLevel } from './moves.ts';
-import type { StageObject } from './arena.ts';
+import type { Hazard, StageObject } from './arena.ts';
 import { noInput, SLAM_RANGE, type Fighter, type Input, type Sim } from './sim.ts';
 
 /** CPU player: picks a short plan based on range, reacts to attacks with some probability. */
@@ -9,6 +9,9 @@ export class AI {
   plan: Input = noInput();
   /** The combo under way, if any. */
   combo = new ComboPlayer([]);
+  /** The hazard they are standing in, and whether they have noticed. */
+  private fled: Hazard | null = null;
+  private wary = false;
   id: 0 | 1;
   skill: number;
   constructor(id: 0 | 1, skill = 0.55) {
@@ -33,6 +36,20 @@ export class AI {
       }
       this.combo = new ComboPlayer([]);
     }
+    // out of the way of a hazard that is about to strike, if they notice it
+    const trap = s.arena.hazards.find(
+      (h) => h.st !== 'rest' && Math.abs(f.x - h.spec.x) < h.spec.half + CHARS[f.ch].half + 25,
+    );
+    if (trap && s.phase === 'fight' && !['attack', 'lift', 'hurl', 'smash'].includes(f.st)) {
+      if (this.fled !== trap) this.wary = s.rnd() < 0.3 + this.skill * 0.7;
+      this.fled = trap;
+      if (this.wary) {
+        const i = noInput(),
+          side = f.x === trap.spec.x ? (this.id ? 1 : -1) : Math.sign(f.x - trap.spec.x);
+        i[side > 0 ? 'r' : 'l'] = true;
+        return i;
+      }
+    } else if (!trap) this.fled = null;
     if (f.st === 'attack') return noInput();
     if (f.st === 'lift' || f.st === 'hurl' || f.st === 'smash') return noInput();
     if (--this.t > 0) {
@@ -54,6 +71,14 @@ export class AI {
     if (f.st === 'carry') {
       if (d < SLAM_RANGE - 20 || (d < 620 && r() < 0.45)) i.press = 'gr';
       else i[fwd] = true;
+      this.plan = { ...i, press: null };
+      return i;
+    }
+    if (o.st === 'splat' && d < 420 && r() < 0.35 + this.skill * 0.5) {
+      // stuck to the wall: one free hit
+      i[fwd] = true;
+      if (d < 170) i.press = 'hp';
+      this.t = 3;
       this.plan = { ...i, press: null };
       return i;
     }

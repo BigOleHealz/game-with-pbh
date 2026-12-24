@@ -18,4 +18,7 @@ export const HEAVE: Record<'grab' | 'carry' | 'wind' | 'hurl' | 'smash' | 'flat'
   flat: [0, 20, 112, 100, -112, -100, 44, 34, -44, -34, 0, 95],
 };
 
+/** Stuck to a wall, back first. */
+export const PINNED: Pose = [-16, -34, -118, -142, -62, -84, 26, -22, -16, -52, 0, 150];
+
 export const mix = (a: Pose, b: Pose, k: number): Pose => a.map((v, i) => v + (b[i] - v) * k);

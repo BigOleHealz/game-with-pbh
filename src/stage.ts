@@ -1,6 +1,6 @@
 // Builds whichever stage it is given, and keeps its objects and hazards where the fight rules say they are.
 import { Group } from 'three';
-import type { Arena } from './arena.ts';
+import type { Arena, Wall } from './arena.ts';
 import { BACKDROPS, type Backdrop, type Prop, type Scenery } from './backdrops.ts';
 import type { PostState } from './post.ts';
 import type { StageDef } from './stages.ts';
@@ -12,6 +12,7 @@ export class Stage {
   root = new Group();
   scenery: Scenery;
   private props: Prop<unknown>[];
+  private walls: Prop<Wall>[];
 
   constructor(def: StageDef, shared: Shared) {
     this.def = def;
@@ -23,7 +24,13 @@ export class Stage {
       });
     this.scenery = this.art.build(shared);
     this.props = [...make(def.objects, this.art.objects), ...make(def.hazards, this.art.hazards)];
-    this.root.add(this.scenery.object, ...this.props.map((p) => p.object));
+    this.walls = [-1, 1].map((side) => {
+      const w = this.art.wall(shared);
+      w.object.position.x = side * def.half;
+      w.object.scale.x = side;
+      return w;
+    });
+    this.root.add(this.scenery.object, ...[...this.props, ...this.walls].map((p) => p.object));
   }
 
   update(arena: Arena, t: number, p: PostState) {
@@ -37,8 +44,12 @@ export class Stage {
       q.object.position.set(o.x, -o.y, z + (q.object.position.z - z) * 0.75);
       q.update(o, t);
     });
-    arena.hazards.forEach((h, i) => {
-      const q = this.props[n + i];
+    this.walls.forEach((w, i) => w.update(arena.walls[i], t));
+    this.def.hazards.forEach((_, i) => {
+      const q = this.props[n + i],
+        h = arena.hazards[i];
+      q.object.visible = !!h; // not there when hazards are switched off
+      if (!h) return;
       q.object.position.x = h.spec.x;
       q.update(h, t);
     });
