@@ -68,6 +68,8 @@ export class World {
   private pic = new WebGLRenderTarget(1, 1, { samples: 4, colorSpace: 'srgb' });
   private mirror = new WebGLRenderTarget(1, 1, { colorSpace: 'srgb' });
   private under = new PerspectiveCamera();
+  private nothing = new Scene();
+  private speck = new WebGLRenderTarget(1, 1, { depthBuffer: false });
   /** Which of the sky and the reflection is drawn next, and where the camera was when each was last drawn. */
   private turn = 0;
   private drawnFrom = [0, 1].map(() => ({ at: new Vector3(1e9), way: new Quaternion() }));
@@ -94,13 +96,12 @@ export class World {
     this.gl.shadowMap.enabled = true;
     this.gl.shadowMap.autoUpdate = false; // the reflection and the main picture share one set of shadows
     this.gl.shadowMap.type = PCFShadowMap;
-    // By the time that shadows are drawn, the picture they are for has already noted which model it shows.
     const { shadowMap } = this.gl,
       cast = shadowMap.render;
-    shadowMap.render = (...all) => {
-      for (const { body } of this.cast) body.casting(true);
-      cast.apply(shadowMap, all);
-      for (const { body } of this.cast) body.casting(false);
+    // see `shadows`
+    shadowMap.render = (lights, of, from) => {
+      if (of === this.nothing) cast.call(shadowMap, [this.eye, this.key], this.scene, from);
+      else cast.call(shadowMap, lights, of, from);
     };
     this.post = new Post(this.gl);
     const { scene, eye, key, shared } = this;
@@ -260,6 +261,19 @@ export class World {
     this.hit.intensity = Math.min(1.6, power) * 5200;
   }
 
+  /** Draw the shadows, before any picture. In the middle of one, the graphics card would have to put aside all that it
+   *  has of it and fetch it again, which takes about 2 ms. three.js only draws shadows as part of a picture, so this
+   *  asks for a picture of nothing. */
+  private shadows(lens: PerspectiveCamera) {
+    const { gl, scene } = this;
+    scene.updateMatrixWorld();
+    for (const { body } of this.cast) body.casting(true);
+    gl.shadowMap.needsUpdate = true;
+    gl.setRenderTarget(this.speck);
+    gl.render(this.nothing, lens);
+    for (const { body } of this.cast) body.casting(false);
+  }
+
   /** The sky and the reflection are out of date. */
   private redraw() {
     for (const { at } of this.drawnFrom) at.setScalar(1e9);
@@ -334,7 +348,7 @@ export class World {
 
     // the sky and the reflection take turns, since both know where they were seen from. A cut needs both.
     this.turn = 1 - this.turn;
-    gl.shadowMap.needsUpdate = true;
+    this.shadows(lens);
     this.drawnFrom.forEach((was, i) => {
       if (i !== this.turn && was.at.distanceTo(lens.position) < 60 && was.way.angleTo(lens.quaternion) < 0.05)
         return;
