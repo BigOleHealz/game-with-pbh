@@ -33,7 +33,7 @@ export const endings: Record<Encore, Fatality> = {
       { at: 159, x: 20, y: TOP - 230 },
       { at: HOPS[2], x: 40, y: TOP, slam: true },
       { at: 179, x: 30, y: TOP - 120 },
-      { at: TUCKED, x: -20, y: TOP, slam: true },
+      { at: TUCKED, x: -20, y: TOP + 20, slam: true },
     ],
     foe: [{ at: 0, x: 0 }],
     hits: [],
@@ -49,8 +49,8 @@ export const endings: Record<Encore, Fatality> = {
       { at: 20, x: -96 },
       { at: 46, x: -34 },
       { at: 150, x: -34 },
-      { at: 164, x: -40, y: -96 },
-      { at: IN, x: -46, y: -42, slam: true },
+      { at: 164, x: 60, y: -120 },
+      { at: IN, x: 92, y: -44, slam: true },
     ],
     foe: [
       { at: 0, x: 0 },
@@ -71,7 +71,8 @@ const slump: Pose = [10, 30, -4, 6, 8, 16, -12, -22, 14, -4, 0, 0],
   leap: Pose = [16, -10, 150, 170, 140, 160, 50, -50, 70, -30, 0, 0],
   bounce: Pose = [-4, -20, 160, 180, 150, 170, 40, -40, 50, -50, 0, 0],
   land: Pose = [20, 4, 60, 90, 60, 90, ...CROUCH, 0, 0],
-  asleep: Pose = [0, 26, 60, 110, -20, 10, 14, -10, -10, -30, -88, 0],
+  /** On his back, one hand behind his head. */
+  asleep: Pose = [-4, 16, 172, 250, 14, 24, 12, -10, 46, -40, -88, 0],
   shove: Pose = [30, -6, 92, 88, 84, 90, ...STANCE, 0, 0],
   kneel: Pose = [44, 10, 40, 30, 30, 50, ...CROUCH, 0, 0],
   tug: Pose = [30, 6, 10, 60, 30, 50, ...CROUCH, 0, 0],
@@ -101,6 +102,13 @@ const bedtime: Cut = {
       [52, LIMP, 0.2],
       [LANDS, [-24, -54, 60, 100, 70, 120, 14, -6, -16, -34, 0, 0], 0.2],
     ],
+    faces: [
+      [20, 'yawn'],
+      [100, 'cool'],
+      [114, 'yawn'],
+      [TUCKED - 6, 'smug'],
+      [9999, 'asleep'],
+    ],
     shots: [
       { at: 0, zoom: 1.7, orbit: 0.35, on: 0, h: 260, to: { zoom: 1.9, orbit: 0.15 } },
       { at: 24, zoom: 1.1, orbit: -0.3, on: 0.5, h: 210, cut: true, to: { orbit: -0.1 } },
@@ -109,7 +117,7 @@ const bedtime: Cut = {
       { at: LANDS - 14, zoom: 2.2, orbit: 0.35, on: 1, look: 'head', cut: true, ease: 0.3, to: { zoom: 2.5 } },
       { at: LANDS - 3, zoom: 1.05, orbit: 0.2, on: 0.8, h: 180, rise: -90, cut: true, ease: 0.4 },
       { at: 108, zoom: 1.1, orbit: -0.35, on: 0.7, h: 230, rise: 90, cut: true, to: { orbit: 0.05, zoom: 1.2 } },
-      { at: HOPS[1] - 5, zoom: 1.55, orbit: 0.4, on: 1, h: 90, rise: -40, cut: true, to: { orbit: 0.2, zoom: 1.7 } },
+      { at: HOPS[1] - 5, zoom: 1.12, orbit: 0.4, on: 1, h: 230, rise: -150, cut: true, to: { orbit: 0.2, zoom: 1.2 } },
       { at: 186, zoom: 1.35, orbit: 0.4, on: 0.5, h: 150, rise: 130, cut: true, to: { orbit: 0.1, zoom: 1.6 } },
       { at: 250, zoom: 1.6, orbit: -0.2, on: 0.6, h: 150, rise: 30, cut: true, to: { zoom: 1.3, orbit: 0.1 } },
     ],
@@ -195,6 +203,13 @@ const sleepingBag: Cut = {
       ]),
       [340, FLOORED, 0.2],
     ],
+    faces: [
+      [14, 'yawn'],
+      [ZIP[0], 'cool'],
+      [150, 'strain'],
+      [IN, 'yawn'],
+      [9999, 'asleep'],
+    ],
     shots: [
       { at: 0, zoom: 1.3, orbit: -0.3, on: 0.4, h: 220, to: { zoom: 1.5, orbit: -0.05 } },
       { at: 32, zoom: 1.45, orbit: 0.35, on: 0.5, h: 130, rise: 60, cut: true, to: { zoom: 1.6 } },
@@ -202,7 +217,7 @@ const sleepingBag: Cut = {
       { at: 80, zoom: 2.1, orbit: 0.4, on: 1, look: 'head', h: 20, cut: true, ease: 0.35, to: { zoom: 2.4 } },
       { at: ZIP[1] - 1, zoom: 1.3, orbit: 0.1, on: 0.5, h: 150, cut: true, ease: 0.3, to: { orbit: -0.3, zoom: 1.5 } },
       { at: 150, zoom: 1.35, orbit: 0.4, on: 0.5, h: 130, rise: 160, cut: true, to: { orbit: 0.1, zoom: 1.6 } },
-      { at: 208, zoom: 2.2, orbit: 0.2, on: 0, look: 'head', h: 10, cut: true, ease: 0.3, to: { zoom: 1.5, orbit: -0.1 } },
+      { at: 208, zoom: 2.1, orbit: 0.2, on: 0, look: 'head', ahead: -60, h: 10, cut: true, ease: 0.3, to: { zoom: 1.5, orbit: -0.1 } },
     ],
     cues: [
       [DOWN, (q) => (q.snd.fall(), thump(q, q.gut.x, 0.3), q.cry('foe', 'grunt'))],
@@ -284,20 +299,30 @@ const sleepingBag: Cut = {
     c.fillRect(L - 4, 0, 14, 14);
     c.restore();
     if (n < IN - 4) return;
-    // snug
-    const from = own.j.chest,
-      to = own.j.f1,
-      cover = ramp(n, IN - 4, IN + 14),
-      p = between(from, to, 0.12),
-      q = between(from, to, 0.12 + cover * 0.86);
-    guts(
-      c,
-      Array.from({ length: 11 }, (_, i) => {
-        const m = between(p, q, i / 10);
-        return { x: m.x, y: m.y - 30 - Math.sin((i / 10) * Math.PI) * 10 + Math.sin(t * 0.06) * 3 };
-      }),
-      20,
-    );
+    // snug: the front of them, for a cover
+    const cover = ramp(n, IN - 4, IN + 14),
+      p = own.j.chest,
+      q = between(own.j.chest, own.j.f1, 0.2 + cover * 0.75),
+      wide = Math.hypot(q.x - p.x, q.y - p.y),
+      lump = Math.sin(t * 0.05) * 3;
+    c.save();
+    c.translate(p.x, p.y);
+    c.rotate(Math.atan2(q.y - p.y, q.x - p.x));
+    c.scale(1, Math.cos(Math.atan2(q.y - p.y, q.x - p.x)) >= 0 ? 1 : -1);
+    wound(c, new Path2D(`M0,-34 Q${wide * 0.3},${-50 - lump} ${wide * 0.6},-42 Q${wide},-40 ${wide + 14},-8 Q${wide + 8},30 ${wide * 0.7},36 Q${wide * 0.3},44 4,34 Q-10,0 0,-34 Z`), '#a80f2a');
+    c.fillStyle = '#d8566c';
+    c.fill(new Path2D(`M4,-26 Q${wide * 0.3},${-41 - lump} ${wide * 0.6},-34 Q${wide * 0.9},-32 ${wide},-14 Q${wide * 0.5},-22 6,-10 Z`));
+    // turned down at the top, like a clean sheet
+    guts(c, Array.from({ length: 8 }, (_, i) => ({ x: 6 + Math.sin(i * 1.6) * 4, y: -34 + i * 10 })), 17);
+    for (let i = 1; i < 12; i++) {
+      const k = i / 12,
+        y = -46 - Math.sin(k * Math.PI) * 4 - lump * Math.sin(k * Math.PI);
+      c.fillStyle = '#1a0008';
+      c.fillRect(k * wide - 4, y, 8, 11);
+      c.fillStyle = i % 2 ? '#ffd23a' : '#d99a20';
+      c.fillRect(k * wide - 2.5, y + 1.5, 5, 8);
+    }
+    c.restore();
     if (n > IN + 20) snore(c, own.j.head, t);
   },
 };

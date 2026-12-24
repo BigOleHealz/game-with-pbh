@@ -18,8 +18,10 @@ test('saved choices come back, and bad ones are dropped one by one', () => {
       quality: 'low',
       keys: [{ lp: ['KeyV'], hp: ['Escape'] }],
       pads: [null, { su: [4], lp: [9] }],
+      found: ['gozan', 7],
     }),
   );
+  assert.deepEqual(s.found, ['gozan']);
   assert.deepEqual(s.volume, { master: 3, music: 0, effects: 10, voices: 10 });
   assert.deepEqual([s.calm, s.rumble, s.quality], [true, 'off', 'low']);
   assert.deepEqual([s.keys[0].lp, s.keys[0].hp], [['KeyV'], ['KeyG']]);
@@ -32,6 +34,13 @@ test('a key that is taken changes places, across both halves of the keyboard', (
   assert.deepEqual([settings.keys[0].lp, settings.keys[1].lp], [['KeyJ'], ['KeyF']]);
   assert.equal(bindKey(0, 'lp', 'KeyP'), false);
   assert.deepEqual(settings.keys[0].lp, ['KeyJ']);
+});
+
+test('resetting the settings does not take away the secrets someone has found', () => {
+  settings.found.push('vesna');
+  reset();
+  assert.deepEqual(settings.found, ['vesna']);
+  settings.found.length = 0;
 });
 
 test('a button that is taken changes places, for that player only', () => {

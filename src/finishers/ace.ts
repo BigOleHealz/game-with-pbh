@@ -16,7 +16,7 @@ const TOSS = 14,
   CLAP = 56,
   MUSTARD = 72,
   SERVED = 142,
-  BITES = [172, 204];
+  BITES = [168, 194, 218];
 
 export const endings: Record<Encore, Fatality> = {
   second: {
@@ -124,7 +124,6 @@ const middle: Cut = {
         STRIKE,
         (q) => {
           const { x, y } = q.gut;
-          q.cry('foe', null);
           q.snd.boom();
           q.snd.dismember();
           // all of it out of the back
@@ -142,7 +141,7 @@ const middle: Cut = {
       ...times([184, 196], (q) => q.snd.squelch(0.5)),
       [200, (q) => q.cry('foe', 'grunt')],
       [FLICK, (q) => q.snd.whoosh(false)],
-      [DROP, (q) => (q.snd.fall(), q.snd.squelch(1), thump(q, q.gut.x, 0.6))],
+      [DROP, (q) => (q.cry('foe', null), q.snd.fall(), q.snd.squelch(1), thump(q, q.gut.x, 0.6))],
       [DROP + 12, (q) => q.snd.cheer()],
     ],
   },
@@ -237,7 +236,7 @@ const frank = (A: Attacks): Cut => ({
         [at - 8, hold, 0.2],
         [at + 6, munch, 0.4],
       ]),
-      [250, hold, 0.14],
+      [250, puff, 0.14],
       [330, called, 0.12],
     ],
     foe: [
@@ -250,8 +249,8 @@ const frank = (A: Attacks): Cut => ({
       { at: CLAP + 10, zoom: 1.5, orbit: -0.35, on: 1, ahead: -10, h: 170, rise: 190, cut: true, to: { orbit: 0.3, zoom: 1.7 } },
       { at: MUSTARD + 40, zoom: 1.1, orbit: 0.2, on: 0.4, h: 210, cut: true, to: { on: 0, zoom: 1.5 } },
       { at: SERVED + 10, zoom: 2.3, orbit: 0.35, on: 0, look: 'head', h: -20, cut: true, ease: 0.3, to: { zoom: 2.7, orbit: 0.2 } },
-      { at: BITES[1] - 8, zoom: 2.2, orbit: -0.15, on: 0, look: 'hand', cut: true, ease: 0.3, to: { zoom: 2.5, orbit: 0.2 } },
-      { at: 236, zoom: 1.3, orbit: 0.3, on: 0, h: 220, rise: -130, cut: true, to: { orbit: 0, zoom: 1.5 } },
+      { at: BITES[1] - 8, zoom: 2.4, orbit: -0.15, on: 0, look: 'head', cut: true, ease: 0.3, to: { zoom: 2.5, orbit: 0.2 } },
+      { at: 242, zoom: 1.3, orbit: 0.3, on: 0, h: 220, rise: -130, cut: true, to: { orbit: 0, zoom: 1.5 } },
     ],
     cues: [
       [TOSS, (q) => (q.snd.bat(), q.cry('foe', 'yell'))],
@@ -290,12 +289,12 @@ const frank = (A: Attacks): Cut => ({
         q.fx.gore.spill(at.x, at.y, q.dir, 3 + i, 0.7, ['meat', 'strip', 'tooth']);
         q.shake(9);
       }),
-      ...times([BITES[0] + 12, BITES[1] + 12, BITES[1] + 20], (q) => q.snd.strain()),
+      ...times([BITES[0] + 12, BITES[1] + 12, BITES[2] + 12, BITES[2] + 22], (q) => q.snd.strain()),
       [252, (q) => q.snd.cheer()],
     ],
   },
   set({ own, foe, n, t, dir }): Placed[] {
-    if (n < 28) return [];
+    if (n < 28 || n >= BITES[2]) return [];
     const { h1, h2 } = own.j,
       x0 = foe.j.hip.x + (n < CLAP ? -(foe.j.hip.x - (foe.j.hip.x + foe.j.chest.x) / 2) : 0),
       shut = ramp(n, 30, CLAP),
@@ -314,7 +313,7 @@ const frank = (A: Attacks): Cut => ({
       ];
     if (n < CLAP) return all;
     const eaten = n >= BITES[0];
-    all.push({ id: eaten ? 'stump' : 'frank', x, y: y - 26 * s, z, ry: eaten ? (dir > 0 ? Math.PI : 0) : turn, rz: wriggle, s: s * (eaten ? 1.05 : 1.2) });
+    all.push({ id: eaten ? 'stump' : 'frank', x, y: y - 26 * s, z, ry: eaten ? (dir > 0 ? Math.PI : 0) : turn, rz: wriggle, s: s * (n >= BITES[1] ? 0.7 : eaten ? 1.05 : 1.2) });
     const squeezed = ramp(n, MUSTARD, MUSTARD + 36);
     if (squeezed > 0 && !eaten)
       all.push({ id: 'mustard', x: x - dir * (1 - squeezed) * 176 * s, y: y - 78 * s, z, ry: turn, rz: wriggle, s: [Math.max(0.02, squeezed) * s, s, s] });

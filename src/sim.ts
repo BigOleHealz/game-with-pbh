@@ -581,13 +581,11 @@ export class Sim {
 
   private finish(gore: boolean) {
     const w = this.f[this.winner],
-      v = this.f[other(this.winner)],
       stay = this.ending && CHARS[w.ch].endings[this.ending].stay;
     this.phase = 'end';
     this.pt = 0;
     this.fatal = false;
     if (w.y >= 0 && !stay) this.set(w, 'win');
-    if (v.st === 'held' && !stay) this.set(v, 'dead');
     this.ev.push({ e: 'win', who: this.winner, perfect: w.hp >= HP, gore });
   }
 

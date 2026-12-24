@@ -1,5 +1,6 @@
 // How an ultimate looks and sounds. What it does to the fighters is its Ultra, in the same file, so that the
 // frames of the two can be read side by side. Nothing here affects the rules of a fight.
+import type { Expr } from '../acting.ts';
 import type { Sound } from '../audio.ts';
 import type { FighterView } from '../fighterView.ts';
 import type { Fx } from '../fx.ts';
@@ -64,6 +65,8 @@ export interface Act {
   /** The victim's, if being held isn't enough. */
   foe?: Poses;
   grips?: Grapple['grips'];
+  /** What the attacker's face shows, instead of the usual glee. */
+  faces?: [until: number, face: Expr][];
   shots: Angle[];
   cues: [at: number, go: (q: Cue) => void][];
 }

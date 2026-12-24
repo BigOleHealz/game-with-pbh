@@ -110,6 +110,10 @@ export class FighterView {
   ];
   /** Bent out of shape by a finisher: turned round like a top, in radians, stretched, and the size of the head. */
   warp: Warp = { ...STRAIGHT };
+  /** Past feeling anything, though they may still be on their feet. */
+  spent = false;
+  /** The face a scene has asked for. */
+  private guise?: Expr;
   /** How far the figure is knocked sideways right now. It rattles during a hit pause. */
   jolt = 0;
 
@@ -149,7 +153,10 @@ export class FighterView {
       t = this.time;
     if (s.freeze > 0 && f.mv === 'super') return [this.look.ultra.omen.pose, 0.22];
     const ult = this.act(f, s),
-      beat = (ult?.mine ? ult.act.poses : ult?.act.foe)?.find(([until]) => ult!.n < until);
+      beats = ult?.mine ? ult.act.poses : ult?.act.foe,
+      beat = beats?.find(([until]) => ult!.n < until) ?? (s.phase === 'end' ? beats?.at(-1) : undefined);
+    if (ult?.mine) this.guise = ult.act.faces?.find(([until]) => ult.n < until)?.[1];
+    else if (ult && this.spent) this.guise = 'dead';
     if (beat) return [beat[1], beat[2]];
     if (f.st === 'finish') return this.look.finisher(s.pt);
     if (f.st === 'attack' && f.mv) {
@@ -294,7 +301,7 @@ export class FighterView {
     return !!f.mv && powerOf(f.mv) !== 'light';
   }
   private emote(f: Fighter, s: Sim) {
-    this.expr = this.extra?.face ?? feeling(f, s, this.big(f), this.sting);
+    this.expr = this.extra?.face ?? this.guise ?? feeling(f, s, this.big(f), this.sting);
     const m = blend(FACES.cool, { ...FACES[this.expr], ...this.look.faces?.[this.expr] }, 1),
       t = this.time;
     if (this.expr === 'cool' || this.expr === 'smug') {
@@ -327,6 +334,7 @@ export class FighterView {
     const foe = s.f[f.id ? 0 : 1],
       quiet = s.phase === 'fight' && f.st === 'idle' && foe.st !== 'attack' && Math.abs(foe.x - f.x) > 250;
     this.bored = quiet && !s.proj.length ? this.bored + 1 : 0;
+    this.guise = undefined;
     const [t, k] = this.target(f, s);
     // let go of upside down, they go on turning the shorter way. Swung face down, they landed facing away
     if (!f.rot) {

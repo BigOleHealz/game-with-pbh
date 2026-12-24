@@ -124,12 +124,13 @@ export const stache: CharDef = {
     name: 'SPLIT DECISION',
     zoom: 1.02,
     beats: [
-      { do: 'close', to: 23, gap: 95 },
-      { do: 'hit', at: 26, y: -200, gore: 3, kind: 'blunt' },
-      { do: 'lift', from: 28, to: 139, over: 34, height: 305, turn: -90 },
-      { do: 'strain', from: 80, to: 138, every: 6, y: -330 },
+      { do: 'close', to: 23, gap: 100 },
+      { do: 'hit', at: 36, y: -190, gore: 3, kind: 'blunt' },
+      { do: 'hit', at: 50, y: -190, gore: 3, kind: 'blunt' },
+      { do: 'hit', at: 66, y: -270, gore: 4, kind: 'blunt' },
+      { do: 'strain', from: 72, to: 122, every: 8, y: -260 },
     ],
-    kill: { at: 140, style: 'tear', stop: 14 },
+    kill: { at: 130, style: 'split', stop: 18 },
     end: 300,
   },
 };

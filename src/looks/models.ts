@@ -1,6 +1,6 @@
 // The fighters who are 3D models. Each needs models/<id>.glb, made by tools/rig-model.py.
 import type { CharId } from '../moves.ts';
-import { CROUCH, mix, wrestle, type Pose } from '../poses.ts';
+import { CROUCH, wrestle, type Atk, type Pose } from '../poses.ts';
 import type { C2, Palette } from '../rig.ts';
 import { show as ace } from '../ultimates/ace.ts';
 import { show as dusty } from '../ultimates/dusty.ts';
@@ -11,8 +11,10 @@ import { brawler, strikes, type ModelLook } from './model.ts';
 
 const { hp, lp, chp, lk, sp } = strikes;
 const grab: Pose = [26, -8, 96, 96, 84, 90, -36, -54, 50, -6, 0, 0];
-const lift: Pose = [-6, -30, 164, 184, -164, -184, -26, -36, 26, -8, 0, 0];
-const tear: Pose = [-12, -36, 124, 116, -124, -116, -34, -30, 34, -2, 0, 0];
+const axe: Atk = {
+  wind: [-24, -30, 172, 206, 164, 200, -26, -40, 40, -8, 0, 0],
+  hit: [58, -6, 40, 22, 34, 20, -52, -76, 74, -10, 0, 0],
+};
 const { clinch, hoist } = wrestle([-36, -54, 50, -6]);
 const knee: Pose = [-6, 6, 70, 100, 70, 100, 100, -30, -6, -18, 0, 0];
 const back: Pose = [-22, -20, 80, 90, 80, 90, -20, -40, 36, -10, 0, 0];
@@ -331,11 +333,23 @@ export const MODELS = {
     finisher: (t) =>
       t < 28
         ? [grab, 0.25]
-        : t < 76
-          ? [lift, 0.12]
-          : t < 140
-            ? [mix(lift, tear, 0.25 + Math.sin(t * 1.9) * 0.08), 0.4]
-            : [tear, 0.5],
+        : t < 34
+          ? [hp.wind, 0.6]
+          : t < 42
+            ? [hp.hit, 0.85]
+            : t < 48
+              ? [lp.wind, 0.7]
+              : t < 56
+                ? [lp.hit, 0.85]
+                : t < 64
+                  ? [chp.wind, 0.6]
+                  : t < 82
+                    ? [chp.hit, 0.8]
+                    : t < 128
+                      ? [axe.wind, 0.1] // both fists, a long way up
+                      : t < 190
+                        ? [axe.hit, 0.9]
+                        : [brawler.win, 0.1],
     // a wave of broken ground
     drawShot(c, p, t) {
       for (let i = 4; i >= 0; i--) {

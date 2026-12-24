@@ -182,7 +182,7 @@ test('heavy is still the fighter’s own finisher, and the lake has none of its 
   assert.notEqual(own.finale.name, 'PRIME CUTS');
   const lake = won('vesna', 0, 100, 150, STAGES.lake).s;
   press(lake, 0, { press: 'th' });
-  assert.equal(lake.phase, 'dizzy');
+  assert.equal(lake.fed, false);
 });
 
 test('the CPU uses the arena finisher some of the time', () => {

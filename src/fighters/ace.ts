@@ -126,7 +126,7 @@ export const ace: CharDef = {
       { do: 'blink', at: 84, past: 130 },
       { do: 'hit', at: 96, y: -250, gore: 4, kind: 'blunt' },
     ],
-    kill: { at: 128, style: 'petals', stop: 12 },
+    kill: { at: 128, style: 'thirds', stop: 14 },
     end: 290,
   },
 };

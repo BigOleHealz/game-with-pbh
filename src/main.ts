@@ -19,7 +19,7 @@ import { noInput, OMEN, Sim, SPLAT, type Ev, type Input } from './sim.ts';
 import { Speaker } from './speaker.ts';
 import { Stage } from './stage.ts';
 import { STAGES, type StageDef, type StageId } from './stages.ts';
-import type { Act, Cue, Show } from './ultimates/show.ts';
+import type { Act, Angle, Cue, Show } from './ultimates/show.ts';
 import { World } from './world/world.ts';
 
 const params = new URLSearchParams(location.search);
@@ -39,6 +39,13 @@ interface Scene {
   /** While an ultimate is announced. */
   omen?: Show['omen'];
 }
+
+/** The camera when a match ends without a finisher. */
+const LAST_BLOW: Angle[] = [
+  { at: 0, zoom: 1.7, orbit: 0.35, on: 0.85, h: 200, cut: true, to: { zoom: 1.95, orbit: 0.15 } },
+  { at: 42, zoom: 1.35, orbit: -0.3, on: 1, h: 90, rise: -40, cut: true, to: { zoom: 1.6, orbit: 0 } },
+  { at: 112, zoom: 1.45, orbit: 0.3, on: 0, h: 220, rise: -120, cut: true, to: { orbit: 0.05 } },
+];
 
 export class Game {
   world = new World($('gl'));
@@ -386,6 +393,7 @@ export class Game {
           const { hip } = this.views[i].j;
           fx.gore.drop(i);
           fx.gutSpill(hip.x, hip.y - 20, -f.face, 2);
+          if (this.last()) this.slay(i as 0 | 1);
         });
         hud.say('SLAIN');
         snd.gore();
@@ -728,6 +736,32 @@ export class Game {
       ? { who: f.id, cut, act: cut.scene, part: 'scene', n: f.lock }
       : { who: f.id, cut, act: cut.scene, part: 'omen', n: OMEN - s.freeze, omen: cut.omen };
   }
+  /** The match is over, and nobody did anything fancy. */
+  private last = () => this.sim.phase === 'ko' && !this.sim.drawn && this.sim.f[this.sim.winner].wins >= 2;
+  /** The last blow of a match without a finisher. They still come undone. */
+  private slay(who: 0 | 1) {
+    const { fx, snd, sim } = this,
+      { head, chest, hip } = this.views[who].j,
+      dir = -sim.f[who].face;
+    for (const s of [1, -1]) {
+      fx.blood(chest.x, chest.y, s, 60, 1.2, 2.2);
+      fx.burst(chest.x, chest.y, s, 300);
+    }
+    fx.gore.spill(head.x, head.y, dir, 7, 1.3, ['jaw', 'tooth', 'eye', 'tooth', 'tooth', 'brain', 'tooth']);
+    fx.gore.spill(chest.x, chest.y, dir, 7, 1.2, ['ribs', 'lung', 'heart', 'liver', 'meat', 'spine', 'strip']);
+    for (let i = 0; i < 3; i++) fx.gore.rope(hip.x, hip.y - 30, 20, dir * (4 + i * 3), -6 - i * 3);
+    fx.fountain(chest.x, chest.y, 70);
+    fx.mist(chest.x, chest.y, 12, 1.6);
+    fx.splatLens(8, 1.2);
+    snd.crush();
+    snd.dismember();
+    this.views[who ? 0 : 1].bloody = 1;
+    this.wave(chest.x, chest.y, 1.6);
+    this.shock(chest.x, 0.8, 30);
+    this.cam.shake = 28;
+    this.p.gore = 1;
+    this.tripKick = 1;
+  }
   /** A secret finisher that somebody has pulled off is no longer a secret in the move list. */
   private seen(who: 0 | 1) {
     const { sim, mode } = this,
@@ -758,7 +792,10 @@ export class Game {
         cry: (side, c) => {
           const by = side === 'own' ? who : vic;
           if (c) this.speaker.cry(by, this.sim.f[by].ch, c);
-          else this.speaker.silence(by);
+          else {
+            this.speaker.silence(by);
+            this.views[by].spent = true;
+          }
         },
       };
     for (const [at, go] of act.cues) if (at === n) go(q);
@@ -769,7 +806,12 @@ export class Game {
   private aim(): Aim | null {
     const u = this.ultimate(),
       s = this.sim;
-    if (!u) return null;
+    if (!u) {
+      if (!this.last() || s.f[s.winner ? 0 : 1].flat) return null;
+      const w = s.winner as 0 | 1,
+        v = w ? 0 : 1;
+      return frame(LAST_BLOW, s.pt, this.views[w], this.views[v], [s.f[w].x, s.f[v].x], s.f[w].face);
+    }
     const own = s.f[u.who],
       foe = s.f[u.who ? 0 : 1],
       { omen } = u,

@@ -57,7 +57,8 @@ export const endings: Record<Encore, Fatality> = {
       { at: 204, x: 6, rot: -4 },
       { at: LANDS + 14, x: 34, rot: 90, slam: true },
     ],
-    hits: PUNCHES.map((at, i) => ({ at, dmg: 1, y: -300, gore: 1 + (i >> 2), kind: 'blunt' as const, stop: i < 4 ? 3 : 1 })),
+    // most of them only knock. Blood would hide what is happening to the head
+    hits: [PUNCHES[0], PUNCHES[3]].map((at) => ({ at, dmg: 3, y: -300, gore: 1, kind: 'blunt' as const, stop: 3 })),
     kill: { at: PLUG, style: 'stays', stop: 8 },
     end: 322,
   },
@@ -330,8 +331,8 @@ const speedBag = (P: Poses): Cut => ({
         if (i === 1) q.cry('foe', 'grunt');
         if (i === 5) q.cry('foe', 'scream');
         q.fx.gore.spill(head.x, head.y, i % 2 ? 1 : -1, i % 3 === 0 ? 1 : 0, 1.1, ['tooth']);
-        q.fx.blood(head.x, head.y, i % 2 ? 1 : -1, 8, 0.7, 1.8);
-        q.shake(5 + i * 0.5);
+        if (i % 2) q.fx.blood(head.x, head.y, i % 4 < 2 ? 1 : -1, 4, 0.7, 1.4);
+        q.shake(4 + i * 0.4);
       }),
       [116, (q) => (q.snd.bell(3), q.snd.hush(0.9))],
       ...times([120, 128, 135], (q, i) => (q.snd.scrape(), q.shake(2 + i * 2))),
@@ -343,8 +344,8 @@ const speedBag = (P: Poses): Cut => ({
           q.cry('foe', 'yell');
           q.snd.dismember();
           q.snd.whistle();
-          erupt(q, at, 0.6);
-          q.fx.fountain(at.x, at.y, 80);
+          erupt(q, at, 0.45);
+          q.fx.fountain(at.x, at.y, 34);
         },
       ],
       ...times([PLUG + 16, PLUG + 32, PLUG + 48, PLUG + 64], (q, i) => (i % 2 ? q.snd.whoosh(false) : q.snd.whistle())),
