@@ -1,0 +1,150 @@
+// How an ultimate looks and sounds. What it does to the fighters is its Ultra, in the same file, so that the
+// frames of the two can be read side by side. Nothing here affects the rules of a fight.
+import type { Sound } from '../audio.ts';
+import type { FighterView } from '../fighterView.ts';
+import type { Fx } from '../fx.ts';
+import type { Atk, Pose } from '../poses.ts';
+import type { C2, Grapple, Pt } from '../rig.ts';
+import type { Fighter } from '../sim.ts';
+
+/** What the camera does from one frame until the next of these. */
+export interface Angle {
+  at: number;
+  zoom: number;
+  /** Radians round the fighters. Positive goes to the attacker's side as the scene began. */
+  orbit?: number;
+  /** What it looks at: 0 is the attacker, 1 the victim, and how high up. The floor stays put if there is no height. */
+  on?: number;
+  h?: number;
+  /** How far the eye is above or below that height. Below makes giants of them. */
+  rise?: number;
+  roll?: number;
+  /** Jump there, instead of gliding. */
+  cut?: boolean;
+  /** How much of the way it glides in one frame. */
+  ease?: number;
+}
+
+/** What a cue has to work with. */
+export interface Cue {
+  fx: Fx;
+  snd: Sound;
+  own: FighterView;
+  foe: FighterView;
+  /** The victim's body, whichever way up they are. */
+  gut: Pt;
+  dir: number;
+  shake(by: number): void;
+  /** Bend the picture round a point. */
+  wave(at: Pt, power: number): void;
+  /** Full-screen impact frames, and a flash. Both are held back when flashing is reduced. */
+  impact(frames: number[]): void;
+  flash(power: number, colour: [number, number, number]): void;
+  /** Pull guts out of the victim, which hang from them. */
+  hang(): void;
+}
+
+type Poses = [until: number, pose: Pose, rate: number][];
+export interface Act {
+  poses: Poses;
+  /** The victim's, if being held isn't enough. */
+  foe?: Poses;
+  grips?: Grapple['grips'];
+  shots: Angle[];
+  cues: [at: number, go: (q: Cue) => void][];
+}
+
+export interface Show {
+  /** The colour the world turns, how much of it does, and how much the sky folds in on itself. */
+  dye: [number, number, number];
+  wash: number;
+  kal: number;
+  /** Held while the ultimate is announced, and how close the camera comes to it. */
+  omen: { pose: Pose; zoom: number; h: number; orbit?: number };
+  scene: Act;
+  fatal: Act;
+  /** Props, drawn in world units over the fighters. n counts from the start of the move until it connects, then
+   *  from the start of the scene. */
+  draw?(c: C2, p: Prop): void;
+}
+export interface Prop {
+  own: FighterView;
+  foe: FighterView;
+  f: Fighter;
+  part: 'move' | 'scene' | 'fatal';
+  n: number;
+  /** Frames since the game began, for things that wobble. */
+  t: number;
+  dir: number;
+}
+
+/** One blow after another: a short wind-up before each frame in `at`, going through the attacks in turn. */
+export function flurry(at: number[], attacks: Atk[], lead = 4, hold = 4): Poses {
+  return at.flatMap((n, i): Poses => {
+    const { wind, hit } = attacks[i % attacks.length];
+    return [
+      [n - Math.min(2, lead - 1), wind, 0.65],
+      [Math.min(n + hold, (at[i + 1] ?? Infinity) - lead + 1), hit, 0.85],
+    ];
+  });
+}
+/** The stance of the 3D fighters, who lead with the far leg. */
+export const STANCE: Pose = [-36, -54, 50, -6];
+/** Strung up, arms hanging. */
+export const LIMP: Pose = [4, 30, -8, 2, 12, 6, 4, -14, -6, -22, 0, 10];
+/** Flat out, for someone lying on their back. bodyRot comes from the scene. */
+export const FLOORED: Pose = [2, -10, -34, -12, 40, 60, 14, -4, -12, -30, 0, 150];
+
+/** The point k of the way from a to b. */
+export const between = (a: Pt, b: Pt, k: number): Pt => ({ x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k });
+/** A thick inked line. */
+export function cord(c: C2, path: Path2D, colour: string, w: number, ink = '#07020f') {
+  c.lineCap = c.lineJoin = 'round';
+  for (const [col, l] of [
+    [ink, w + 6],
+    [colour, w],
+  ] as const) {
+    c.strokeStyle = col;
+    c.lineWidth = l;
+    c.stroke(path);
+  }
+}
+/** An inked, filled shape. */
+export function shape(c: C2, path: Path2D, fill: string, w = 8) {
+  c.lineJoin = 'round';
+  c.strokeStyle = '#07020f';
+  c.lineWidth = w;
+  c.stroke(path);
+  c.fillStyle = fill;
+  c.fill(path);
+}
+
+/** A rope from a hand to a loop round something, tilted by `turn` radians. */
+export function rope(c: C2, from: Pt, to: Pt, [rx, ry]: number[], slack = 0, turn = 0) {
+  const p = new Path2D();
+  p.moveTo(from.x, from.y);
+  p.quadraticCurveTo((from.x + to.x) / 2, (from.y + to.y) / 2 + slack, to.x, to.y);
+  p.moveTo(to.x + rx * Math.cos(turn), to.y + rx * Math.sin(turn));
+  p.ellipse(to.x, to.y, rx, ry, turn, 0, 7);
+  c.save();
+  cord(c, p, '#d9a860', 5);
+  c.restore();
+}
+/** Zs drifting off a sleeper's head. */
+export function snore(c: C2, head: Pt, t: number) {
+  c.save();
+  for (let i = 0; i < 3; i++) {
+    const k = ((t + i * 24) % 72) / 72,
+      r = 7 + k * 13,
+      x = head.x + 26 + k * 44 + Math.sin(k * 9 + i) * 8,
+      y = head.y - 34 - k * 90;
+    c.globalAlpha = Math.sin(k * Math.PI);
+    cord(
+      c,
+      new Path2D(`M${x - r},${y - r} L${x + r},${y - r} L${x - r},${y + r} L${x + r},${y + r}`),
+      '#e6d4ff',
+      5,
+    );
+  }
+  c.restore();
+}

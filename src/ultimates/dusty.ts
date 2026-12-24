@@ -1,0 +1,196 @@
+// HIGH NOON. Roped, reeled in on to a boot, beaten against the floor on both sides, branded, and kicked out.
+import type { MoveId, Spot, Ultra } from '../moves.ts';
+import { CROUCH, wrestle, type Atk, type Pose } from '../poses.ts';
+import { between, cord, FLOORED, LIMP, rope, STANCE, type Cue, type Show } from './show.ts';
+
+/** Where he stands, and the frames on which the victim meets the floor: behind him, in front, and again. */
+const POST = -265,
+  SLAMS = [46, 60, 72, 82],
+  BRAND = 97;
+
+/** Over his head at the end of the rope and down on the other side, faster and faster. */
+function swing(from: number, to: number, back: boolean): Spot[] {
+  const n = Math.ceil((to - from) / 2);
+  return Array.from({ length: n }, (_, i) => {
+    const k = ((i + 1) / n) ** 1.7,
+      a = Math.PI * (back ? k : 1 - k);
+    return {
+      at: from + Math.round(((i + 1) / n) * (to - from)),
+      x: POST + Math.cos(a) * 205,
+      y: -Math.sin(a) * 400,
+      rot: -90 + (a * 180) / Math.PI,
+    };
+  });
+}
+
+export const ultra: Ultra = {
+  name: 'HIGH NOON',
+  room: [540, 60],
+  own: [
+    { at: 0, x: POST },
+    { at: 200, x: POST },
+  ],
+  foe: [
+    { at: 0, x: 0 },
+    { at: 10, x: 0 },
+    { at: 19, x: POST + 118, y: -70, rot: 16, slam: true },
+    { at: 27, x: POST + 128, y: -60, rot: 24 },
+    { at: 32, x: POST + 205, y: -30, rot: -80 },
+    ...swing(32, SLAMS[0], true),
+    ...swing(SLAMS[0] + 1, SLAMS[1], false),
+    ...swing(SLAMS[1] + 1, SLAMS[2], true),
+    ...swing(SLAMS[2] + 1, SLAMS[3], false),
+    { at: 85, x: POST + 205, y: 0, rot: -90 },
+    { at: 94, x: POST + 108, y: -4, rot: -6 },
+    { at: 200, x: POST + 108, y: 0, rot: -4 },
+  ],
+  hits: [
+    { at: 20, dmg: 4, y: -170, gore: 3, kind: 'blunt', power: 'heavy', stop: 8 },
+    ...SLAMS.map((at) => ({ at, dmg: 4, y: -30, gore: 4, kind: 'blunt' as const, stop: 6 })),
+    { at: BRAND, dmg: 2, y: -210, gore: 1, kind: 'blunt', stop: 4 },
+    { at: BRAND + 10, dmg: 2, y: -210, gore: 1, kind: 'blunt', stop: 0 },
+  ],
+  end: { at: 124, dmg: 16, y: -200, gore: 7, kind: 'blunt', vx: 15, vy: -12 },
+  fatal: {
+    own: [{ at: 0, x: POST }],
+    foe: [
+      { at: 0, x: POST + 110 },
+      { at: 12, x: POST + 175 },
+      { at: 20, x: POST + 175 },
+      { at: 48, x: POST + 158, y: -46, rot: 0 },
+    ],
+    hits: [],
+    kill: { at: 52, style: 'waist', stop: 16 },
+    end: 200,
+  },
+};
+
+const { hoist, slam } = wrestle(STANCE),
+  heave: Pose = [-26, -10, 76, 120, 60, 116, -40, -60, 56, 4, 0, 0],
+  strain: Pose = [-34, -20, 70, 124, 56, 118, -52, -66, 70, 10, 0, 0],
+  brand: Pose = [24, -12, 86, 94, -40, 40, ...STANCE, 0, 0],
+  draw: Pose = [-8, 0, -40, 20, 30, 90, ...STANCE, 0, 0],
+  tied: Pose = [6, 20, 12, 20, -12, 4, 4, -20, -10, -34, 0, 0];
+
+/** Red-hot iron on skin. */
+const press = (q: Cue) => {
+  q.snd.sizzle();
+  for (const s of [1, -1]) q.fx.sparks(q.own.j.h1.x, q.own.j.h1.y, s, 12, ['#ff8a1f', '#ffe14a', '#fff']);
+  q.fx.mist(q.own.j.h1.x, q.own.j.h1.y - 30, 3, 0.7, 40);
+};
+const waist = ({ hip, chest }: Cue['foe']['j']) => between(hip, chest, 0.3);
+
+export const show = (A: Record<MoveId, Atk>, P: Record<string, Pose>): Show => ({
+  dye: [1.35, 0.78, 0.26],
+  wash: 0.72,
+  kal: 0,
+  omen: { pose: P.win, zoom: 1.75, h: 232, orbit: -0.3 },
+  scene: {
+    poses: [
+      [9, heave, 0.4],
+      [17, A.lk.wind, 0.55],
+      [29, A.lk.hit, 0.8],
+      ...SLAMS.flatMap((at, i): [number, Pose, number][] => [
+        [at - 4 + i, hoist, 0.4],
+        [at + 3 - (i ? 1 : 0), slam, 0.6],
+      ]),
+      [93, draw, 0.35],
+      [115, brand, 0.55],
+      [122, A.lk.wind, 0.5],
+      [150, A.lk.hit, 0.85],
+    ],
+    foe: [
+      [19, [30, 10, 40, 50, 50, 60, 60, 20, 50, 10, 0, 0], 0.4],
+      [84, FLOORED, 0.25],
+      [96, tied, 0.3],
+      [200, [-16, -44, 20, 30, -20, 4, 10, -20, -14, -40, 0, 0], 0.35],
+    ],
+    shots: [
+      { at: 0, zoom: 1.05, orbit: -0.2, on: 0.5, ease: 0.2 },
+      { at: 18, zoom: 1.45, orbit: 0.32, on: 0.6, h: 170, ease: 0.3 },
+      { at: 32, zoom: 0.92, orbit: 0, on: 0, h: 250, ease: 0.25 },
+      { at: 90, zoom: 1.75, orbit: 0.34, on: 0.75, h: 210, cut: true, ease: 0.03 },
+      { at: 122, zoom: 1.1, orbit: -0.1, on: 0.7, ease: 0.4 },
+    ],
+    cues: [
+      [1, (q) => q.snd.whip()],
+      [10, (q) => q.snd.whip()],
+      [20, (q) => q.hang()],
+      ...SLAMS.map((at, i): [number, (q: Cue) => void] => [
+        at,
+        (q) => {
+          q.snd.crash(0.5 + i * 0.12);
+          q.fx.rubble(q.gut.x, -4, 3);
+          q.fx.splash(q.gut.x, 30, 1.5);
+          q.fx.gore.jolt(q.gut.x, 280, 9);
+          q.fx.gutSpill(q.gut.x, -24, i % 2 ? 1 : -1, i > 1 ? 1 : 0);
+          q.wave(q.gut, 0.6 + i * 0.2);
+          q.shake(14 + i * 3);
+        },
+      ]),
+      ...SLAMS.slice(0, 3).map((at): [number, (q: Cue) => void] => [at + 4, (q) => q.snd.whoosh(true)]),
+      [88, (q) => q.snd.hush(0.8)],
+      [BRAND, press],
+      [BRAND + 10, press],
+    ],
+  },
+  fatal: {
+    poses: [
+      [8, A.bsp.wind, 0.4],
+      [16, A.bsp.hit, 0.6],
+      [30, heave, 0.4],
+      [52, strain, 0.12],
+      [70, heave, 0.6],
+      [200, P.win, 0.07],
+    ],
+    foe: [
+      [18, tied, 0.3],
+      [80, [-20, -50, -60, -70, 70, 60, 20, -20, -20, -50, 0, 0], 0.2],
+    ],
+    shots: [
+      { at: 0, zoom: 1.25, orbit: -0.3, on: 0.5, ease: 0.15 },
+      { at: 22, zoom: 1.7, orbit: 0.3, on: 0.85, h: 220, ease: 0.05 },
+      { at: 52, zoom: 1.12, orbit: 0.1, on: 0.6, ease: 0.15 },
+      { at: 110, zoom: 1.35, orbit: -0.3, on: 0.3, h: 200, rise: -60, ease: 0.03 },
+    ],
+    cues: [
+      [8, (q) => q.snd.whip()],
+      [16, (q) => q.snd.hush(0.7)],
+      ...[24, 30, 35, 39, 43, 46, 49].map((at): [number, (q: Cue) => void] => [
+        at,
+        (q) => {
+          const { x, y } = waist(q.foe.j);
+          q.snd.strain();
+          for (const s of [1, -1]) q.fx.blood(x, y, s, 9, 0.5, 2.4);
+          q.fx.gore.spill(x, y, at % 2 ? 1 : -1, 1, 0.7, ['meat', 'strip']);
+          q.shake(6);
+        },
+      ]),
+    ],
+  },
+  draw(c, { own, foe, part, n, t }) {
+    const { h1 } = own.j,
+      { hip, chest } = foe.j;
+    if (part === 'move') return; // render.ts throws the rope, as for any move that pulls
+    const turn = Math.atan2(chest.y - hip.y, chest.x - hip.x) + Math.PI / 2;
+    if (part === 'scene' && n < 92) rope(c, h1, waist(foe.j), [38, 13], n < 9 ? 30 - n * 3 : 0, turn);
+    if (part === 'fatal' && n < 52) {
+      const out = Math.min(1, Math.max(0, (n - 8) / 6)),
+        spin = { x: h1.x + Math.cos(t * 0.55) * 46, y: h1.y - 34 + Math.sin(t * 0.55) * 12 },
+        tight = Math.min(1, Math.max(0, (n - 18) / 32));
+      rope(c, h1, between(spin, waist(foe.j), out), [44 - tight * 32, 14 - tight * 7], 24 * (1 - tight), 0);
+    }
+    if (part !== 'scene' || n < 86 || n > 121) return;
+    const heat = 0.75 + 0.25 * Math.sin(t * 0.8),
+      shoe = new Path2D('M-15,17 C-30,-6 -20,-24 0,-24 C20,-24 30,-6 15,17');
+    c.translate(h1.x, h1.y);
+    c.rotate(own.face * 0.5);
+    c.shadowColor = '#ff4a1f';
+    c.shadowBlur = 40 * heat;
+    cord(c, shoe, '#ff5a1f', 11);
+    c.shadowBlur = 0;
+    c.strokeStyle = '#ffe9a0';
+    c.lineWidth = 4 * heat;
+    c.stroke(shoe);
+  },
+});
