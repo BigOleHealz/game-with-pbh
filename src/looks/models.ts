@@ -1,6 +1,6 @@
 // The fighters who are 3D models. Each needs models/<id>.glb, made by tools/rig-model.py.
 import type { CharId } from '../moves.ts';
-import { mix, wrestle, type Pose } from '../poses.ts';
+import { CROUCH, mix, wrestle, type Pose } from '../poses.ts';
 import type { C2, Palette } from '../rig.ts';
 import { brawler, strikes, type ModelLook } from './model.ts';
 
@@ -33,6 +33,35 @@ function streak(c: C2, p: Palette, t: number, len: number, w: number) {
   }
   c.globalAlpha = 1;
 }
+/** Steel jaws on the floor, which spring open once it is ready. */
+function bearTrap(c: C2, p: Palette, age: number) {
+  const open = Math.min(1, age / 18),
+    tooth = (x: number, y: number, a: number) =>
+      new Path2D(`M${x - 5},${y} L${x + Math.sin(a) * 20},${y - Math.cos(a) * 20} L${x + 5},${y} Z`);
+  inked(c, new Path2D('M-44,2 L-40,-8 L40,-8 L44,2 Z'), '#4c4658', 4);
+  for (const s of [-1, 1])
+    for (let i = 0; i < 4; i++) {
+      const k = i / 3;
+      inked(c, tooth(s * (12 + k * 28), -8 - (1 - k) * 4, s * (0.15 + open * 0.55)), '#cfd3e6', 3);
+    }
+  inked(c, new Path2D('M-12,-8 L-8,-14 L8,-14 L12,-8 Z'), age > 18 && age % 40 < 8 ? '#fff' : p.glow2, 3);
+}
+/** A drifting cloud of sleep. */
+function yawn(c: C2, p: Palette, age: number) {
+  const grow = Math.min(1, 0.45 + age / 26);
+  c.save();
+  c.scale(grow, grow);
+  for (let i = 0; i < 9; i++) {
+    const a = i * 2.4 + age * 0.05,
+      r = i ? 38 : 0;
+    c.globalAlpha = 0.34;
+    c.fillStyle = i % 2 ? p.glow : p.glow2;
+    c.beginPath();
+    c.arc(Math.cos(a) * r, Math.sin(a) * r, 34 - (i % 3) * 5, 0, 7);
+    c.fill();
+  }
+  c.restore();
+}
 const inked = (c: C2, p: Path2D, fill: string, w = 5) => {
   c.lineJoin = 'round';
   c.strokeStyle = '#07020f';
@@ -51,6 +80,21 @@ export const MODELS = {
       { a: '#7d2f8c', rim: '#c8a0ff', glow: '#c07aff', glow2: '#5a2aff' },
     ],
     poses: { win: [-6, -14, -30, 64, 100, 196, -16, -14, 16, 2, 0, 0] }, // a hand to the hat
+    attacks: {
+      // slides a trap along the floor
+      dsp: {
+        wind: [22, 0, -70, -50, 40, 100, -24, -44, 40, -20, 0, 0],
+        hit: [46, -10, 66, 52, -20, 40, -48, -66, 74, -20, 0, 0],
+        still: true,
+      },
+      // one turn overhead, then out
+      bsp: {
+        wind: [-8, -6, 172, 200, 50, 110, -24, -38, 30, -10, 0, 0],
+        hit: [32, -10, 96, 92, 60, 90, -42, -56, 60, -4, 0, 0],
+        follow: [-24, -4, 30, 112, 40, 110, -30, -56, 46, -10, 0, 0],
+        still: true,
+      },
+    },
     throws: {
       fwd: {
         poses: [
@@ -92,7 +136,8 @@ export const MODELS = {
                     ? [hp.hit, 0.8]
                     : [brawler.win, 0.1],
     // a red-hot horseshoe
-    drawShot(c, p, t) {
+    drawShot(c, p, t, { mv, t: age }) {
+      if (mv === 'dsp') return bearTrap(c, p, age);
       streak(c, p, t, 150, 24);
       c.rotate(t * 0.35);
       const s = new Path2D(
@@ -122,6 +167,17 @@ export const MODELS = {
       sp: {
         wind: [-22, 0, -110, -170, 80, 110, -8, -14, 88, -30, 0, 0],
         hit: [46, -16, 84, 60, -50, 20, -50, -70, 68, -4, 0, 0],
+      },
+      // feet first
+      dsp: {
+        wind: [16, -10, 30, 100, 20, 90, -40, -72, 74, -20, 0, 0],
+        hit: [-58, 44, -50, -30, -100, -80, 62, -70, 84, 88, 0, 0],
+        still: true,
+      },
+      // the same wind-up as his fastball, but let go early
+      bsp: {
+        wind: [-26, -6, -116, -172, 74, 104, -8, -14, 90, -30, 0, 0],
+        hit: [24, -26, 132, 112, -50, 20, -48, -68, 66, -4, 0, 0],
       },
     },
     throws: {
@@ -190,6 +246,18 @@ export const MODELS = {
         wind: [-18, -12, 172, 200, 160, 192, -30, -46, 24, -15, 0, 0],
         hit: [64, 0, 40, 16, 52, 26, 0, -76, 86, -20, 0, 0],
       },
+      dsp: {
+        wind: [32, -6, -30, 60, 20, 90, -30, -66, 62, -40, 0, 0],
+        hit: [-12, -20, 60, 150, -60, 20, 120, -24, -18, -44, 0, 0],
+        still: true,
+      },
+      // arms wide, then a hook for whoever took the bait
+      bsp: {
+        wind: [-8, -16, -40, 0, 50, 30, -18, -28, 22, -6, 0, 0],
+        hit: [-14, -24, -64, -30, 76, 96, -18, -28, 22, -6, 0, 0],
+        follow: [42, -12, 96, 94, -50, 40, -46, -58, 64, -4, 0, 0],
+        still: true,
+      },
     },
     throws: {
       fwd: {
@@ -254,6 +322,19 @@ export const MODELS = {
       idle: [6, 6, 8, 106, 34, 104, -12, -30, 20, -6, 0, 0],
       win: [-10, -22, 150, 226, 146, 222, -12, -10, 12, 2, 0, 0], // a good stretch
     },
+    attacks: {
+      // on his back, one hand behind his head
+      dsp: {
+        wind: [36, 20, 20, 40, 10, 30, ...CROUCH, 0, 0],
+        hit: [-4, 16, 172, 250, 14, 24, 12, -10, 46, -40, -88, 0],
+        still: true,
+      },
+      bsp: {
+        wind: [-16, -30, 150, 226, 146, 222, -14, -20, 16, 0, 0, 0],
+        hit: [20, -24, 72, 172, 40, 30, -22, -36, 28, -6, 0, 0],
+        still: true,
+      },
+    },
     throws: {
       fwd: {
         poses: [
@@ -298,7 +379,8 @@ export const MODELS = {
                         ? [chp.hit, 0.8]
                         : [slump, 0.06],
     // his slipper
-    drawShot(c, p, t) {
+    drawShot(c, p, t, { mv, t: age }) {
+      if (mv === 'bsp') return yawn(c, p, age);
       streak(c, p, t, 110, 22);
       c.rotate(t * 0.28);
       inked(

@@ -443,6 +443,37 @@ export class Game {
         snd.whoosh(true);
         this.cam.shake = Math.max(this.cam.shake, 8);
         break;
+      case 'amp': {
+        const { glow, glow2 } = this.views[e.who].pal;
+        fx.ring(e.x, e.y, 190, glow);
+        fx.ring(e.x, e.y, 110, '#ffffff');
+        fx.sparks(e.x, e.y, 1, 16, [glow, glow2, '#fff']);
+        fx.sparks(e.x, e.y, -1, 16, [glow, glow2, '#fff']);
+        this.flash(0.25, [1, 0.9, 0.6]);
+        snd.ching();
+        break;
+      }
+      case 'armor':
+        fx.sparks(e.x, e.y, -e.dir, 26, ['#b9b2cc', '#fff', '#ff8a1f']);
+        fx.rubble(e.x, e.y, 3);
+        fx.guard(e.x, e.y, e.dir, 100);
+        this.cam.shake = Math.max(this.cam.shake, 8);
+        snd.knock();
+        this.land(e.who, blockFeel('heavy'));
+        break;
+      case 'parry':
+        fx.ring(e.x, e.y, 210, '#ffec3d');
+        fx.sparks(e.x, e.y, e.dir, 24, ['#ffec3d', '#fff']);
+        this.flash(0.3, [1, 0.9, 0.4]);
+        snd.ching();
+        this.land(e.who, blockFeel('heavy'));
+        break;
+      case 'trait':
+        this.payoff(e.who, e.x, e.y);
+        break;
+      case 'rest':
+        fx.ring(e.x, -60, 160, this.views[e.who].pal.glow);
+        break;
       case 'hurl':
         snd.hurl();
         this.cam.shake = Math.max(this.cam.shake, 6);
@@ -533,6 +564,42 @@ export class Game {
     }
   }
 
+  /** What a fighter's own trick looks like when it comes off. */
+  private payoff(who: 0 | 1, x: number, y: number) {
+    const { fx, snd } = this,
+      foe = who ? 0 : 1,
+      { glow, glow2 } = this.views[who].pal;
+    switch (CHARS[this.views[who].ch].trait.kind) {
+      case 'wounds':
+        for (let i = 0; i < 5; i++) {
+          const at = -50 - Math.random() * 230;
+          fx.slash(x, at, (Math.random() - 0.5) * 2.6, 240, i % 2 ? '#ff1f4b' : glow, 20);
+          fx.blood(x, at, i % 2 ? 1 : -1, 16, 0.9, 2);
+        }
+        fx.gutSpill(x, y, Math.random() < 0.5 ? 1 : -1, 1);
+        this.gut(foe);
+        snd.gore();
+        break;
+      case 'count':
+        fx.ring(x, y, 300, '#ffffff');
+        fx.ring(x, y, 190, glow);
+        fx.sparks(x, y, this.sim.f[who].face, 40, ['#fff', glow, glow2]);
+        fx.gore.spill(x, y, this.sim.f[who].face, 4, 1.2, ['tooth', 'tooth', 'eye', 'meat']);
+        this.impact([1, 1, 3, 3]);
+        snd.crash();
+        break;
+      case 'temper':
+        fx.sparks(x, y, 1, 30, ['#fff', '#ff5a1f', '#ffd23a']);
+        fx.sparks(x, y, -1, 30, ['#fff', '#ff5a1f', '#ffd23a']);
+        this.cam.shake = Math.max(this.cam.shake, 10);
+        snd.boom();
+        break;
+      default:
+        fx.ring(x, y, 170, glow);
+        snd.squelch(0.4);
+    }
+  }
+
   /** Pull a loop of guts out of a fighter's belly. It swings from them until they die or the round ends. */
   gut(who: 0 | 1) {
     const f = this.sim.f[who],
@@ -583,6 +650,12 @@ export class Game {
       w.hold(s.f[1], v);
       v.cloth();
       w.cloth();
+    }
+    // open wounds drip, more the more there are
+    for (const f of s.f) {
+      const v = this.views[f.id ? 0 : 1];
+      if (frozen || !f.pips || CHARS[f.ch].trait.kind !== 'wounds' || this.t % (30 / f.pips) >= 1) continue;
+      this.fx.blood(v.j.chest.x, v.j.chest.y + 30, this.t % 4 < 2 ? 1 : -1, 2, 0.25, 2);
     }
     this.rattle();
     if (!frozen || this.t % 4 === 0) this.fx.update();

@@ -381,8 +381,6 @@ function moves(game: Game, h: C2) {
       ['LIGHT', on((m) => m.lp)],
       ['HEAVY', on((m) => m.hp)],
       ['KICK', on((m) => m.lk)],
-      ['SPECIAL', on((m) => m.sp)],
-      ['RUSH', on((m) => `FORWARD + ${m.sp}`)],
       ['LAUNCHER', on((m) => `${m.d} + ${m.hp}`)],
       ['SWEEP', on((m) => `${m.d} + ${m.lk}`)],
       ['THROW, OR ESCAPE ONE', on((m) => `${m.lp} + ${m.lk}`)],
@@ -390,15 +388,23 @@ function moves(game: Game, h: C2) {
       ['LIFT A BOULDER, THEN SMASH IT', on((m) => `${m.lp} + ${m.hp}, THEN ANY ATTACK`)],
       ['BLOCK', 'HOLD BACK'],
       ['DASH', 'DOUBLE TAP LEFT OR RIGHT'],
+      [C.moves.sp.name!, on((m) => m.sp)],
+      [C.moves.fsp.name!, on((m) => `FORWARD + ${m.sp}`)],
+      [C.moves.dsp.name!, on((m) => `${m.d} + ${m.sp}`)],
+      [C.moves.bsp.name!, on((m) => `BACK + ${m.sp}`)],
+      ['POWERED-UP SPECIAL', `A THIRD OF THE METER, ${on((m) => `${m.hp} + ${m.sp}`)}`],
       [`ULTRA: ${C.ultra.name}`, `FULL METER, ${on((m) => m.su)}`],
       [`FINISHER: ${C.finisher.name}`, `END THEM, GET CLOSE, ${on((m) => m.hp)}`],
     ];
   drip(h, C.name, 640, 62, 74, 70);
   line(h, `◀   ${who(game, i)}   ▶`, 640, 122, 32, P_COL[i]);
   rows.forEach(([name, s], n) => {
-    const y = 164 + n * 37;
-    line(h, name, 610, y, 31, n > 11 ? '#ffec3d' : '#ff7a94', { al: 'right', max: 570 });
-    line(h, s, 650, y, 29, '#fff', { al: 'left', max: 600 });
+    const y = 158 + n * 27.5;
+    line(h, name, 610, y, 24, n > 14 ? '#ffec3d' : n > 9 ? '#36f0ff' : '#ff7a94', { al: 'right', max: 570 });
+    line(h, s, 650, y, 22, '#fff', { al: 'left', max: 600 });
+  });
+  line(h, `${C.trait.name}:  ${C.trait.tip}`, 640, 158 + rows.length * 27.5 + 8, 23, '#36f0ff', {
+    max: 1200,
   });
   hints(h, [
     [k.side, 'OTHER FIGHTER'],

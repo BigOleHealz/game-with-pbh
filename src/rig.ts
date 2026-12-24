@@ -3,6 +3,7 @@ import type { FighterView } from './fighterView.ts';
 import type { MoveId } from './moves.ts';
 import type { Atk, Pose } from './poses.ts';
 import type { Actor } from './puppet.ts';
+import type { Proj } from './sim.ts';
 
 export interface Pt {
   x: number;
@@ -228,7 +229,7 @@ export interface Look {
   /** Over everything: shoulder armour. */
   drawTop?(v: FighterView, c: C2): void;
   /** The projectile, flying towards +x. */
-  drawShot(c: C2, p: Palette, t: number): void;
+  drawShot(c: C2, p: Palette, t: number, shot: Pick<Proj, 'mv' | 't'>): void;
   /** The projectile kicks up spray from the lake. */
   shotSplash?: boolean;
 }

@@ -42,11 +42,17 @@ const queue: [Press[], Press[]] = [[], []];
 const taps: [Dirs, Dirs] = [noDirs(), noDirs()];
 /** The last attacks each player's fighter received, and how many ms each took to get there. */
 export const recent: [{ b: Btn; ms: number }[], { b: Btn; ms: number }[]] = [[], []];
-/** Light and heavy, or light and kick, pressed within this many ms of each other count as together. */
+/** Light and heavy, light and kick, or heavy and special, pressed within this many ms of each other count
+ *  as together. */
 const CHORD = 70;
+const CHORDS: [Btn, Btn, Btn][] = [
+  ['lp', 'hp', 'gr'],
+  ['lp', 'lk', 'th'],
+  ['hp', 'sp', 'ex'],
+];
 const together = (a: Btn, b: Btn): Btn | null =>
-  a === b || (a !== 'lp' && b !== 'lp') ? null : a === 'hp' || b === 'hp' ? 'gr' : 'th';
-/** Each player's last light, heavy or kick. */
+  CHORDS.find(([p, q]) => (a === p && b === q) || (a === q && b === p))?.[2] ?? null;
+/** Each player's last attack, unless it was an ultra. */
 const lastHit: [Press | null, Press | null] = [null, null];
 const keyAt = new Map<string, number>();
 let frame = 0;
@@ -163,14 +169,14 @@ export function clearQueue() {
 /** Hold an attack until the next step. Presses on different frames each get a step, in order, even if
  *  several frames pass between steps (fast screens, slow motion). On the same frame the stronger wins. */
 function add(i: 0 | 1, b: Attack, at: number) {
-  if (b === 'lp' || b === 'hp' || b === 'lk') {
+  if (b !== 'su') {
     const first = lastHit[i];
     lastHit[i] = { b, at, frame };
     const both = first && Math.abs(at - first.at) <= CHORD && together(first.b, b);
     if (both) {
       lastHit[i] = null;
       // on the same frame they are one press; otherwise the first keeps its own step, and sim.ts turns
-      // the attack it started into a lift or a throw
+      // the attack it started into a lift, a throw or a powered-up special
       const q = queue[i].at(-1);
       if (q?.frame === frame && q.b === first.b) q.b = both;
       else queue[i].push({ b: both, at, frame });
@@ -179,7 +185,7 @@ function add(i: 0 | 1, b: Attack, at: number) {
   } else lastHit[i] = null;
   const last = queue[i].at(-1);
   if (last?.frame !== frame) queue[i].push({ b, at, frame });
-  else if (last.b !== 'gr' && last.b !== 'th' && RANK.indexOf(b) > RANK.indexOf(last.b))
+  else if (RANK.indexOf(last.b as Attack) >= 0 && RANK.indexOf(b) > RANK.indexOf(last.b as Attack))
     Object.assign(last, { b, at });
 }
 /** Pass on key k to each player it belongs to, if any. */
