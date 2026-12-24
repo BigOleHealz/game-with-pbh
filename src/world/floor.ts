@@ -119,4 +119,3 @@ export function floorMaterial(s: Shared, tex: Rock, mirror: number, ripple: stri
   };
   return m;
 }
-

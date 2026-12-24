@@ -22,14 +22,31 @@ export const both = <T>(f: (side: number) => T | T[]) => [-1, 1].flatMap(f) as T
  *  graphics card draws several times faster. */
 export const join = (g: BufferGeometry[]) => {
   const q = mergeGeometries(
-    g.map((p) => (p.index ? p : p.setIndex(Array.from({ length: p.attributes.position.count }, (_, i) => i)))),
+    g.map((p) =>
+      p.index ? p : p.setIndex(Array.from({ length: p.attributes.position.count }, (_, i) => i)),
+    ),
   );
   if (!q) throw new Error('shapes that differ in what they have can’t be joined');
   return q;
 };
 /** A copy that differs from the one it is made from in place, turn and size. */
-export const copy = (g: BufferGeometry, x: number, y: number, z: number, s: P3 = [1, 1, 1], ry = 0, rz = 0, rx = 0) =>
-  g.clone().scale(...s).rotateX(rx).rotateY(ry).rotateZ(rz).translate(x, y, z);
+export const copy = (
+  g: BufferGeometry,
+  x: number,
+  y: number,
+  z: number,
+  s: P3 = [1, 1, 1],
+  ry = 0,
+  rz = 0,
+  rx = 0,
+) =>
+  g
+    .clone()
+    .scale(...s)
+    .rotateX(rx)
+    .rotateY(ry)
+    .rotateZ(rz)
+    .translate(x, y, z);
 
 /** Uneven, about -1 to 1. `k` is how fine it is. */
 export const grit = (x: number, y: number, z: number, k: number) =>
@@ -44,9 +61,25 @@ export const rod = (r1: number, r2: number, h: number, kind: Kind, color: string
   of(new CylinderGeometry(r1, r2, h, n), kind, color, blood);
 /** Turned on a lathe. Points are how far out, and how high. */
 export const turned = (p: [number, number][], kind: Kind, color: string, blood = 0, n = 32) =>
-  of(new LatheGeometry(p.map(([a, b]) => new Vector2(a, b)), n), kind, color, blood);
+  of(
+    new LatheGeometry(
+      p.map(([a, b]) => new Vector2(a, b)),
+      n,
+    ),
+    kind,
+    color,
+    blood,
+  );
 /** Cut out of a plate, with its edges taken off. The middle of its thickness is z = 0. */
-export const plate = (q: Shape, deep: number, kind: Kind, color: string, blood = 0, edge = 2.5, curveSegments = 14) =>
+export const plate = (
+  q: Shape,
+  deep: number,
+  kind: Kind,
+  color: string,
+  blood = 0,
+  edge = 2.5,
+  curveSegments = 14,
+) =>
   of(
     new ExtrudeGeometry(q, {
       depth: deep - edge * 2,

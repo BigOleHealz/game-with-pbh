@@ -133,16 +133,16 @@ export class World {
   private surround({ below, above, back, front }: Lighting['around'], size: number) {
     const rgb = (c: number[]) => `vec3(${c.map((v) => v.toFixed(3)).join(', ')})`;
     return new Mesh(
-        new SphereGeometry(size, 32, 16),
-        new ShaderMaterial({
-          side: 1,
-          vertexShader: `varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
-          fragmentShader: `varying vec3 d; void main(){ vec3 n = normalize(d);
+      new SphereGeometry(size, 32, 16),
+      new ShaderMaterial({
+        side: 1,
+        vertexShader: `varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
+        fragmentShader: `varying vec3 d; void main(){ vec3 n = normalize(d);
             vec3 c = mix(${rgb(below)}, ${rgb(above)}, smoothstep(-.3, .6, n.y));
             c += ${rgb(back)} * smoothstep(.8, .98, dot(n, normalize(vec3(0., .35, -1.))));
             c += ${rgb(front)} * smoothstep(.86, .97, dot(n, normalize(vec3(-.6, .75, .8))));
             gl_FragColor = vec4(c, 1.); }`,
-        }),
+      }),
     );
   }
 
@@ -242,7 +242,7 @@ export class World {
   resize(w: number, h: number) {
     this.gl.setSize(w, h, false);
     this.pic.setSize(w, h);
-    this.mirror.setSize(Math.round(w * 0.42), Math.round(h * 0.42));
+    this.mirror.setSize(Math.round(w * 0.36), Math.round(h * 0.36));
     this.post.resize(w, h);
     for (const s of [this.back, this.front]) s.resize(w, h);
   }

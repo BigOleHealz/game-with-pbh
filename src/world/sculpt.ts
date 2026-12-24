@@ -25,10 +25,12 @@ const lump = (d: Lump['d'], { color, kind, blood = 0, cut }: Look): Lump => ({ d
 export const ball = (c: P3, r: number | P3, look: Look) => {
   const [a, b, e] = typeof r === 'number' ? [r, r, r] : r,
     least = Math.min(a, b, e);
-  return lump(
-    (x, y, z) => (Math.hypot((x - c[0]) / a, (y - c[1]) / b, (z - c[2]) / e) - 1) * least,
-    look,
-  );
+  return lump((x, y, z) => {
+    const i = (x - c[0]) / a,
+      j = (y - c[1]) / b,
+      k = (z - c[2]) / e;
+    return (Math.sqrt(i * i + j * j + k * k) - 1) * least;
+  }, look);
 };
 /** A round bar from a to b, whose ends may differ in thickness. */
 export const bar = (a: P3, b: P3, ra: number, rb: number, look: Look) => {
@@ -38,22 +40,25 @@ export const bar = (a: P3, b: P3, ra: number, rb: number, look: Look) => {
     const px = x - a[0],
       py = y - a[1],
       pz = z - a[2],
-      t = Math.max(0, Math.min(1, (px * ux + py * uy + pz * uz) / ll));
-    return Math.hypot(px - ux * t, py - uy * t, pz - uz * t) - (ra + (rb - ra) * t);
+      t = Math.max(0, Math.min(1, (px * ux + py * uy + pz * uz) / ll)),
+      i = px - ux * t,
+      j = py - uy * t,
+      k = pz - uz * t;
+    return Math.sqrt(i * i + j * j + k * k) - (ra + (rb - ra) * t);
   }, look);
 };
 /** Bars end to end. Each point is x, y, z and thickness. */
 export const cord = (p: [number, number, number, number][], look: Look) =>
-  p
-    .slice(1)
-    .map((q, i) => bar([p[i][0], p[i][1], p[i][2]], [q[0], q[1], q[2]], p[i][3], q[3], look));
+  p.slice(1).map((q, i) => bar([p[i][0], p[i][1], p[i][2]], [q[0], q[1], q[2]], p[i][3], q[3], look));
 /** A block with rounded edges. */
 export const block = (c: P3, half: P3, round: number, look: Look) =>
   lump((x, y, z) => {
     const a = Math.abs(x - c[0]) - half[0] + round,
       b = Math.abs(y - c[1]) - half[1] + round,
       e = Math.abs(z - c[2]) - half[2] + round;
-    return Math.hypot(Math.max(a, 0), Math.max(b, 0), Math.max(e, 0)) + Math.min(Math.max(a, b, e), 0) - round;
+    return (
+      Math.hypot(Math.max(a, 0), Math.max(b, 0), Math.max(e, 0)) + Math.min(Math.max(a, b, e), 0) - round
+    );
   }, look);
 
 export interface Form {
@@ -170,7 +175,11 @@ export function sculpt({ lumps, from, to, cell, melt, bumps, rough = 0 }: Form):
         ]) {
           const out = q * cell * 0.7;
           shut +=
-            w * Math.max(0, 1 - dist(lumps, X + (n[0] / l) * out, Y + (n[1] / l) * out, Z + (n[2] / l) * out) / out);
+            w *
+            Math.max(
+              0,
+              1 - dist(some, X + (n[0] / l) * out, Y + (n[1] / l) * out, Z + (n[2] / l) * out) / out,
+            );
         }
         // the nearest lumps colour it, and the nearest one says what it is made of
         let r = 0,
@@ -203,9 +212,12 @@ export function sculpt({ lumps, from, to, cell, melt, bumps, rough = 0 }: Form):
       for (let x = 1; x < nx - 1; x++) {
         const inside = grid[id(x, y, z)] < 0,
           q = (i: number, j: number, k: number) => corner[id(x - i, y - j, z - k)];
-        if (inside !== grid[id(x + 1, y, z)] < 0) face(q(0, 1, 1), q(0, 0, 1), q(0, 1, 0), q(0, 0, 0), !inside);
-        if (inside !== grid[id(x, y + 1, z)] < 0) face(q(1, 0, 1), q(1, 0, 0), q(0, 0, 1), q(0, 0, 0), !inside);
-        if (inside !== grid[id(x, y, z + 1)] < 0) face(q(1, 1, 0), q(0, 1, 0), q(1, 0, 0), q(0, 0, 0), !inside);
+        if (inside !== grid[id(x + 1, y, z)] < 0)
+          face(q(0, 1, 1), q(0, 0, 1), q(0, 1, 0), q(0, 0, 0), !inside);
+        if (inside !== grid[id(x, y + 1, z)] < 0)
+          face(q(1, 0, 1), q(1, 0, 0), q(0, 0, 1), q(0, 0, 0), !inside);
+        if (inside !== grid[id(x, y, z + 1)] < 0)
+          face(q(1, 1, 0), q(0, 1, 0), q(1, 0, 0), q(0, 0, 0), !inside);
       }
   const g = new BufferGeometry();
   g.setAttribute('position', new Float32BufferAttribute(pos, 3));

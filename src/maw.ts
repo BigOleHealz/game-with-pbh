@@ -123,14 +123,14 @@ export function jaws(s: Shared) {
           float r = length(q), w = n2(q * 5. + time * .4) - .5;
           float gap = open * .74 * sqrt(max(0., 1. - q.x * q.x * 1.45)), e = abs(q.y + w * .07) - gap;
           // creases run out from the opening, with veins and pimples between them
-          vec2 c1 = vec2(q.x * 30. + w * 4., e * 7.);
+          vec2 c1 = vec2(q.x * 21. + w * 2.5, e * 5. + w);
           float crease = n2(c1) * .6 + n2(c1 * vec2(2.3, 3.) + 5.) * .4, pimple = n2(q * 34.), vein = smoothstep(.07, .0, abs(n2(q * vec2(9., 13.) + 7.) - .5));
-          float relief = crease * 5. + pimple * 1.4;
+          float relief = (crease * 4. + pimple * 1.6) * smoothstep(2.4, .6, length(fwidth(q)) * 200.);
           vec3 dx = dFdx(vAt), dy = dFdy(vAt), n = normalize(cross(dx, dy)); n *= sign(n.y + 1e-4);
           vec3 r1 = cross(dy, n), r2 = cross(n, dx); float det = dot(dx, r1);
           n = normalize(abs(det) * n - sign(det) * (dFdx(relief) * r1 + dFdy(relief) * r2));
           vec3 v = normalize(cameraPosition - vAt), l1 = normalize(vec3(-.42, .62, .7)), l2 = normalize(vec3(-.26, .7, -.6));
-          vec3 skin = mix(vec3(.16, .008, .02), vec3(.42, .06, .07), crease) * (1. - vein * .5) * mix(1.25, .5, smoothstep(.1, .5, e));
+          vec3 skin = mix(vec3(.07, .004, .01), vec3(.25, .03, .035), crease) * (1. - vein * .5) * mix(1.25, .5, smoothstep(.1, .5, e));
           vec3 flesh = skin * (.25 + vec3(1., .85, .78) * max(0., dot(n, l1)) * 1.5 + vec3(1., .3, .4) * max(0., dot(n, l2)) * 1.3);
           flesh += vec3(1., .85, .8) * pow(max(0., dot(n, normalize(l1 + v))), 60.) * .55 + vec3(1., .4, .5) * pow(max(0., dot(n, normalize(l2 + v))), 34.) * .7;
           flesh += vec3(.5, .03, .02) * heat * smoothstep(.3, .0, e) * .5; // the glow shines through

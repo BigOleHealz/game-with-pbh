@@ -203,7 +203,7 @@ export class Post {
   }
   resize(w: number, h: number) {
     for (const f of this.fb) f.setSize(w, h);
-    this.skyPic.setSize(Math.round(w * 0.55), Math.round(h * 0.55));
+    this.skyPic.setSize(Math.round(w * 0.45), Math.round(h * 0.45));
   }
 
   /** Paint the sky that this camera sees. */

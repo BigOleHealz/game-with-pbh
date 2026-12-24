@@ -47,9 +47,9 @@ const LOOKS: Record<
   bone: [2, 0.56, 0, 74, 0.8, '#3a2413', 0.42],
   steel: [3, 0.27, 0.92, 120, 0.5, '#4a2413', 0.27],
   iron: [3, 0.6, 0.7, 110, 1.1, '#5c2a12', 0.5],
-  paint: [3, 0.36, 0.12, 140, 0.6, '#4b2a1a', 0.4],
+  paint: [3, 0.36, 0.12, 140, 0.6, '#43261a', 0.27],
   hide: [4, 0.42, 0, 54, 0.75, '#7a2733', 0.34],
-  meat: [5, 0.24, 0, 60, 1.1, '#e8b9a0', 0.36],
+  meat: [5, 0.22, 0, 60, 1.1, '#d39c86', 0.27],
   cloth: [1, 0.92, 0, 34, 0.7, '#6d5a4a', 0.36],
 };
 
@@ -132,7 +132,11 @@ function detail(): DataArrayTexture {
     [
       10,
       (i) =>
-        big[i] * 0.75 + fine[i] * 0.22 + line(mid[i], 22) * 0.16 - Math.max(0, 0.22 - pits.near[i]) * 0.55 - 0.12,
+        big[i] * 0.75 +
+        fine[i] * 0.22 +
+        line(mid[i], 22) * 0.16 -
+        Math.max(0, 0.22 - pits.near[i]) * 0.55 -
+        0.12,
     ],
     // wood: ridges of grain, with splits along them
     [7, (i) => grain[i] * 0.6 + fibre[i] * 0.3 + line(split[i], 30) * 0.18],
@@ -156,7 +160,10 @@ function detail(): DataArrayTexture {
     for (let y = 0, i = 0, o = k * SIZE * SIZE * 4; y < SIZE; y++)
       for (let x = 0; x < SIZE; x++, i++, o += 4) {
         const row = y * SIZE;
-        data[o] = Math.max(0, Math.min(255, 127.5 + (h[row + ((x - 1) & m)] - h[row + ((x + 1) & m)]) * deep * 127));
+        data[o] = Math.max(
+          0,
+          Math.min(255, 127.5 + (h[row + ((x - 1) & m)] - h[row + ((x + 1) & m)]) * deep * 127),
+        );
         data[o + 1] = Math.max(
           0,
           Math.min(255, 127.5 + (h[((y - 1) & m) * SIZE + x] - h[((y + 1) & m) * SIZE + x]) * deep * 127),
@@ -231,9 +238,15 @@ const table = (k: number) => {
 };
 
 /** The material for everything that `of` and `sculpt` make. */
-export function stuff(s: Shared, p: MeshStandardMaterialParameters = {}, { hot, ice, far, wear = 0 }: Extra = {}) {
+export function stuff(
+  s: Shared,
+  p: MeshStandardMaterialParameters = {},
+  { hot, ice, far, wear = 0 }: Extra = {},
+) {
   // far off, haze hides what things reflect
-  const m = far ? new MeshLambertMaterial({ vertexColors: true }) : new MeshStandardMaterial({ vertexColors: true, ...p });
+  const m = far
+    ? new MeshLambertMaterial({ vertexColors: true })
+    : new MeshStandardMaterial({ vertexColors: true, ...p });
   m.defines = { ...m.defines, ...(ice ? { ICE: 1 } : {}), ...(far ? { FAR: 1 } : {}) };
   if (m instanceof MeshStandardMaterial) s.scenery.push(m);
   m.onBeforeCompile = (q) => {
@@ -308,7 +321,9 @@ export function stuff(s: Shared, p: MeshStandardMaterialParameters = {}, { hot, 
           a = b = one(at, px, py, n, look.x, deep); c = one(at * .23 + .11, px * .23, py * .23, n, look.x, 0.);
         #else
           if (dim) a = b = c = vec4(.5); // only seen in a puddle
-          else {
+          else if (vFogDepth > 1250.) { // too far to see its grain, or where its sides meet
+            a = one(at, px, py, n, look.x, deep); c = one(at * .23 + .11, px * .23, py * .23, n, look.x, 0.); b = a;
+          } else {
             // where one side is all that shows, the other two needn't be looked up
             a = max(w.x, max(w.y, w.z)) > .985 ? one(at, px, py, n, look.x, deep) : lay(at, w, look.x, deep);
             b = one(at * 4.3 + .37, px * 4.3, py * 4.3, n, look.x, deep * .7); c = one(at * .23 + .11, px * .23, py * .23, n, look.x, 0.);
@@ -327,8 +342,8 @@ export function stuff(s: Shared, p: MeshStandardMaterialParameters = {}, { hot, 
         float dirt = clamp((1. - shut) * .9 + smoothstep(70., 0., vW.y) * .35 * (.5 + a.w), 0., 1.);
         diffuseColor.rgb *= 1. - dirt * .55;
         #ifdef ICE
-          float frost = smoothstep(.36, .62, patchy + n.y * .1), vein = smoothstep(.09, .0, abs(c.z - .5));
-          diffuseColor.rgb = mix(diffuseColor.rgb * vec3(.34, .55, .8) + vec3(.02, .08, .14), vec3(.62, .8, .92), frost * .75 + vein * .2);
+          float frost = smoothstep(.5, .74, patchy + n.y * .16 + (.5 - shut) * .2), vein = smoothstep(.035, .0, abs(c.z - .5)) + smoothstep(.02, .0, abs(a.z - .52)) * .6;
+          diffuseColor.rgb = mix(diffuseColor.rgb * vec3(.3, .42, .62) + vec3(.008, .05, .1), vec3(.55, .74, .88), clamp(frost * .7 + vein * .3, 0., 1.));
           worn = 0.;
         #endif
         bled = moist = 0.;
@@ -350,7 +365,7 @@ export function stuff(s: Shared, p: MeshStandardMaterialParameters = {}, { hot, 
         `float roughnessFactor = clamp(look.y + (.5 - high) * .35 + (c.w - .5) * .3, .1, 1.);
         roughnessFactor = mix(roughnessFactor, kind == 10 ? .3 : .85, worn);
         #ifdef ICE
-          roughnessFactor = mix(.12, .6, frost);
+          roughnessFactor = mix(.07, .6, frost);
         #endif
         roughnessFactor = mix(mix(roughnessFactor, .14, moist * .85), .16, bled);`,
       )

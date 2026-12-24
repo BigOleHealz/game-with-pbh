@@ -150,18 +150,31 @@ function pagoda(n: number, w: number, seed: number) {
       [-1, -1],
       [1, -1],
     ])
-      walls.push(of(box(a * 0.06, h, a * 0.06).translate(q * a * 0.36, y + h / 2, z * a * 0.36), 'lacquer', '#5c141a'));
+      walls.push(
+        of(box(a * 0.06, h, a * 0.06).translate(q * a * 0.36, y + h / 2, z * a * 0.36), 'lacquer', '#5c141a'),
+      );
     walls.push(of(box(a * 0.86, 7, a * 0.86).translate(0, y + 6, 0), 'beam', '#4a1418'));
     if (i) walls.push(of(box(a * 0.84, 5, a * 0.84).translate(0, y + h * 0.27, 0), 'beam', '#5c141a'));
     for (let j = -3; j <= 3; j++)
-      walls.push(of(box(a * 0.04, 9, a * 0.2).translate(j * a * 0.16, y + h + 13, a * 0.44), 'plank', '#3a1a1c'));
+      walls.push(
+        of(box(a * 0.04, 9, a * 0.2).translate(j * a * 0.16, y + h + 13, a * 0.44), 'plank', '#3a1a1c'),
+      );
     const eave = [
       [a * 0.86, h + 26],
       [a * 0.6, h + 8],
       [a * 0.36, h + 22],
       [a * 0.2, h + 62 * k],
     ].map(([q, v]) => new Vector2(q, v));
-    walls.push(of(new LatheGeometry(eave, 4).toNonIndexed().rotateY(Math.PI / 4).translate(0, y, 0), 'stone', ROOF));
+    walls.push(
+      of(
+        new LatheGeometry(eave, 4)
+          .toNonIndexed()
+          .rotateY(Math.PI / 4)
+          .translate(0, y, 0),
+        'stone',
+        ROOF,
+      ),
+    );
     // ridges that run down to the corners and turn up at the tips
     for (let q = 0; q < 4; q++)
       walls.push(
@@ -191,7 +204,13 @@ function pagoda(n: number, w: number, seed: number) {
   }
   walls.push(rod(3, 7, 170, 'iron', IRON, 0, 6).translate(0, y + 70, 0));
   for (let i = 0; i < 4; i++)
-    walls.push(of(new TorusGeometry(13 - i * 2, 2.5, 5, 12).rotateX(Math.PI / 2).translate(0, y + 40 + i * 20, 0), 'iron', IRON));
+    walls.push(
+      of(
+        new TorusGeometry(13 - i * 2, 2.5, 5, 12).rotateX(Math.PI / 2).translate(0, y + 40 + i * 20, 0),
+        'iron',
+        IRON,
+      ),
+    );
   return { walls: join(walls), lit: merge(lit) };
 }
 
@@ -249,11 +268,21 @@ function build(s: Shared): Scenery {
     // rubble that has come off them
     if (r(i + 70) > 0.35)
       kerbs[(i + 1) % 3].push(
-        put(x + r(i + 71) * 90, 2, BACK + 34 + r(i + 72) * 40, 0.1 + r(i + 73) * 0.17, r(i) * 6, r(i + 1) * 6, r(i + 2) * 6),
+        put(
+          x + r(i + 71) * 90,
+          2,
+          BACK + 34 + r(i + 72) * 40,
+          0.1 + r(i + 73) * 0.17,
+          r(i) * 6,
+          r(i + 1) * 6,
+          r(i + 2) * 6,
+        ),
       );
     x += 112 * w;
   }
-  kerbs.forEach((k, i) => small.push(add(spread(hewn(i + 1, '#6d636c', 20).scale(1.06, 0.62, 0.66), made, k))));
+  kerbs.forEach((k, i) =>
+    small.push(add(spread(hewn(i + 1, '#6d636c', 20).scale(1.06, 0.62, 0.66), made, k))),
+  );
 
   // the lake
   const water = new Mesh(new PlaneGeometry(26000, 13000).rotateX(-Math.PI / 2), waterMaterial(s));
@@ -328,7 +357,15 @@ function build(s: Shared): Scenery {
     if (!near && Math.abs(x) < 560) continue;
     poles.push(put(x, WATER, z, 1, 0, lean).multiply(new Matrix4().makeScale(1, h, 1)));
     skulls[near ? 0 : 1].push(
-      put(x - Math.sin(lean) * h, WATER + h + 22, z, 0.95, (r(i + 4) - 0.5) * 1.3, lean * 2, (r(i + 6) - 0.4) * 0.4),
+      put(
+        x - Math.sin(lean) * h,
+        WATER + h + 22,
+        z,
+        0.95,
+        (r(i + 4) - 0.5) * 1.3,
+        lean * 2,
+        (r(i + 6) - 0.4) * 0.4,
+      ),
     );
   }
   add(spread(rod(3.4, 5.5, 1, 'wood', '#4a3226', 0.3, 9).translate(0, 0.5, 0), made, poles));
@@ -383,7 +420,17 @@ function build(s: Shared): Scenery {
             q = Math.sin(a);
           return [
             // clawed feet
-            tusk([v3(c * 36, 134, q * 36), v3(c * 58, 96, q * 58), v3(c * 34, 48, q * 34), v3(c * 62, -4, q * 62)], 10, 20, '#6a5348'),
+            tusk(
+              [
+                v3(c * 36, 134, q * 36),
+                v3(c * 58, 96, q * 58),
+                v3(c * 34, 48, q * 34),
+                v3(c * 62, -4, q * 62),
+              ],
+              10,
+              20,
+              '#6a5348',
+            ),
             of(new SphereGeometry(9, 12, 8).translate(c * 60, 6, q * 60), 'iron', IRON),
           ];
         }),
@@ -413,7 +460,10 @@ function build(s: Shared): Scenery {
       [-24, 92, 170, 22],
       [28, 84, 140, 30],
     ].forEach(([dx, w, h, dz], k) =>
-      flames.setMatrixAt(i * 3 + k, new Matrix4().makeScale(w, h, w).setPosition(x + dx, 152, BACK + 60 + dz)),
+      flames.setMatrixAt(
+        i * 3 + k,
+        new Matrix4().makeScale(w, h, w).setPosition(x + dx, 152, BACK + 60 + dz),
+      ),
     ),
   );
   flames.frustumCulled = false;
@@ -443,7 +493,9 @@ function build(s: Shared): Scenery {
     // a knot round each post
     lines.push(
       rope(
-        [0, 1, 2, 3, 4, 5].map((k) => v3(x + Math.cos(k * 1.047) * 19, 104 + (k % 2) * 3, BACK + 26 + Math.sin(k * 1.047) * 19)),
+        [0, 1, 2, 3, 4, 5].map((k) =>
+          v3(x + Math.cos(k * 1.047) * 19, 104 + (k % 2) * 3, BACK + 26 + Math.sin(k * 1.047) * 19),
+        ),
         7,
         8,
         '#a8854c',
@@ -740,16 +792,14 @@ function gate(s: Shared): Prop<StageObject> {
     join([
       rope(cord, 9, 7),
       // it frays where it is tied
-      ...both((q) => rope([v3(q * POST, 230, 20), v3(q * (POST + 7), 206, 24), v3(q * (POST + 4), 180, 22)], 5, 7)),
+      ...both((q) =>
+        rope([v3(q * POST, 230, 20), v3(q * (POST + 7), 206, 24), v3(q * (POST + 4), 180, 22)], 5, 7),
+      ),
     ]),
     made,
     whole,
   );
-  mesh(
-    join([-66, -24, 20, 64].map((x) => charm().translate(x, sag(x) - 6, 21))),
-    sheet(s),
-    whole,
-  );
+  mesh(join([-66, -24, 20, 64].map((x) => charm().translate(x, sag(x) - 6, 21))), sheet(s), whole);
   // the feet stay where they are
   const feet = mesh(
     join(
@@ -925,7 +975,9 @@ function wall(s: Shared): Prop<Wall> {
     made = relic(s),
     FACE = -16; // where backs hit it
   const shape = s.once('wallShape', () => {
-    const rough = [0, 1, 2, 3].map((i) => hewn(i + 5, ['#6f6670', '#5f5862', '#7a6c70', '#665a68'][i], 15, 0.12)),
+    const rough = [0, 1, 2, 3].map((i) =>
+        hewn(i + 5, ['#6f6670', '#5f5862', '#7a6c70', '#665a68'][i], 15, 0.12),
+      ),
       // only the sides that show: nobody gets behind the wall
       end = front(knuckle(4.2), (p) => p.z > -8),
       face = front(skull(3.6), (p, n) => p.z > -6 && n.z > -0.5),
@@ -943,11 +995,38 @@ function wall(s: Shared): Prop<Wall> {
           if (!top || r(n + 9) > 0.3)
             g.push(
               head
-                ? copy(face, FACE + 14 + r(n + 1) * 7, y + 36, z + w / 2, [0.86, 0.86, 0.86], -Math.PI / 2 + (r(n + 2) - 0.5) * 0.9, (r(n + 3) - 0.5) * 0.4, (r(n + 4) - 0.5) * 0.5)
-                : copy(end, FACE + 8 + r(n + 1) * 12, y + 15 + (i % 2) * 6, z + w / 2, [0.86, 0.9, 1], -Math.PI / 2, r(n + 2) * 3),
+                ? copy(
+                    face,
+                    FACE + 14 + r(n + 1) * 7,
+                    y + 36,
+                    z + w / 2,
+                    [0.86, 0.86, 0.86],
+                    -Math.PI / 2 + (r(n + 2) - 0.5) * 0.9,
+                    (r(n + 3) - 0.5) * 0.4,
+                    (r(n + 4) - 0.5) * 0.5,
+                  )
+                : copy(
+                    end,
+                    FACE + 8 + r(n + 1) * 12,
+                    y + 15 + (i % 2) * 6,
+                    z + w / 2,
+                    [0.86, 0.9, 1],
+                    -Math.PI / 2,
+                    r(n + 2) * 3,
+                  ),
             );
           if (!head && (!top || r(n + 19) > 0.4))
-            g.push(copy(end, FACE + 9 + r(n + 5) * 12, y + 41, z + w / 2, [0.86, 0.9, 1], -Math.PI / 2, r(n + 6) * 3));
+            g.push(
+              copy(
+                end,
+                FACE + 9 + r(n + 5) * 12,
+                y + 41,
+                z + w / 2,
+                [0.86, 0.9, 1],
+                -Math.PI / 2,
+                r(n + 6) * 3,
+              ),
+            );
           z += w;
         }
         // the dark behind them
@@ -958,7 +1037,18 @@ function wall(s: Shared): Prop<Wall> {
             n = row * 9 + i;
           // the top is ragged
           if (row < 5 || r(n + 2) > 0.42)
-            g.push(copy(rough[n % 4], FACE + 50 + r(n) * 8, y + h / 2, z + d / 2, [1, (h + 3) / 98, (d - 1) / 98], 0, 0, (r(n + 6) - 0.5) * 0.05));
+            g.push(
+              copy(
+                rough[n % 4],
+                FACE + 50 + r(n) * 8,
+                y + h / 2,
+                z + d / 2,
+                [1, (h + 3) / 98, (d - 1) / 98],
+                0,
+                0,
+                (r(n + 6) - 0.5) * 0.05,
+              ),
+            );
           z += d;
         }
       y += h;
@@ -974,10 +1064,18 @@ function wall(s: Shared): Prop<Wall> {
       [262, -236],
     ].entries())
       g.push(
-        tusk([v3(20, y, z), v3(-18, y - 5, z), v3(-40, y + 2, z), v3(-58 - r(i) * 16, y + 16, z)], 13 + r(i + 2) * 4, 16, '#c0a87e', 0.42),
+        tusk(
+          [v3(20, y, z), v3(-18, y - 5, z), v3(-40, y + 2, z), v3(-58 - r(i) * 16, y + 16, z)],
+          13 + r(i + 2) * 4,
+          16,
+          '#c0a87e',
+          0.42,
+        ),
       );
     for (const [i, z] of [-300, 20].entries())
-      g.push(tusk([v3(60, 330, z), v3(70, 500, z), v3(10, 600 + i * 30, z), v3(-110, 640 + i * 30, z)], 36, 34));
+      g.push(
+        tusk([v3(60, 330, z), v3(70, 500, z), v3(10, 600 + i * 30, z), v3(-110, 640 + i * 30, z)], 36, 34),
+      );
     return front(join(g), (p, n) => p.x < FACE + 60 || n.x < 0.3);
   });
   const all = new Mesh(shape, made);
