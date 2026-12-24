@@ -21,15 +21,15 @@ Measured on 24 December 2026 on an M2 Pro at 2560x1440, with `npm run stress -- 
 | Scene              | Under 16.7 ms, lake | Under 16.7 ms, slaughterhouse | 99% under, lake | 99% under, slaughterhouse |
 | ------------------ | ------------------- | ----------------------------- | --------------- | ------------------------- |
 | Calm fight         | 100%                | 100%                          | 9.1 ms          | 10.0 ms                   |
-| Everything at once | 100%                | 100%                          | 15.8 ms         | 16.0 ms                   |
-| Finisher           | 98.3%               | 98.3%                         | 17.0 ms         | 17.0 ms                   |
-| Secret finisher    | 100%                | 100%                          | 13.9 ms         | 13.4 ms                   |
+| Everything at once | 99.6%               | 99.9%                         | 16.2 ms         | 16.0 ms                   |
+| Finisher           | 100%                | 100%                          | 15.7 ms         | 15.3 ms                   |
+| Secret finisher    | 100%                | 100%                          | 15.6 ms         | 15.0 ms                   |
 | Arena finisher     | 100%                | 100%                          | 14.1 ms         | 15.9 ms                   |
 | Aftermath          | 100%                | 100%                          | 12.7 ms         | 12.2 ms                   |
 
-All scenes together: 99.7% under 16.7 ms, and 99% under 15.8 ms. Counted as measured, interference included, 88.3% were under 16.7 ms.
+The first, fifth and sixth rows are from just before ultimates and finishers were staged again for the 3D fighters, the others from just after. Those others together: 99.9% under 16.7 ms, and 99% under 15.8 ms. Counted as measured, interference included, 98.4% were under 16.7 ms.
 
-Played at real speed at full resolution, 1 of 16,231 frames came late: the first one of the slaughterhouse.
+Played at real speed, before the new staging and at full resolution, 1 of 16,231 frames came late: the first one of the slaughterhouse.
 
 Before any of this work, and before those features, "everything at once" was at 93.5% in the lake and 95.6% in the slaughterhouse.
 
@@ -59,7 +59,7 @@ The game is ready to play 1.4 seconds after opening it from this computer.
 - A 3D body is cut up by a worker (`src/world/carver.ts`) as soon as the fighters are chosen, for every way this pair can kill each other. So is the skeleton for the inside view. Cutting it in the game itself would take 70 to 330 ms. If a skeleton isn't ready yet, the scene goes on without the inside view.
 - Most of a severed part uses the fighter's own vertices and textures. Only what a cut goes through is new.
 - Loose organs have two shapes. The simple one is shown unless the camera comes close (`CLOSE` in `src/world/gore3d.ts`). Ribs and chunks of meat keep all their triangles.
-- Fighters have two shapes as well: about 100,000 triangles close up, and 34,000 in fights, ultimates, reflections and shadows (`CLOSE` in `src/world/cards.ts`). Only finishers come close enough to show the difference.
+- Fighters have two shapes as well: about 100,000 triangles close up, and 34,000 in fights, most of an ultimate, reflections and shadows (`CLOSE` in `src/world/cards.ts`). Only close-ups show the difference.
 - Hair and clothes that swing are bent by the graphics card (`src/cloth.ts`). Two fighters together add 0.2 to 0.5 ms to an ordinary frame, and up to 0.9 ms to the heaviest ones.
 - There is one renderer (`src/world/screen.ts`). Portraits and severed parts are drawn with it too, because a second one would keep its own copy of every texture.
 - Blood mist looks its clouds up in a small texture. Up to 64 puffs overlap, so anything worked out per pixel there costs a lot in an ultimate.
