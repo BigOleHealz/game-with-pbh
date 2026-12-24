@@ -28,8 +28,10 @@ import { Stage } from './stage.ts';
 import { STAGES, type StageDef, type StageId } from './stages.ts';
 import { Training } from './training.ts';
 import type { Act, Angle, Cue, Show } from './ultimates/show.ts';
+import { ahead } from './world/ahead.ts';
 import { SHUT } from './world/inside.ts';
 import { planId, type PlanId } from './world/plans.ts';
+import { sculptPart } from './world/remains.ts';
 import { World } from './world/world.ts';
 
 const params = new URLSearchParams(location.search);
@@ -192,6 +194,7 @@ export class Game {
     this.screen = 'title';
     this.setQuality();
     this.world.warm(ROSTER);
+    ahead(sculptPart);
   }
 
   /** Apply the chosen graphics quality: a fixed resolution, or one that follows the frame rate. */

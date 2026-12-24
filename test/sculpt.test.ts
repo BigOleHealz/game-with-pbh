@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Vector3, type BufferGeometry } from 'three';
+import { ahead, part, PARTS, plain, whole } from '../src/world/ahead.ts';
 import { entrails, hog, offal, severed } from '../src/world/butchery.ts';
 import { bigFace, gutDog, HEADS, horse, jackHead, popcorn, regular, talon, winch } from '../src/world/fairground.ts';
 import { front, hewn, skull } from '../src/world/relics.ts';
@@ -91,4 +92,36 @@ test('props are made of something, and stay light enough to draw many of', () =>
       );
     }
   }
+});
+
+test('a prop made on another thread is the same as one made on the spot', () => {
+  const made = PARTS.severed(),
+    // what sending it does to it
+    sent = whole(structuredClone(plain(made))) as BufferGeometry;
+  assert.deepEqual(Object.keys(sent.attributes).sort(), Object.keys(made.attributes).sort());
+  for (const [k, a] of Object.entries(made.attributes)) {
+    assert.equal(sent.attributes[k].itemSize, a.itemSize);
+    assert.deepEqual(sent.attributes[k].array, a.array);
+  }
+  assert.deepEqual(sent.index!.array, made.index!.array);
+});
+
+test('so is a floor', () => {
+  const made = PARTS.tiles(),
+    sent = whole(structuredClone(plain(made))) as typeof made;
+  for (const k of ['map', 'normalMap'] as const) {
+    assert.deepEqual(sent[k].image, made[k].image);
+    assert.equal(sent[k].colorSpace, made[k].colorSpace);
+  }
+});
+
+test('an arena gets its props whether or not they are ready', () => {
+  const late: (() => void)[] = [];
+  ahead((id, take) =>
+    id === 'entrails' ? take(plain(PARTS[id]())) : late.push(() => take(plain(PARTS.entrails()))),
+  );
+  assert.ok(part('entrails').attributes.position.count > 100);
+  const head = part('severed').attributes.position.count;
+  late.forEach((f) => f());
+  assert.equal(part('severed').attributes.position.count, head);
 });
