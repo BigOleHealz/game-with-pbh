@@ -148,7 +148,7 @@ export function reel(s: Sim): Reel | null {
     const { ultra } = LOOKS[ch];
     return {
       who,
-      cut: { ...ultra, draw: ultra.draw, set: undefined, each: undefined },
+      cut: { ...ultra, each: undefined },
       act: ultra.fatal,
       n: s.pt,
       part: 'fatal',

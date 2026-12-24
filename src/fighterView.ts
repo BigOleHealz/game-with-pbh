@@ -45,7 +45,7 @@ import type { Act } from './ultimates/show.ts';
 import { reel } from './cinema.ts';
 import type { Lips } from './voice.ts';
 import { within, Wounds, type Blow } from './wounds.ts';
-import type { Matrix4 } from 'three';
+import { Vector3, type Matrix4 } from 'three';
 import type { Drop } from './fx.ts';
 import type { Peek } from './world/inside.ts';
 import type { PlanId } from './world/plans.ts';
@@ -81,6 +81,9 @@ const LIMP: Record<Expr, number> = {
 /** From the ankle to the floor, on a drawing of a standing foot. */
 const ANKLE = 13;
 
+/** Drops that a cutscene can put on someone before most of the rest run off. */
+const SOAKED = 45;
+
 export class FighterView {
   ch: CharId;
   look: Look;
@@ -105,6 +108,9 @@ export class FighterView {
   talk?: Lips;
   /** How much whatever moves too fast to see is drawn out along its path, 0 to 1. */
   smear = 0;
+  /** In a cutscene, and how many drops have landed on them in it. */
+  private filmed = false;
+  private soaked = 0;
   /** The shape of the near and the far hand. */
   grasp: [Hold, Hold] = [HANDS.fist, HANDS.fist];
   /** Degrees the eyes turn towards the opponent, and up. */
@@ -154,6 +160,8 @@ export class FighterView {
     { x: 0, y: 0, z: 0, k: 0 },
     { x: 0, y: 0, z: 0, k: 0 },
   ];
+  /** How far the middles of the near and the far hand of a 3D fighter are from where the pose has them. */
+  readonly palms = [new Vector3(0, 0, 24), new Vector3(0, 0, -10)];
   /** Bent out of shape by a finisher: turned round like a top, in radians, stretched, and the size of the head. */
   warp: Warp = { ...STRAIGHT };
   /** Where a scene has put the head of a 3D fighter, for this frame, and which way that looks. See shown.ts. */
@@ -161,6 +169,8 @@ export class FighterView {
   headFace = 1;
   /** A look at the bones in a 3D fighter, while a scene shows them. */
   peek: Peek | null = null;
+  /** Something has gone right through them, and left a hole. */
+  hollow = false;
   /** Past feeling anything, though they may still be on their feet. */
   spent = false;
   /** The face a scene has asked for. */
@@ -213,7 +223,10 @@ export class FighterView {
       beats = ult?.mine ? ult.act.poses : ult?.act.foe,
       beat = beats?.find(([until]) => ult!.n < until) ?? (s.phase === 'end' ? beats?.at(-1) : undefined);
     if (ult?.mine) this.guise = ult.act.faces?.find(([until]) => ult.n < until)?.[1];
-    else if (ult && this.spent) this.guise = 'dead';
+    else if (ult)
+      this.guise = this.spent
+        ? 'dead'
+        : (ult.act.foeFaces?.find(([until]) => ult.n < until)?.[1] ?? undefined);
     if (beat) return [beat[1], beat[2]];
     if (f.st === 'finish') return this.look.finisher(s.pt);
     if (f.st === 'attack' && f.mv) {
@@ -516,6 +529,8 @@ export class FighterView {
     if (f.rot) this.pose[10] = f.rot;
     this.body = this.pose;
     this.face = f.face;
+    this.filmed = f.lock > 0 || s.phase === 'finisher';
+    if (!this.filmed) this.soaked = 0;
     // health handed back or cut between rounds, or taken when time runs out, is not an injury
     if (s.phase !== 'intro' && s.clock > 0) this.wounds.lost += clamp(this.hp - f.hp, 0, 100);
     this.hp = f.hp;
@@ -526,7 +541,10 @@ export class FighterView {
     this.watch(f, s);
     this.aura +=
       ((f.mv === 'super' || f.st === 'finish'
-        ? 1
+        ? // in a cutscene, the light is enough
+          this.look.actor && (f.lock || s.phase === 'finisher')
+          ? 0
+          : 1
         : f.amp
           ? 0.9
           : this.guarded(f)
@@ -760,7 +778,9 @@ export class FighterView {
         else if (f.t < m.s + m.a + m.r * 0.45) [to, rate] = [(m.adv ?? 0) > 9 ? 6 : 15, 0.7];
       }
       if (out && !m.rest) fast = big ? 1 : 0.5;
-    } else if (f.lock || ['finish', 'throw', 'hurl', 'smash'].includes(f.st)) fast = 1;
+    } else if (f.lock || ['finish', 'throw', 'hurl', 'smash'].includes(f.st))
+      // cutscenes are seen from close by, where a long smear is all there would be to see
+      fast = this.filmed ? 0.3 : 1;
     this.lunge += (to - this.lunge) * rate;
     this.smear = Math.max(fast, this.smear * 0.5);
     if (this.smear < 0.03) this.smear = 0;
@@ -853,6 +873,8 @@ export class FighterView {
     return within(x, y, z, this.j);
   }
   take({ x, y, z, r }: Drop) {
+    // red from head to toe, nobody has a face any more
+    if (this.filmed && ++this.soaked > SOAKED && Math.random() < 0.94) return true;
     this.wounds.splash({ x, y, z, r: 3 + r }, this.j);
     return true;
   }
