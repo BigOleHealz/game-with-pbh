@@ -4,6 +4,7 @@ import type { MoveId } from '../moves.ts';
 import { CROUCH, type Atk, type Pose } from '../poses.ts';
 import type { Puppet, Shot3 } from '../puppet.ts';
 import type { C2, Grapple, Look, Palette } from '../rig.ts';
+import type { Show } from '../ultimates/show.ts';
 
 /** What sets one model apart from another. Anything left out comes from the shared brawler below. */
 export interface ModelLook {
@@ -20,6 +21,7 @@ export interface ModelLook {
   attacks: Partial<Record<MoveId, Atk>> & Record<'dsp' | 'bsp', Atk>;
   throws: Record<'fwd' | 'back', Grapple>;
   finisher: Look['finisher'];
+  ultra(attacks: Record<MoveId, Atk>, poses: Record<string, Pose>): Show;
   drawShot: Look['drawShot'];
 }
 
@@ -109,8 +111,9 @@ const base: Palette = {
 };
 
 export function modelLook(m: Puppet, d: ModelLook): Look {
-  const poses = { ...brawler, ...d.poses };
-  /** Select screen and cut-in portraits, kept because they are large and hold still. */
+  const poses = { ...brawler, ...d.poses },
+    attacks = { ...strikes, ...d.attacks };
+  /** Select screen portraits, kept because they are large and hold still. */
   const busts = new Map<string, HTMLCanvasElement>();
   const px = (v: number) => v * m.scale;
   const nothing = () => {};
@@ -187,9 +190,10 @@ export function modelLook(m: Puppet, d: ModelLook): Look {
       { ...base, ...d.pal[1] },
     ],
     poses,
-    attacks: { ...strikes, ...d.attacks },
+    attacks,
     throws: d.throws,
     finisher: d.finisher,
+    ultra: d.ultra(attacks, poses),
     shoulders: [-18, 20, px(0.07)],
     hips: [-8, 8],
     neck: [14, 12],

@@ -1,3 +1,4 @@
+import { ultra } from '../ultimates/gozan.ts';
 import type { CharDef } from '../moves.ts';
 
 export const gozan: CharDef = {
@@ -8,7 +9,7 @@ export const gozan: CharDef = {
   jump: 18,
   half: 46,
   height: 330,
-  dmgTaken: 0.663,
+  dmgTaken: 0.66,
   moves: {
     lp: { s: 6, a: 3, r: 10, dmg: 5, box: [30, -270, 145, 70], kb: 6, hs: 16, gore: 1, kind: 'blunt' },
     hp: {
@@ -165,11 +166,13 @@ export const gozan: CharDef = {
       adv: 5,
     },
     super: {
-      s: 8,
-      a: 18,
-      r: 30,
+      s: 14,
+      a: 14,
+      r: 38,
       dmg: 4,
-      box: [-10, -320, 150, 320],
+      box: [-10, -100, 150, 100],
+      // low enough to jump over, unless they are already falling
+      caught: [-10, -320, 150, 320],
       kb: 6,
       hs: 30,
       gore: 3,
@@ -233,7 +236,7 @@ export const gozan: CharDef = {
       done: 84,
     },
   },
-  ultra: { name: 'NINE PITS POUNDING', every: 7, hits: 10, dmg: 2.6, end: 90, endDmg: 14 },
+  ultra,
   finisher: {
     name: 'WISHBONE',
     zoom: 1.02,

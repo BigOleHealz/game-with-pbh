@@ -402,6 +402,81 @@ export class Sound {
     this.hiss('bandpass', 200, 5000, 2, 0.35, 0.95);
     this.tone('square', [35, 70], 0.3, 0.9);
   }
+  /** A ring bell, struck n times. */
+  bell(n: number) {
+    for (let i = 0; i < n; i++) {
+      const at = (this.ctx?.currentTime ?? 0) + i * 0.17;
+      for (const [f, v] of [
+        [830, 0.4],
+        [1245, 0.22],
+        [2230, 0.16],
+        [3320, 0.08],
+      ])
+        this.tone('sine', [f, f * 0.995], v, 1.3, at);
+      this.hiss('highpass', 5000, 3000, 1, 0.2, 0.03, at);
+    }
+  }
+  /** One burst of a cheap alarm clock. */
+  alarm() {
+    const t = this.ctx?.currentTime ?? 0;
+    for (let i = 0; i < 4; i++) this.tone('square', [2080, 2070], 0.12, 0.045, t + i * 0.032);
+    for (let i = 0; i < 5; i++) this.tone('triangle', [3100, 3000], 0.14, 0.03, t + i * 0.026);
+  }
+  /** Wood on something that used to be a person. */
+  bat() {
+    this.play([
+      ['knock', 1],
+      ['crack', 1, 0.005],
+      ['crunch', 0.9, 0.02],
+      ['sub', 0.8],
+    ]);
+    this.tone('triangle', [1250, 820], 0.5, 0.12);
+    this.dip(0.15, 1.2);
+  }
+  /** A rope snaps tight. */
+  whip() {
+    this.play([['whoosh', 0.5]]);
+    this.hiss('bandpass', 1200, 7000, 2, 0.7, 0.07, (this.ctx?.currentTime ?? 0) + 0.05);
+  }
+  /** Red-hot iron on skin. */
+  sizzle() {
+    this.hiss('highpass', 3800, 7500, 0.8, 0.5, 0.75);
+    this.hiss('bandpass', 2400, 900, 3, 0.3, 0.5);
+    this.play([['wet', 0.4]]);
+  }
+  /** The music holds its breath for about this many seconds. */
+  hush(seconds: number) {
+    this.dip(0.04, seconds);
+  }
+  /** Something falling from a great height, landing after this many seconds. */
+  drop(seconds: number) {
+    this.tone('sine', [2300, 420], 0.2, seconds);
+    this.dip(0.1, seconds);
+  }
+  snore() {
+    const t = this.ctx?.currentTime ?? 0;
+    for (let i = 0; i < 9; i++) this.hiss('bandpass', 190 + i * 14, 150, 5, 0.9, 0.05, t + i * 0.045);
+    this.tone('sine', [900, 420], 0.06, 0.4, t + 0.48);
+  }
+  /** A stadium on its feet. */
+  cheer() {
+    const t = this.ctx?.currentTime ?? 0;
+    for (const [f, after] of [
+      [900, 0.05],
+      [1500, 0.12],
+      [650, 0.2],
+    ])
+      this.hiss('bandpass', f, f * 0.8, 0.7, 0.4, 2, t + after);
+  }
+  /** One heartbeat. */
+  beat() {
+    const t = this.ctx?.currentTime ?? 0;
+    for (const [after, v] of [
+      [0, 1.1],
+      [0.14, 0.7],
+    ])
+      this.tone('sine', [95, 38], v, 0.16, t + after);
+  }
   ching() {
     for (const f of [3100, 4200, 6300]) this.tone('sine', [f, f * 0.98], 0.13, 1.1);
     this.hiss('highpass', 7000, 5000, 1, 0.2, 0.1);

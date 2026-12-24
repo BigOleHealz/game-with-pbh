@@ -1,4 +1,5 @@
 // Gozan: an ash oni with a burning mane, iron gauntlets and spiked shoulders.
+import { show } from '../ultimates/gozan.ts';
 import type { FighterView } from '../fighterView.ts';
 import type { MoveId } from '../moves.ts';
 import { CROUCH, mix, wrestle, type Atk, type Pose } from '../poses.ts';
@@ -133,6 +134,7 @@ export const gozan: Look = {
     },
   ],
   poses,
+  ultra: show(attacks, poses),
   attacks,
   throws: {
     fwd: {

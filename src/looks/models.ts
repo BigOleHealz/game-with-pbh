@@ -2,6 +2,10 @@
 import type { CharId } from '../moves.ts';
 import { CROUCH, mix, wrestle, type Pose } from '../poses.ts';
 import type { C2, Palette } from '../rig.ts';
+import { show as ace } from '../ultimates/ace.ts';
+import { show as dusty } from '../ultimates/dusty.ts';
+import { show as snooze } from '../ultimates/snooze.ts';
+import { show as stache } from '../ultimates/stache.ts';
 import { brawler, strikes, type ModelLook } from './model.ts';
 
 const { hp, lp, chp, lk, sp } = strikes;
@@ -119,6 +123,7 @@ export const MODELS = {
         grips: [[0, 33, 'neck', 'both']],
       },
     },
+    ultra: dusty,
     finisher: (t) =>
       t < 24
         ? [grab, 0.2]
@@ -205,6 +210,7 @@ export const MODELS = {
         grips: [[0, 27, 'neck', 'both']],
       },
     },
+    ultra: ace,
     finisher: (t) =>
       t < 28
         ? [grab, 0.2]
@@ -285,6 +291,7 @@ export const MODELS = {
         grips: [[0, 37, 'waist', 'both']],
       },
     },
+    ultra: stache,
     finisher: (t) =>
       t < 28
         ? [grab, 0.25]
@@ -358,6 +365,7 @@ export const MODELS = {
         grips: [[0, 42, 'neck', 'both']],
       },
     },
+    ultra: snooze,
     finisher: (t) =>
       t < 60
         ? [slump, 0.08] // nodding off

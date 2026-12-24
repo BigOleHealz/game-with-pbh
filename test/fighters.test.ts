@@ -11,7 +11,13 @@ moves.sp = { ...moves.lk };
 moves.fsp = { ...moves.hp, s: 6, adv: 0, proj: { y: -100, speed: 20, box: [0, -30, 60, 60], hitY: -5 } };
 const dummy: CharDef = {
   ...CHARS.vesna, name: 'DUMMY', moves,
-  ultra: { name: 'THREE TAPS', every: 5, hits: 3, dmg: 4, end: 20, endDmg: 9 },
+  ultra: {
+    name: 'THREE TAPS', room: [100, 100],
+    own: [{ at: 0, x: -105 }], foe: [{ at: 0, x: 0 }, { at: 20, x: 0, y: -50, rot: 40 }],
+    hits: [5, 10, 15].map((at) => ({ at, dmg: 4, y: -200, gore: 1, kind: 'blunt' as const, stop: 0 })),
+    end: { at: 20, dmg: 9, y: -200, gore: 5, kind: 'blunt', vx: 10, vy: -12 },
+    fatal: { own: [{ at: 0, x: -105 }], foe: [{ at: 0, x: 0 }], hits: [], kill: { at: 10, style: 'waist', stop: 4 }, end: 30 },
+  },
   finisher: {
     name: 'TEST', zoom: 1,
     beats: [{ do: 'strain', from: 2, to: 6, every: 2, y: -99 }, { do: 'blink', at: 8, past: -50 }, { do: 'hit', at: 9, y: -70, gore: 2, kind: 'slash' }],
@@ -55,7 +61,11 @@ for (const id of ROSTER)
   test(`${id}'s data makes sense`, () => {
     const { moves, ultra, finisher } = CHARS[id];
     for (const [k, m] of Object.entries(moves)) assert.ok(m.proj ? (m.proj.speed > 0 || m.proj.life) && !k.startsWith('a') && k !== 'super' : m.rest || (m.box[2] > 0 && m.box[3] > 0), k);
-    assert.ok(ultra.end > ultra.every * ultra.hits, 'the last blow comes after the other hits');
+    for (const { own, foe, hits, last } of [{ ...ultra, last: ultra.end.at }, { ...ultra.fatal, last: ultra.fatal.kill.at }]) {
+      for (const path of [own, foe]) path.forEach((p, i) => assert.ok(i ? p.at > path[i - 1].at : p.at === 0, `${id}: ${p.at} comes in order`));
+      for (const h of hits) assert.ok(h.at < last, 'the last blow comes after the other hits');
+    }
+    assert.ok(ultra.fatal.end > ultra.fatal.kill.at);
     for (const b of finisher.beats) assert.ok(('at' in b ? b.at : b.to) < finisher.kill.at, `${b.do} is over before the kill`);
     assert.ok(finisher.end > finisher.kill.at);
   });
@@ -80,7 +90,7 @@ test('a projectile facing left mirrors its hitbox', () => {
   assert.ok(only(s, 'hit')[0].x > -300 + CHARS.gozan.half);
 });
 
-test('an ultimate follows its own hit count, timing and damage', () => {
+test('an ultimate follows its own hits, timing and damage', () => {
   const s = setup(ID, 'vesna');
   s.f[0].meter = 100;
   run(s, { press: 'su' }, () => only(s, 'superEnd').length > 0);

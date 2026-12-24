@@ -121,7 +121,8 @@ TypeScript, Vite and three.js, with no asset files. All art, animation, sound, s
 | `src/sim.ts`, `src/moves.ts`, `src/ai.ts` | Fight rules, frame data and CPU player. No rendering, so it can be tested in Node |
 | `src/combos.ts` | Plays a fighter's combos, for the CPU and the tests |
 | `src/stages.ts`, `src/arena.ts` | Each arena as data, and the rules for its objects and hazards. No rendering here either |
-| `src/fighters/` | Each fighter's moves, projectile, ultimate and finisher, as data |
+| `src/fighters/` | Each fighter's moves, projectile and finisher, as data |
+| `src/ultimates/` | Each fighter's ultimate from start to finish: what it does, and its poses, camera, sound, gore and props |
 | `src/looks/` | Each fighter's colours, poses and drawing |
 | `src/fighterView.ts`, `src/rig.ts`, `src/poses.ts` | What all fighters share: skeleton, cel shading, hair and cloth physics |
 | `src/impact.ts` | How hard each kind of hit lands: pause, shake, gore, sparks and rumble, in one table |

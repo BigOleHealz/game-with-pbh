@@ -1,3 +1,4 @@
+import { ultra } from '../ultimates/stache.ts';
 import type { CharDef } from '../moves.ts';
 import { brawler } from './brawler.ts';
 
@@ -10,7 +11,7 @@ export const stache: CharDef = {
   jump: 18,
   half: 42,
   height: 320,
-  dmgTaken: 0.723,
+  dmgTaken: 0.734,
   moves: {
     ...brawler,
     lp: { ...brawler.lp, s: 6, dmg: 5 },
@@ -116,7 +117,7 @@ export const stache: CharDef = {
       done: 64,
     },
   },
-  ultra: { name: 'FIVE ROUND FUNERAL', every: 8, hits: 9, dmg: 2.9, end: 92, endDmg: 14 },
+  ultra,
   finisher: {
     name: 'SPLIT DECISION',
     zoom: 1.02,
