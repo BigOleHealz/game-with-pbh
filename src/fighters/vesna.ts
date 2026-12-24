@@ -1,3 +1,4 @@
+import { ultra } from '../ultimates/vesna.ts';
 import type { CharDef } from '../moves.ts';
 
 export const vesna: CharDef = {
@@ -158,11 +159,13 @@ export const vesna: CharDef = {
       kind: 'slash',
     },
     super: {
-      s: 6,
-      a: 16,
-      r: 28,
+      s: 13,
+      a: 14,
+      r: 36,
       dmg: 4,
-      box: [-10, -300, 200, 300],
+      box: [-10, -100, 200, 100],
+      // low enough to jump over, unless they are already falling
+      caught: [-10, -300, 200, 300],
       kb: 6,
       hs: 30,
       gore: 3,
@@ -221,7 +224,7 @@ export const vesna: CharDef = {
       done: 64,
     },
   },
-  ultra: { name: 'WHITE FUNERAL', every: 7, hits: 10, dmg: 2.6, end: 90, endDmg: 14, swap: 2 },
+  ultra,
   finisher: {
     name: 'THOUSAND PETALS',
     zoom: 1.24,

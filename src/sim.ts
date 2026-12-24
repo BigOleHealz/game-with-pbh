@@ -170,7 +170,7 @@ export type Ev =
   | { e: 'whoosh'; ch: CharId; heavy: boolean }
   | { e: 'shoot'; ch: CharId; x: number; y: number; dir: number }
   | { e: 'superStart'; who: 0 | 1 }
-  | { e: 'superEnd'; x: number; y: number }
+  | { e: 'superEnd'; who: 0 | 1; x: number; y: number }
   | { e: 'land' | 'jump' | 'slam' | 'dash'; x: number; dir: number }
   | { e: 'round'; n: number }
   | { e: 'fight' | 'ko' | 'finishThem' }
@@ -1099,8 +1099,18 @@ export class Sim {
     const power = v.hp <= 0 ? 'kill' : 'special',
       away = v.x >= f.x ? 1 : -1;
     this.ev.push(
-      { e: 'hit', x: v.x, y: end.y, dir: away, gore: end.gore, kind: end.kind, vic: v.id, dmg: end.dmg, power },
-      { e: 'superEnd', x: v.x, y: end.y },
+      {
+        e: 'hit',
+        x: v.x,
+        y: end.y,
+        dir: away,
+        gore: end.gore,
+        kind: end.kind,
+        vic: v.id,
+        dmg: end.dmg,
+        power,
+      },
+      { e: 'superEnd', who: f.id, x: v.x, y: end.y },
     );
     this.hitstop = hitFeel(power).stop;
     if (this.phase !== 'fight') return;

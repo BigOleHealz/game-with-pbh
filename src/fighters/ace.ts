@@ -1,3 +1,4 @@
+import { ultra } from '../ultimates/ace.ts';
 import type { CharDef } from '../moves.ts';
 import { brawler } from './brawler.ts';
 
@@ -112,7 +113,7 @@ export const ace: CharDef = {
       done: 66,
     },
   },
-  ultra: { name: 'PERFECT GAME', every: 6, hits: 12, dmg: 2.2, end: 92, endDmg: 14, swap: 3 },
+  ultra,
   finisher: {
     name: 'STRIKE THREE',
     zoom: 1.14,

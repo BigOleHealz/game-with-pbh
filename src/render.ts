@@ -82,6 +82,7 @@ export function render(game: Game) {
   game.stage.update(s.arena, game.t, game.p);
   const active: State[] = ['attack', 'finish', 'grab', 'throw'];
   const order = (active.includes(s.f[0].st) && s.f[1].st !== 'throw') || s.f[1].hidden ? [1, 0] : [0, 1],
+    star = game.ultimate()?.who,
     seen = order.filter((i) => !s.f[i].hidden),
     aura = seen.some((i) => game.views[i].aura > 0.02);
   world.back.paint(
@@ -105,7 +106,12 @@ export function render(game: Game) {
   world.render(
     cam,
     game.p,
-    seen.map((i) => ({ i, flat: s.f[i].flat && s.f[i].st === 'dead', front: s.f[i].st === 'throw' })),
+    seen.map((i) => ({
+      i,
+      flat: s.f[i].flat && s.f[i].st === 'dead',
+      front: s.f[i].st === 'throw' || star === i,
+      behind: star !== undefined && star !== i,
+    })),
     game.scale,
   );
   const h = game.hudC,

@@ -1,3 +1,4 @@
+import { ultra } from '../ultimates/dusty.ts';
 import type { CharDef } from '../moves.ts';
 import { brawler } from './brawler.ts';
 
@@ -24,6 +25,17 @@ export const dusty: CharDef = {
       proj: { y: -190, speed: 17, box: [-28, -40, 56, 90] },
     },
     fsp: { ...brawler.fsp, name: 'STAMPEDE' },
+    // the only ultimate with reach, and the slowest to arrive
+    super: {
+      ...brawler.super,
+      s: 16,
+      a: 6,
+      r: 40,
+      box: [20, -130, 430, 110],
+      caught: [20, -310, 430, 310],
+      adv: 0,
+      pull: true,
+    },
     // waits on the floor for someone to step in it
     dsp: {
       name: 'BEAR TRAP',
@@ -110,7 +122,7 @@ export const dusty: CharDef = {
       done: 66,
     },
   },
-  ultra: { name: 'HIGH NOON', every: 7, hits: 10, dmg: 2.6, end: 90, endDmg: 14 },
+  ultra,
   finisher: {
     name: 'BURIED AT DAWN',
     zoom: 1.12,

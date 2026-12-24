@@ -1,3 +1,4 @@
+import { ultra } from '../ultimates/snooze.ts';
 import type { CharDef } from '../moves.ts';
 import { brawler } from './brawler.ts';
 
@@ -103,7 +104,7 @@ export const snooze: CharDef = {
       done: 74,
     },
   },
-  ultra: { name: 'RUDE AWAKENING', every: 7, hits: 10, dmg: 2.6, end: 90, endDmg: 14 },
+  ultra,
   finisher: {
     name: 'LIGHTS OUT',
     zoom: 1.1,

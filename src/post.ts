@@ -42,7 +42,7 @@ void main(){
 const COMP = `
 precision highp float; in vec2 uv; out vec4 o;
 uniform sampler2D scene, prev, sky;
-uniform float time, trip, kal, cine; uniform vec4 wave[4];
+uniform float time, trip, kal, cine, wash; uniform vec3 dye; uniform vec4 wave[4];
 const float A=16./9.;
 vec3 srgb(vec3 c){ return pow(max(c,0.),vec3(1./2.2)); }
 mat2 rot(float a){ float c=cos(a),s=sin(a); return mat2(c,-s,s,c); }
@@ -58,6 +58,7 @@ void main(){
     col=mix(col,hue(srgb(texture(sky,fract(ku+vec2(0.,.12))).rgb),time*1.4)*1.15,kal*min(1.,far*1.2));
   }
   col=mix(col,col*vec3(.24,.16,.32),cine*min(1.,far*3.4));
+  if(wash>.01){ float red=smoothstep(.08,.26,col.r-max(col.g,col.b)); col=mix(col,dye*(dot(col,vec3(.4,.45,.15))*1.15+.015),wash*min(1.,far*3.4)*(1.-red*.8)); }
   float fa=.05*trip; vec2 pu=(rot(.006*trip*sin(time*.7))*(uv-.5))*(1.-.018*trip)+.5;
   vec3 pv=hue(texture(prev,pu).rgb,.22*trip);
   col=mix(col,max(col,pv*.975),clamp(trip*1.05-.12,0.,.88)*(1.-s.a*.97)); col=mix(col,pv,fa*far);
@@ -93,6 +94,9 @@ export interface PostState {
   glare: number;
   kal: number;
   cine: number;
+  /** The colour an ultimate turns the world, and how much. Blood stays red. */
+  dye: [number, number, number];
+  wash: number;
   blink: number;
   look: [number, number];
   ca: number;
@@ -147,6 +151,7 @@ export class Post {
       prev: null,
       sky: this.skyPic.texture,
       wave: [0, 1, 2, 3].map(() => new Vector4()),
+      dye: new Vector3(),
     });
     this.fin = this.make(FINAL, { t: null, focus: new Vector2(), fcol: new Vector3() });
   }

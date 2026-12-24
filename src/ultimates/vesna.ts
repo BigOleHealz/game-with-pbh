@@ -68,10 +68,10 @@ const sheathe: Pose = [6, 10, -30, 20, 70, 96, 14, 0, -14, -14, 0, 236];
 const vigil: Pose = [2, 16, -22, 14, 40, 74, 10, 0, -10, -8, 0, 236];
 
 export const show = (A: Record<MoveId, Atk>, P: Record<string, Pose>): Show => ({
-  dye: [0.86, 0.95, 1.05],
-  wash: 0.62,
+  dye: [2.5, 2.7, 2.9],
+  wash: 0.88,
   kal: 0,
-  omen: { pose: [4, 4, 62, 158, 30, 90, 22, -6, -22, -36, 0, 92], zoom: 1.95, h: 214, orbit: -0.22 },
+  omen: { pose: [4, 4, 62, 158, 30, 90, 22, -6, -22, -36, 0, 92], zoom: 1.95, h: 214, orbit: 0.3 },
   scene: {
     poses: [
       [11, A.fsp.wind, 0.6],
@@ -98,8 +98,8 @@ export const show = (A: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
       { at: 14, zoom: 1.2, orbit: 0.3, on: 1, h: 190, cut: true, ease: 0.05 },
       { at: 43, zoom: 1.32, orbit: -0.32, on: 1, h: 230, cut: true, ease: 0.05 },
       { at: 70, zoom: 0.98, orbit: 0, on: 1, h: 260, rise: -150, ease: 0.3 },
-      { at: 91, zoom: 1.5, orbit: 0.42, on: 0.25, h: 170, rise: -70, cut: true, ease: 0.025 },
-      { at: CLICK, zoom: 1.3, orbit: 0.2, on: 0.85, h: 210, ease: 0.4 },
+      { at: 91, zoom: 1.34, orbit: 0.42, on: 0.4, h: 222, rise: -110, cut: true, ease: 0.025 },
+      { at: CLICK, zoom: 1.16, orbit: 0.2, on: 0.7, h: 225, ease: 0.4 },
     ],
     cues: [
       [14, (q) => q.snd.cut()],

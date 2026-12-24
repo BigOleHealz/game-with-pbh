@@ -42,7 +42,14 @@ export const ultra: Ultra = {
   ],
   hits: [
     { at: 3, dmg: 3, y: -270, gore: 2, kind: 'blunt', stop: 6 },
-    ...PITCHES.map(([, at], i) => ({ at, dmg: 3, y: -230, gore: 3, kind: 'blunt' as const, stop: 4 + i * 2 })),
+    ...PITCHES.map(([, at], i) => ({
+      at,
+      dmg: 3,
+      y: -230,
+      gore: 3,
+      kind: 'blunt' as const,
+      stop: 4 + i * 2,
+    })),
     { at: SWING, dmg: 12, y: -190, gore: 6, kind: 'blunt', power: 'special', stop: 14 },
   ],
   end: { at: DOWN, dmg: 16, y: -40, gore: 7, kind: 'blunt', vx: 4, vy: -15 },
@@ -78,7 +85,7 @@ export const show = (A: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
   dye: [0.4, 0.72, 1.35],
   wash: 0.66,
   kal: 0,
-  omen: { pose: called, zoom: 1.7, h: 228, orbit: -0.3 },
+  omen: { pose: called, zoom: 1.7, h: 228, orbit: 0.3 },
   scene: {
     poses: [
       [2, A.chp.wind, 0.7],
@@ -163,7 +170,7 @@ export const show = (A: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
       { at: 26, zoom: 1.7, orbit: 0.36, on: 0.55, h: 250, ease: 0.07 },
       { at: 54, zoom: 1.0, orbit: 0.2, on: 0.8, h: 330, rise: -120, ease: 0.2 },
       { at: 96, zoom: 1.15, orbit: 0, on: 0.6, h: 200, ease: 0.05 },
-      { at: 140, zoom: 1.35, orbit: -0.3, on: 0.2, h: 220, rise: -90, ease: 0.03 },
+      { at: 140, zoom: 1.35, orbit: 0.34, on: 0.2, h: 220, rise: -90, ease: 0.03 },
     ],
     cues: [
       [30, (q) => q.snd.hush(0.7)],
@@ -195,7 +202,13 @@ export const show = (A: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
     const a = Math.atan2(tip.y - h1.y, tip.x - h1.x);
     c.translate(h1.x, h1.y);
     c.rotate(a);
-    shape(c, new Path2D('M-22,-9 L-15,-5 L40,-6 C80,-9 110,-14 158,-14 Q172,0 158,14 C110,14 80,9 40,6 L-15,5 L-22,9 Z'), '#d9a35a');
+    shape(
+      c,
+      new Path2D(
+        'M-22,-9 L-15,-5 L40,-6 C80,-9 110,-14 158,-14 Q172,0 158,14 C110,14 80,9 40,6 L-15,5 L-22,9 Z',
+      ),
+      '#d9a35a',
+    );
     c.fillStyle = '#8a4a20';
     c.fill(new Path2D('M-15,-5 L34,-6 L34,6 L-15,5 Z'));
     if (part === 'scene' && n < SWING) return;

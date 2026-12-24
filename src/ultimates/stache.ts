@@ -100,10 +100,10 @@ const angles: Show['scene']['shots'] = [
 ];
 
 export const show = (A: Record<MoveId, Atk>, P: Record<string, Pose>): Show => ({
-  dye: [1.3, 0.2, 0.24],
-  wash: 0.68,
+  dye: [0.42, 1.15, 0.62],
+  wash: 0.8,
   kal: 0,
-  omen: { pose: [-12, -20, 60, 176, 60, 176, -24, -26, 28, 0, 0, 0], zoom: 1.7, h: 226, orbit: -0.3 },
+  omen: { pose: [-12, -20, 60, 176, 60, 176, -24, -26, 28, 0, 0, 0], zoom: 1.7, h: 226, orbit: 0.3 },
   scene: {
     poses: [
       ...flurry(JABS, [A.lp, { wind: A.lp.hit, hit: A.hp.hit }], 3, 2),
@@ -137,7 +137,14 @@ export const show = (A: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
         at,
         (q) => {
           q.shake(9 + i);
-          q.fx.gore.spill(q.gut.x, q.gut.y, i > 3 ? q.dir : -q.dir, 1, 1, i > 3 ? ['tooth', 'eye'] : ['meat']);
+          q.fx.gore.spill(
+            q.gut.x,
+            q.gut.y,
+            i > 3 ? q.dir : -q.dir,
+            1,
+            1,
+            i > 3 ? ['tooth', 'eye'] : ['meat'],
+          );
           if (i === 3) q.hang();
           q.wave(q.gut, 0.4);
         },
@@ -148,7 +155,12 @@ export const show = (A: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
           // out of the back
           q.fx.burst(q.gut.x + q.dir * 40, q.gut.y - 20, q.dir, 380);
           q.fx.blood(q.gut.x + q.dir * 30, q.gut.y - 20, q.dir, 60, 1.2);
-          q.fx.gore.spill(q.gut.x + q.dir * 40, q.gut.y - 20, q.dir, 4, 1.3, ['spine', 'ribs', 'meat', 'lung']);
+          q.fx.gore.spill(q.gut.x + q.dir * 40, q.gut.y - 20, q.dir, 4, 1.3, [
+            'spine',
+            'ribs',
+            'meat',
+            'lung',
+          ]);
           q.snd.strain();
           q.wave(q.gut, 1.5);
           q.shake(22);
@@ -179,7 +191,7 @@ export const show = (A: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
     shots: [
       { at: 0, zoom: 1.65, orbit: 0.32, on: 0.45, h: 250, ease: 0.1 },
       { at: 50, zoom: 1.2, orbit: 0, on: 0.6, h: 220, ease: 0.2 },
-      { at: 100, zoom: 1.35, orbit: -0.3, on: 0.2, h: 210, rise: -80, ease: 0.03 },
+      { at: 100, zoom: 1.35, orbit: 0.34, on: 0.2, h: 210, rise: -80, ease: 0.03 },
     ],
     cues: [
       ...[8, 18, 26].map((at): [number, (q: Cue) => void] => [at, (q) => q.snd.beat()]),

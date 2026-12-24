@@ -11,7 +11,7 @@ import type { Fighter } from '../sim.ts';
 export interface Angle {
   at: number;
   zoom: number;
-  /** Radians round the fighters. Positive goes to the attacker's side as the scene began. */
+  /** Radians round the fighters. Positive shows the attacker's face, negative looks over their shoulder. */
   orbit?: number;
   /** What it looks at: 0 is the attacker, 1 the victim, and how high up. The floor stays put if there is no height. */
   on?: number;
@@ -42,6 +42,8 @@ export interface Cue {
   flash(power: number, colour: [number, number, number]): void;
   /** Pull guts out of the victim, which hang from them. */
   hang(): void;
+  /** Leave a mark on the victim that lasts for the match. Hits do so by themselves. */
+  wound(at: Pt, force: number, slash?: boolean): void;
 }
 
 type Poses = [until: number, pose: Pose, rate: number][];
@@ -96,7 +98,10 @@ export const LIMP: Pose = [4, 30, -8, 2, 12, 6, 4, -14, -6, -22, 0, 10];
 export const FLOORED: Pose = [2, -10, -34, -12, 40, 60, 14, -4, -12, -30, 0, 150];
 
 /** The point k of the way from a to b. */
-export const between = (a: Pt, b: Pt, k: number): Pt => ({ x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k });
+export const between = (a: Pt, b: Pt, k: number): Pt => ({
+  x: a.x + (b.x - a.x) * k,
+  y: a.y + (b.y - a.y) * k,
+});
 /** A thick inked line. */
 export function cord(c: C2, path: Path2D, colour: string, w: number, ink = '#07020f') {
   c.lineCap = c.lineJoin = 'round';

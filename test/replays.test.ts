@@ -39,5 +39,5 @@ for (const [a, b] of PAIRS)
 
 test('the recorded fights include every ultimate, projectile and finisher', () => {
   const all = Object.values(recorded);
-  for (const e of ['shoot', 'superEnd', 'blink', 'cut', 'strain', 'dice petals', 'dice tear', 'dice burst']) assert.ok(all.some((r) => r.seen[e]), e);
+  for (const e of ['shoot', 'superEnd', 'blink', 'cut', 'strain', 'dice petals', 'dice tear', 'dice cubes', 'crush']) assert.ok(all.some((r) => r.seen[e]), e);
 });

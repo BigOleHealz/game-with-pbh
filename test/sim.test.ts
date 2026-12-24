@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { AI } from '../src/ai.ts';
+import { CHARS } from '../src/moves.ts';
 import { noInput, Sim, type Input, ROUND_TIME, SUDDEN } from '../src/sim.ts';
 
 const fight = (s: Sim) => { while (s.phase === 'intro') s.step([noInput(), noInput()]); };
@@ -47,7 +48,7 @@ test('super needs full meter, then lands its whole sequence', () => {
   press(s, { press: 'su' });
   assert.equal(s.f[1].hp, 100);
   s.f[0].meter = 100;
-  press(s, { press: 'su' }, 330);
+  press(s, { press: 'su' }, 360);
   assert.ok(s.f[1].hp < 75 && s.f[1].hp > 0, String(s.f[1].hp));
   assert.notEqual(s.f[1].st, 'held');
 });
@@ -113,7 +114,7 @@ test('an ultimate beats a normal hit landing on the same frame', () => {
     const s = new Sim('vesna', 'vesna'); fight(s);
     s.f[0].x = -70; s.f[1].x = 70;
     const [u, n] = [s.f[who], s.f[who ? 0 : 1]];
-    s.set(u, 'attack'); u.mv = 'super'; u.t = 5;
+    s.set(u, 'attack'); u.mv = 'super'; u.t = CHARS.vesna.moves.super.s - 1;
     s.set(n, 'attack'); n.mv = 'lp'; n.t = 4;
     s.step([noInput(), noInput()]);
     assert.equal(n.st, 'held');

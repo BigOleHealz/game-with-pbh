@@ -52,8 +52,8 @@ export const ultra: Ultra = {
       { at: 41, x: 46, y: -50, away: true },
       { at: 46, x: 46, slam: true, away: true },
       { at: 96, x: 46, away: true },
-      { at: 116, x: -6, y: BED + 14, away: true },
-      { at: 220, x: -6, y: BED + 14, away: true },
+      { at: 116, x: -6, y: -14, away: true },
+      { at: 220, x: -6, y: -14, away: true },
     ],
     foe: [{ at: 0, x: 0, rot: -90 }],
     hits: [],
@@ -81,14 +81,13 @@ const face = (q: Cue) => q.foe.j.head;
 const ring = (q: Cue) => {
   q.snd.alarm();
   q.shake(5);
-  q.fx.ring(face(q).x + q.dir * 66, -50, 90, '#ffe14a');
 };
 
 export const show = (_: Record<MoveId, Atk>, P: Record<string, Pose>): Show => ({
   dye: [0.62, 0.36, 1.25],
   wash: 0.7,
   kal: 0.5,
-  omen: { pose: P.win, zoom: 1.65, h: 226, orbit: -0.28 },
+  omen: { pose: P.win, zoom: 1.65, h: 226, orbit: 0.3 },
   scene: {
     poses: [
       [14, clinch, 0.4],
@@ -135,7 +134,6 @@ export const show = (_: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
         at,
         (q) => {
           const { x } = face(q);
-          q.fx.ring(x, -40, 110 + i * 40, '#ffffff');
           q.fx.gore.spill(x, -30, i % 2 ? -1 : 1, 2, 1, ['tooth', 'eye', 'tooth', 'meat']);
           q.fx.blood(x, -30, i % 2 ? -1 : 1, 20, 0.9, 2);
           q.wave(face(q), 0.6);

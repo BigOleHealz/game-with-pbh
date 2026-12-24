@@ -85,7 +85,8 @@ const quake = (q: Cue, k: number) => {
   q.fx.rubble(q.gut.x, -4, Math.round(2 + k * 5));
   q.fx.splash(q.gut.x, 14 + k * 20, 1 + k * 0.6);
   q.fx.gore.jolt(q.gut.x, 200 + k * 200, 5 + k * 9);
-  for (const s of [1, -1]) q.fx.sparks(q.gut.x, -12, s, Math.round(6 + k * 22), ['#ff8a1f', '#ff2a2a', '#ffe14a']);
+  for (const s of [1, -1])
+    q.fx.sparks(q.gut.x, -12, s, Math.round(6 + k * 22), ['#ff8a1f', '#ff2a2a', '#ffe14a']);
   q.shake(9 + k * 18);
 };
 /** From the floor, as he hangs in the air. */
@@ -95,7 +96,7 @@ export const show = (A: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
   dye: [1.25, 0.34, 0.1],
   wash: 0.7,
   kal: 0,
-  omen: { pose: roar, zoom: 1.7, h: 220, orbit: -0.25 },
+  omen: { pose: roar, zoom: 1.7, h: 220, orbit: 0.3 },
   scene: {
     poses: [
       [10, clinch, 0.5],
@@ -201,7 +202,10 @@ export const show = (A: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
       const side = i - 4,
         x = x0 + side * (26 + pits * 5),
         // it burns behind the fists, and leaves the middle, where the guts are, clear
-        tall = (14 + pits * 9 + kick * 90) * (0.35 + Math.abs(side) * 0.22) * (0.8 + 0.2 * Math.sin(t * 0.5 + i * 2)),
+        tall =
+          (14 + pits * 9 + kick * 90) *
+          (0.35 + Math.abs(side) * 0.22) *
+          (0.8 + 0.2 * Math.sin(t * 0.5 + i * 2)),
         w = 11 + pits;
       for (const [col, k] of [
         ['#ff2a2a', 1],

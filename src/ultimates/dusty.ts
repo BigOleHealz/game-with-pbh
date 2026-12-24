@@ -1,7 +1,7 @@
 // HIGH NOON. Roped, reeled in on to a boot, beaten against the floor on both sides, branded, and kicked out.
 import type { MoveId, Spot, Ultra } from '../moves.ts';
-import { CROUCH, wrestle, type Atk, type Pose } from '../poses.ts';
-import { between, cord, FLOORED, LIMP, rope, STANCE, type Cue, type Show } from './show.ts';
+import { wrestle, type Atk, type Pose } from '../poses.ts';
+import { between, cord, FLOORED, rope, STANCE, type Cue, type Show } from './show.ts';
 
 /** Where he stands, and the frames on which the victim meets the floor: behind him, in front, and again. */
 const POST = -265,
@@ -84,7 +84,7 @@ export const show = (A: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
   dye: [1.35, 0.78, 0.26],
   wash: 0.72,
   kal: 0,
-  omen: { pose: P.win, zoom: 1.75, h: 232, orbit: -0.3 },
+  omen: { pose: P.win, zoom: 1.75, h: 232, orbit: 0.3 },
   scene: {
     poses: [
       [9, heave, 0.4],
@@ -151,7 +151,7 @@ export const show = (A: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
       { at: 0, zoom: 1.25, orbit: -0.3, on: 0.5, ease: 0.15 },
       { at: 22, zoom: 1.7, orbit: 0.3, on: 0.85, h: 220, ease: 0.05 },
       { at: 52, zoom: 1.12, orbit: 0.1, on: 0.6, ease: 0.15 },
-      { at: 110, zoom: 1.35, orbit: -0.3, on: 0.3, h: 200, rise: -60, ease: 0.03 },
+      { at: 110, zoom: 1.35, orbit: 0.34, on: 0.3, h: 200, rise: -60, ease: 0.03 },
     ],
     cues: [
       [8, (q) => q.snd.whip()],
