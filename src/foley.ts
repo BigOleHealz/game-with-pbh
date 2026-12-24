@@ -4,7 +4,7 @@
 export const RATE = 44100;
 
 /** Numbers from 0 to 1 that are the same on every run, so that the tests hear what the players hear. */
-function dice(seed: number) {
+export function dice(seed: number) {
   let a = seed | 0;
   return () => {
     a = (a + 0x6d2b79f5) | 0;

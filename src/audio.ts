@@ -76,7 +76,7 @@ export class Sound {
   private out!: GainNode;
   private mus!: GainNode;
   private sfx!: GainNode;
-  /** For the announcer and fighters. Nothing plays on it yet. */
+  /** For the announcer and fighters. speaker.ts plays on it. */
   voice!: GainNode;
   /** The music goes through here, so that big hits can push it down for a moment. */
   private duck!: GainNode;
@@ -259,7 +259,7 @@ export class Sound {
   }
   /** Drop the music to `to` of its volume, then let it back over `back` seconds. A smaller hit during a
    *  bigger one's duck doesn't bring the music back early. */
-  private dip(to: number, back: number) {
+  dip(to: number, back: number) {
     if (!this.ctx || !this.on) return;
     const t = this.ctx.currentTime,
       { gain } = this.duck,
