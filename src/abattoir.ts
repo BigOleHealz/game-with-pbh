@@ -40,12 +40,12 @@ import {
   rand as r,
   SCENERY,
   see,
-  tiles,
   v3,
   shaftMaterial,
   type Shared,
 } from './world/materials.ts';
-import { chain, entrails, hog, hook, offal, severed } from './world/butchery.ts';
+import { part } from './world/ahead.ts';
+import { chain, hook } from './world/butchery.ts';
 import { both, copy, join, plate, rod, slab, turned } from './world/relics.ts';
 import { of, stuff } from './world/stuff.ts';
 import { floorMaterial } from './world/floor.ts';
@@ -78,8 +78,8 @@ const bright = (s: Shared) => s.once('bright', () => stuff(s, { emissive: '#1f28
 /** The same, for what stands far off. */
 const remote = (s: Shared) => s.once('remote', () => stuff(s, {}, { far: true }));
 /** Hogs, near and far. */
-const HOG = (s: Shared) => s.once('hog', () => hog(5.6));
-const farHog = (s: Shared) => s.once('hogFar', () => hog(7.4));
+const HOG = (s: Shared) => s.once('hog', () => part('hog'));
+const farHog = (s: Shared) => s.once('hogFar', () => part('farHog'));
 /** A bent glass tube through some points. */
 const tube = (pts: P2[], thick: number, closed = false) =>
   new TubeGeometry(
@@ -785,7 +785,7 @@ function vats(s: Shared, spots: P2[]) {
 function line(s: Shared, n: number, gap: number, z: number, y: number, size: number, speed: number) {
   const object = new Group(),
     hogs = new InstancedMesh(
-      s.once('hung', () => join([farHog(s).clone(), entrails(5.4)])),
+      s.once('hung', () => join([farHog(s).clone(), part('entrails')])),
       stock(s),
       n,
     ),
@@ -865,7 +865,19 @@ function build(s: Shared): Scenery {
   const deck = new PlaneGeometry(W, FRONT - BACK).rotateX(-Math.PI / 2).translate(0, 0, (FRONT + BACK) / 2),
     p = deck.attributes.position;
   for (let i = 0; i < p.count; i++) deck.attributes.uv.setXY(i, p.getX(i) / 900, p.getZ(i) / 900);
-  const floor = add(new Mesh(deck, floorMaterial(s, s.once('tiles', tiles), 1, '#6df0ff', '#6a7278', 1)));
+  const floor = add(
+    new Mesh(
+      deck,
+      floorMaterial(
+        s,
+        s.once('tiles', () => part('tiles')),
+        1,
+        '#6df0ff',
+        '#6a7278',
+        1,
+      ),
+    ),
+  );
   floor.receiveShadow = true;
   floor.renderOrder = 0.25; // after all that stands on it
   // the slot that the saws run in
@@ -1298,7 +1310,10 @@ function barrel(s: Shared): Prop<StageObject> {
     ),
     stock(s),
   );
-  const guts = new Mesh(s.once('drumGuts', offal), stock(s));
+  const guts = new Mesh(
+    s.once('drumGuts', () => part('offal')),
+    stock(s),
+  );
   for (const q of [drum, guts]) q.castShadow = q.receiveShadow = true;
   turn.add(drum, guts);
   object.add(turn);
@@ -1544,7 +1559,7 @@ function wall(s: Shared): Prop<Wall> {
   // heads on the top edge, looking in
   add(
     s.once('wallHeads', () => {
-      const one = severed(5);
+      const one = part('severed');
       return join(
         [
           [-270, 0.92, 0.25],

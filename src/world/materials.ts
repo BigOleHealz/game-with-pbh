@@ -97,7 +97,7 @@ function clouds(size: number, n: number, octaves: number, seed: number) {
   return out;
 }
 
-function texture(data: Uint8Array, size: number, color: boolean) {
+export function texture(data: Uint8Array, size: number, color: boolean) {
   const t = new DataTexture(data, size, size, RGBAFormat);
   t.wrapS = t.wrapT = RepeatWrapping;
   t.magFilter = LinearFilter;

@@ -68,4 +68,5 @@ The game is ready to play 1.4 seconds after opening it from this computer.
 - The sky and the floor's reflection take turns, one each frame, and are both redrawn when the camera cuts (`World.drawnFrom`).
 - Shadows are drawn before any picture, and from the simpler fighters (`World.shadows`).
 - Scenery and the floor add up the lamps in a cheaper way than three.js does (`LAMPS` in `src/world/stuff.ts`).
+- What takes long to make for an arena is made by the same worker while the menus are open (`src/world/ahead.ts`). Without that, the first fight in Hog Heaven would start 0.4 s later. Anything slow in a new arena belongs in its list.
 - `World.warm` prepares shaders before the first fight. Anything new that first turns up in the middle of a fight belongs there too.

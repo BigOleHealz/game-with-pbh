@@ -13,7 +13,8 @@ import {
   type TypedArray,
 } from 'three';
 import { backOf, bonesOf, type BodyBone, type Rest } from './anatomy.ts';
-import type { BonesOrder, Done, Order } from './carver.ts';
+import type { PartId, Plain } from './ahead.ts';
+import type { BonesOrder, Done, Order, PartOrder } from './carver.ts';
 import { carve, weld, type Carved, type Chunk, type Flesh } from './cutting.ts';
 import { bonesGeometry } from './inside.ts';
 import { planOf, type PlanId } from './plans.ts';
@@ -90,6 +91,14 @@ function helper() {
   return thread;
 }
 let orders = 0;
+/** Have the other thread sculpt a prop. */
+export function sculptPart(part: PartId, take: (made: Plain) => void) {
+  const worker = helper();
+  if (!worker) return;
+  const order: PartOrder = { id: ++orders, part };
+  waiting.set(order.id, (d) => take(d.part!));
+  worker.postMessage(order);
+}
 
 const SHARED = ['position', 'normal', 'uv', '_part', '_shade', 'skinWeight', '_looseat', '_looseby'] as const;
 
