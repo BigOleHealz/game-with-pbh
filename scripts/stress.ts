@@ -4,7 +4,7 @@
 //   npm run stress -- --against origin/main     this folder and another version (a commit, or a folder), turn by turn
 //   npm run stress -- --live                    played at real speed: which frames came late, as a player would see
 //   npm run stress -- --try "g.world.eye.castShadow = false"    this version with some code run in it first: what does X cost?
-//   npm run stress -- --memory                  10 whole matches: what piles up, and how long loading takes
+//   npm run stress -- --memory                  10 whole matches: what piles up, how long loading takes, and graphics memory
 //
 //   --scenes everything,finisher   --stages lake   --fighters ace,dusty   --rounds 3   --worst (what the slowest frames were)
 //
@@ -306,8 +306,83 @@ function prepare(scale: number) {
   };
 }
 
+/** Runs in the page before the game: adds up what is handed to the graphics card, for each WebGL context. */
+function ledger() {
+  const P = WebGL2RenderingContext.prototype as any,
+    books = new Map<any, Record<string, Map<unknown, number>>>(),
+    book = (gl: any) => {
+      if (!books.has(gl)) books.set(gl, { textures: new Map(), targets: new Map(), shapes: new Map() });
+      return books.get(gl)!;
+    };
+  (window as any).ledger = () =>
+    [...books.values()].map((b) =>
+      Object.fromEntries(Object.entries(b).map(([k, m]) => [k, [...m.values()].reduce((x, y) => x + y, 0)])),
+    );
+  /** Bytes for a pixel. */
+  const deep = (f: number) =>
+    f === P.RGBA16F || f === P.DEPTH32F_STENCIL8
+      ? 8
+      : f === P.RGBA32F
+        ? 16
+        : f === P.R8 || f === P.RED
+          ? 1
+          : f === P.RG8 || f === P.DEPTH_COMPONENT16 || f === P.R16F
+            ? 2
+            : 4;
+  const after = (name: string, note: (gl: any, a: any[]) => void) => {
+    const real = P[name];
+    P[name] = function (...a: any[]) {
+      const back = real.apply(this, a);
+      note(this, a);
+      return back;
+    };
+  };
+  const texture = (gl: any, target: number) =>
+    gl.getParameter(
+      target === gl.TEXTURE_2D
+        ? gl.TEXTURE_BINDING_2D
+        : target === gl.TEXTURE_3D
+          ? gl.TEXTURE_BINDING_3D
+          : target === gl.TEXTURE_2D_ARRAY
+            ? gl.TEXTURE_BINDING_2D_ARRAY
+            : gl.TEXTURE_BINDING_CUBE_MAP,
+    );
+  after('texStorage2D', (gl, [t, levels, f, w, h]) =>
+    book(gl).textures.set(
+      texture(gl, t),
+      w * h * deep(f) * (levels > 1 ? 4 / 3 : 1) * (t === gl.TEXTURE_CUBE_MAP ? 6 : 1),
+    ),
+  );
+  after('texStorage3D', (gl, [t, , f, w, h, d]) =>
+    book(gl).textures.set(texture(gl, t), w * h * d * deep(f)),
+  );
+  after('texImage2D', (gl, a) => {
+    if (a[1] !== 0) return;
+    const [w, h] = a.length > 6 ? [a[3], a[4]] : [a[5]?.width ?? 0, a[5]?.height ?? 0];
+    book(gl).textures.set(texture(gl, a[0]), w * h * deep(a[2]));
+  });
+  after('renderbufferStorage', (gl, [, f, w, h]) =>
+    book(gl).targets.set(gl.getParameter(gl.RENDERBUFFER_BINDING), w * h * deep(f)),
+  );
+  after('renderbufferStorageMultisample', (gl, [, n, f, w, h]) =>
+    book(gl).targets.set(gl.getParameter(gl.RENDERBUFFER_BINDING), w * h * deep(f) * Math.max(1, n)),
+  );
+  after('bufferData', (gl, [t, d]) =>
+    book(gl).shapes.set(
+      gl.getParameter(
+        t === gl.ELEMENT_ARRAY_BUFFER ? gl.ELEMENT_ARRAY_BUFFER_BINDING : gl.ARRAY_BUFFER_BINDING,
+      ),
+      typeof d === 'number' ? d : (d?.byteLength ?? 0),
+    ),
+  );
+  after('deleteTexture', (gl, [t]) => book(gl).textures.delete(t));
+  after('deleteBuffer', (gl, [t]) => book(gl).shapes.delete(t));
+  after('deleteRenderbuffer', (gl, [t]) => book(gl).targets.delete(t));
+}
+
 async function open(browser: Browser, url: string): Promise<Page> {
   const p = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  if (o.memory) await p.addInitScript(ledger);
   p.on('pageerror', (e) => console.log('  error in the page:', e.message));
   await p.goto(`${url}/?debug&step&seed=1`);
   await p.waitForFunction(() => 'g' in window, null, { timeout: 120_000 });
@@ -416,6 +491,18 @@ try {
     for (const { name, page } of pages) {
       const cdp = await page.context().newCDPSession(page);
       console.log(name);
+      const took: number[] = [];
+      for (let i = 0; i < 5; i++) {
+        // a new context each time, so that nothing is in the browser's cache
+        const fresh = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+        await fresh.goto(`${new URL(page.url()).origin}/?debug&step&seed=1`);
+        await fresh.waitForFunction(() => 'g' in window, null, { timeout: 120_000 });
+        took.push(await fresh.evaluate(() => performance.now()));
+        await fresh.close();
+      }
+      console.log(
+        `  ready to play after ${ms(at(took, 0.5)).trim()} ms (${took.map((t) => t.toFixed(0)).join(', ')})`,
+      );
       for (let i = 0; i <= Number(o.matches); i++) {
         const pair = i % 2 ? [a, b] : [b, a],
           stage = o.stages.split(',')[i % o.stages.split(',').length];
@@ -431,6 +518,14 @@ try {
           `  after match ${String(i).padStart(2)} (${stage}, ${m.ticks} ticks): ${(usedSize / 1e6).toFixed(1)} MB of objects, ${nodes} page nodes, ` +
             `${m.geometries} shapes, ${m.textures} textures, ${m.programs} shaders`,
         );
+        if (i && i < Number(o.matches)) continue;
+        const books: Record<string, number>[] = await page.evaluate(() => (window as any).ledger());
+        for (const [n, b] of books.entries())
+          console.log(
+            `    graphics memory, context ${n + 1}: ${Object.entries(b)
+              .map(([k, v]) => `${(v / 1e6).toFixed(0)} MB of ${k}`)
+              .join(', ')}`,
+          );
       }
     }
   } else if (o.live) {
