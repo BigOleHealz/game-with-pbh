@@ -1,8 +1,9 @@
 // Vesna Kuroi: long pale hair, red scarf, a katana.
 import { show } from '../ultimates/vesna.ts';
 import type { MoveId } from '../moves.ts';
+import type { Acting } from '../acting.ts';
 import { CROUCH, wrestle, type Atk, type Pose } from '../poses.ts';
-import { Chain, limb, pen, type Look, type Pt } from '../rig.ts';
+import { Chain, INK, limb, pen, type Look, type Pt } from '../rig.ts';
 
 const poses: Record<string, Pose> = {
   idle: [10, -2, 35, 80, -25, 62, 32, -12, -24, -50, 0, 128],
@@ -88,6 +89,35 @@ const attacks: Record<MoveId, Atk> = {
 };
 
 const { clinch, hoist } = wrestle([42, -4, -34, -54], 150);
+/** Cold and exact. She looks after the blade, and little else. */
+const acting: Acting = {
+  breath: { speed: 0.08, by: [2, 0, 4, 5, 0, 5, 2, -2, -2, -2, 0, 4] },
+  // looks along the edge, then flicks it clean
+  fidget: [
+    [30, [2, 8, 66, 138, 40, 120, 26, -8, -20, -40, 0, 186], 0.16],
+    [46, [0, -4, 70, 144, 40, 120, 26, -8, -20, -40, 0, 196], 0.12, { face: 'smug' }],
+    [54, [18, 2, 40, 20, -40, 30, 38, -14, -28, -54, 0, 12], 0.55, { face: 'smug' }],
+    [74, [14, -2, 26, 8, -36, 40, 36, -14, -26, -52, 0, -14], 0.2],
+  ],
+  win: [
+    [16, [-8, -8, 150, 190, -30, 60, 20, 0, -18, -20, 0, 230], 0.3],
+    [26, [20, -6, 44, 26, -44, 20, 40, -10, -30, -48, 0, 18], 0.6, { face: 'strain' }],
+    [60, [14, -4, 10, -8, -40, 30, 34, -8, -26, -42, 0, -30], 0.2],
+    // the blade over her shoulder
+    [170, [-7, -10, 26, 142, -36, 62, 12, 2, -14, -10, 0, 236], 0.12, { face: 'smug' }],
+    [230, [-5, 4, 24, 140, -34, 60, 13, 2, -13, -10, 0, 234], 0.06],
+  ],
+  again: 170,
+  // one last reach for the sword
+  loss: [
+    [18, poses.dead, 0.4],
+    [44, [14, 16, 132, 104, -60, -90, 14, -36, 30, 4, -78, 96], 0.12, { face: 'hurt' }],
+    [64, [18, 20, 126, 92, -60, -90, 18, -40, 30, 4, -74, 92], 0.1, { face: 'hurt' }],
+    [400, poses.dead, 0.3],
+  ],
+  // the sword is all that holds her up
+  beg: [30, 22, 34, 48, 40, 60, 40, -22, -14, -62, 0, 4],
+};
 const draw: Pose = [6, -4, -50, 20, 80, 100, 40, -6, -34, -54, 0, 100];
 const impale: Pose = [30, -10, 58, 78, 60, 100, 56, -4, -44, -60, 0, 92];
 const raise: Pose = [-4, -20, 96, 104, 20, 60, 34, -6, -30, -46, 0, 112];
@@ -127,6 +157,9 @@ export const vesna: Look = {
     },
   ],
   poses,
+  acting,
+  faces: { smug: { lids: -0.5 } },
+  smear: (p) => [p.a, p.aS],
   ultra: show(attacks, poses),
   attacks,
   throws: {
@@ -227,6 +260,31 @@ export const vesna: Look = {
       ],
       8,
     );
+    // gloved fingers: closed round the hilt, or loosely curled on the empty hand
+    const { tip } = v.j,
+      to = far ? Math.atan2(h.y - e.y, h.x - e.x) + v.face * 0.5 : Math.atan2(tip.y - h.y, tip.x - h.x),
+      along = { x: Math.cos(to), y: Math.sin(to) },
+      // out over the back of the hand, away from the wrist
+      wrist = (h.x - e.x) * -along.y + (h.y - e.y) * along.x > 0 ? 1 : -1,
+      over = { x: -along.y * wrist, y: along.x * wrist },
+      spot = (a: number, o: number): Pt => ({
+        x: h.x + along.x * a + over.x * o,
+        y: h.y + along.y * a + over.y * o,
+      }),
+      fingers = [0, 1, 2, 3].map((i) =>
+        far
+          ? limb(spot(4, 6 - i * 4), spot(15 - Math.abs(i - 1.2) * 2, 8 - i * 4), 2.9, 2.4)
+          : limb(spot(i * 5 - 8, -4), spot(i * 5 - 7, 8 - Math.abs(i - 1.5)), 3, 2.8),
+      ),
+      thumb = far ? limb(spot(-2, 7), spot(7, 12), 3, 2.4) : limb(spot(-3, -6), spot(9, -6), 3.2, 2.6);
+    c.lineJoin = 'round';
+    for (const f of [thumb, ...fingers]) {
+      c.strokeStyle = INK;
+      c.lineWidth = 3;
+      c.stroke(f);
+      c.fillStyle = far ? P.aS : P.a;
+      c.fill(f);
+    }
   },
 
   drawLeg(v, c, h, k, f, seed, far) {
@@ -320,7 +378,10 @@ export const vesna: Look = {
       { line, fill } = pen(c),
       hurt = v.expr === 'hurt',
       dead = v.expr === 'dead',
-      rage = v.expr === 'rage';
+      rage = v.expr === 'rage',
+      { brow, lids, open } = v.mood,
+      smug = v.expr === 'smug',
+      fear = v.expr === 'terror';
     const w = { a: { x: -10, y: -20 }, b: { x: 16, y: 24 }, r: 22, seed: 60 };
     v.paint(
       c,
@@ -361,6 +422,9 @@ export const vesna: Look = {
     } else if (hurt) {
       line('M4,-3 L14,2 L4,7', 2.8);
       line('M25,-3 L20,2 L25,6', 2.4);
+    } else if (lids < -0.7) {
+      line('M2,3 Q9,8 17,3', 2.6);
+      line('M20,3 Q23,6 26,2', 2.2);
     } else {
       fill('M2,-1 C6,-6 13,-6 17,-1 L15,8 C11,10 7,10 5,8 Z', '#fff');
       fill('M20,-1 C22,-5 25,-4 26,-1 L25,7 L21,8 Z', '#fff');
@@ -370,7 +434,7 @@ export const vesna: Look = {
       ]) {
         c.fillStyle = rage ? P.glow2 : P.bS;
         c.beginPath();
-        c.ellipse(ex, 2.4, rx, 6, 0, 0, 7);
+        c.ellipse(ex, 2.4, fear ? rx * 0.55 : rx, fear ? 3.2 : 6, 0, 0, 7);
         c.fill();
         c.fillStyle = P.b;
         c.beginPath();
@@ -383,12 +447,25 @@ export const vesna: Look = {
         c.fillStyle = '#fff';
         c.beginPath();
         c.arc(ex - rx * 0.4, -0.6, 1.3, 0, 7);
-        c.fill();
+        if (!fear) c.fill();
       }
       line('M0,1 C4,-6 12,-7 18,-2', 3);
       line('M19,-2 C22,-6 25,-5 27,-3', 2.6);
-      line('M1,-9 L16,-7', 1.8, P.hairS);
-      line('M19,-6 L26,-9', 1.6, P.hairS);
+      // the brows say most of it
+      line(
+        `M1,${-9 + brow * 1.5} L16,${-7 - brow * 5}`,
+        1.8 - Math.min(0, brow) * 1.4,
+        brow < -0.5 ? INK : P.hairS,
+      );
+      line(
+        `M19,${-6 - brow * 5} L26,${-9 + brow}`,
+        1.6 - Math.min(0, brow) * 1.2,
+        brow < -0.5 ? INK : P.hairS,
+      );
+      if (smug) {
+        fill('M1,-4 L18,-4 L18,0 L1,0 Z M19,-4 L27,-4 L26,0 L19,0 Z', P.skin);
+        line('M1,0 L17.500,0 M20,0 L26,-0.500', 2.8);
+      }
       line('M4,10 L15,10', 0.8, P.skinS);
     }
     line('M8,12 L7,16 M11,12 L10,17', 1.1, '#e0486a');
@@ -398,7 +475,15 @@ export const vesna: Look = {
     } else if (rage) {
       fill('M8,19 Q17,23 23,16 Q20,26 13,24 Z', '#5a0014');
       line('M10.5,20.300 Q16,22.500 20.5,18.800', 1.8, '#fff');
-    } else line('M14,20 Q18,21 22,18.500', 1.6);
+    } else if (fear) {
+      fill(
+        `M10,${19 - open} Q16,${15 - open * 2} 22,18 Q21,${23 + open * 5} 15,${23 + open * 5} Q10,24 10,${19 - open} Z`,
+        '#5a0014',
+      );
+      line('M11.500,19 Q16,16.500 20.500,18.500', 1.6, '#fff');
+      line('M27,-14 Q30,-8 28,-5', 2.4, P.glow);
+    } else if (smug) line('M11,21.500 Q18,22.500 24,15.500', 1.9);
+    else line('M14,20 Q18,21 22,18.500', 1.6);
     // fringe, side locks, ahoge
     v.paint(
       c,

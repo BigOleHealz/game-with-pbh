@@ -1,5 +1,6 @@
 // Gozan: an ash oni with a burning mane, iron gauntlets and spiked shoulders.
 import { show } from '../ultimates/gozan.ts';
+import type { Acting, Act as Performance } from '../acting.ts';
 import type { FighterView } from '../fighterView.ts';
 import type { MoveId } from '../moves.ts';
 import { CROUCH, mix, wrestle, type Atk, type Pose } from '../poses.ts';
@@ -85,6 +86,61 @@ const attacks: Record<MoveId, Atk> = {
   },
 };
 const { clinch, hoist, slam } = wrestle([50, -6, -36, -54]);
+const roar = (k: number): Pose => [
+    -14 - k * 5,
+    -26 - k * 6,
+    118 + k * 7,
+    196 + k * 9,
+    -112 - k * 7,
+    -190 - k * 9,
+    24,
+    0,
+    -24,
+    -22,
+    0,
+    0,
+  ],
+  beatNear: Pose = [-4, -18, 46, 152, -40, 60, 26, -4, -24, -28, 0, 0],
+  beatFar: Pose = [-4, -18, -36, 66, 50, 156, 26, -4, -24, -28, 0, 0];
+/** A beast. Loud about everything. */
+const acting: Acting = {
+  breath: { speed: 0.055, by: [3, 1, 5, 6, 3, 6, 2, -2, -2, -2, 0, 0] },
+  // knocks his gauntlets together, twice, and bellows
+  fidget: [
+    [12, [6, -10, -20, 70, 74, 150, 38, -16, -28, -52, 0, 0], 0.3],
+    [20, [20, -4, 62, 104, 58, 98, 40, -20, -30, -56, 0, 0], 0.65, { face: 'strain' }],
+    [32, [6, -10, -20, 70, 74, 150, 38, -16, -28, -52, 0, 0], 0.3],
+    [42, [20, -4, 62, 104, 58, 98, 40, -20, -30, -56, 0, 0], 0.65, { face: 'strain' }],
+    [76, [-12, -30, -50, 10, -64, 0, 34, -10, -26, -44, 0, 0], 0.22, { face: 'rage' }],
+  ],
+  win: [
+    [18, [36, 10, 30, 60, 24, 56, 50, -34, -20, -66, 0, 0], 0.25, { face: 'strain' }],
+    [30, roar(0), 0.45, { face: 'rage' }],
+    ...Array.from({ length: 10 }, (_, i): Performance[number] => [
+      34 + i * 4,
+      roar(i % 2),
+      0.5,
+      { face: 'rage' },
+    ]),
+    ...Array.from({ length: 8 }, (_, i): Performance[number] => [
+      82 + i * 11,
+      i % 2 ? beatFar : beatNear,
+      0.42,
+      { face: 'rage' },
+    ]),
+    [220, [-12, -24, -30, 40, -40, 30, 24, 0, -24, -24, 0, 0], 0.12, { face: 'smug' }],
+  ],
+  again: 202,
+  // gets as far as his elbows
+  loss: [
+    [18, poses.dead, 0.4],
+    [46, [44, 16, 20, 60, -30, -70, 40, -50, 30, 0, -58, 0], 0.11, { face: 'rage' }],
+    [62, [50, 10, 16, 70, -30, -70, 48, -56, 30, 0, -50, 0], 0.1, { face: 'rage' }],
+    [400, poses.dead, 0.34],
+  ],
+  // down on one knee
+  beg: [36, 12, 44, 22, 26, 50, 84, -14, 14, -88, 0, 0],
+};
 const grab: Pose = [26, -8, 96, 96, 84, 90, 50, -6, -36, -54, 0, 0];
 const lift: Pose = [-6, -30, 164, 184, -164, -184, 26, -8, -26, -36, 0, 0];
 const tear: Pose = [-12, -36, 124, 116, -124, -116, 34, -2, -34, -30, 0, 0];
@@ -134,6 +190,8 @@ export const gozan: Look = {
     },
   ],
   poses,
+  acting,
+  smear: (p) => ['#5c5470', p.a],
   ultra: show(attacks, poses),
   attacks,
   throws: {
@@ -412,7 +470,9 @@ export const gozan: Look = {
       { line, fill } = pen(c),
       hurt = v.expr === 'hurt',
       dead = v.expr === 'dead',
-      rage = v.expr === 'rage';
+      rage = v.expr === 'rage',
+      fear = v.expr === 'terror',
+      { brow, lids, open } = v.mood;
     const w = { a: { x: -10, y: -20 }, b: { x: 16, y: 24 }, r: 22, seed: 60 };
     const t = v.time,
       m = new Path2D();
@@ -476,7 +536,7 @@ export const gozan: Look = {
     );
     horn('M-6,-22 C-2,-44 14,-50 18,-80 C32,-52 26,-28 10,-18 Z');
     const eye = dead ? '#fff' : rage ? '#fff6c0' : P.glow;
-    if (hurt) {
+    if (hurt || lids < -0.7) {
       line('M4,-5 L14,0 L4,4', 3.2);
       line('M28,-5 L22,0 L28,3', 2.8);
     } else {
@@ -484,19 +544,28 @@ export const gozan: Look = {
       fill('M22,0 L30,-5 L29,4 L23,5 Z', INK);
       fill('M5,-2 L15,1 L13,4.500 L7,4 Z', eye);
       fill('M24,1 L29,-2 L28,3 L25,4 Z', eye);
+      if (fear) {
+        fill('M1,-7 L17,-5 L16,7 L4,6 Z M22,-5 L31,-7 L30,5 L23,6 Z', INK);
+        fill('M3,-5 L15,-3.500 L14,5 L6,4 Z M24,-3.500 L29.500,-5 L28.500,3.500 L25,4 Z', '#fff6d8');
+        fill('M9.500,-1 h2.500 v2.500 h-2.500 Z M26,-1.500 h2 v2.500 h-2 Z', INK);
+      }
     }
-    line('M-2,-11 L18,-3 L21,-3 L31,-10', 5, INK);
+    const up = Math.max(0, brow) * 9;
+    line(`M-2,${-11 + up * 0.5} L18,${-3 - up} L21,${-3 - up} L31,${-10 + up * 0.5}`, 5, INK);
     line('M0,9 L10,13 M-6,2 L-2,16', 2, P.glow2);
     if (hurt) {
       fill('M8,18 Q18,14 28,18 Q24,29 10,27 Z', '#4a0010');
       line('M20,28 L20,38', 4, '#d00024');
     } else {
-      fill('M4,17 Q18,20 30,15 L28,25 Q16,30 5,25 Z', '#2a000c');
+      const jaw = Math.max(0, open - 0.3) * 13; // the lower teeth go down with it
+      fill(`M4,17 Q18,20 30,15 L28,${25 + jaw} Q16,${30 + jaw} 5,${25 + jaw} Z`, '#2a000c');
       fill(
         'M5,18 L9,22 L12,18.700 L15,22.500 L18,18.800 L21,22 L24,17.800 L27,21 L29,16 Q18,20 5,18 Z',
         '#fff7e6',
       );
+      c.translate(0, jaw);
       fill('M6,25 L10,21.500 L13,26 L17,22.500 L20,26 L24,21 L27,24.500 Q16,29 6,25 Z', '#e8dcc6');
+      c.translate(0, -jaw);
     }
     v.paint(
       c,

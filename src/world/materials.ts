@@ -44,6 +44,10 @@ export class Shared {
   skyMid = { value: new Vector3() };
   fogColor = { value: new Color() };
   fogDensity = { value: 0 };
+  /** Light on fighters who are drawings: their dark side, what the floor throws back, and their lit edge. */
+  shade = { value: new Vector3() };
+  bounce = { value: new Vector3() };
+  rim = { value: new Vector3() };
   /** Where the camera is when it stands still, which is how blood on the floor is laid out. */
   stand = { value: new Vector2() };
   private made = new Map<string, unknown>();
@@ -173,6 +177,33 @@ export function paving(): Rock {
   return { map: texture(d, S, true), normalMap: bumps(h, S, 7) };
 }
 
+/** Square tiles, some cracked and some replaced. Alpha says where water collects. */
+export function tiles(): Rock {
+  const S = 1024,
+    N = 8,
+    fine = clouds(S, 8, 6, 15),
+    big = clouds(S, 3, 4, 141),
+    vein = clouds(S, 5, 5, 193),
+    h = new Float32Array(S * S),
+    d = new Uint8Array(S * S * 4),
+    w = S / N;
+  for (let y = 0, i = 0; y < S; y++)
+    for (let x = 0; x < S; x++, i++) {
+      const id = Math.floor(x / w) + Math.floor(y / w) * N,
+        fx = x % w,
+        fy = y % w,
+        edge = Math.min(1, Math.max(0, Math.min(fx, w - fx, fy, w - fy) - 2) / 5),
+        crack = rand(id + 3) > 0.72 ? Math.min(1, Math.abs(vein[i] - 0.5) * 60) : 1,
+        shade = 0.62 + rand(id) * 0.38,
+        grime = Math.min(1, Math.max(0, (big[i] * 0.6 + fine[i] * 0.55 - 0.42) * 2.6));
+      h[i] = edge * 0.5 * crack + rand(id + 9) * 0.05 + fine[i] * 0.06;
+      const l = (0.16 + 0.84 * edge) * (0.35 + 0.65 * crack) * shade * (1 - grime * 0.55),
+        wet = Math.max(0, Math.min(1, (0.62 - big[i]) * 4 + (1 - edge) * 0.4));
+      d.set([l * 196, l * (208 - grime * 26), l * (214 - grime * 40), wet * 255], i * 4);
+    }
+  return { map: texture(d, S, true), normalMap: bumps(h, S, 6) };
+}
+
 export function painted(w: number, h: number, draw: (c: CanvasRenderingContext2D) => void) {
   const c = document.createElement('canvas');
   c.width = w;
@@ -216,8 +247,8 @@ export const NOISE = /* glsl */ `
   float n2(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y); }`;
 
 /** The floor the fight happens on: wet, mirroring, and stained by whatever has bled on it. */
-export function floorMaterial(s: Shared, tex: Rock, mirror: number, ripple: string) {
-  const m = new MeshStandardMaterial({ ...tex, color: '#5f5a74', metalness: 0, roughness: 0.8 });
+export function floorMaterial(s: Shared, tex: Rock, mirror: number, ripple: string, color = '#5f5a74') {
+  const m = new MeshStandardMaterial({ ...tex, color, metalness: 0, roughness: 0.8 });
   m.normalScale.set(1.1, 1.1);
   m.onBeforeCompile = (q) => {
     Object.assign(q.uniforms, {

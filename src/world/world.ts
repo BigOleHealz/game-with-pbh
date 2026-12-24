@@ -20,6 +20,7 @@ import {
   CanvasTexture,
   type Texture,
 } from 'three';
+import type { Backdrop, Lighting } from '../backdrops.ts';
 import { Camera, DIST, REST } from '../camera.ts';
 import type { FighterView } from '../fighterView.ts';
 import { LOOKS } from '../looks/index.ts';
@@ -43,9 +44,12 @@ export class World {
   readonly front = new Sheet(20);
   private stage?: Stage;
   private dome: Mesh;
-  private key = new DirectionalLight('#ffe9dc', 2.1);
-  /** Light from the giant eye, which throws the shadows. */
-  private eye = new DirectionalLight('#ff6a80', 3.6);
+  private key = new DirectionalLight();
+  /** Light from behind the fighters, which throws the shadows. */
+  private eye = new DirectionalLight();
+  private ambient = new HemisphereLight();
+  /** What shiny things reflect in each arena. */
+  private around = new Map<Backdrop, Texture>();
   /** Lights up whoever is near a hit. */
   private hit = new PointLight('#ffb09a', 0, 900, 1.3);
   private pic = new WebGLRenderTarget(1, 1, { samples: 4, colorSpace: 'srgb' });
@@ -100,15 +104,15 @@ export class World {
     this.dome = new Mesh(new SphereGeometry(13000, 32, 24), domeMaterial(shared));
     this.dome.frustumCulled = false;
     this.dome.renderOrder = -10;
-    scene.add(this.dome, eye, eye.target, key, key.target, new HemisphereLight('#8a62d8', '#5a0c24', 0.75));
+    scene.add(this.dome, eye, eye.target, key, key.target, this.ambient);
     scene.add(this.hit, this.back.mesh, this.front.mesh);
-    this.environment();
     shared.stand.value.set(REST, DIST);
   }
 
   /** Soft light and glints from all around, so that nothing looks like it is in a void. */
-  private environment() {
+  private environment({ below, above, back, front }: Lighting['around']) {
     const s = new Scene(),
+      rgb = (c: number[]) => `vec3(${c.map((v) => v.toFixed(3)).join(', ')})`,
       gen = new PMREMGenerator(this.gl);
     s.add(
       new Mesh(
@@ -117,16 +121,16 @@ export class World {
           side: 1,
           vertexShader: `varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
           fragmentShader: `varying vec3 d; void main(){ vec3 n = normalize(d);
-            vec3 c = mix(vec3(.10, .01, .03), vec3(.10, .06, .22), smoothstep(-.3, .6, n.y));
-            c += vec3(2.6, .5, .8) * smoothstep(.8, .98, dot(n, normalize(vec3(0., .35, -1.))));
-            c += vec3(1.5, 1.2, 1.1) * smoothstep(.86, .97, dot(n, normalize(vec3(-.6, .75, .8))));
+            vec3 c = mix(${rgb(below)}, ${rgb(above)}, smoothstep(-.3, .6, n.y));
+            c += ${rgb(back)} * smoothstep(.8, .98, dot(n, normalize(vec3(0., .35, -1.))));
+            c += ${rgb(front)} * smoothstep(.86, .97, dot(n, normalize(vec3(-.6, .75, .8))));
             gl_FragColor = vec4(c, 1.); }`,
         }),
       ),
     );
-    this.scene.environment = gen.fromScene(s, 0.02).texture;
-    this.scene.environmentIntensity = 0.42;
+    const { texture } = gen.fromScene(s, 0.02);
     gen.dispose();
+    return texture;
   }
 
   setStage(stage: Stage, floor: HTMLCanvasElement) {
@@ -144,6 +148,23 @@ export class World {
     this.stains.anisotropy = 4;
     shared.stains.value = this.stains;
     this.post.setSky(stage.art);
+    this.relight(stage.art);
+  }
+
+  private relight(art: Backdrop) {
+    const { key, back, ambient, around, drawn } = art.light,
+      { shared } = this;
+    this.key.color.set(key[0]);
+    this.eye.color.set(back[0]);
+    this.eye.intensity = back[1];
+    this.ambient.color.set(ambient[0]);
+    this.ambient.groundColor.set(ambient[1]);
+    this.ambient.intensity = ambient[2];
+    if (!this.around.has(art)) this.around.set(art, this.environment(around));
+    this.scene.environment = this.around.get(art)!;
+    shared.shade.value.set(...drawn.shade);
+    shared.bounce.value.set(...drawn.bounce);
+    shared.rim.value.set(...drawn.rim);
   }
 
   setCast(views: FighterView[]) {
@@ -151,7 +172,7 @@ export class World {
       this.scene.remove(body.object);
       body.dispose();
     }
-    this.cast = views.map((view) => ({ view, body: new FighterBody(view) }));
+    this.cast = views.map((view) => ({ view, body: new FighterBody(view, this.shared) }));
     this.scene.add(...this.cast.map((c) => c.body.object));
   }
 
@@ -211,7 +232,7 @@ export class World {
     key.position.copy(KEY).add(key.target.position);
     this.hit.intensity *= 0.8;
     const dim = 1 - p.cine * 1.1;
-    key.intensity = 2.1 * (1 - p.cine * 0.5);
+    key.intensity = stage.art.light.key[1] * (1 - p.cine * 0.5);
     scene.environmentIntensity = 0.42 * dim;
     this.dome.position.copy(lens.position);
 

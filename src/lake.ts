@@ -1,6 +1,5 @@
 // The blood lake: a stone causeway in front of a giant eye, with an avenue of gates standing in the water.
 import {
-  BoxGeometry,
   BufferGeometry,
   CatmullRomCurve3,
   CircleGeometry,
@@ -9,7 +8,6 @@ import {
   DoubleSide,
   DynamicDrawUsage,
   ExtrudeGeometry,
-  Float32BufferAttribute,
   Group,
   IcosahedronGeometry,
   InstancedMesh,
@@ -30,7 +28,6 @@ import {
   Vector2,
   Vector3,
 } from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GROW, type Hazard, type StageObject, type Wall } from './arena.ts';
 import type { Backdrop, Prop, Scenery } from './backdrops.ts';
 import {
@@ -48,16 +45,12 @@ import {
   waterMaterial,
   type Shared,
 } from './world/materials.ts';
+import { at, box, horn, merge, put, smears, spread } from './world/shapes.ts';
 
 const FOG = '#4c0826';
 /** Top of the water, below the causeway, and how far spilled blood raises it. */
 const WATER = -46,
   RISE = 38;
-
-const at = (g: BufferGeometry, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0) =>
-  g.rotateX(rx).rotateY(ry).rotateZ(rz).translate(x, y, z);
-const merge = (g: BufferGeometry[]) => mergeGeometries(g.map((q) => (q.index ? q.toNonIndexed() : q)))!;
-const box = (w: number, h: number, d: number) => new BoxGeometry(w, h, d);
 
 /** A gate 1000 units tall. */
 function gateGeometry() {
@@ -111,39 +104,6 @@ function pagoda(n: number, w: number, seed: number) {
   return { walls: merge(walls), lit: merge(lit) };
 }
 
-/** A curved spike, thick at its root. */
-function horn(points: Vector3[], thick: number, seg = 22) {
-  const c = new CatmullRomCurve3(points),
-    f = c.computeFrenetFrames(seg),
-    pos: number[] = [],
-    uv: number[] = [],
-    ix: number[] = [],
-    N = 9;
-  for (let i = 0; i <= seg; i++) {
-    const p = c.getPoint(i / seg),
-      k = thick * (1 - (i / seg) ** 2 * 0.93) * (1 + 0.1 * Math.sin(i * 2.1));
-    for (let j = 0; j <= N; j++) {
-      const a = (j / N) * Math.PI * 2,
-        q = f.normals[i]
-          .clone()
-          .multiplyScalar(Math.cos(a) * k)
-          .addScaledVector(f.binormals[i], Math.sin(a) * k * 0.7);
-      pos.push(p.x + q.x, p.y + q.y, p.z + q.z);
-      uv.push(j / N, (i / seg) * 4);
-      if (i < seg && j < N) {
-        const o = i * (N + 1) + j;
-        ix.push(o, o + 1, o + N + 1, o + 1, o + N + 2, o + N + 1);
-      }
-    }
-  }
-  const g = new BufferGeometry();
-  g.setAttribute('position', new Float32BufferAttribute(pos, 3));
-  g.setAttribute('uv', new Float32BufferAttribute(uv, 2));
-  g.setIndex(ix);
-  g.computeVertexNormals();
-  return g.toNonIndexed();
-}
-
 /** A skull about 60 units across, looking along +z, and the dark hollows in it. */
 function skull() {
   const both = (f: (q: number) => BufferGeometry) => [-1, 1].map(f);
@@ -162,26 +122,6 @@ function skull() {
     ]),
   };
 }
-
-function spread(
-  g: BufferGeometry,
-  m: MeshStandardMaterial | MeshBasicMaterial,
-  where: Matrix4[],
-  cast = false,
-) {
-  const q = new InstancedMesh(g, m, where.length);
-  where.forEach((w, i) => q.setMatrixAt(i, w));
-  q.castShadow = cast;
-  q.receiveShadow = cast;
-  q.frustumCulled = false;
-  return q;
-}
-const put = (x: number, y: number, z: number, s = 1, ry = 0, rz = 0, rx = 0) =>
-  new Matrix4().compose(
-    v3(x, y, z),
-    new Quaternion().setFromEuler(Object.assign(new Object3D().rotation, {}).set(rx, ry, rz)),
-    v3(s, s, s),
-  );
 
 /** Twisted straw, for the ropes. */
 const straw = (s: Shared) =>
@@ -999,63 +939,12 @@ function wall(s: Shared): Prop<Wall> {
       skulls,
     ),
   );
-  // what the last few to hit it left behind
-  const gore = s.once('wallGore', () =>
-    solid({
-      alphaTest: 0.5,
-      roughness: 0.18,
-      map: painted(256, 512, (c) => {
-        const blob = (x: number, y: number, q: number) => {
-          c.beginPath();
-          c.arc(x, y, q, 0, 7);
-          c.fill();
-        };
-        for (const [col, k] of [
-          ['#5c0012', 1],
-          ['#a80020', 0.78],
-        ] as const) {
-          c.fillStyle = col;
-          blob(128, 120, 62 * k);
-          for (let i = 0; i < 34; i++) {
-            const a = i * 2.4,
-              d = 50 + r(i) * 66;
-            blob(128 + Math.cos(a) * d, 120 + Math.sin(a) * d, (3 + r(i + 5) * 17) * k);
-          }
-          for (let i = 0; i < 9; i++) {
-            const x = 72 + i * 14,
-              l = 120 + r(i + 8) * 250,
-              w = (3 + r(i + 1) * 7) * k;
-            c.fillRect(x - w, 120, w * 2, l);
-            blob(x, 120 + l, w * 1.5);
-          }
-        }
-      }),
-    }),
-  );
-  const marks = [0, 1, 2, 3].map((i) => {
-    const q = new Mesh(new PlaneGeometry(230, 460).translate(0, -120, 0).rotateY(-Math.PI / 2), gore);
-    q.position.set(FACE - 1 - i * 0.6, 0, 0);
-    q.receiveShadow = true;
-    q.visible = false;
-    body.add(q);
-    return q;
-  });
+  const show = smears(s, body, FACE - 1);
   object.add(body);
-  let seen = 0,
-    shock = 0;
   return {
     object,
     update(w, t) {
-      if (w.hits > seen) {
-        const q = marks[(w.hits - 1) % marks.length];
-        q.visible = true;
-        q.position.y = 150 - w.y;
-        q.position.z = (r(w.hits) - 0.5) * 70 - 10;
-        q.scale.setScalar(0.85 + r(w.hits + 4) * 0.4);
-        shock = 1;
-      } else if (w.hits < seen) for (const q of marks) q.visible = false; // a new match
-      seen = w.hits;
-      shock *= 0.86;
+      const shock = show(w);
       body.position.x = shock * (9 + 7 * Math.sin(t * 2.6));
     },
   };
@@ -1094,6 +983,18 @@ export const lake: Backdrop = {
   sky: SKY,
   skyHeight: 0.235,
   fog: { color: FOG, density: 0.00021 },
+  light: {
+    key: ['#ffe9dc', 2.1],
+    back: ['#ff6a80', 3.6],
+    ambient: ['#8a62d8', '#5a0c24', 0.75],
+    around: {
+      below: [0.1, 0.01, 0.03],
+      above: [0.1, 0.06, 0.22],
+      back: [2.6, 0.5, 0.8],
+      front: [1.5, 1.2, 1.1],
+    },
+    drawn: { shade: [0.3, 0.2, 0.46], bounce: [0.74, 0.42, 0.52], rim: [1, 0.13, 0.26] },
+  },
   build,
   objects: { boulder, gate },
   hazards: { maw, glare },

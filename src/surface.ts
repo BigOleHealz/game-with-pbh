@@ -143,6 +143,13 @@ export const rich = {
       diffuseColor.rgb *= 1.0 + (h - .55) * (skin > .5 ? .16 : .34);
     }`,
 
+  /** After wounds: torn cloth is not cloth any more. */
+  under: /* glsl */ `
+    if (raw > 0.0 || hole > .5) {
+      skin = 1.0; hair = fuzz = orm.b = 0.0;
+      bump = vec3(0);
+    }`,
+
   roughness: /* glsl */ `
     float roughnessFactor = orm.g;`,
   metal: /* glsl */ `

@@ -19,6 +19,7 @@ import type { Camera } from '../camera.ts';
 import type { FighterView } from '../fighterView.ts';
 import type { Actor } from '../puppet.ts';
 import type { C2 } from '../rig.ts';
+import type { Shared } from './materials.ts';
 
 const plane = new PlaneGeometry(1, 1);
 const over = {
@@ -113,17 +114,17 @@ export class FighterBody {
   private actor?: Actor;
   private card?: { c: C2; tex: CanvasTexture; mesh: Mesh; u: Record<string, { value: unknown }> };
 
-  constructor(view: FighterView) {
+  constructor(view: FighterView, shared: Shared) {
     this.view = view;
     this.actor = view.look.actor?.();
     if (this.actor) this.object.add(this.actor.object);
-    else this.card = this.makeCard();
+    else this.card = this.makeCard(shared);
   }
 
   /** Free what this body holds on the graphics card. The mesh and textures of a model are shared, so they stay. */
   dispose() {
     this.card?.tex.dispose();
-    (this.actor?.object as SkinnedMesh | undefined)?.skeleton.dispose();
+    this.actor?.dispose();
   }
   /** The outline is left out of reflections. */
   outline(on: boolean) {
@@ -131,11 +132,11 @@ export class FighterBody {
     if (ink) ink.visible = on;
   }
 
-  private makeCard() {
+  private makeCard({ shade, bounce, rim }: Shared) {
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = 1100;
     const tex = canvasTexture(canvas, true),
-      u = { map: { value: tex }, lead: { value: 0 } },
+      u = { map: { value: tex }, lead: { value: 0 }, shade, bounce, rim },
       mesh = new Mesh(
         plane,
         new ShaderMaterial({
@@ -144,7 +145,7 @@ export class FighterBody {
           depthTest: true,
           vertexShader: LEAD,
           // a blurred outline gives the flat drawing a rounded front for the scene's lights to fall on
-          fragmentShader: `uniform sampler2D map; varying vec2 vUv; varying vec3 vAt; ${READ}
+          fragmentShader: `uniform sampler2D map; uniform vec3 shade, bounce, rim; varying vec2 vUv; varying vec3 vAt; ${READ}
             float puff(vec2 p) { return textureLod(map, p, 3.).a * .4 + textureLod(map, p, 4.5).a * .35 + textureLod(map, p, 5.7).a * .25; }
             void main() {
               vec4 c = pick(texture2D(map, vUv)); if (c.a < .01) discard;
@@ -152,10 +153,10 @@ export class FighterBody {
               vec2 g = vec2(puff(vUv + vec2(e, 0.)) - puff(vUv - vec2(e, 0.)), puff(vUv + vec2(0., e)) - puff(vUv - vec2(0., e)));
               vec3 n = normalize(vec3(-g * 2.6, .62));
               float key = dot(n, normalize(vec3(-.42, .62, .72)));
-              vec3 l = mix(vec3(.30, .20, .46), vec3(1.12, 1.03, .98), smoothstep(-.15, .75, key));
-              l *= mix(vec3(.74, .42, .52), vec3(1.), smoothstep(-10., 150., vAt.y));
+              vec3 l = mix(shade, vec3(1.12, 1.03, .98), smoothstep(-.15, .75, key));
+              l *= mix(bounce, vec3(1.), smoothstep(-10., 150., vAt.y));
               float edge = smoothstep(.95, .35, h), eye = max(0., dot(n, normalize(vec3(-.25, .62, -.35))) + .25);
-              vec3 q = c.rgb * l + vec3(1., .13, .26) * edge * eye * 1.25 * (.25 + c.rgb);
+              vec3 q = c.rgb * l + rim * edge * eye * 1.25 * (.25 + c.rgb);
               gl_FragColor = vec4(q * c.a, c.a);
             }`,
         }),
