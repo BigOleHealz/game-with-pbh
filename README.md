@@ -31,7 +31,11 @@ Your browser opens on the title screen. Chrome is the best bet for frame rate.
 - **Finisher:** when END THEM appears, get close and press heavy.
 - `P` or `Esc` pauses, `M` mutes.
 
-**Xbox controllers** (one or two, plug in and press a button): stick or d-pad moves, `X` light, `Y` heavy, `A` kick, `B` special, `RB`/`RT` ultra, `Menu` pauses. In menus, `A` confirms and `B` goes back.
+**Xbox controllers** (one or two): stick or d-pad moves, `X` light, `Y` heavy, `A` kick, `B` special, `RB`/`RT` ultra, `Menu` pauses. In menus, `A` confirms and `B` goes back.
+
+- **Two players:** each player presses `A` on a controller (or `F` / `J` on the keyboard) to join. The screen shows who is P1 and P2, and your controller shakes when it joins. Any mix of controllers and keyboard works. Facing a controller, the keyboard player can use either half.
+- A controller stays with its player until they press `B` on the character screen to leave.
+- If a controller drops out, the fight pauses and names the player. Reconnect and press any button, or press `Enter` to move that player to the keyboard.
 
 ## Fighters
 
@@ -45,7 +49,7 @@ TypeScript and Vite, with no runtime dependencies and no asset files. All art, a
 | File | What it does |
 |---|---|
 | `src/main.ts` | The game itself: rounds, reactions to hits, the main loop |
-| `src/input.ts` | Keyboard and controllers |
+| `src/input.ts`, `src/seats.ts` | Keyboard and controllers, and which player holds which |
 | `src/menus.ts` | Title, character select, pause and results screens, and their keys |
 | `src/camera.ts`, `src/render.ts` | Camera movement, and drawing each frame |
 | `src/sim.ts`, `src/moves.ts`, `src/ai.ts` | Fight rules, frame data and CPU player. No rendering, so it can be tested in Node |
@@ -58,4 +62,4 @@ TypeScript and Vite, with no runtime dependencies and no asset files. All art, a
 
 `npm run ci` runs everything GitHub Actions runs on each push and pull request: type checks, tests, the build and a browser smoke test that starts a fight (first time only: `npx playwright install chromium`, or set `PW_CHANNEL=chrome` to use your own Chrome).
 
-New or changed fight rules come with their own tests in `test/`. `npm test` fails if line or function coverage of `sim.ts`, `moves.ts` and `ai.ts` drops below 90%.
+New or changed fight rules come with their own tests in `test/`. `npm test` fails if line or function coverage of `sim.ts`, `moves.ts`, `ai.ts` and `seats.ts` drops below 90%.
