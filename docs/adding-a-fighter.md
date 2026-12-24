@@ -88,7 +88,7 @@ Nothing in `src/fighters` depends on this file, so the drawing can change comple
 
 Dusty, Ace, Stache and Snooze are 3D models instead of drawings. Their moves work the same way, but their looks are entries in `src/looks/models.ts`. `src/looks/model.ts` holds the poses they share, and `src/puppet.ts` does the 3D drawing.
 
-The models are likenesses of real people, so they are not in this repository. They belong in `models/`, which git ignores. Without its model a fighter is left off fighter select, and the rest of the game runs as usual.
+The models are likenesses of real people, so they are not in this repository. They belong in `models/`, which git ignores. Without its model, or with one from an older version of the tool below, a fighter is left off fighter select and the game says so. The rest of the game runs as usual. A published game without any models says nothing.
 
 To add one, export a textured GLB from Meshy in the A-pose (no rigging needed), then reduce and rig it with [Blender](https://www.blender.org):
 
