@@ -2,8 +2,11 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { AI } from '../src/ai.ts';
-import { CHARS, ROSTER, type Basic, type CharDef, type CharId } from '../src/moves.ts';
+import { CHARS, BOSS, ROSTER, type Basic, type CharDef, type CharId } from '../src/moves.ts';
 import { noInput, Sim, type Ev, type Input } from '../src/sim.ts';
+
+/** The boss of the ladder has to work like everyone else. */
+const ALL = [...ROSTER, BOSS];
 
 // Made up for these tests. Uses the data in ways neither Vesna nor Gozan does.
 const moves = structuredClone(CHARS.vesna.moves);
@@ -53,11 +56,11 @@ const finisher = (a: CharId) => {
 test('the core rules name no fighter', () => {
   for (const file of ['sim', 'ai']) {
     const code = readFileSync(new URL(`../src/${file}.ts`, import.meta.url), 'utf8').toLowerCase();
-    for (const id of ROSTER) assert.ok(!new RegExp(`\\b${id}\\b`).test(code), `${file}.ts mentions ${id}`);
+    for (const id of ALL) assert.ok(!new RegExp(`\\b${id}\\b`).test(code), `${file}.ts mentions ${id}`);
   }
 });
 
-for (const id of ROSTER)
+for (const id of ALL)
   test(`${id}'s data makes sense`, () => {
     const { moves, ultra, finisher } = CHARS[id];
     for (const [k, m] of Object.entries(moves)) assert.ok(m.proj ? (m.proj.speed > 0 || m.proj.life) && !k.startsWith('a') && k !== 'super' : m.rest || (m.box[2] > 0 && m.box[3] > 0), k);
@@ -73,13 +76,13 @@ for (const id of ROSTER)
 const BASICS: Basic[] = ['lp', 'hp', 'lk', 'cl', 'chp', 'clk', 'alp', 'alk', 'ahp'];
 test('no two fighters share a punch or a kick', () => {
   for (const k of BASICS) {
-    const seen = ROSTER.map((id) => { const { s, a, r, dmg, box } = CHARS[id].moves[k]; return [s, a, r, dmg, ...box].join(); });
-    assert.equal(new Set(seen).size, ROSTER.length, k);
+    const seen = ALL.map((id) => { const { s, a, r, dmg, box } = CHARS[id].moves[k]; return [s, a, r, dmg, ...box].join(); });
+    assert.equal(new Set(seen).size, ALL.length, k);
   }
 });
 
 test('some punches and kicks do what nobody else\'s can', () => {
-  const only = (k: Basic, has: (id: CharId) => unknown) => ROSTER.filter((id) => CHARS[id].moves[k] && has(id));
+  const only = (k: Basic, has: (id: CharId) => unknown) => ALL.filter((id) => CHARS[id].moves[k] && has(id));
   assert.deepEqual(only('hp', (id) => CHARS[id].moves.hp.kd), ['dusty']);
   assert.deepEqual(only('cl', (id) => CHARS[id].moves.cl.lvl === 'low'), ['ace']);
   assert.deepEqual(only('lk', (id) => CHARS[id].moves.lk.lvl === 'low'), ['stache']);

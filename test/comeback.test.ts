@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { AI } from '../src/ai.ts';
-import { CHARS, ROSTER, type CharId } from '../src/moves.ts';
+import { CHARS, BOSS, ROSTER, type CharId } from '../src/moves.ts';
 import { AMP, BREAKER, noInput, PARRY, ROLL, Sim, type Btn, type Ev, type Input } from '../src/sim.ts';
+
+/** The boss of the ladder has to work like everyone else. */
+const ALL = [...ROSTER, BOSS];
 
 const BOTH = [0, 1] as const;
 /** A round under way, `gap` apart. f attacks and v defends. Inputs are given from f's side: r is towards v,
@@ -105,8 +108,8 @@ function comboed(meter: number, me: 0 | 1 = 0, a: CharId = 'vesna', b: CharId = 
 }
 
 test('light + kick breaks out of any fighter\'s combo for half the meter', () => {
-  for (const id of ROSTER)
-    for (const foe of ROSTER)
+  for (const id of ALL)
+    for (const foe of ALL)
       for (const me of BOTH) {
         const g = comboed(60, me, id, foe), { hp, meter } = g.v, mine = g.f.hp;
         g.step({}, { press: 'th' });
@@ -210,7 +213,7 @@ function guard(early: number, press: Btn = 'hp', me: 0 | 1 = 0, a: CharId = 'ves
 }
 
 test('pressing back just before a hit parries it', () => {
-  for (const id of ROSTER)
+  for (const id of ALL)
     for (const me of BOTH) {
       const g = guard(2, 'hp', me, id);
       assert.equal(g.count('deflect'), 1, id);

@@ -12,7 +12,7 @@ import { availableParallelism } from 'node:os';
 import { parseArgs } from 'node:util';
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
 import { AI } from '../src/ai.ts';
-import { CHARS, type CharId } from '../src/moves.ts';
+import { CHARS, ROSTER, type CharId } from '../src/moves.ts';
 import { Sim } from '../src/sim.ts';
 import { STAGES, type StageId } from '../src/stages.ts';
 
@@ -148,7 +148,7 @@ async function main() {
   if (!(Number.isInteger(matches) && matches > 1 && Number.isInteger(first) && skill >= 0 && skill <= 1))
     throw new Error('--matches wants a whole number over 1, --seed a whole number, --skill 0 to 1');
   const threads = availableParallelism();
-  const ids = Object.keys(CHARS) as CharId[];
+  const ids = ROSTER;
   const started = performance.now();
   const failures: string[] = [];
   console.log(`${matches} matches a pairing, CPU skill ${skill}, seed ${first}`);

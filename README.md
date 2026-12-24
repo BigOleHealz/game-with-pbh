@@ -79,6 +79,10 @@ Those two are all you need to know to pick up anyone. Each fighter also has thre
 
 Each hit does less than the one before. A combo ends after 12 hits or 40% of a health bar, not counting an ultra.
 
+### Arcade ladder
+
+`ARCADE LADDER` on the title screen is a run for one player: three fights, each harder than the last, and then the boss in Hog Heaven. Win that one and your fighter gets an ending of their own. Left and right on the line set where the difficulty starts. Lose, and you try the same fight again, against someone slightly less sharp. A run takes about 10 minutes.
+
 ### Training
 
 `TRAINING` on the title screen is a solo fight that never ends: health and meter come back, the clock stands still and nobody dies. Press `Backspace`, or `View` on a controller, to put both fighters back where they started.

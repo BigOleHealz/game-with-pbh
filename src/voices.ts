@@ -145,6 +145,19 @@ export const VOICES: Record<CharId, Voice> = {
       line('Wake me when it is over.', 'w ey1 k m iy w eh n ih t s ow1 v er', [1, 0.95, 0.9, 0.7]),
     ],
   },
+  swine: {
+    throat: { pitch: 47, size: 0.66, growl: 0.6, breath: 0.3, speed: 0.8, drive: 2.8 },
+    name: 's w ay1 n d ih v ay2 n',
+    finisher: line('Pulled pork!', 'p uh1 l d p ao2 r k'),
+    endings: {
+      second: line('Spare ribs!', 's p eh1 r r ih2 b z'),
+      secret: line('Whole hog!', 'hh ow1 l hh ao2 g'),
+    },
+    lines: [
+      line('You are what I eat.', 'y uw1 aa r w ah1 t ay iy2 t'),
+      line('Say grace.', 's ey1 g r ey2 s'),
+    ],
+  },
 };
 /** Each arena's own finisher. */
 export const FEASTS: Record<BackdropId, Line> = {

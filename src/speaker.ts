@@ -1,6 +1,6 @@
 // Decides who speaks up when, and plays it. voices.ts has the lines, and voice.ts turns them into sound.
 import type { Sound } from './audio.ts';
-import { ROSTER, type CharId } from './moves.ts';
+import { BOSS, ROSTER, type CharId } from './moves.ts';
 import { settings } from './settings.ts';
 import type { Ev, Sim } from './sim.ts';
 import { lips, SLICE, speak, VOICE_RATE, type Line, type Lips, type Throat } from './voice.ts';
@@ -80,17 +80,18 @@ export class Speaker {
   }
   /** Make everything ahead of time, one every few milliseconds so that nothing stutters. */
   warm() {
+    const all = [...ROSTER, BOSS];
     const todo: [Throat, Line][] = [
       ...Object.values(CALLS).flat(),
       ...Object.values(FEASTS),
-      ...ROSTER.flatMap((c) => [wins(c), VOICES[c].finisher, ...Object.values(VOICES[c].endings)]),
+      ...all.flatMap((c) => [wins(c), VOICES[c].finisher, ...Object.values(VOICES[c].endings)]),
     ].map((l) => [ANNOUNCER, l]);
-    for (const c of ROSTER)
+    for (const c of all)
       for (const l of [...VOICES[c].lines, ...Object.values(CRIES).flat()]) todo.push([VOICES[c].throat, l]);
     // needed less often, so after everything else
-    for (const c of ROSTER)
+    for (const c of all)
       for (const [k, ls] of Object.entries(THROES))
-        if (k !== 'moo' && (k !== 'burp' || c === 'gozan'))
+        if (k !== 'moo' && (k !== 'burp' || c === 'gozan' || c === BOSS))
           for (const l of ls) todo.push([VOICES[c].throat, l]);
     for (const l of THROES.moo) todo.push([STEER, l]);
     const next = () => {

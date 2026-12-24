@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { AI } from '../src/ai.ts';
-import { CHARS, ROSTER, type CharId } from '../src/moves.ts';
+import { CHARS, BOSS, ROSTER, type CharId } from '../src/moves.ts';
 import { ESCAPE, GRAB, LIFT, noInput, Sim, type Btn, type Ev, type Input } from '../src/sim.ts';
+
+/** The boss of the ladder has to work like everyone else. */
+const ALL = [...ROSTER, BOSS];
 
 const BOTH = [0, 1] as const;
 const SIDES = ['fwd', 'back'] as const;
@@ -33,9 +36,9 @@ function setup(me: 0 | 1 = 0, a: CharId = 'vesna', b: CharId = 'vesna', gap = CH
 }
 const count = (ev: Ev[], e: Ev['e']) => ev.filter((x) => x.e === e).length;
 
-for (const id of ROSTER)
+for (const id of ALL)
   test(`${id}'s throws hurt every fighter, and end on the right side of them`, () => {
-    for (const foe of ROSTER)
+    for (const foe of ALL)
       for (const side of SIDES)
         for (const me of BOTH) {
           const g = setup(me, id, foe), name = `${side} on ${foe}`;
@@ -51,7 +54,7 @@ for (const id of ROSTER)
   });
 
 test('throw data makes sense', () => {
-  for (const id of ROSTER)
+  for (const id of ALL)
     for (const side of SIDES) {
       const { path, hits, end, turn = ESCAPE + 1, done } = CHARS[id].throws[side], name = `${id} ${side}`;
       const ats = path.map((p) => p.at);
@@ -63,8 +66,8 @@ test('throw data makes sense', () => {
       for (const h of hits) assert.ok(h.at > ESCAPE && h.at < end.at, name);
       assert.ok(turn > ESCAPE && turn < end.at && end.at < done, name);
     }
-  const names = ROSTER.flatMap((id) => SIDES.map((k) => CHARS[id].throws[k].name));
-  assert.equal(new Set(names).size, ROSTER.length * 2);
+  const names = ALL.flatMap((id) => SIDES.map((k) => CHARS[id].throws[k].name));
+  assert.equal(new Set(names).size, ALL.length * 2);
 });
 
 test('blocking, standing or crouching, does not stop a throw', () => {
@@ -124,7 +127,7 @@ test('a jump gets away, and leaves the thrower open', () => {
 });
 
 test('a light attack pressed at the same time beats a throw, for every fighter', () => {
-  for (const id of ROSTER)
+  for (const id of ALL)
     for (const me of BOTH) {
       const g = setup(me, 'gozan', id);
       g.run(20, { press: 'th' }, { press: 'lp' });
@@ -142,7 +145,7 @@ test('being hit out of a grab is a counter hit', () => {
 });
 
 test('the last blow of a throw is the hardest', () => {
-  for (const id of ROSTER)
+  for (const id of ALL)
     for (const side of SIDES) {
       const g = setup(0, id);
       g.run(1, { press: 'th', l: side === 'back' });
@@ -229,7 +232,7 @@ test('lifting a boulder still works next to one, and throwing works on someone c
 });
 
 test('everyone stays inside the arena when thrown against either wall', () => {
-  for (const id of ROSTER)
+  for (const id of ALL)
     for (const side of SIDES)
       for (const wall of [-1, 1]) {
         const g = setup(0, id, 'gozan');
@@ -246,7 +249,7 @@ test('everyone stays inside the arena when thrown against either wall', () => {
 });
 
 test('a throw can win a round, but only with its last blow', () => {
-  for (const id of ROSTER)
+  for (const id of ALL)
     for (const side of SIDES)
       for (const wins of BOTH) {
         const g = setup(0, id, 'vesna');

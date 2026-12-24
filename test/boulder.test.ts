@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { AI } from '../src/ai.ts';
-import { ROSTER } from '../src/moves.ts';
+import { BOSS, ROSTER } from '../src/moves.ts';
 import { HURL, LIFT, noInput, Sim, SMASH, type Btn, type Ev, type Input } from '../src/sim.ts';
+
+/** The boss of the ladder has to work like everyone else. */
+const ALL = [...ROSTER, BOSS];
 
 const BOTH = [0, 1] as const;
 /** A round under way, with fighter `me` standing at their boulder and the other `gap` in front of them. */
@@ -229,7 +232,7 @@ test('two boulders thrown at each other shatter, and one smashes through a proje
 test('the CPU lifts, throws and lands boulders', () => {
   const n = { lift: 0, throw: 0, slam: 0 };
   for (let seed = 1; seed <= 20; seed++) {
-    const s = new Sim(ROSTER[0], ROSTER[1], seed), ais = [new AI(0), new AI(1)];
+    const s = new Sim(ALL[0], ALL[1], seed), ais = [new AI(0), new AI(1)];
     for (let i = 0; i < 90000 && s.phase !== 'end'; i++) {
       s.step([ais[0].think(s), ais[1].think(s)]);
       for (const e of s.ev.splice(0)) if (e.e === 'lift') n.lift++; else if (e.e === 'hurl') n[e.slam ? 'slam' : 'throw']++;

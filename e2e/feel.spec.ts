@@ -11,7 +11,7 @@ test('controllers shake harder for harder hits, and ones that cannot shake do no
       w.slots[i].vibrationActuator.playEffect = async (_: string, o: any) => { felt.push({ pad: i, force: o.strongMagnitude + o.weakMagnitude, ms: o.duration }); };
     };
     w.plug(0); w.plug(1); listen(0); listen(1);
-    w.key('ArrowDown'); w.key('Enter');
+    w.key('ArrowDown'); w.key('ArrowDown'); w.key('Enter');
     w.tap(0, 0); w.tap(1, 0); w.tap(0, 0); w.tap(1, 0);
     if (w.g.screen === 'arena') w.tap(0, 0);
     felt.length = 0;
