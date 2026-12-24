@@ -121,7 +121,10 @@ export class Game {
   snap() {
     this.sim.f.forEach((f, i) => {
       const v = this.views[i];
-      for (let k = 0; k < 40; k++) v.update(f, this.sim);
+      for (let k = 0; k < 40; k++) {
+        v.update(f, this.sim);
+        v.cloth();
+      }
     });
   }
   resize() {
@@ -341,6 +344,21 @@ export class Game {
         snd.scrape();
         fx.splash(e.x, 24, 1.3);
         break;
+      case 'grab':
+        snd.scrape();
+        snd.squelch(0.5);
+        fx.ring(e.x, e.y, 90, '#ffec3d');
+        this.cam.shake = Math.max(this.cam.shake, 7);
+        break;
+      case 'part':
+        fx.sparks(e.x, e.y, 1, 20, ['#8ff4ff', '#fff', '#ffe14a']);
+        fx.sparks(e.x, e.y, -1, 20, ['#8ff4ff', '#fff', '#ffe14a']);
+        fx.ring(e.x, e.y, 150, '#8ff4ff');
+        fx.word('block', e.x, e.y, 60);
+        snd.block();
+        snd.whoosh(true);
+        this.cam.shake = Math.max(this.cam.shake, 8);
+        break;
       case 'hurl':
         snd.whoosh(true);
         this.cam.shake = Math.max(this.cam.shake, 6);
@@ -421,7 +439,14 @@ export class Game {
     s.step((this.inp = this.inputs()));
     const ev = s.ev.splice(0);
     for (const e of ev) if (this.screen === 'fight' || (e.e !== 'round' && e.e !== 'win')) this.on(e);
-    if (!frozen) s.f.forEach((f, i) => this.views[i].update(f, s));
+    if (!frozen) {
+      const [v, w] = this.views;
+      s.f.forEach((f, i) => this.views[i].update(f, s));
+      v.hold(s.f[0], w);
+      w.hold(s.f[1], v);
+      v.cloth();
+      w.cloth();
+    }
     if (!frozen || this.t % 4 === 0) this.fx.update();
     this.hud.update();
     if (this.screen !== 'fight' && s.phase === 'end' && s.pt > 150) {

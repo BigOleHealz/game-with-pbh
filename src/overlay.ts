@@ -11,6 +11,7 @@ const NAME: Record<Btn, string> = {
   sp: 'special',
   su: 'ultra',
   gr: 'lift',
+  th: 'throw',
 };
 
 /** Input overlay: what each player holds, their buffered attack, current move and frame, and how long

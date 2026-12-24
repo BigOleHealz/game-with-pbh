@@ -145,6 +145,37 @@ export const vesna: CharDef = {
     medium: ['chp', 'jump', 'alp', 'alk', 'ahp'],
     hard: ['lp', 'lk', 'chp', 'jump', 'alp', 'alk', 'ahp', 'chp', 'fsp'],
   },
+  throws: {
+    fwd: {
+      name: 'SKEWER',
+      path: [
+        { at: 0, x: 90, y: 0, rot: 0 },
+        { at: 14, x: 90, y: 0, rot: 0 },
+        { at: 22, x: 112, y: 0, rot: -8 },
+        { at: 40, x: 120, y: -120, rot: -18 },
+      ],
+      hits: [
+        { at: 22, dmg: 5, y: -180, gore: 4, kind: 'slash' },
+        { at: 34, dmg: 3, y: -200, gore: 2, kind: 'slash' },
+      ],
+      end: { at: 46, dmg: 6, y: -200, gore: 4, kind: 'slash', vx: 13, vy: -9 },
+      done: 64,
+    },
+    back: {
+      name: 'HEADSMAN',
+      path: [
+        { at: 0, x: 90, y: 0, rot: 0 },
+        { at: 14, x: 90, y: 0, rot: 0 },
+        { at: 25, x: 10, y: -260, rot: 90 },
+        { at: 36, x: -115, y: -90, rot: 180 },
+        { at: 44, x: -130, y: -60, rot: 215 },
+      ],
+      hits: [{ at: 18, dmg: 3, y: -170, gore: 1, kind: 'blunt' }],
+      end: { at: 43, dmg: 11, y: -150, gore: 6, kind: 'slash', vx: 12, vy: -8 },
+      turn: 30,
+      done: 64,
+    },
+  },
   ultra: { name: 'WHITE FUNERAL', every: 7, hits: 10, dmg: 2.6, end: 90, endDmg: 14, swap: 2 },
   finisher: {
     name: 'THOUSAND PETALS',

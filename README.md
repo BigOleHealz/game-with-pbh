@@ -27,6 +27,7 @@ Your browser opens on the title screen. Chrome is the best bet for frame rate.
 - Hold back to block. Crouch-block sweeps, stand to block jump attacks.
 - Double tap a direction to dash.
 - **Boulders:** stand at one and press light + heavy to lift it. Any attack then throws it, or slams it down up close. Block it for a quarter of the damage, duck under a throw, or hit the carrier to make them drop it. If it kills, it flattens.
+- **Throws:** light + kick up close, and hold back to throw them behind you. A throw goes straight through a block, but loses to jumps and light attacks. Grabbed? Press light + kick at once to break free.
 - Down + heavy launches, down + kick sweeps.
 - **Chains:** any attack that connects goes straight into a stronger one: light, kick, heavy, special, ultra. Up to three lights in a row. Press the next button early and it waits its turn.
 - **Air combos:** when a launcher hits, hold up to jump after them, then light, kick, heavy. The heavy slams them into the floor and they bounce, so there is time for more.

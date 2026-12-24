@@ -3,7 +3,7 @@ import type { FighterView } from '../fighterView.ts';
 import type { MoveId } from '../moves.ts';
 import { CROUCH, type Atk, type Pose } from '../poses.ts';
 import type { Puppet, Shot3 } from '../puppet.ts';
-import type { C2, Look, Palette } from '../rig.ts';
+import type { C2, Grapple, Look, Palette } from '../rig.ts';
 
 /** What sets one model apart from another. Anything left out comes from the shared brawler below. */
 export interface ModelLook {
@@ -15,6 +15,7 @@ export interface ModelLook {
   pal: [Partial<Palette>, Partial<Palette>];
   poses?: Record<string, Pose>;
   attacks?: Partial<Record<MoveId, Atk>>;
+  throws: Record<'fwd' | 'back', Grapple>;
   finisher: Look['finisher'];
   drawShot: Look['drawShot'];
 }
@@ -158,6 +159,7 @@ export function modelLook(m: Puppet, d: ModelLook): Look {
     rim: v.pal.rim,
     tint: v.pal.a,
     ink: 1.3,
+    hands: v.hands,
   });
 
   const look: Look = {
@@ -176,6 +178,7 @@ export function modelLook(m: Puppet, d: ModelLook): Look {
     ],
     poses,
     attacks: { ...strikes, ...d.attacks },
+    throws: d.throws,
     finisher: d.finisher,
     shoulders: [-18, 20, px(0.07)],
     hips: [-8, 8],

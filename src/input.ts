@@ -3,8 +3,8 @@ import type { Btn, Input } from './sim.ts';
 
 export const held = new Set<string>();
 export const pressed: string[] = [];
-/** Everything with a button of its own. 'gr' is light and heavy together. */
-export type Attack = Exclude<Btn, 'gr'>;
+/** Everything with a button of its own. 'gr' is light and heavy together, 'th' light and kick. */
+export type Attack = Exclude<Btn, 'gr' | 'th'>;
 interface Map_ {
   l: string[];
   r: string[];
@@ -60,9 +60,11 @@ const queue: [Press[], Press[]] = [[], []];
 const taps: [Dirs, Dirs] = [noDirs(), noDirs()];
 /** The last attacks each player's fighter received, and how many ms each took to get there. */
 export const recent: [{ b: Btn; ms: number }[], { b: Btn; ms: number }[]] = [[], []];
-/** Light and heavy pressed within this many ms of each other count as together. */
+/** Light and heavy, or light and kick, pressed within this many ms of each other count as together. */
 const CHORD = 70;
-/** Each player's last light or heavy press. */
+const together = (a: Btn, b: Btn): Btn | null =>
+  a === b || (a !== 'lp' && b !== 'lp') ? null : a === 'hp' || b === 'hp' ? 'gr' : 'th';
+/** Each player's last light, heavy or kick. */
 const lastHit: [Press | null, Press | null] = [null, null];
 const keyAt = new Map<string, number>();
 let frame = 0;
@@ -174,22 +176,24 @@ export function clearQueue() {
 /** Hold an attack until the next step. Presses on different frames each get a step, in order, even if
  *  several frames pass between steps (fast screens, slow motion). On the same frame the stronger wins. */
 function add(i: 0 | 1, b: Attack, at: number) {
-  if (b === 'lp' || b === 'hp') {
+  if (b === 'lp' || b === 'hp' || b === 'lk') {
     const first = lastHit[i];
     lastHit[i] = { b, at, frame };
-    if (first && first.b !== b && Math.abs(at - first.at) <= CHORD) {
+    const both = first && Math.abs(at - first.at) <= CHORD && together(first.b, b);
+    if (both) {
       lastHit[i] = null;
       // on the same frame they are one press; otherwise the first keeps its own step, and sim.ts turns
-      // the attack it started into a lift
+      // the attack it started into a lift or a throw
       const q = queue[i].at(-1);
-      if (q?.frame === frame && q.b === first.b) q.b = 'gr';
-      else queue[i].push({ b: 'gr', at, frame });
+      if (q?.frame === frame && q.b === first.b) q.b = both;
+      else queue[i].push({ b: both, at, frame });
       return;
     }
   } else lastHit[i] = null;
   const last = queue[i].at(-1);
   if (last?.frame !== frame) queue[i].push({ b, at, frame });
-  else if (last.b !== 'gr' && RANK.indexOf(b) > RANK.indexOf(last.b)) Object.assign(last, { b, at });
+  else if (last.b !== 'gr' && last.b !== 'th' && RANK.indexOf(b) > RANK.indexOf(last.b))
+    Object.assign(last, { b, at });
 }
 /** Pass on key k to each player it belongs to, if any. */
 export function queueKey(k: string, seats: Seats, mode: Mode) {

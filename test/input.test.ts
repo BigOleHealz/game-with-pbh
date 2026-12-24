@@ -14,18 +14,20 @@ const at = (deg: number, size = 1) => dirs(Math.cos((deg * Math.PI) / 180) * siz
 beforeEach(() => { clearQueue(); held.clear(); });
 
 test('presses on separate frames between two steps all arrive, in order', () => {
-  frame('KeyF'); frame('KeyH'); frame(); frame('KeyF');
-  assert.deepEqual([step(), step(), step(), step()].map((i) => i.press), ['lp', 'lk', 'lp', null]);
+  frame('KeyF'); frame('KeyR'); frame(); frame('KeyF');
+  assert.deepEqual([step(), step(), step(), step()].map((i) => i.press), ['lp', 'sp', 'lp', null]);
 });
 
 test('of attacks pressed on the same frame the stronger wins, in any order and on any device', () => {
   const rank = [['KeyF', 2, 'lp'], ['KeyH', 0, 'lk'], ['KeyG', 3, 'hp'], ['KeyR', 1, 'sp'], ['KeyT', 5, 'su']] as const;
   for (const [n, weak] of rank.entries())
     for (const strong of rank.slice(n + 1)) {
-      if (weak[2] === 'lp' && strong[2] === 'hp') continue; // together these lift
+      if (weak[2] === 'lp' && (strong[2] === 'hp' || strong[2] === 'lk')) continue; // together these lift or throw
       for (const [a, b] of [[weak, strong], [strong, weak]]) {
+        clearQueue();
         frame(a[0], b[0]);
         assert.deepEqual([step().press, step().press], [strong[2], null]);
+        clearQueue();
         frame(); queuePad(a[1], 0, 0); queuePad(b[1], 0, 0);
         assert.deepEqual([step().press, step().press], [strong[2], null]);
       }
@@ -83,4 +85,21 @@ test('light and heavy together, or a few frames apart, lift on either device', (
   assert.equal(step().press, 'gr');
   frame(); queuePad(2, 0, 2000); frame(); queuePad(3, 0, 2200);
   assert.deepEqual([step().press, step().press], ['lp', 'hp']);
+});
+
+test('light and kick together, or a few frames apart, throw on either device', () => {
+  for (const [a, b, first] of [['KeyF', 'KeyH', 'lp'], ['KeyH', 'KeyF', 'lk']]) {
+    frame(a, b);
+    assert.deepEqual([step().press, step().press], ['th', null]);
+    frame(a); frame(b);
+    assert.deepEqual([step().press, step().press, step().press], [first, 'th', null]);
+    clearQueue();
+  }
+  frame(); queuePad(2, 0, 1000); queuePad(0, 0, 1060);
+  assert.equal(step().press, 'th');
+  frame(); queuePad(2, 0, 2000); frame(); queuePad(0, 0, 2100);
+  assert.deepEqual([step().press, step().press], ['lp', 'lk'], 'slower than that is a combo');
+  clearQueue(); // heavy and kick make nothing
+  frame('KeyG', 'KeyH');
+  assert.deepEqual([step().press, step().press], ['hp', null]);
 });

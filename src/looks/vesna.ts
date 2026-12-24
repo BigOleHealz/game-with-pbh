@@ -1,6 +1,6 @@
 // Vesna Kuroi: long pale hair, red scarf, a katana.
 import type { MoveId } from '../moves.ts';
-import { CROUCH, type Atk, type Pose } from '../poses.ts';
+import { CROUCH, wrestle, type Atk, type Pose } from '../poses.ts';
 import { Chain, limb, pen, type Look, type Pt } from '../rig.ts';
 
 const poses: Record<string, Pose> = {
@@ -73,6 +73,11 @@ const attacks: Record<MoveId, Atk> = {
   },
 };
 
+const { clinch, hoist } = wrestle([42, -4, -34, -54], 150);
+const draw: Pose = [6, -4, -50, 20, 80, 100, 40, -6, -34, -54, 0, 100];
+const impale: Pose = [30, -10, 58, 78, 60, 100, 56, -4, -44, -60, 0, 92];
+const raise: Pose = [-4, -20, 96, 104, 20, 60, 34, -6, -30, -46, 0, 112];
+
 const sheath: Pose = [40, -14, 20, -28, 44, -10, 70, -16, -44, -70, 0, 262];
 const through: Pose = [38, -20, -70, -78, 70, 60, 78, 6, -56, -74, 0, -84];
 const flick: Pose = [2, -14, 66, 74, 14, 30, 14, 0, -14, -14, 0, 52];
@@ -109,6 +114,29 @@ export const vesna: Look = {
   ],
   poses,
   attacks,
+  throws: {
+    fwd: {
+      poses: [
+        [14, clinch, 0.35],
+        [20, draw, 0.5],
+        [30, impale, 0.8],
+        [44, raise, 0.3],
+        [54, attacks.lk.hit, 0.7],
+      ],
+      grips: [[0, 24, 'neck', 'far']],
+    },
+    back: {
+      poses: [
+        [14, clinch, 0.35],
+        [19, attacks.lk.wind, 0.6],
+        [30, hoist, 0.4],
+        [40, attacks.hp.wind, 0.6],
+        [48, attacks.hp.hit, 0.8],
+        [56, attacks.hp.follow!, 0.4],
+      ],
+      grips: [[0, 28, 'neck', 'far']],
+    },
+  },
   finisher: (t) =>
     t < 46 ? [sheath, 0.2] : t < 108 ? [through, 0.8] : t < 132 ? [flick, 0.3] : [poses.win, 0.12],
   finisherTrail: [44, 62],

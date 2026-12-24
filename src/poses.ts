@@ -18,4 +18,13 @@ export const HEAVE: Record<'grab' | 'carry' | 'wind' | 'hurl' | 'smash' | 'flat'
   flat: [0, 20, 112, 100, -112, -100, 44, 34, -44, -34, 0, 95],
 };
 
+/** Throwing someone: reaching for them, struggling with them, and straining to hold them overhead.
+ *  `legs` is a stance, since the 2D fighters lead with the near leg and the 3D ones with the far leg. */
+export const wrestle = (legs: Pose, weapon = 0): Record<'reach' | 'clinch' | 'hoist' | 'slam', Pose> => ({
+  reach: [34, -14, 84, 88, 74, 84, ...legs, 0, weapon],
+  clinch: [16, -6, 70, 100, 70, 100, ...legs, 0, weapon],
+  hoist: [-10, -26, 168, 182, 168, 182, ...legs, 0, weapon],
+  slam: [58, -4, 50, 40, 46, 36, ...CROUCH, 0, weapon],
+});
+
 export const mix = (a: Pose, b: Pose, k: number): Pose => a.map((v, i) => v + (b[i] - v) * k);

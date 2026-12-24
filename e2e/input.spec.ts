@@ -31,7 +31,7 @@ for (const hz of [60, 120])
         g.inputs = () => {
           const i = read();
           i.forEach((p: any, k: number) => {
-            if (p.press) got[k].push(p.press === 'gr' ? 'hp' : p.press); // a heavy right after a light also lifts
+            if (p.press) got[k].push(p.press === 'gr' ? 'hp' : p.press === 'th' ? 'lp' : p.press); // a heavy right after a light also lifts, and a light right after a kick throws
             else if (got[k].length < sent[k].length) late++; // a step ran without a press that was waiting
           });
           return i;

@@ -3,6 +3,7 @@ import { text } from './hud.ts';
 import { CHARS } from './moves.ts';
 import { overlay } from './overlay.ts';
 import type { Game } from './main.ts';
+import { ESCAPE, type State } from './sim.ts';
 import { arena, pauseMenu, results, select, title } from './screens.ts';
 import { fightKeys, line } from './glyphs.ts';
 
@@ -26,6 +27,13 @@ function projectiles(game: Game, c: CanvasRenderingContext2D) {
 function prompts(game: Game, h: CanvasRenderingContext2D) {
   for (const f of game.sim.f) {
     if (game.mode === 'demo' || (game.mode === '1p' && f.id)) continue;
+    const by = game.sim.f[f.id ? 0 : 1];
+    if (f.st === 'held' && by.st === 'throw' && by.t <= ESCAPE) {
+      const [x, y] = game.cam.toScreen(f.x, -CHARS[f.ch].height - 60),
+        [{ lp, lk }] = fightKeys(game, f.id);
+      line(h, `${lp} + ${lk}  =  ESCAPE`, x * W, Math.max(125, (1 - y) * H), 36, '#ffec3d');
+      continue;
+    }
     const { arena } = game.sim,
       free = f.st === 'idle' || f.st === 'walk' || f.st === 'crouch',
       o = f.st === 'carry' ? arena.held(f.id) : free ? game.sim.reachable(f) : null;
@@ -43,7 +51,8 @@ export function render(game: Game) {
     sh = cam.shake * (game.calm ? 0.4 : 1);
   cam.place((Math.random() - 0.5) * sh * 2, (Math.random() - 0.5) * sh * 2);
   game.stage.update(s.arena, game.t, game.p);
-  const order = s.f[0].st === 'attack' || s.f[0].st === 'finish' || s.f[1].hidden ? [1, 0] : [0, 1],
+  const active: State[] = ['attack', 'finish', 'grab', 'throw'];
+  const order = (active.includes(s.f[0].st) && s.f[1].st !== 'throw') || s.f[1].hidden ? [1, 0] : [0, 1],
     seen = order.filter((i) => !s.f[i].hidden),
     aura = seen.some((i) => game.views[i].aura > 0.02);
   world.back.paint(
@@ -64,7 +73,7 @@ export function render(game: Game) {
   world.render(
     cam,
     game.p,
-    seen.map((i) => ({ i, flat: s.f[i].flat && s.f[i].st === 'dead' })),
+    seen.map((i) => ({ i, flat: s.f[i].flat && s.f[i].st === 'dead', front: s.f[i].st === 'throw' })),
     game.scale,
   );
   const h = game.hudC,

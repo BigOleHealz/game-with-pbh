@@ -23,6 +23,34 @@ export const snooze: CharDef = {
     medium: ['chp', 'jump', 'alp', 'alk', 'ahp'],
     hard: ['lp', 'lk', 'chp', 'jump', 'alk', 'ahp', 'lk', 'fsp'],
   },
+  throws: {
+    fwd: {
+      name: 'LULLABY',
+      path: [
+        { at: 0, x: 84, y: 0, rot: 0 },
+        { at: 14, x: 84, y: 0, rot: 0 },
+        { at: 20, x: 72, y: 0, rot: 6 },
+        { at: 28, x: 88, y: 0, rot: 0 },
+        { at: 37, x: 70, y: 0, rot: 8, slam: true },
+      ],
+      hits: [{ at: 20, dmg: 5, y: -290, gore: 3, kind: 'blunt' }],
+      end: { at: 37, dmg: 9, y: -290, gore: 5, kind: 'blunt', vx: 8, vy: -7 },
+      done: 62,
+    },
+    back: {
+      name: 'BACK TO BED',
+      path: [
+        { at: 0, x: 84, y: 0, rot: 0 },
+        { at: 14, x: 84, y: 0, rot: 0 },
+        { at: 24, x: 50, y: -70, rot: 40 },
+        { at: 33, x: -10, y: -170, rot: 95 },
+        { at: 42, x: -150, y: 0, rot: 190, slam: true },
+      ],
+      hits: [],
+      end: { at: 43, dmg: 13, y: -30, gore: 5, kind: 'blunt', vx: 8, vy: -8 },
+      done: 74,
+    },
+  },
   ultra: { name: 'RUDE AWAKENING', every: 7, hits: 10, dmg: 2.6, end: 90, endDmg: 14 },
   finisher: {
     name: 'LIGHTS OUT',
