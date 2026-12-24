@@ -179,7 +179,7 @@ const HELD = 32;
  *  2.5, in an ultimate up to 3.6, and only a finisher comes closer. */
 const CLOSE = 3.8;
 /** And from which the parts of 3D bodies do, as for the fighters themselves. */
-const NEAR = 3.4;
+const NEAR = 3.7;
 /** How much smaller a drop is drawn than the stain it makes. */
 const DROP = 0.62;
 
