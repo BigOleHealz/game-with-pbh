@@ -114,12 +114,57 @@ const bedtime: Cut = {
       { at: 24, zoom: 1.1, orbit: -0.3, on: 0.5, h: 210, cut: true, to: { orbit: -0.1 } },
       // up there
       { at: 50, zoom: 1.2, orbit: 0.3, on: 1, h: 420, rise: -380, cut: true, to: { h: 520, zoom: 1.3 } },
-      { at: LANDS - 14, zoom: 2.2, orbit: 0.35, on: 1, look: 'head', cut: true, ease: 0.3, to: { zoom: 2.5 } },
+      {
+        at: LANDS - 14,
+        zoom: 2.2,
+        orbit: 0.35,
+        on: 1,
+        look: 'head',
+        cut: true,
+        ease: 0.3,
+        to: { zoom: 2.5 },
+      },
       { at: LANDS - 3, zoom: 1.05, orbit: 0.2, on: 0.8, h: 180, rise: -90, cut: true, ease: 0.4 },
-      { at: 108, zoom: 1.1, orbit: -0.35, on: 0.7, h: 230, rise: 90, cut: true, to: { orbit: 0.05, zoom: 1.2 } },
-      { at: HOPS[1] - 5, zoom: 1.12, orbit: 0.4, on: 1, h: 230, rise: -150, cut: true, to: { orbit: 0.2, zoom: 1.2 } },
-      { at: 186, zoom: 1.35, orbit: 0.4, on: 0.5, h: 150, rise: 130, cut: true, to: { orbit: 0.1, zoom: 1.6 } },
-      { at: 250, zoom: 1.6, orbit: -0.2, on: 0.6, h: 150, rise: 30, cut: true, to: { zoom: 1.3, orbit: 0.1 } },
+      {
+        at: 108,
+        zoom: 1.1,
+        orbit: -0.35,
+        on: 0.7,
+        h: 230,
+        rise: 90,
+        cut: true,
+        to: { orbit: 0.05, zoom: 1.2 },
+      },
+      {
+        at: HOPS[1] - 5,
+        zoom: 1.12,
+        orbit: 0.4,
+        on: 1,
+        h: 230,
+        rise: -150,
+        cut: true,
+        to: { orbit: 0.2, zoom: 1.2 },
+      },
+      {
+        at: 186,
+        zoom: 1.35,
+        orbit: 0.4,
+        on: 0.5,
+        h: 150,
+        rise: 130,
+        cut: true,
+        to: { orbit: 0.1, zoom: 1.6 },
+      },
+      {
+        at: 250,
+        zoom: 1.6,
+        orbit: -0.2,
+        on: 0.6,
+        h: 150,
+        rise: 30,
+        cut: true,
+        to: { zoom: 1.3, orbit: 0.1 },
+      },
     ],
     cues: [
       [10, (q) => q.cry('own', 'grunt')],
@@ -137,7 +182,16 @@ const bedtime: Cut = {
             // out from under both ends
             q.fx.burst(x + s * 230, -24, s, 420);
             q.fx.blood(x + s * 230, -24, s, 90, 1.6, 0.7);
-            q.fx.gore.spill(x + s * 230, -24, s, 8, 1.5, ['eye', 'liver', 'strip', 'tooth', 'ribs', 'meat', 'kidney', 'spine']);
+            q.fx.gore.spill(x + s * 230, -24, s, 8, 1.5, [
+              'eye',
+              'liver',
+              'strip',
+              'tooth',
+              'ribs',
+              'meat',
+              'kidney',
+              'spine',
+            ]);
             q.fx.gutSpill(x + s * 220, -20, s, 2);
           }
           q.fx.splatLens(9, 1.3);
@@ -164,7 +218,10 @@ const bedtime: Cut = {
   set({ foe, n }): Placed[] {
     if (n < 50) return [];
     const k = Math.min(1, (n - 50) / (LANDS - 50)),
-      bump = [LANDS, ...HOPS].reduce((h, at) => h + (n > at && n < at + 12 ? Math.sin(((n - at) / 12) * Math.PI) * 16 : 0), 0);
+      bump = [LANDS, ...HOPS].reduce(
+        (h, at) => h + (n > at && n < at + 12 ? Math.sin(((n - at) / 12) * Math.PI) * 16 : 0),
+        0,
+      );
     return [{ id: 'bed', x: foe.j.hip.x, y: -(1 - k * k) * 1700 - bump, rz: (1 - k) * 0.5, z: 0 }];
   },
   draw(c, { own, n, t }) {
@@ -213,11 +270,50 @@ const sleepingBag: Cut = {
     shots: [
       { at: 0, zoom: 1.3, orbit: -0.3, on: 0.4, h: 220, to: { zoom: 1.5, orbit: -0.05 } },
       { at: 32, zoom: 1.45, orbit: 0.35, on: 0.5, h: 130, rise: 60, cut: true, to: { zoom: 1.6 } },
-      { at: ZIP[0] - 3, zoom: 2.2, orbit: -0.3, on: 1, look: 'belly', h: 20, cut: true, ease: 0.3, to: { zoom: 2.6, orbit: 0.1 } },
+      {
+        at: ZIP[0] - 3,
+        zoom: 2.2,
+        orbit: -0.3,
+        on: 1,
+        look: 'belly',
+        h: 20,
+        cut: true,
+        ease: 0.3,
+        to: { zoom: 2.6, orbit: 0.1 },
+      },
       { at: 80, zoom: 2.1, orbit: 0.4, on: 1, look: 'head', h: 20, cut: true, ease: 0.35, to: { zoom: 2.4 } },
-      { at: ZIP[1] - 1, zoom: 1.3, orbit: 0.1, on: 0.5, h: 150, cut: true, ease: 0.3, to: { orbit: -0.3, zoom: 1.5 } },
-      { at: 150, zoom: 1.35, orbit: 0.4, on: 0.5, h: 130, rise: 160, cut: true, to: { orbit: 0.1, zoom: 1.6 } },
-      { at: 208, zoom: 2.1, orbit: 0.2, on: 0, look: 'head', ahead: -60, h: 10, cut: true, ease: 0.3, to: { zoom: 1.5, orbit: -0.1 } },
+      {
+        at: ZIP[1] - 1,
+        zoom: 1.3,
+        orbit: 0.1,
+        on: 0.5,
+        h: 150,
+        cut: true,
+        ease: 0.3,
+        to: { orbit: -0.3, zoom: 1.5 },
+      },
+      {
+        at: 150,
+        zoom: 1.35,
+        orbit: 0.4,
+        on: 0.5,
+        h: 130,
+        rise: 160,
+        cut: true,
+        to: { orbit: 0.1, zoom: 1.6 },
+      },
+      {
+        at: 208,
+        zoom: 2.1,
+        orbit: 0.2,
+        on: 0,
+        look: 'head',
+        ahead: -60,
+        h: 10,
+        cut: true,
+        ease: 0.3,
+        to: { zoom: 1.5, orbit: -0.1 },
+      },
     ],
     cues: [
       [DOWN, (q) => (q.snd.fall(), thump(q, q.gut.x, 0.3), q.cry('foe', 'grunt'))],
@@ -279,7 +375,13 @@ const sleepingBag: Cut = {
     c.save();
     c.clip(slit);
     for (let i = 0; i < 6 && n < SCOOPS[3]; i++)
-      organ(c, (['liver', 'stomach', 'heart', 'lung', 'kidney', 'liver'] as const)[i], { x: L * (0.1 + i * 0.17), y: 4 + Math.sin(t * 0.2 + i) * 2 }, 0.75, i);
+      organ(
+        c,
+        (['liver', 'stomach', 'heart', 'lung', 'kidney', 'liver'] as const)[i],
+        { x: L * (0.1 + i * 0.17), y: 4 + Math.sin(t * 0.2 + i) * 2 },
+        0.75,
+        i,
+      );
     c.restore();
     // brass teeth down both sides
     for (let i = 0; i <= 14; i++) {
@@ -309,11 +411,25 @@ const sleepingBag: Cut = {
     c.translate(p.x, p.y);
     c.rotate(Math.atan2(q.y - p.y, q.x - p.x));
     c.scale(1, Math.cos(Math.atan2(q.y - p.y, q.x - p.x)) >= 0 ? 1 : -1);
-    wound(c, new Path2D(`M0,-34 Q${wide * 0.3},${-50 - lump} ${wide * 0.6},-42 Q${wide},-40 ${wide + 14},-8 Q${wide + 8},30 ${wide * 0.7},36 Q${wide * 0.3},44 4,34 Q-10,0 0,-34 Z`), '#a80f2a');
+    wound(
+      c,
+      new Path2D(
+        `M0,-34 Q${wide * 0.3},${-50 - lump} ${wide * 0.6},-42 Q${wide},-40 ${wide + 14},-8 Q${wide + 8},30 ${wide * 0.7},36 Q${wide * 0.3},44 4,34 Q-10,0 0,-34 Z`,
+      ),
+      '#a80f2a',
+    );
     c.fillStyle = '#d8566c';
-    c.fill(new Path2D(`M4,-26 Q${wide * 0.3},${-41 - lump} ${wide * 0.6},-34 Q${wide * 0.9},-32 ${wide},-14 Q${wide * 0.5},-22 6,-10 Z`));
+    c.fill(
+      new Path2D(
+        `M4,-26 Q${wide * 0.3},${-41 - lump} ${wide * 0.6},-34 Q${wide * 0.9},-32 ${wide},-14 Q${wide * 0.5},-22 6,-10 Z`,
+      ),
+    );
     // turned down at the top, like a clean sheet
-    guts(c, Array.from({ length: 8 }, (_, i) => ({ x: 6 + Math.sin(i * 1.6) * 4, y: -34 + i * 10 })), 17);
+    guts(
+      c,
+      Array.from({ length: 8 }, (_, i) => ({ x: 6 + Math.sin(i * 1.6) * 4, y: -34 + i * 10 })),
+      17,
+    );
     for (let i = 1; i < 12; i++) {
       const k = i / 12,
         y = -46 - Math.sin(k * Math.PI) * 4 - lump * Math.sin(k * Math.PI);
@@ -337,9 +453,27 @@ export const cuts: Cuts = () => ({
       shots: [
         { at: 0, zoom: 1.6, orbit: 0.35, on: 0, h: 250, to: { zoom: 1.9, orbit: 0.15 } },
         { at: 42, zoom: 1.25, orbit: -0.3, on: 0.5, h: 220, cut: true, to: { zoom: 1.45, orbit: -0.1 } },
-        { at: 67, zoom: 1.9, orbit: 0.4, on: 0.9, h: 260, cut: true, ease: 0.3, to: { zoom: 2.1, orbit: 0.25 } },
+        {
+          at: 67,
+          zoom: 1.9,
+          orbit: 0.4,
+          on: 0.9,
+          h: 260,
+          cut: true,
+          ease: 0.3,
+          to: { zoom: 2.1, orbit: 0.25 },
+        },
         { at: 91, zoom: 1.8, orbit: -0.38, on: 0.9, h: 250, cut: true, to: { zoom: 2, orbit: -0.2 } },
-        { at: 108, zoom: 2.5, orbit: 0.3, on: 1, look: 'head', cut: true, ease: 0.3, to: { zoom: 2.8, roll: 0.1 } },
+        {
+          at: 108,
+          zoom: 2.5,
+          orbit: 0.3,
+          on: 1,
+          look: 'head',
+          cut: true,
+          ease: 0.3,
+          to: { zoom: 2.8, roll: 0.1 },
+        },
         { at: 126, zoom: 0.98, orbit: 0, on: 0.6, h: 290, rise: -140, cut: true, ease: 0.35 },
         { at: 206, zoom: 1.5, orbit: 0.3, on: 0, h: 230, cut: true, to: { orbit: 0, zoom: 1.75 } },
       ],

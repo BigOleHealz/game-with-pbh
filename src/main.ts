@@ -748,7 +748,15 @@ export class Game {
       fx.burst(chest.x, chest.y, s, 300);
     }
     fx.gore.spill(head.x, head.y, dir, 7, 1.3, ['jaw', 'tooth', 'eye', 'tooth', 'tooth', 'brain', 'tooth']);
-    fx.gore.spill(chest.x, chest.y, dir, 7, 1.2, ['ribs', 'lung', 'heart', 'liver', 'meat', 'spine', 'strip']);
+    fx.gore.spill(chest.x, chest.y, dir, 7, 1.2, [
+      'ribs',
+      'lung',
+      'heart',
+      'liver',
+      'meat',
+      'spine',
+      'strip',
+    ]);
     for (let i = 0; i < 3; i++) fx.gore.rope(hip.x, hip.y - 30, 20, dir * (4 + i * 3), -6 - i * 3);
     fx.fountain(chest.x, chest.y, 70);
     fx.mist(chest.x, chest.y, 12, 1.6);
@@ -766,7 +774,8 @@ export class Game {
   private seen(who: 0 | 1) {
     const { sim, mode } = this,
       { ch } = sim.f[who];
-    if (sim.ending !== 'secret' || mode === 'demo' || (mode === '1p' && who) || settings.found.includes(ch)) return;
+    if (sim.ending !== 'secret' || mode === 'demo' || (mode === '1p' && who) || settings.found.includes(ch))
+      return;
     settings.found.push(ch);
     save();
   }

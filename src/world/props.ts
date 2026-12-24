@@ -76,12 +76,26 @@ function steer(stride: number) {
     ...[1, -1].flatMap((s) => [
       ball(10, '#1a0510', 150, 240, s * 20),
       ball(5.5, '#ff7a1f', 152, 240, s * 26),
-      dye(horn([v(136, 250, s * 16), v(130, 268, s * 80), v(156, 290, s * 128), v(196, 326, s * 142)], 13), '#e8d6b0'),
+      dye(
+        horn([v(136, 250, s * 16), v(130, 268, s * 80), v(156, 290, s * 128), v(196, 326, s * 142)], 13),
+        '#e8d6b0',
+      ),
     ]),
     // a ribcage with what is left of its contents
     ball(40, DARK, 0, 140, 0, 1.6, 0.8, 0.8),
     ...Array.from({ length: 7 }, (_, i) =>
-      dye(at(new TorusGeometry(48 - Math.abs(i - 3) * 3, 5.5, 7, 18), -66 + i * 23, 136, 0, 0, Math.PI / 2, 0.1), BONE),
+      dye(
+        at(
+          new TorusGeometry(48 - Math.abs(i - 3) * 3, 5.5, 7, 18),
+          -66 + i * 23,
+          136,
+          0,
+          0,
+          Math.PI / 2,
+          0.1,
+        ),
+        BONE,
+      ),
     ),
     ball(24, BONE, -112, 162, 0, 1, 1, 1.3),
   ];
@@ -93,7 +107,12 @@ function steer(stride: number) {
   ]) {
     const swing = k * stride * 62;
     g.push(
-      tube([v(x, 140, z), v(x + swing * 0.5, 78, z), v(x + swing * 0.75 - 14, 40, z), v(x + swing, 8, z)], 9, BONE, 12),
+      tube(
+        [v(x, 140, z), v(x + swing * 0.5, 78, z), v(x + swing * 0.75 - 14, 40, z), v(x + swing, 8, z)],
+        9,
+        BONE,
+        12,
+      ),
       ball(12, '#2a1a20', x + swing, 9, z, 1.2, 0.8, 1),
     );
   }
@@ -101,7 +120,10 @@ function steer(stride: number) {
 }
 
 const SHAPES = {
-  bone: () => [pill(6, 44, BONE), ...[-1, 1].flatMap((s) => [ball(9, BONE, -6, s * 27), ball(9, BONE, 6, s * 27)])],
+  bone: () => [
+    pill(6, 44, BONE),
+    ...[-1, 1].flatMap((s) => [ball(9, BONE, -6, s * 27), ball(9, BONE, 6, s * 27)]),
+  ],
   skull: () => [
     ball(26, BONE, 0, 8, 0, 1, 1, 0.95),
     dye(at(slab(30, 20, 26, 7), 5, -16, 0), BONE),
@@ -117,7 +139,9 @@ const SHAPES = {
   nigiri: () => [
     ...rice(74, 30, 42).map((g) => g.translate(0, 17, 0)),
     dye(at(new CapsuleGeometry(24, 52, 8, 16), 0, 38, 0, 0, 0, Math.PI / 2).scale(1, 0.62, 1), '#d3203c'),
-    ...[-26, -9, 8, 25].map((x) => dye(at(new TorusGeometry(22, 1.8, 5, 14, Math.PI), x, 25, 0, 0, Math.PI / 2 + 0.3), '#ffb6b4')),
+    ...[-26, -9, 8, 25].map((x) =>
+      dye(at(new TorusGeometry(22, 1.8, 5, 14, Math.PI), x, 25, 0, 0, Math.PI / 2 + 0.3), '#ffb6b4'),
+    ),
     dye(at(slab(15, 42, 50, 5), 0, 24, 0), '#123026'),
   ],
   maki: () => [
@@ -136,25 +160,41 @@ const SHAPES = {
     tube([v(-12, 42, -10), v(-26, 40, -14), v(-32, 26, -20)], 3, RED, 8),
   ],
   wasabi: () => [ball(20, '#8ccf3a', 0, 12, 0, 1.2, 0.8, 1), ball(12, '#a6e04a', 4, 25, 0)],
-  sticks: () => [-6, 6].map((z) => dye(at(new CylinderGeometry(3.4, 2, 190, 8), 0, 0, z, 0, 0, Math.PI / 2 + z * 0.004), '#d8002b')),
+  sticks: () =>
+    [-6, 6].map((z) =>
+      dye(at(new CylinderGeometry(3.4, 2, 190, 8), 0, 0, z, 0, 0, Math.PI / 2 + z * 0.004), '#d8002b'),
+    ),
   // the ballpark
   bun: () => [
     dye(at(new CapsuleGeometry(62, 330, 10, 22), 0, 0, 0, 0, 0, Math.PI / 2).scale(1, 0.95, 0.72), '#e2a052'),
     dye(at(new CapsuleGeometry(56, 326, 8, 18), 0, 2, 9, 0, 0, Math.PI / 2).scale(1, 0.92, 0.72), '#ffe9bd'),
     ...Array.from({ length: 22 }, (_, i) =>
-      ball(3.4, '#fff3cf', -190 + i * 18, 30 + Math.sin(i * 2.7) * 18, -40 + Math.cos(i * 1.9) * 10, 1.6, 1, 1),
+      ball(
+        3.4,
+        '#fff3cf',
+        -190 + i * 18,
+        30 + Math.sin(i * 2.7) * 18,
+        -40 + Math.cos(i * 1.9) * 10,
+        1.6,
+        1,
+        1,
+      ),
     ),
   ],
   frank: () => [
     dye(at(new CapsuleGeometry(42, 330, 10, 20), 0, 0, 0, 0, 0, Math.PI / 2), '#b03a26'),
-    ...[-120, -60, 0, 60, 120].map((x) => dye(at(new TorusGeometry(40, 4, 6, 20, 2.4), x, 0, 0, 0, Math.PI / 2 + 0.35, 0), '#6e1a14')),
+    ...[-120, -60, 0, 60, 120].map((x) =>
+      dye(at(new TorusGeometry(40, 4, 6, 20, 2.4), x, 0, 0, 0, Math.PI / 2 + 0.35, 0), '#6e1a14'),
+    ),
   ],
   // the same, with a bite out of the end
   stump: () => [
     dye(at(new CylinderGeometry(42, 42, 250, 20), -60, 0, 0, 0, 0, Math.PI / 2), '#b03a26'),
     ball(42, '#b03a26', -185),
     ball(41, RED, 62, 0, 0, 0.45),
-    ...Array.from({ length: 9 }, (_, i) => ball(13, i % 2 ? '#ff6a78' : DARK, 72 + (i % 3) * 6, Math.cos(i * 2.2) * 24, Math.sin(i * 2.2) * 24)),
+    ...Array.from({ length: 9 }, (_, i) =>
+      ball(13, i % 2 ? '#ff6a78' : DARK, 72 + (i % 3) * 6, Math.cos(i * 2.2) * 24, Math.sin(i * 2.2) * 24),
+    ),
     dye(at(new CylinderGeometry(8, 8, 60, 10), 90, 4, 0, 0, 0, Math.PI / 2), BONE),
     ball(12, BONE, 120, 10),
     ball(12, BONE, 120, -4),
@@ -176,13 +216,23 @@ const SHAPES = {
     dye(at(slab(92, 34, 176, 16), -174, 140, 0, 0, 0, 0.12), '#ffffff'),
     dye(at(slab(26, 210, 262, 12), -240, 130, 0), '#5e3018'),
     dye(at(slab(24, 130, 262, 12), 240, 92, 0), '#5e3018'),
-    ...[-1, 1].flatMap((x) => [-1, 1].flatMap((z) => [dye(at(new CylinderGeometry(13, 9, 60, 12), x * 226, 28, z * 112), '#5e3018'), ball(18, '#d9a050', x * 240, x < 0 ? 244 : 164, z * 122)])),
+    ...[-1, 1].flatMap((x) =>
+      [-1, 1].flatMap((z) => [
+        dye(at(new CylinderGeometry(13, 9, 60, 12), x * 226, 28, z * 112), '#5e3018'),
+        ball(18, '#d9a050', x * 240, x < 0 ? 244 : 164, z * 122),
+      ]),
+    ),
   ],
   // what is inside a piñata
   candy: () => [
     ball(13, '#ff3fa0', 0, 0, 0, 1.25, 1, 1),
     dye(at(new TorusGeometry(13, 2.6, 6, 18), 0, 0, 0, 0, Math.PI / 2), '#ffffff'),
-    ...[-1, 1].map((s) => dye(at(new CylinderGeometry(s > 0 ? 11 : 1, s > 0 ? 1 : 11, 15, 8), s * 23, 0, 0, 0, 0, Math.PI / 2), '#ffd23a')),
+    ...[-1, 1].map((s) =>
+      dye(
+        at(new CylinderGeometry(s > 0 ? 11 : 1, s > 0 ? 1 : 11, 15, 8), s * 23, 0, 0, 0, 0, Math.PI / 2),
+        '#ffd23a',
+      ),
+    ),
   ],
   steerA: () => steer(1),
   steerB: () => steer(-1),

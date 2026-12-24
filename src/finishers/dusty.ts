@@ -138,15 +138,53 @@ const cattle = (A: Attacks): Cut => ({
     ],
     shots: [
       { at: 0, zoom: 1.25, orbit: -0.3, on: 0.5, h: 210, to: { zoom: 1.4, orbit: -0.1 } },
-      { at: WHISTLE - 6, zoom: 2.3, orbit: 0.4, on: 0, look: 'head', cut: true, ease: 0.3, to: { zoom: 2.6, orbit: 0.2 } },
+      {
+        at: WHISTLE - 6,
+        zoom: 2.3,
+        orbit: 0.4,
+        on: 0,
+        look: 'head',
+        cut: true,
+        ease: 0.3,
+        to: { zoom: 2.6, orbit: 0.2 },
+      },
       // something is coming
       { at: 62, zoom: 1.8, orbit: 0.4, on: 1, h: 130, rise: -80, cut: true, to: { zoom: 2.2 } },
-      { at: 78, zoom: 1.15, orbit: 0.62, on: 0, ahead: -60, h: 160, rise: -110, cut: true, to: { orbit: 0.45, ahead: 100 } },
-      { at: TRAMPLES[0] - 1, zoom: 1.3, orbit: -0.35, on: 1, h: 110, rise: -70, cut: true, to: { orbit: 0.1, zoom: 1.45 } },
+      {
+        at: 78,
+        zoom: 1.15,
+        orbit: 0.62,
+        on: 0,
+        ahead: -60,
+        h: 160,
+        rise: -110,
+        cut: true,
+        to: { orbit: 0.45, ahead: 100 },
+      },
+      {
+        at: TRAMPLES[0] - 1,
+        zoom: 1.3,
+        orbit: -0.35,
+        on: 1,
+        h: 110,
+        rise: -70,
+        cut: true,
+        to: { orbit: 0.1, zoom: 1.45 },
+      },
       { at: 128, zoom: 1.55, orbit: 0.5, on: 1, h: 90, rise: 170, cut: true, to: { orbit: 0.3 } },
       { at: GORE - 2, zoom: 1.05, orbit: 0.2, on: 1, h: 240, rise: -150, cut: true, ease: 0.35 },
       { at: CRASH - 14, zoom: 1, orbit: -0.1, on: 0, ahead: 130, h: 230, cut: true, ease: 0.3 },
-      { at: 232, zoom: 1.35, orbit: 0.3, on: 0, ahead: 80, h: 190, rise: -70, cut: true, to: { orbit: 0.1, zoom: 1.55 } },
+      {
+        at: 232,
+        zoom: 1.35,
+        orbit: 0.3,
+        on: 0,
+        ahead: 80,
+        h: 190,
+        rise: -70,
+        cut: true,
+        to: { orbit: 0.1, zoom: 1.55 },
+      },
     ],
     cues: [
       [BOOT, (q) => q.cry('foe', 'grunt')],
@@ -212,7 +250,9 @@ const cattle = (A: Attacks): Cut => ({
           id: Math.sin(step) > 0 ? 'steerA' : 'steerB',
           x,
           y: -Math.abs(Math.sin(step)) * 26,
-          z: lead ? -30 * Math.min(1, Math.abs(here - x) / 260) : lane + Math.sin(n * 0.05 + seed) * 16 + (lane > 0 ? 40 : -30),
+          z: lead
+            ? -30 * Math.min(1, Math.abs(here - x) / 260)
+            : lane + Math.sin(n * 0.05 + seed) * 16 + (lane > 0 ? 40 : -30),
           ry: dir > 0 ? 0 : Math.PI,
           rz: dir * Math.sin(step * 1.1) * 0.09,
           s: 1.05,
@@ -233,14 +273,22 @@ const cattle = (A: Attacks): Cut => ({
     return all;
   },
   each(q, n) {
-    if (n > 88 && n < 190 && n % 3 === 0) q.fx.splash(q.own.j.hip.x + q.dir * (Math.random() * 900 - 200), 7, 1.1);
+    if (n > 88 && n < 190 && n % 3 === 0)
+      q.fx.splash(q.own.j.hip.x + q.dir * (Math.random() * 900 - 200), 7, 1.1);
   },
   draw(c, { own, n, t, dir }) {
     if (n < 230) return;
     // chewing
     const x = own.j.hip.x + dir * (210 + (1 - ramp(n, 230, 268)) * 460 - 214),
       chew = n > 268 ? Math.sin(t * 0.28) * 7 : 0;
-    guts(c, Array.from({ length: 12 }, (_, i) => ({ x: x + dir * Math.sin(i * 0.9 + t * 0.05) * 9, y: -196 + i * 13 + chew })), 15);
+    guts(
+      c,
+      Array.from({ length: 12 }, (_, i) => ({
+        x: x + dir * Math.sin(i * 0.9 + t * 0.05) * 9,
+        y: -196 + i * 13 + chew,
+      })),
+      15,
+    );
   },
 });
 
@@ -269,15 +317,45 @@ const pinata = (P: Poses): Cut => ({
     ],
     foe: [
       [18, LIMP, 0.3],
-      ...Array.from({ length: 13 }, (_, i): [number, Pose, number] => [24 + i * 10, i % 2 ? squirm : squirm2, 0.3]),
+      ...Array.from({ length: 13 }, (_, i): [number, Pose, number] => [
+        24 + i * 10,
+        i % 2 ? squirm : squirm2,
+        0.3,
+      ]),
     ],
     shots: [
       { at: 0, zoom: 1.2, orbit: -0.25, on: 0.5, h: 220, to: { zoom: 1.1, h: 270 } },
-      { at: 32, zoom: 1.15, orbit: 0.45, on: 0.6, h: 300, rise: -250, cut: true, to: { orbit: 0.2, zoom: 1.3 } },
+      {
+        at: 32,
+        zoom: 1.15,
+        orbit: 0.45,
+        on: 0.6,
+        h: 300,
+        rise: -250,
+        cut: true,
+        to: { orbit: 0.2, zoom: 1.3 },
+      },
       { at: MISS - 8, zoom: 1.5, orbit: -0.3, on: 0.3, h: 240, cut: true, to: { zoom: 1.65, orbit: -0.1 } },
-      { at: WHACKS[0] - 5, zoom: 1.3, orbit: 0.35, on: 0.6, h: 280, cut: true, to: { orbit: 0.2, zoom: 1.4 } },
+      {
+        at: WHACKS[0] - 5,
+        zoom: 1.3,
+        orbit: 0.35,
+        on: 0.6,
+        h: 280,
+        cut: true,
+        to: { orbit: 0.2, zoom: 1.4 },
+      },
       { at: WHACKS[1] - 4, zoom: 1.7, orbit: -0.35, on: 0.9, h: 310, cut: true, to: { zoom: 1.9 } },
-      { at: WHACKS[2] - 4, zoom: 1.35, orbit: 0.3, on: 0.7, h: 260, rise: -210, cut: true, to: { roll: 0.08 } },
+      {
+        at: WHACKS[2] - 4,
+        zoom: 1.35,
+        orbit: 0.3,
+        on: 0.7,
+        h: 260,
+        rise: -210,
+        cut: true,
+        to: { roll: 0.08 },
+      },
       { at: BURST - 12, zoom: 2.5, orbit: 0.3, on: 1, look: 'head', cut: true, ease: 0.3, to: { zoom: 2.8 } },
       { at: BURST - 2, zoom: 0.98, orbit: 0, on: 0.6, h: 260, cut: true, ease: 0.35 },
       { at: 190, zoom: 1.25, orbit: 0.4, on: 0.8, h: 110, rise: 130, cut: true, to: { orbit: 0, zoom: 1.4 } },
@@ -292,7 +370,13 @@ const pinata = (P: Poses): Cut => ({
       ...times(WHACKS, (q, i) => {
         q.snd.bat();
         q.cry('foe', i ? 'scream' : 'yell');
-        q.fx.gore.spill(q.gut.x, q.gut.y, i % 2 ? -1 : 1, 2 + i, 1, ['tooth', 'kidney', 'meat', 'eye', 'strip']);
+        q.fx.gore.spill(q.gut.x, q.gut.y, i % 2 ? -1 : 1, 2 + i, 1, [
+          'tooth',
+          'kidney',
+          'meat',
+          'eye',
+          'strip',
+        ]);
         q.fx.petals(q.gut.x, q.gut.y - 60, 14 + i * 8);
         if (i) q.hang();
         q.wave(q.gut, 0.6 + i * 0.2);
@@ -365,7 +449,14 @@ const pinata = (P: Poses): Cut => ({
           sway = held ? 0 : Math.sin((n - BURST) * 0.09) * 60 * Math.exp(-(n - BURST) / 120),
           // round the waist, like any other party decoration
           at = held ? between(hip, chest, 0.2) : { x: hip.x + sway, y: -330 };
-        rope(c, { x: hip.x * 0.98, y: -1100 }, at, held ? [36, 12] : [22, 9], 0, foe.pose[10] * 0.017 * (held ? 1 : 0));
+        rope(
+          c,
+          { x: hip.x * 0.98, y: -1100 },
+          at,
+          held ? [36, 12] : [22, 9],
+          0,
+          foe.pose[10] * 0.017 * (held ? 1 : 0),
+        );
         if (!held) {
           organ(c, 'ribs', { x: at.x, y: at.y + 34 }, 1.5, sway * 0.005);
           organ(c, 'spine', { x: at.x - sway * 0.05, y: at.y + 86 }, 1.2, Math.PI / 2 + sway * 0.006);
@@ -373,7 +464,8 @@ const pinata = (P: Poses): Cut => ({
         if (n < 48) rope(c, h1, h1, [6, 6]);
       }
     }
-    if (n > 236 && n < 258) organ(c, 'heart', { x: h1.x, y: h1.y - 12 }, 1.2 + Math.max(0, Math.sin(t * 0.32)) * 0.15);
+    if (n > 236 && n < 258)
+      organ(c, 'heart', { x: h1.x, y: h1.y - 12 }, 1.2 + Math.max(0, Math.sin(t * 0.32)) * 0.15);
     if (n < 46 || n > 214) return;
     // a stick with ribbons on
     c.translate(h1.x, h1.y);
@@ -387,7 +479,11 @@ const pinata = (P: Poses): Cut => ({
     ['#ff3fa0', '#36f0ff', '#7dff5a'].forEach((col, i) => {
       c.strokeStyle = col;
       c.lineWidth = 6;
-      c.stroke(new Path2D(`M174,0 Q${190 + i * 6},${20 * (i - 1)} ${184 + Math.sin(t * 0.3 + i) * 12},${34 * (i - 1) + 20}`));
+      c.stroke(
+        new Path2D(
+          `M174,0 Q${190 + i * 6},${20 * (i - 1)} ${184 + Math.sin(t * 0.3 + i) * 12},${34 * (i - 1) + 20}`,
+        ),
+      );
     });
   },
 });
@@ -402,15 +498,48 @@ export const cuts: Cuts = (A, P) => ({
       shots: [
         { at: 0, zoom: 1.25, orbit: -0.35, on: 0.5, h: 220, to: { zoom: 1.45, orbit: -0.1 } },
         { at: 27, zoom: 1.5, orbit: 0.4, on: 0.8, h: 170, cut: true, to: { orbit: 0.25, zoom: 1.65 } },
-        { at: 56, zoom: 1.4, orbit: -0.3, on: 0.6, h: 260, rise: -170, cut: true, to: { orbit: -0.1, h: 290 } },
-        { at: 76, zoom: 2.5, orbit: 0.35, on: 1, look: 'head', cut: true, ease: 0.3, to: { zoom: 3, roll: 0.09 } },
+        {
+          at: 56,
+          zoom: 1.4,
+          orbit: -0.3,
+          on: 0.6,
+          h: 260,
+          rise: -170,
+          cut: true,
+          to: { orbit: -0.1, h: 290 },
+        },
+        {
+          at: 76,
+          zoom: 2.5,
+          orbit: 0.35,
+          on: 1,
+          look: 'head',
+          cut: true,
+          ease: 0.3,
+          to: { zoom: 3, roll: 0.09 },
+        },
         { at: 98, zoom: 2.2, orbit: -0.3, on: 0, look: 'head', cut: true, ease: 0.3, to: { zoom: 2.4 } },
         { at: 120, zoom: 1.02, orbit: 0, on: 0.6, h: 220, cut: true, ease: 0.3 },
-        { at: 206, zoom: 1.5, orbit: 0.35, on: 0, h: 230, rise: -140, cut: true, to: { orbit: 0, zoom: 1.75 } },
+        {
+          at: 206,
+          zoom: 1.5,
+          orbit: 0.35,
+          on: 0,
+          h: 230,
+          rise: -140,
+          cut: true,
+          to: { orbit: 0, zoom: 1.75 },
+        },
       ],
       cues: [
         [30, (q) => q.cry('foe', 'grunt')],
-        [62, (q) => (q.snd.bat(), q.fx.gore.spill(q.foe.j.head.x, q.foe.j.head.y, q.dir, 3, 1.1, ['tooth', 'tooth', 'eye']))],
+        [
+          62,
+          (q) => (
+            q.snd.bat(),
+            q.fx.gore.spill(q.foe.j.head.x, q.foe.j.head.y, q.dir, 3, 1.1, ['tooth', 'tooth', 'eye'])
+          ),
+        ],
         [74, (q) => (q.snd.hush(0.8), q.cry('foe', 'scream'))],
         [112, (q) => q.hang()],
         [124, (q) => (q.snd.boom(), q.snd.crash(0.6))],

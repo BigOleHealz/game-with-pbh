@@ -5,7 +5,20 @@ import { wrestle, type Atk, type Pose } from '../poses.ts';
 import type { C2 } from '../rig.ts';
 import { between, FLOORED, flurry, LIMP, STANCE, type Cut, type Prop } from '../ultimates/show.ts';
 import type { Cuts } from './index.ts';
-import { erupt, give, gutLine, guts, neck, organ, ramp, severed, stump, thump, times, type Poses } from './kit.ts';
+import {
+  erupt,
+  give,
+  gutLine,
+  guts,
+  neck,
+  organ,
+  ramp,
+  severed,
+  stump,
+  thump,
+  times,
+  type Poses,
+} from './kit.ts';
 
 const FIST = 28,
   TUGS = [44, 54, 63, 71, 78],
@@ -58,7 +71,14 @@ export const endings: Record<Encore, Fatality> = {
       { at: LANDS + 14, x: 34, rot: 90, slam: true },
     ],
     // most of them only knock. Blood would hide what is happening to the head
-    hits: [PUNCHES[0], PUNCHES[3]].map((at) => ({ at, dmg: 3, y: -300, gore: 1, kind: 'blunt' as const, stop: 3 })),
+    hits: [PUNCHES[0], PUNCHES[3]].map((at) => ({
+      at,
+      dmg: 3,
+      y: -300,
+      gore: 1,
+      kind: 'blunt' as const,
+      stop: 3,
+    })),
     kill: { at: PLUG, style: 'stays', stop: 8 },
     end: 322,
   },
@@ -143,7 +163,9 @@ function flayed(c: C2, v: Prop['foe'], t: number) {
     ['#1a0008', 7],
     ['#f3e2c4', 0],
   ] as const) {
-    const skull = new Path2D('M-22,-8 C-22,-30 22,-30 22,-8 C22,4 16,8 15,14 L15,24 L-9,24 L-11,12 C-18,8 -22,2 -22,-8 Z');
+    const skull = new Path2D(
+      'M-22,-8 C-22,-30 22,-30 22,-8 C22,4 16,8 15,14 L15,24 L-9,24 L-11,12 C-18,8 -22,2 -22,-8 Z',
+    );
     if (w) {
       c.strokeStyle = col;
       c.lineWidth = w;
@@ -198,14 +220,50 @@ const insideOut: Cut = {
     grips: [[0, FIST - 6, 'neck', 'both']],
     shots: [
       { at: 0, zoom: 1.3, orbit: -0.3, on: 0.5, h: 230, to: { zoom: 1.5, orbit: -0.05 } },
-      { at: FIST - 2, zoom: 2.3, orbit: 0.35, on: 0.9, look: 'head', cut: true, ease: 0.35, to: { zoom: 2.6, orbit: 0.2 } },
-      { at: 52, zoom: 1.7, orbit: -0.4, on: 0.7, h: 260, rise: -160, cut: true, to: { zoom: 1.9, orbit: -0.2 } },
-      { at: 70, zoom: 2.5, orbit: 0.4, on: 1, look: 'head', cut: true, ease: 0.4, to: { zoom: 2.9, roll: 0.12 } },
+      {
+        at: FIST - 2,
+        zoom: 2.3,
+        orbit: 0.35,
+        on: 0.9,
+        look: 'head',
+        cut: true,
+        ease: 0.35,
+        to: { zoom: 2.6, orbit: 0.2 },
+      },
+      {
+        at: 52,
+        zoom: 1.7,
+        orbit: -0.4,
+        on: 0.7,
+        h: 260,
+        rise: -160,
+        cut: true,
+        to: { zoom: 1.9, orbit: -0.2 },
+      },
+      {
+        at: 70,
+        zoom: 2.5,
+        orbit: 0.4,
+        on: 1,
+        look: 'head',
+        cut: true,
+        ease: 0.4,
+        to: { zoom: 2.9, roll: 0.12 },
+      },
       { at: OUT - 3, zoom: 1.15, orbit: 0, on: 0.6, h: 220, cut: true, ease: 0.35 },
       { at: 114, zoom: 1.6, orbit: 0.3, on: 1, h: 120, cut: true, to: { h: 310, orbit: -0.05, zoom: 1.8 } },
       { at: 164, zoom: 1.35, orbit: -0.25, on: 0.45, h: 240, cut: true, to: { zoom: 1.5 } },
       { at: POKE - 3, zoom: 1.45, orbit: 0.25, on: 0.8, h: 170, cut: true, ease: 0.3 },
-      { at: 244, zoom: 1.4, orbit: 0.35, on: 0.1, h: 220, rise: -120, cut: true, to: { orbit: 0.05, zoom: 1.6 } },
+      {
+        at: 244,
+        zoom: 1.4,
+        orbit: 0.35,
+        on: 0.1,
+        h: 220,
+        rise: -120,
+        cut: true,
+        to: { orbit: 0.05, zoom: 1.6 },
+      },
     ],
     cues: [
       [8, (q) => q.snd.grab()],
@@ -255,7 +313,10 @@ const insideOut: Cut = {
     ],
   },
   each(q, n) {
-    const tug = TUGS.reduce((k, at) => k + (n >= at && n < at + 9 ? Math.sin(((n - at) / 9) * Math.PI) : 0), 0);
+    const tug = TUGS.reduce(
+      (k, at) => k + (n >= at && n < at + 9 ? Math.sin(((n - at) / 9) * Math.PI) : 0),
+      0,
+    );
     if (n < OUT) {
       // folding in on themselves
       q.foe.warp.tall = 1 - ramp(n, TUGS[2], OUT) * 0.2 + tug * 0.06;
@@ -287,7 +348,10 @@ const zoomies = (n: number, from: { x: number; y: number }, floor: { x: number; 
     a = k * Math.PI * 7,
     r = Math.sin(k * Math.PI) * 190,
     p = between(from, floor, k * k);
-  return { x: p.x + dir * Math.sin(a) * r * 1.35, y: Math.min(floor.y, p.y - Math.abs(Math.sin(a * 0.63)) * r) };
+  return {
+    x: p.x + dir * Math.sin(a) * r * 1.35,
+    y: Math.min(floor.y, p.y - Math.abs(Math.sin(a * 0.63)) * r),
+  };
 };
 
 const speedBag = (P: Poses): Cut => ({
@@ -317,7 +381,17 @@ const speedBag = (P: Poses): Cut => ({
       { at: 30, zoom: 1.9, orbit: 0.4, on: 0.7, h: 290, cut: true, to: { zoom: 2.1, orbit: 0.2 } },
       { at: 66, zoom: 1.75, orbit: -0.4, on: 0.8, h: 300, cut: true, to: { zoom: 1.9, orbit: -0.15 } },
       { at: 92, zoom: 1.45, orbit: 0.35, on: 0.7, h: 280, rise: -220, cut: true, to: { orbit: 0.1 } },
-      { at: 114, zoom: 1.75, orbit: 0.3, on: 1, look: 'head', h: 20, cut: true, ease: 0.3, to: { zoom: 2, orbit: 0.05 } },
+      {
+        at: 114,
+        zoom: 1.75,
+        orbit: 0.3,
+        on: 1,
+        look: 'head',
+        h: 20,
+        cut: true,
+        ease: 0.3,
+        to: { zoom: 2, orbit: 0.05 },
+      },
       { at: PLUG - 2, zoom: 0.96, orbit: 0, on: 0.6, h: 270, cut: true, ease: 0.35, to: { orbit: 0.2 } },
       { at: LANDS - 8, zoom: 1.45, orbit: 0.3, on: 0.4, h: 120, rise: -60, cut: true, to: { zoom: 1.6 } },
       { at: 262, zoom: 1.45, orbit: 0.3, on: 0, h: 220, rise: -120, cut: true, to: { orbit: 0, zoom: 1.65 } },
@@ -348,7 +422,9 @@ const speedBag = (P: Poses): Cut => ({
           q.fx.fountain(at.x, at.y, 34);
         },
       ],
-      ...times([PLUG + 16, PLUG + 32, PLUG + 48, PLUG + 64], (q, i) => (i % 2 ? q.snd.whoosh(false) : q.snd.whistle())),
+      ...times([PLUG + 16, PLUG + 32, PLUG + 48, PLUG + 64], (q, i) =>
+        i % 2 ? q.snd.whoosh(false) : q.snd.whistle(),
+      ),
       [
         LANDS,
         (q) => {
@@ -365,7 +441,10 @@ const speedBag = (P: Poses): Cut => ({
     const { warp } = q.foe;
     if (n < PLUG) {
       const last = PUNCHES.filter((at) => at <= n).at(-1) ?? -99;
-      warp.head = swollen(n) + 0.16 * Math.exp(-(n - last) / 4) + (n > 114 ? Math.sin(n * 0.7) * 0.04 * ramp(n, 114, PLUG) : 0);
+      warp.head =
+        swollen(n) +
+        0.16 * Math.exp(-(n - last) / 4) +
+        (n > 114 ? Math.sin(n * 0.7) * 0.04 * ramp(n, 114, PLUG) : 0);
     } else if (n < LANDS && n % 2) {
       const at = zoomies(n, neck(q.foe), { x: q.own.j.hip.x + q.dir * 250, y: -12 }, q.dir);
       q.fx.blood(at.x, at.y, n % 4 < 2 ? 1 : -1, 7, 0.6, 2.2);
@@ -397,10 +476,28 @@ export const cuts: Cuts = (_, P) => ({
         { at: 30, zoom: 1.8, orbit: 0.4, on: 0.8, h: 180, cut: true, to: { zoom: 2, orbit: 0.25 } },
         { at: 60, zoom: 1.8, orbit: -0.35, on: 0.9, h: 290, cut: true, to: { zoom: 2, orbit: -0.2 } },
         // the last thing they see
-        { at: 88, zoom: 1.25, orbit: 0.4, on: 0.3, h: 300, rise: -270, cut: true, to: { zoom: 1.4, orbit: 0.15 } },
+        {
+          at: 88,
+          zoom: 1.25,
+          orbit: 0.4,
+          on: 0.3,
+          h: 300,
+          rise: -270,
+          cut: true,
+          to: { zoom: 1.4, orbit: 0.15 },
+        },
         { at: 112, zoom: 2.5, orbit: 0.25, on: 1, look: 'head', cut: true, ease: 0.3, to: { zoom: 2.8 } },
         { at: 126, zoom: 1.1, orbit: 0, on: 0.7, h: 230, cut: true, ease: 0.35 },
-        { at: 216, zoom: 1.5, orbit: 0.35, on: 0, h: 230, rise: -140, cut: true, to: { orbit: 0, zoom: 1.7 } },
+        {
+          at: 216,
+          zoom: 1.5,
+          orbit: 0.35,
+          on: 0,
+          h: 230,
+          rise: -140,
+          cut: true,
+          to: { orbit: 0, zoom: 1.7 },
+        },
       ],
       cues: [
         [20, (q) => q.snd.bell(1)],

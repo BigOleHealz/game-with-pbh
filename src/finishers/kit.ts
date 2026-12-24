@@ -26,7 +26,8 @@ export function give(q: Cue, at: Pt, k: number, kinds: PieceKind[] = ['meat', 's
   q.snd.strain();
   for (const s of [1, -1]) q.fx.blood(at.x, at.y, s, Math.round(6 + k * 16), 0.4 + k * 0.4, 2.2);
   // a few at a time, since this is often seen from close by
-  if (k > 0.4) q.fx.gore.spill(at.x, at.y, Math.random() < 0.5 ? 1 : -1, Math.round(k * 2), 0.6 + k * 0.5, kinds);
+  if (k > 0.4)
+    q.fx.gore.spill(at.x, at.y, Math.random() < 0.5 ? 1 : -1, Math.round(k * 2), 0.6 + k * 0.5, kinds);
   q.shake(4 + k * 12);
 }
 /** The blow that does it: everything at once, out of one point. */

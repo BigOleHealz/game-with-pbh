@@ -362,7 +362,8 @@ export class Fx {
       beheaded = style === 'head' || style === 'pop';
     if (style === 'tear') cuts.push([{ x: (hip.x - ctr.x) * S + W / 2, y: H / 2 }, Math.PI / 2 + 0.12]);
     else if (style === 'waist') cuts.push(across(at(hip, chest, 0.35), hip, chest));
-    else if (style === 'thirds') cuts.push(across(at(hip, chest, 0.3), hip, chest), across(neck, chest, head));
+    else if (style === 'thirds')
+      cuts.push(across(at(hip, chest, 0.3), hip, chest), across(neck, chest, head));
     // from the top of the head to between the legs
     else if (style === 'split')
       cuts.push([{ x: W / 2, y: H / 2 }, Math.atan2(head.y - hip.y, head.x - hip.x) + R(-0.05, 0.05)]);

@@ -203,7 +203,10 @@ export class Speaker {
           [c, often] = OUCH[e.power],
           combo = by.mv === 'super' ? undefined : COMBOS[by.combo];
         // dying is left to the events that end the round
-        if ((sim.f[e.vic].hp > 0 || sim.phase === 'dizzy' || sim.phase === 'finisher') && Math.random() < often)
+        if (
+          (sim.f[e.vic].hp > 0 || sim.phase === 'dizzy' || sim.phase === 'finisher') &&
+          Math.random() < often
+        )
           this.cry(e.vic, ch(e.vic), c);
         if (combo && sim.phase === 'fight') this.call(combo, 0);
         return false;

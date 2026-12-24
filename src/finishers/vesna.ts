@@ -113,28 +113,99 @@ const unravelled: Cut = {
       [STAB - 3, back, 0.4],
       [STAB + 8, lunge, 0.9],
       ...TWISTS.map((at, i): [number, Pose, number] => [at + 6, i % 2 ? lunge : twist, 0.5]),
-      ...Array.from({ length: 9 }, (_, i): [number, Pose, number] => [PULL + 14 + i * 12, i % 2 ? tow2 : tow, 0.35]),
+      ...Array.from({ length: 9 }, (_, i): [number, Pose, number] => [
+        PULL + 14 + i * 12,
+        i % 2 ? tow2 : tow,
+        0.35,
+      ]),
       [FLICK - 14, over, 0.14],
       [330, flick, 0.6],
     ],
     foe: [
       [STAB, LIMP, 0.3],
       [PULL + 8, pierced, 0.4],
-      ...Array.from({ length: 10 }, (_, i): [number, Pose, number] => [PULL + 18 + i * 10, i % 2 ? spun : spun2, 0.3]),
+      ...Array.from({ length: 10 }, (_, i): [number, Pose, number] => [
+        PULL + 18 + i * 10,
+        i % 2 ? spun : spun2,
+        0.3,
+      ]),
       [TOPPLE - 6, [0, 26, 6, 4, -4, 0, 4, 0, -4, -4, 0, 0], 0.2],
       [340, [0, 10, 40, 20, -30, -10, 4, -4, -6, -10, 0, 0], 0.3],
     ],
     shots: [
       { at: 0, zoom: 1.25, orbit: -0.3, on: 0.5, h: 210, to: { zoom: 1.5, orbit: -0.05 } },
-      { at: STAB - 1, zoom: 2.1, orbit: 0.4, on: 0.9, look: 'belly', cut: true, ease: 0.3, to: { zoom: 2.7, orbit: 0.2 } },
-      { at: 44, zoom: 2.4, orbit: -0.3, on: 1, look: 'head', cut: true, ease: 0.4, to: { zoom: 2.7, roll: -0.1 } },
-      { at: PULL, zoom: 1.02, orbit: 0.25, on: 0.5, h: 220, cut: true, ease: 0.3, to: { orbit: -0.1, zoom: 1.15 } },
-      { at: 92, zoom: 1.75, orbit: 0.45, on: 1, h: 170, rise: -130, cut: true, to: { orbit: 0.1, zoom: 1.9 } },
-      { at: 118, zoom: 2.1, orbit: -0.35, on: 0, look: 'hand', h: 20, cut: true, ease: 0.3, to: { zoom: 2.4 } },
+      {
+        at: STAB - 1,
+        zoom: 2.1,
+        orbit: 0.4,
+        on: 0.9,
+        look: 'belly',
+        cut: true,
+        ease: 0.3,
+        to: { zoom: 2.7, orbit: 0.2 },
+      },
+      {
+        at: 44,
+        zoom: 2.4,
+        orbit: -0.3,
+        on: 1,
+        look: 'head',
+        cut: true,
+        ease: 0.4,
+        to: { zoom: 2.7, roll: -0.1 },
+      },
+      {
+        at: PULL,
+        zoom: 1.02,
+        orbit: 0.25,
+        on: 0.5,
+        h: 220,
+        cut: true,
+        ease: 0.3,
+        to: { orbit: -0.1, zoom: 1.15 },
+      },
+      {
+        at: 92,
+        zoom: 1.75,
+        orbit: 0.45,
+        on: 1,
+        h: 170,
+        rise: -130,
+        cut: true,
+        to: { orbit: 0.1, zoom: 1.9 },
+      },
+      {
+        at: 118,
+        zoom: 2.1,
+        orbit: -0.35,
+        on: 0,
+        look: 'hand',
+        h: 20,
+        cut: true,
+        ease: 0.3,
+        to: { zoom: 2.4 },
+      },
       { at: 136, zoom: 1.5, orbit: 0.1, on: 1, h: 190, cut: true, to: { zoom: 2.2, roll: 0.14 } },
       { at: SNAP - 2, zoom: 1.05, orbit: 0, on: 0.6, h: 210, cut: true, ease: 0.3 },
-      { at: SNAP + 18, zoom: 1.9, orbit: 0.35, on: 1, h: 230, cut: true, to: { orbit: 0.15, zoom: 1.7, h: 150 } },
-      { at: TOPPLE + 4, zoom: 1.35, orbit: -0.3, on: 0.12, h: 220, rise: -140, cut: true, to: { orbit: 0.1, zoom: 1.6 } },
+      {
+        at: SNAP + 18,
+        zoom: 1.9,
+        orbit: 0.35,
+        on: 1,
+        h: 230,
+        cut: true,
+        to: { orbit: 0.15, zoom: 1.7, h: 150 },
+      },
+      {
+        at: TOPPLE + 4,
+        zoom: 1.35,
+        orbit: -0.3,
+        on: 0.12,
+        h: 220,
+        rise: -140,
+        cut: true,
+        to: { orbit: 0.1, zoom: 1.6 },
+      },
     ],
     cues: [
       [16, (q) => q.snd.ching()],
@@ -166,7 +237,15 @@ const unravelled: Cut = {
           q.snd.whip();
           q.snd.dismember();
           erupt(q, q.gut, 0.8);
-          q.fx.gore.spill(q.gut.x, q.gut.y, q.dir, 7, 1.2, ['liver', 'stomach', 'kidney', 'lung', 'heart', 'kidney', 'lung']);
+          q.fx.gore.spill(q.gut.x, q.gut.y, q.dir, 7, 1.2, [
+            'liver',
+            'stomach',
+            'kidney',
+            'lung',
+            'heart',
+            'kidney',
+            'lung',
+          ]);
         },
       ],
       [SNAP + 30, (q) => q.snd.strain()],
@@ -258,14 +337,50 @@ const omakase = (A: Attacks): Cut => ({
       { at: 0, zoom: 1.2, orbit: 0.3, on: 0.3, h: 210, to: { zoom: 1.35, orbit: 0.1 } },
       { at: 18, zoom: 1.05, orbit: -0.3, on: 1, h: 150, rise: 110, cut: true, to: { rise: 40 } },
       { at: SLICES[0] - 2, zoom: 1.25, orbit: 0.3, on: 1, h: 230, cut: true, to: { orbit: -0.3, zoom: 1.4 } },
-      { at: 72, zoom: 1.9, orbit: 0.4, on: 0, look: 'head', cut: true, ease: 0.25, to: { zoom: 2.3, orbit: 0.25 } },
-      { at: CLICK - 12, zoom: 2.2, orbit: -0.25, on: 1, look: 'head', cut: true, ease: 0.3, to: { zoom: 2.4 } },
+      {
+        at: 72,
+        zoom: 1.9,
+        orbit: 0.4,
+        on: 0,
+        look: 'head',
+        cut: true,
+        ease: 0.25,
+        to: { zoom: 2.3, orbit: 0.25 },
+      },
+      {
+        at: CLICK - 12,
+        zoom: 2.2,
+        orbit: -0.25,
+        on: 1,
+        look: 'head',
+        cut: true,
+        ease: 0.3,
+        to: { zoom: 2.4 },
+      },
       { at: CLICK, zoom: 1.1, orbit: 0, on: 1, h: 210, cut: true, ease: 0.3 },
       // over the counter
-      { at: 126, zoom: 1.55, orbit: -0.35, on: 1, h: 70, rise: 230, cut: true, to: { orbit: 0.3, zoom: 1.75 } },
+      {
+        at: 126,
+        zoom: 1.55,
+        orbit: -0.35,
+        on: 1,
+        h: 70,
+        rise: 230,
+        cut: true,
+        to: { orbit: 0.3, zoom: 1.75 },
+      },
       { at: HEAD - 2, zoom: 2.3, orbit: 0.2, on: 1, h: 100, rise: 40, cut: true, to: { zoom: 2.7 } },
       { at: 218, zoom: 1.5, orbit: 0.35, on: 0.12, h: 190, cut: true, to: { zoom: 1.7, orbit: 0.2 } },
-      { at: BITE - 12, zoom: 2.6, orbit: 0.3, on: 0, look: 'head', cut: true, ease: 0.3, to: { zoom: 2.9, orbit: 0.15 } },
+      {
+        at: BITE - 12,
+        zoom: 2.6,
+        orbit: 0.3,
+        on: 0,
+        look: 'head',
+        cut: true,
+        ease: 0.3,
+        to: { zoom: 2.9, orbit: 0.15 },
+      },
       { at: BITE + 22, zoom: 1.05, orbit: 0.3, on: 0.6, h: 170, rise: 70, cut: true, to: { orbit: 0 } },
     ],
     cues: [
@@ -275,7 +390,14 @@ const omakase = (A: Attacks): Cut => ({
       ...times(SLICES, (q, i) => {
         const y = q.gut.y - 100 + i * 26;
         q.snd.cut();
-        q.fx.slash(q.gut.x, y, (i % 2 ? 1 : -1) * (0.2 + (i % 3) * 0.25), 260, i % 2 ? '#ff1f4b' : '#ffffff', 34);
+        q.fx.slash(
+          q.gut.x,
+          y,
+          (i % 2 ? 1 : -1) * (0.2 + (i % 3) * 0.25),
+          260,
+          i % 2 ? '#ff1f4b' : '#ffffff',
+          34,
+        );
         q.fx.blood(q.gut.x, y, i % 2 ? 1 : -1, 12, 0.8, 1.4);
         q.wound({ x: q.gut.x, y }, 0.7, true);
         if (i === 1) q.cry('foe', 'scream');
@@ -294,7 +416,10 @@ const omakase = (A: Attacks): Cut => ({
           q.fx.petals(q.gut.x, -240, 60);
         },
       ],
-      ...times(COURSE.map((_, i) => plop(i)), (q, i) => (i % 3 ? q.snd.squelch(0.7) : q.snd.knock(), q.shake(2))),
+      ...times(
+        COURSE.map((_, i) => plop(i)),
+        (q, i) => (i % 3 ? q.snd.squelch(0.7) : q.snd.knock(), q.shake(2)),
+      ),
       [HEAD, (q) => (q.snd.knock(), q.snd.squelch(1), q.snd.gong(), q.shake(7))],
       [240, (q) => q.snd.hush(0.5)],
       [
@@ -323,7 +448,17 @@ const omakase = (A: Attacks): Cut => ({
         const k = Math.min(1, Math.max(0, (n - CLICK) / (plop(i) - CLICK)));
         // the first piece is hers
         if (i === 0 && grab > 0)
-          return eaten ? [] : [{ id, x: h1.x + dir * 66, y: h1.y + 24 - (h1.y - head.y) * 0.1, z: 10 + (1 - grab) * 40, s: 0.7 }];
+          return eaten
+            ? []
+            : [
+                {
+                  id,
+                  x: h1.x + dir * 66,
+                  y: h1.y + 24 - (h1.y - head.y) * 0.1,
+                  z: 10 + (1 - grab) * 40,
+                  s: 0.7,
+                },
+              ];
         return [
           {
             id,
@@ -336,7 +471,9 @@ const omakase = (A: Attacks): Cut => ({
           },
         ];
       }),
-      ...(grab > 0 ? [{ id: 'sticks' as PropId, x: h1.x + dir * 34, y: h1.y + 6, z: 8, rz: dir * 0.12, s: 0.8 }] : []),
+      ...(grab > 0
+        ? [{ id: 'sticks' as PropId, x: h1.x + dir * 34, y: h1.y + 6, z: 8, rz: dir * 0.12, s: 0.8 }]
+        : []),
     ];
   },
   // and the guest of honour
@@ -375,7 +512,16 @@ export const cuts: Cuts = (A) => ({
         { at: 92, zoom: 2.2, orbit: 0.25, on: 1, look: 'head', cut: true, ease: 0.3, to: { zoom: 2.6 } },
         { at: 110, zoom: 1.6, orbit: -0.35, on: 0, h: 230, cut: true, to: { zoom: 1.8, orbit: -0.2 } },
         { at: 130, zoom: 1.05, orbit: 0.1, on: 0.6, h: 210, cut: true, ease: 0.3 },
-        { at: 214, zoom: 1.5, orbit: 0.35, on: 0, h: 230, rise: -110, cut: true, to: { orbit: 0.05, zoom: 1.7 } },
+        {
+          at: 214,
+          zoom: 1.5,
+          orbit: 0.35,
+          on: 0,
+          h: 230,
+          rise: -110,
+          cut: true,
+          to: { orbit: 0.05, zoom: 1.7 },
+        },
       ],
       cues: [
         [20, (q) => q.snd.hush(0.4)],

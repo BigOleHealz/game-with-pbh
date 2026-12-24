@@ -104,15 +104,71 @@ const middle: Cut = {
     ],
     shots: [
       { at: 0, zoom: 1.2, orbit: -0.3, on: 0.4, h: 210, to: { zoom: 1.05, orbit: 0 } },
-      { at: 36, zoom: 1.9, orbit: 0.45, on: 0, look: 'head', h: -20, cut: true, ease: 0.3, to: { zoom: 2.4, orbit: 0.25 } },
-      { at: 58, zoom: 1.35, orbit: 0.4, on: 0, h: 210, rise: -160, cut: true, to: { orbit: 0.15, zoom: 1.5 } },
+      {
+        at: 36,
+        zoom: 1.9,
+        orbit: 0.45,
+        on: 0,
+        look: 'head',
+        h: -20,
+        cut: true,
+        ease: 0.3,
+        to: { zoom: 2.4, orbit: 0.25 },
+      },
+      {
+        at: 58,
+        zoom: 1.35,
+        orbit: 0.4,
+        on: 0,
+        h: 210,
+        rise: -160,
+        cut: true,
+        to: { orbit: 0.15, zoom: 1.5 },
+      },
       // along with the ball
-      { at: PITCH, zoom: 1.85, orbit: -0.35, on: 0.12, h: 235, cut: true, ease: 0.6, to: { on: 0.93, orbit: 0.3, zoom: 2.1 } },
+      {
+        at: PITCH,
+        zoom: 1.85,
+        orbit: -0.35,
+        on: 0.12,
+        h: 235,
+        cut: true,
+        ease: 0.6,
+        to: { on: 0.93, orbit: 0.3, zoom: 2.1 },
+      },
       { at: STRIKE, zoom: 1.2, orbit: 0.2, on: 0.95, h: 215, cut: true, ease: 0.3 },
-      { at: 134, zoom: 2.4, orbit: 0.3, on: 1, look: 'head', cut: true, ease: 0.3, to: { zoom: 2.7, orbit: 0.1 } },
-      { at: 158, zoom: 2.1, orbit: -0.15, on: 1, look: 'belly', h: 40, cut: true, ease: 0.3, to: { zoom: 2.6, orbit: 0.1 } },
+      {
+        at: 134,
+        zoom: 2.4,
+        orbit: 0.3,
+        on: 1,
+        look: 'head',
+        cut: true,
+        ease: 0.3,
+        to: { zoom: 2.7, orbit: 0.1 },
+      },
+      {
+        at: 158,
+        zoom: 2.1,
+        orbit: -0.15,
+        on: 1,
+        look: 'belly',
+        h: 40,
+        cut: true,
+        ease: 0.3,
+        to: { zoom: 2.6, orbit: 0.1 },
+      },
       { at: FLICK - 10, zoom: 1.02, orbit: 0, on: 0.5, h: 210, cut: true },
-      { at: DROP + 18, zoom: 1.4, orbit: 0.35, on: 0, h: 220, rise: -130, cut: true, to: { orbit: 0.05, zoom: 1.65 } },
+      {
+        at: DROP + 18,
+        zoom: 1.4,
+        orbit: 0.35,
+        on: 0,
+        h: 220,
+        rise: -130,
+        cut: true,
+        to: { orbit: 0.05, zoom: 1.65 },
+      },
     ],
     cues: [
       [20, (q) => q.snd.cheer()],
@@ -130,7 +186,16 @@ const middle: Cut = {
           erupt(q, { x: x + q.dir * 30, y }, 0.7);
           q.fx.burst(x + q.dir * 40, y, q.dir, 460);
           q.fx.blood(x + q.dir * 40, y, q.dir, 90, 1.7, 0.8);
-          q.fx.gore.spill(x + q.dir * 40, y, q.dir, 11, 1.8, ['spine', 'liver', 'stomach', 'kidney', 'meat', 'strip', 'kidney', 'ribs']);
+          q.fx.gore.spill(x + q.dir * 40, y, q.dir, 11, 1.8, [
+            'spine',
+            'liver',
+            'stomach',
+            'kidney',
+            'meat',
+            'strip',
+            'kidney',
+            'ribs',
+          ]);
           q.fx.sparks(x, y, q.dir, 40, ['#ff8a1f', '#ffe14a', '#fff']);
         },
       ],
@@ -146,7 +211,8 @@ const middle: Cut = {
     ],
   },
   each(q, n) {
-    if (n > STRIKE && n < DROP && n % 5 === 0) q.fx.blood(q.gut.x, q.gut.y + 30, n % 2 ? 1 : -1, 5, 0.35, 0.8);
+    if (n > STRIKE && n < DROP && n % 5 === 0)
+      q.fx.blood(q.gut.x, q.gut.y + 30, n % 2 ? 1 : -1, 5, 0.35, 0.8);
   },
   draw(c, { own, foe, n, t, dir }) {
     const gut = belly(foe.j);
@@ -197,13 +263,25 @@ const middle: Cut = {
         [-16, 46],
         [12, 70],
       ])
-        guts(c, Array.from({ length: 8 }, (_, i) => ({ x: gut.x + x + Math.sin(i * 0.9 + t * 0.08) * 5, y: gut.y + 26 + (i / 7) * l })), 11);
+        guts(
+          c,
+          Array.from({ length: 8 }, (_, i) => ({
+            x: gut.x + x + Math.sin(i * 0.9 + t * 0.08) * 5,
+            y: gut.y + 26 + (i / 7) * l,
+          })),
+          11,
+        );
     }
     // the ball: smoking in his hand, then on its way, then somewhere over the fence
     if (n < 40 || n > STRIKE + 20) return;
     const { h1 } = own.j,
       k = (n - PITCH) / (STRIKE - PITCH),
-      at = n < PITCH ? h1 : k < 1 ? between({ x: h1.x + (gut.x - h1.x) * 0.02, y: h1.y }, gut, Math.min(1, k)) : { x: gut.x + dir * (n - STRIKE) * 60, y: gut.y - (n - STRIKE) * 4 };
+      at =
+        n < PITCH
+          ? h1
+          : k < 1
+            ? between({ x: h1.x + (gut.x - h1.x) * 0.02, y: h1.y }, gut, Math.min(1, k))
+            : { x: gut.x + dir * (n - STRIKE) * 60, y: gut.y - (n - STRIKE) * 4 };
     c.translate(at.x, at.y);
     c.scale(own.face * 1.25, 1.25);
     if (n < PITCH) {
@@ -245,11 +323,49 @@ const frank = (A: Attacks): Cut => ({
     ],
     shots: [
       { at: 0, zoom: 1.25, orbit: -0.3, on: 0.5, h: 220, to: { orbit: -0.1, h: 260 } },
-      { at: 26, zoom: 1.05, orbit: 0.35, on: 0.8, h: 190, rise: 120, cut: true, to: { orbit: 0.1, zoom: 1.2 } },
-      { at: CLAP + 10, zoom: 1.5, orbit: -0.35, on: 1, ahead: -10, h: 170, rise: 190, cut: true, to: { orbit: 0.3, zoom: 1.7 } },
+      {
+        at: 26,
+        zoom: 1.05,
+        orbit: 0.35,
+        on: 0.8,
+        h: 190,
+        rise: 120,
+        cut: true,
+        to: { orbit: 0.1, zoom: 1.2 },
+      },
+      {
+        at: CLAP + 10,
+        zoom: 1.5,
+        orbit: -0.35,
+        on: 1,
+        ahead: -10,
+        h: 170,
+        rise: 190,
+        cut: true,
+        to: { orbit: 0.3, zoom: 1.7 },
+      },
       { at: MUSTARD + 40, zoom: 1.1, orbit: 0.2, on: 0.4, h: 210, cut: true, to: { on: 0, zoom: 1.5 } },
-      { at: SERVED + 10, zoom: 2.3, orbit: 0.35, on: 0, look: 'head', h: -20, cut: true, ease: 0.3, to: { zoom: 2.7, orbit: 0.2 } },
-      { at: BITES[1] - 8, zoom: 2.4, orbit: -0.15, on: 0, look: 'head', cut: true, ease: 0.3, to: { zoom: 2.5, orbit: 0.2 } },
+      {
+        at: SERVED + 10,
+        zoom: 2.3,
+        orbit: 0.35,
+        on: 0,
+        look: 'head',
+        h: -20,
+        cut: true,
+        ease: 0.3,
+        to: { zoom: 2.7, orbit: 0.2 },
+      },
+      {
+        at: BITES[1] - 8,
+        zoom: 2.4,
+        orbit: -0.15,
+        on: 0,
+        look: 'head',
+        cut: true,
+        ease: 0.3,
+        to: { zoom: 2.5, orbit: 0.2 },
+      },
       { at: 242, zoom: 1.3, orbit: 0.3, on: 0, h: 220, rise: -130, cut: true, to: { orbit: 0, zoom: 1.5 } },
     ],
     cues: [
@@ -308,15 +424,49 @@ const frank = (A: Attacks): Cut => ({
       turn = served * Math.PI * 2 * dir,
       z = served * 26,
       all: Placed[] = [
-        { id: 'bun', x: x - Math.sin(turn) * apart * s, y, z: z - Math.cos(turn) * apart * s, ry: turn, rx: (1 - shut) * -1.2, rz: wriggle, s },
-        { id: 'bun', x: x + Math.sin(turn) * apart * s, y, z: z + Math.cos(turn) * apart * s, ry: turn + Math.PI, rx: (1 - shut) * -1.2, rz: -wriggle, s },
+        {
+          id: 'bun',
+          x: x - Math.sin(turn) * apart * s,
+          y,
+          z: z - Math.cos(turn) * apart * s,
+          ry: turn,
+          rx: (1 - shut) * -1.2,
+          rz: wriggle,
+          s,
+        },
+        {
+          id: 'bun',
+          x: x + Math.sin(turn) * apart * s,
+          y,
+          z: z + Math.cos(turn) * apart * s,
+          ry: turn + Math.PI,
+          rx: (1 - shut) * -1.2,
+          rz: -wriggle,
+          s,
+        },
       ];
     if (n < CLAP) return all;
     const eaten = n >= BITES[0];
-    all.push({ id: eaten ? 'stump' : 'frank', x, y: y - 26 * s, z, ry: eaten ? (dir > 0 ? Math.PI : 0) : turn, rz: wriggle, s: s * (n >= BITES[1] ? 0.7 : eaten ? 1.05 : 1.2) });
+    all.push({
+      id: eaten ? 'stump' : 'frank',
+      x,
+      y: y - 26 * s,
+      z,
+      ry: eaten ? (dir > 0 ? Math.PI : 0) : turn,
+      rz: wriggle,
+      s: s * (n >= BITES[1] ? 0.7 : eaten ? 1.05 : 1.2),
+    });
     const squeezed = ramp(n, MUSTARD, MUSTARD + 36);
     if (squeezed > 0 && !eaten)
-      all.push({ id: 'mustard', x: x - dir * (1 - squeezed) * 176 * s, y: y - 78 * s, z, ry: turn, rz: wriggle, s: [Math.max(0.02, squeezed) * s, s, s] });
+      all.push({
+        id: 'mustard',
+        x: x - dir * (1 - squeezed) * 176 * s,
+        y: y - 78 * s,
+        z,
+        ry: turn,
+        rz: wriggle,
+        s: [Math.max(0.02, squeezed) * s, s, s],
+      });
     return all;
   },
 });
@@ -332,10 +482,37 @@ export const cuts: Cuts = (A) => ({
         { at: 0, zoom: 1.25, orbit: -0.3, on: 0.5, h: 220, to: { zoom: 1.45, orbit: -0.1 } },
         { at: 31, zoom: 1.9, orbit: 0.4, on: 0.9, h: 170, cut: true, to: { zoom: 2.1, orbit: 0.25 } },
         { at: 59, zoom: 1.8, orbit: -0.38, on: 0.9, h: 220, cut: true, to: { zoom: 2, orbit: -0.2 } },
-        { at: 83, zoom: 1.35, orbit: 0.35, on: 0.6, h: 250, rise: -210, cut: true, to: { orbit: 0.2, h: 290 } },
-        { at: 106, zoom: 2.4, orbit: 0.2, on: 1, look: 'head', cut: true, ease: 0.3, to: { zoom: 2.8, roll: 0.08 } },
+        {
+          at: 83,
+          zoom: 1.35,
+          orbit: 0.35,
+          on: 0.6,
+          h: 250,
+          rise: -210,
+          cut: true,
+          to: { orbit: 0.2, h: 290 },
+        },
+        {
+          at: 106,
+          zoom: 2.4,
+          orbit: 0.2,
+          on: 1,
+          look: 'head',
+          cut: true,
+          ease: 0.3,
+          to: { zoom: 2.8, roll: 0.08 },
+        },
         { at: 125, zoom: 1, orbit: 0, on: 0.6, h: 260, cut: true, ease: 0.3 },
-        { at: 212, zoom: 1.5, orbit: 0.35, on: 0, h: 230, rise: -140, cut: true, to: { orbit: 0, zoom: 1.7 } },
+        {
+          at: 212,
+          zoom: 1.5,
+          orbit: 0.35,
+          on: 0,
+          h: 230,
+          rise: -140,
+          cut: true,
+          to: { orbit: 0, zoom: 1.7 },
+        },
       ],
       cues: [
         ...times([34, 62, 96], (q, i) => {

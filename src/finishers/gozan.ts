@@ -122,7 +122,11 @@ const backboneCut = (P: Record<string, Pose>): Cut => {
       ],
       foe: [
         [32, [20, 20, 20, 60, 10, 50, 14, -10, -14, -34, 0, 0], 0.5],
-        ...Array.from({ length: 9 }, (_, i): [number, Pose, number] => [38 + i * 6, i % 2 ? hung : kicking, 0.4]),
+        ...Array.from({ length: 9 }, (_, i): [number, Pose, number] => [
+          38 + i * 6,
+          i % 2 ? hung : kicking,
+          0.4,
+        ]),
         [118, still, 0.5],
         [136, pat, 0.2],
         [148, patpat, 0.3],
@@ -135,18 +139,64 @@ const backboneCut = (P: Record<string, Pose>): Cut => {
       shots: [
         { at: 0, zoom: 1.2, orbit: -0.35, on: 0.5, h: 220, to: { zoom: 1.45, orbit: -0.1 } },
         // up with them, from the floor
-        { at: 24, zoom: 1.25, orbit: 0.45, on: 0.6, h: 260, rise: -230, cut: true, to: { orbit: 0.2, h: 300 } },
+        {
+          at: 24,
+          zoom: 1.25,
+          orbit: 0.45,
+          on: 0.6,
+          h: 260,
+          rise: -230,
+          cut: true,
+          to: { orbit: 0.2, h: 300 },
+        },
         // the face, as it dawns on them
-        { at: 48, zoom: 2.7, orbit: 0.42, on: 0.8, look: 'head', cut: true, ease: 0.3, to: { zoom: 3.1, orbit: 0.2, roll: 0.1 } },
-        { at: 68, zoom: 2.2, orbit: -0.4, on: 1, look: 'head', h: -40, cut: true, ease: 0.4, to: { zoom: 2.5, orbit: -0.25 } },
+        {
+          at: 48,
+          zoom: 2.7,
+          orbit: 0.42,
+          on: 0.8,
+          look: 'head',
+          cut: true,
+          ease: 0.3,
+          to: { zoom: 3.1, orbit: 0.2, roll: 0.1 },
+        },
+        {
+          at: 68,
+          zoom: 2.2,
+          orbit: -0.4,
+          on: 1,
+          look: 'head',
+          h: -40,
+          cut: true,
+          ease: 0.4,
+          to: { zoom: 2.5, orbit: -0.25 },
+        },
         { at: RIP - 3, zoom: 1.05, orbit: 0.1, on: 0.4, h: 290, rise: -120, cut: true, ease: 0.4 },
         // face to face with what he took
-        { at: 116, zoom: 2.1, orbit: 0.3, on: 0, look: 'hand', cut: true, ease: 0.25, to: { zoom: 2.5, orbit: 0.05 } },
+        {
+          at: 116,
+          zoom: 2.1,
+          orbit: 0.3,
+          on: 0,
+          look: 'hand',
+          cut: true,
+          ease: 0.25,
+          to: { zoom: 2.5, orbit: 0.05 },
+        },
         // and the rest of them, looking for it
         { at: 138, zoom: 1.55, orbit: -0.3, on: 1, h: 210, cut: true, to: { orbit: 0.25, zoom: 1.75 } },
         { at: CRACK - 8, zoom: 1.2, orbit: 0.25, on: 0.5, h: 230, cut: true, ease: 0.3 },
         { at: 206, zoom: 1.3, orbit: -0.15, on: 0.9, h: 150, rise: -110, ease: 0.12 },
-        { at: DROP + 22, zoom: 1.5, orbit: 0.35, on: 0.1, h: 260, rise: -170, cut: true, to: { orbit: 0, zoom: 1.7 } },
+        {
+          at: DROP + 22,
+          zoom: 1.5,
+          orbit: 0.35,
+          on: 0.1,
+          h: 260,
+          rise: -170,
+          cut: true,
+          to: { orbit: 0, zoom: 1.7 },
+        },
       ],
       cues: [
         [10, (q) => q.snd.grab()],
@@ -191,7 +241,8 @@ const backboneCut = (P: Record<string, Pose>): Cut => {
       if (n < RIP || n > DROP + 40) return;
       const at = neck(q.foe),
         beat = Math.max(0, Math.sin((n - RIP) * 0.21)) * (1 - ramp(n, 200, DROP + 40) * 0.8);
-      if (beat > 0.3) q.fx.blood(at.x, at.y, n % 4 < 2 ? 1 : -1, Math.round(beat * 9), 0.55 + beat * 0.5, 0.7);
+      if (beat > 0.3)
+        q.fx.blood(at.x, at.y, n % 4 < 2 ? 1 : -1, Math.round(beat * 9), 0.55 + beat * 0.5, 0.7);
     },
     draw(c, { own, foe, n, t }) {
       if (n < RIP) return;
@@ -233,17 +284,60 @@ const helping = (P: Record<string, Pose>): Cut => ({
     ],
     foe: [
       [20, LIMP, 0.3],
-      ...Array.from({ length: 14 }, (_, i): [number, Pose, number] => [26 + i * 6, i % 2 ? hung : kicking, 0.45]),
+      ...Array.from({ length: 14 }, (_, i): [number, Pose, number] => [
+        26 + i * 6,
+        i % 2 ? hung : kicking,
+        0.45,
+      ]),
     ],
     grips: [[0, HEAVES[0], 'waist', 'both']],
     shots: [
       { at: 0, zoom: 1.2, orbit: 0.35, on: 0.5, h: 220, to: { orbit: 0.1, zoom: 1.05, h: 280 } },
       { at: 34, zoom: 1, orbit: -0.35, on: 0.3, h: 360, rise: -260, cut: true, to: { h: 400, orbit: -0.15 } },
       // the last thing they see
-      { at: HEAVES[0] - 2, zoom: 2.1, orbit: 0.4, on: 0, look: 'head', h: 50, cut: true, ease: 0.3, to: { zoom: 2.4, orbit: 0.15 } },
-      { at: HEAVES[2] - 2, zoom: 1.5, orbit: -0.4, on: 0, look: 'head', h: 70, rise: 90, cut: true, ease: 0.3, to: { zoom: 1.8 } },
-      { at: GULP + 14, zoom: 1.9, orbit: 0.3, on: 0, look: 'belly', cut: true, ease: 0.2, to: { zoom: 2.2, orbit: -0.2 } },
-      { at: 158, zoom: 2.4, orbit: -0.35, on: 0, look: 'head', cut: true, ease: 0.3, to: { zoom: 2.7, roll: 0.08 } },
+      {
+        at: HEAVES[0] - 2,
+        zoom: 2.1,
+        orbit: 0.4,
+        on: 0,
+        look: 'head',
+        h: 50,
+        cut: true,
+        ease: 0.3,
+        to: { zoom: 2.4, orbit: 0.15 },
+      },
+      {
+        at: HEAVES[2] - 2,
+        zoom: 1.5,
+        orbit: -0.4,
+        on: 0,
+        look: 'head',
+        h: 70,
+        rise: 90,
+        cut: true,
+        ease: 0.3,
+        to: { zoom: 1.8 },
+      },
+      {
+        at: GULP + 14,
+        zoom: 1.9,
+        orbit: 0.3,
+        on: 0,
+        look: 'belly',
+        cut: true,
+        ease: 0.2,
+        to: { zoom: 2.2, orbit: -0.2 },
+      },
+      {
+        at: 158,
+        zoom: 2.4,
+        orbit: -0.35,
+        on: 0,
+        look: 'head',
+        cut: true,
+        ease: 0.3,
+        to: { zoom: 2.7, roll: 0.08 },
+      },
       { at: BURP - 8, zoom: 1.05, orbit: 0.2, on: 0, ahead: 190, h: 200, rise: -60, cut: true, ease: 0.3 },
       { at: 262, zoom: 1.2, orbit: 0.3, on: 0, ahead: 130, h: 200, rise: -130, cut: true, to: { orbit: 0 } },
     ],
@@ -288,19 +382,38 @@ const helping = (P: Record<string, Pose>): Cut => ({
           q.snd.gore();
           q.fx.burst(at.x, at.y, q.dir, 420);
           q.fx.blood(at.x, at.y, q.dir, 80, 1.5, 1.2);
-          q.fx.gore.spill(at.x, at.y, q.dir, 12, 1.7, ['bone', 'ribs', 'spine', 'jaw', 'bone', 'eye', 'tooth', 'meat', 'bone', 'eye', 'tooth', 'strip']);
+          q.fx.gore.spill(at.x, at.y, q.dir, 12, 1.7, [
+            'bone',
+            'ribs',
+            'spine',
+            'jaw',
+            'bone',
+            'eye',
+            'tooth',
+            'meat',
+            'bone',
+            'eye',
+            'tooth',
+            'strip',
+          ]);
           q.fx.splatLens(9, 1.2);
           q.wave(at, 1.8);
           q.shake(26);
         },
       ],
-      ...times([BURP + 34, BURP + 42], (q, i) => (q.snd.knock(), thump(q, q.own.j.hip.x + q.dir * (240 + i * 60), 0.1))),
+      ...times(
+        [BURP + 34, BURP + 42],
+        (q, i) => (q.snd.knock(), thump(q, q.own.j.hip.x + q.dir * (240 + i * 60), 0.1)),
+      ),
       [276, (q) => q.snd.beat()],
     ],
   },
   each(q, n) {
     const { own, foe } = q,
-      kick = RUMBLES.reduce((k, at) => k + (n >= at && n < at + 12 ? Math.sin(((n - at) / 12) * Math.PI) : 0), 0),
+      kick = RUMBLES.reduce(
+        (k, at) => k + (n >= at && n < at + 12 ? Math.sin(((n - at) / 12) * Math.PI) : 0),
+        0,
+      ),
       full = ramp(n, GULP, GULP + 16) * (1 - ramp(n, BURP, BURP + 10) * 0.9);
     // each heave has less of them left to swallow
     foe.warp.tall = 1 - ramp(n, HEAVES[0], GULP) * 0.72;
@@ -313,13 +426,15 @@ const helping = (P: Record<string, Pose>): Cut => ({
     if (n < BURP) return [];
     const x0 = own.j.hip.x + dir * 60,
       k = n - BURP;
-    return ([
-      ['skull', 300, 34, 60, 1.25, 26],
-      ['bone', 380, 42, 10, 1.1, 8],
-      ['bone', 210, 37, 100, 1, 8],
-      ['bone', 455, 48, 70, 1.2, 8],
-      ['bone', 260, 30, -50, 1, 8],
-    ] as const).map(([id, far, fly, z, s, low], i) => {
+    return (
+      [
+        ['skull', 300, 34, 60, 1.25, 26],
+        ['bone', 380, 42, 10, 1.1, 8],
+        ['bone', 210, 37, 100, 1, 8],
+        ['bone', 455, 48, 70, 1.2, 8],
+        ['bone', 260, 30, -50, 1, 8],
+      ] as const
+    ).map(([id, far, fly, z, s, low], i) => {
       const q = Math.min(1, k / fly);
       return {
         id,
@@ -344,11 +459,38 @@ export const cuts: Cuts = (_, P) => ({
       poses: [],
       shots: [
         { at: 0, zoom: 1.2, orbit: -0.35, on: 0.5, h: 220, to: { zoom: 1.4, orbit: -0.15 } },
-        { at: 24, zoom: 1.05, orbit: 0.35, on: 0.3, h: 330, rise: -260, cut: true, to: { h: 390, orbit: 0.1 } },
-        { at: 78, zoom: 2.3, orbit: 0.4, on: 1, look: 'belly', cut: true, ease: 0.3, to: { zoom: 2.8, orbit: 0.2, roll: 0.08 } },
+        {
+          at: 24,
+          zoom: 1.05,
+          orbit: 0.35,
+          on: 0.3,
+          h: 330,
+          rise: -260,
+          cut: true,
+          to: { h: 390, orbit: 0.1 },
+        },
+        {
+          at: 78,
+          zoom: 2.3,
+          orbit: 0.4,
+          on: 1,
+          look: 'belly',
+          cut: true,
+          ease: 0.3,
+          to: { zoom: 2.8, orbit: 0.2, roll: 0.08 },
+        },
         { at: 104, zoom: 2, orbit: -0.3, on: 0, look: 'head', cut: true, ease: 0.3, to: { zoom: 2.4 } },
         { at: 134, zoom: 0.98, orbit: 0, on: 0.5, h: 320, rise: -80, cut: true, ease: 0.3 },
-        { at: 214, zoom: 1.5, orbit: 0.35, on: 0, h: 240, rise: -170, cut: true, to: { orbit: 0, zoom: 1.7 } },
+        {
+          at: 214,
+          zoom: 1.5,
+          orbit: 0.35,
+          on: 0,
+          h: 240,
+          rise: -170,
+          cut: true,
+          to: { orbit: 0, zoom: 1.7 },
+        },
       ],
       cues: [
         [24, (q) => (q.snd.grab(), q.cry('foe', 'grunt'))],

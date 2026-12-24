@@ -104,7 +104,9 @@ If the last blow kills, `fatal` follows instead of a knockout. It is a short sce
 
 From the button to the last blow it should take 3 to 5 seconds, which is an `end` between about 110 and 150. `test/ultimates.test.ts` checks that for every fighter in the roster, and also that the ultimate can be blocked, jumped over and punished, and that it stays between the walls. To make jumping it possible, `super` has a low `box`. `caught` is the taller one that counts if they are already being hit.
 
-**Finisher.** A list of beats, each with the frames it runs on, then the kill:
+**Finishers.** Three of them: `finisher` on heavy, and in `endings` a `second` on kick and a `secret` on down + kick.
+
+The first is a list of beats, each with the frames it runs on, then the kill:
 
 ```ts
 finisher: {
@@ -128,9 +130,28 @@ finisher: {
 | `lift` | hoist the victim overhead, turning them by `turn` degrees |
 | `strain` | blood squeezed out every few frames |
 
-`kill.style` is how the body comes apart: `petals` (sliced), `tear` (pulled in half), `burst`, `cubes`, `waist` (cut in two), `head` (knocked off) or `pop` (the head bursts).
+`kill.style` is how the body comes apart: `petals` (sliced), `tear` (pulled in half), `burst`, `cubes`, `waist` (cut in two), `head` (knocked off), `pop` (the head bursts), `thirds` (head, body and legs) or `split` (from top to bottom). The tests fail if two fighters' first finishers, or an arena's, end the same way.
 
 If a finisher needs something new, add a kind of beat to `Beat` in `src/moves.ts` and to `beat()` in `src/sim.ts`. Describe the action, not the fighter, so others can use it too.
+
+The other two are scenes, like the end of an ultimate, and go in a file of their own, `src/finishers/nova.ts`. Its `endings` are the rules, and belong in the fighter's data:
+
+```ts
+export const endings: Record<Encore, Fatality> = {
+  second: {
+    name: 'EVENT HORIZON',
+    room: [240, 200], // how much floor it needs behind and ahead of the victim
+    own: [{ at: 0, x: -100 }],
+    foe: [{ at: 0, x: 0 }, { at: 60, x: 0, y: -120, rot: 40 }],
+    hits: [{ at: 24, dmg: 5, y: -250, gore: 4, kind: 'blunt', stop: 6 }],
+    kill: { at: 140, style: 'gone', stop: 12 },
+    end: 310,
+  },
+  secret: { ... },
+};
+```
+
+Besides the styles above, a scene's `kill` can be `flat` (squashed), `gone` (they vanish, and the scene draws whatever is left) or `stays` (the body stays in the scene). With `stay: true` the winner doesn't celebrate either, for someone who has fallen asleep on the job. Make the secret one ridiculous.
 
 ## 2. Looks: `src/looks/nova.ts`
 
@@ -145,6 +166,7 @@ This is the drawing: proportions, colours, poses, and a function for each body p
 - **Faces** follow the fight: `feeling` in `src/acting.ts` picks pain, rage, smugness, terror and so on. A drawn head reads `v.expr` and `v.mood`. `faces` changes an expression for one fighter, if the shared one doesn't suit them.
 - **`smear`** gives the colours of the streak behind a drawn fighter's fastest frame. The 3D ones stretch their own limbs a little instead, and turn from the hips through the shoulders to the head.
 - **`ultra`** is how the ultimate looks and sounds, a `Show` from `src/ultimates/show.ts`. Write it next to the rules in `src/ultimates/nova.ts`, so that the frames can be read side by side. It has the colour the world turns (`dye`), the pose held while the name is up (`omen`), and for `scene` and `fatal` the poses, the camera's `shots`, and `cues` for sound and gore. `draw` is for props. Call `q.wound` when something hurts that isn't one of the `hits`. Impact frames, flashes, camera cuts and rolls are held back by themselves when flashing is reduced.
+- **`cuts`**, in `src/finishers/nova.ts`, is how the three finishers look: a `Cut` each for `first`, `second` and `secret`. It has everything `ultra` has, and also `set` for solid 3D props (`src/world/props.ts` lists them), `each` for things that go on for longer than one cue, `foe` for the victim's poses and `faces` for the winner's. Use at least four `shots`: a wide one, a close-up or two that move, and the kill from far enough back to see all of it. `kit.ts` has ropes of guts, severed heads, backbones and eruptions. Give every blow a sound, and call `q.cry('foe', null)` when they can no longer scream. List it in `src/finishers/index.ts`.
 - **`drawHead`** is also the portrait on fighter select.
 
 Nothing in `src/fighters` depends on this file, so the drawing can change completely without touching how a fighter plays.
@@ -152,7 +174,7 @@ Nothing in `src/fighters` depends on this file, so the drawing can change comple
 ## 3. Add them to the roster
 
 - `src/moves.ts`: import `nova` and add it to `roster`. This sets the order on fighter select, which makes room by itself.
-- `src/voices.ts`: add a voice to `VOICES`: how their throat sounds, their name, their finisher and at least one line of their own. Lines are spelled in the sounds listed in `src/voice.ts`, with 1 or 2 after the vowels to stress. Don't imitate a real person. The build fails if you forget.
+- `src/voices.ts`: add a voice to `VOICES`: how their throat sounds, their name, their three finishers and at least one line of their own. Lines are spelled in the sounds listed in `src/voice.ts`, with 1 or 2 after the vowels to stress. Don't imitate a real person. The build fails if you forget.
 - `src/looks/index.ts`: import the look and add it to `LOOKS`. The build fails if you forget.
 
 ## 4. Check it

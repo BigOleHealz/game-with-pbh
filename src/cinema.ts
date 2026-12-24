@@ -20,7 +20,14 @@ function spot(v: FighterView, look: Angle['look']): Pt {
 }
 
 /** Where the camera should be on frame n of a scene. `dir` is the way the attacker faced as it began. */
-export function frame(shots: Angle[], n: number, own: FighterView, foe: FighterView, at: [number, number], dir: number): Aim {
+export function frame(
+  shots: Angle[],
+  n: number,
+  own: FighterView,
+  foe: FighterView,
+  at: [number, number],
+  dir: number,
+): Aim {
   const i = Math.max(0, shots.filter((s) => s.at <= n).length - 1),
     a = shots[i],
     end = shots[i + 1]?.at ?? a.at + 130,
@@ -53,23 +60,59 @@ export function frame(shots: Angle[], n: number, own: FighterView, foe: FighterV
 /** Shots for a finisher that has none of its own, from what happens in it: up close for each blow, from
  *  below for a lift, and wide for the kill. */
 export function direct({ beats, kill, zoom }: Finisher): Angle[] {
-  const shots: Angle[] = [{ at: 0, zoom: zoom * 1.1, orbit: -0.25, on: 0.5, h: 210, to: { zoom: zoom * 1.3, orbit: 0.1 } }];
+  const shots: Angle[] = [
+    { at: 0, zoom: zoom * 1.1, orbit: -0.25, on: 0.5, h: 210, to: { zoom: zoom * 1.3, orbit: 0.1 } },
+  ];
   let side = 1;
   for (const b of beats) {
     const at = ('at' in b ? b.at : 'from' in b ? b.from : 0) - 3,
       last = shots.at(-1)!;
     if (at - last.at < 26 || at > kill.at - 24) continue;
     if (b.do === 'hit' || b.do === 'blink')
-      shots.push({ at, zoom: 1.75, orbit: 0.42 * side, on: 0.75, h: 'y' in b ? Math.max(90, -b.y) : 200, cut: true, to: { zoom: 1.95, orbit: 0.28 * side } });
+      shots.push({
+        at,
+        zoom: 1.75,
+        orbit: 0.42 * side,
+        on: 0.75,
+        h: 'y' in b ? Math.max(90, -b.y) : 200,
+        cut: true,
+        to: { zoom: 1.95, orbit: 0.28 * side },
+      });
     else if (b.do === 'lift')
-      shots.push({ at, zoom: zoom * 1.15, orbit: 0.2 * side, on: 0.4, h: 280, rise: -210, cut: true, to: { orbit: -0.2 * side } });
+      shots.push({
+        at,
+        zoom: zoom * 1.15,
+        orbit: 0.2 * side,
+        on: 0.4,
+        h: 280,
+        rise: -210,
+        cut: true,
+        to: { orbit: -0.2 * side },
+      });
     else if (b.do === 'strain' || b.do === 'cut')
-      shots.push({ at, zoom: 1.9, orbit: -0.34 * side, on: 0.6, h: 'y' in b ? -b.y : 190, cut: true, to: { zoom: 2.2, roll: 0.06 } });
+      shots.push({
+        at,
+        zoom: 1.9,
+        orbit: -0.34 * side,
+        on: 0.6,
+        h: 'y' in b ? -b.y : 190,
+        cut: true,
+        to: { zoom: 2.2, roll: 0.06 },
+      });
     else continue;
     side = -side;
   }
   shots.push({ at: kill.at - 4, zoom, orbit: 0, on: 0.5, h: 230, cut: true, ease: 0.3 });
-  shots.push({ at: kill.at + 76, zoom: 1.45, orbit: 0.3, on: 0.1, h: 220, rise: -110, cut: true, to: { orbit: -0.1, zoom: 1.6 } });
+  shots.push({
+    at: kill.at + 76,
+    zoom: 1.45,
+    orbit: 0.3,
+    on: 0.1,
+    h: 220,
+    rise: -110,
+    cut: true,
+    to: { orbit: -0.1, zoom: 1.6 },
+  });
   return shots;
 }
 
@@ -97,16 +140,33 @@ export function reel(s: Sim): Reel | null {
     { ch } = s.f[who];
   if (s.fatal) {
     const { ultra } = LOOKS[ch];
-    return { who, cut: { ...ultra, draw: ultra.draw, set: undefined, each: undefined }, act: ultra.fatal, n: s.pt, part: 'fatal' };
+    return {
+      who,
+      cut: { ...ultra, draw: ultra.draw, set: undefined, each: undefined },
+      act: ultra.fatal,
+      n: s.pt,
+      part: 'fatal',
+    };
   }
   if (s.ending) {
     const cut = cutsOf(ch)[s.ending];
-    return { who, cut, act: cut.act, n: s.phase === 'end' ? CHARS[ch].endings[s.ending].end + s.pt : s.pt, part: 'finale' };
+    return {
+      who,
+      cut,
+      act: cut.act,
+      n: s.phase === 'end' ? CHARS[ch].endings[s.ending].end + s.pt : s.pt,
+      part: 'finale',
+    };
   }
   const own = s.arena.def.finisher;
   let cut = cutsOf(ch).first;
   if (s.fed && own) {
-    cut = directed.get(own) ?? { dye: [1.1, 0.8, 0.8], wash: 0.25, kal: 0.3, act: { poses: [], shots: own.shots ?? direct(own), cues: [] } };
+    cut = directed.get(own) ?? {
+      dye: [1.1, 0.8, 0.8],
+      wash: 0.25,
+      kal: 0.3,
+      act: { poses: [], shots: own.shots ?? direct(own), cues: [] },
+    };
     directed.set(own, cut);
   }
   return { who, cut, act: cut.act, n: s.pt, part: 'finale' };
