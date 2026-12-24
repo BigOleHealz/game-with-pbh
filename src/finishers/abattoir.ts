@@ -2,7 +2,7 @@
 // cleaver are in ../abattoir.ts.
 import type { Layer } from '../audio.ts';
 import { STAGES } from '../stages.ts';
-import { build, type Cut } from '../ultimates/show.ts';
+import { build, type Cut, snaps } from '../ultimates/show.ts';
 import { times } from './kit.ts';
 
 export const cut: Cut = {
@@ -27,6 +27,7 @@ export const cut: Cut = {
       // the hook on its way down
       [38, (q) => q.snd.chains()],
       [56, (q) => (q.snd.play([['heave', 0.9]]), q.cry('foe', 'yell'))],
+      snaps(75, 'ribs', { way: { x: 0, y: -1 } }),
       [
         75,
         (q) => {

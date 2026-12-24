@@ -3,7 +3,7 @@ import { run, setup } from './drive.ts';
 
 // TRAINING is the fourth line of the title menu
 const start = (w: any) => {
-  for (const k of ['ArrowDown', 'ArrowDown', 'ArrowDown', 'Enter', 'Space']) w.key(k);
+  for (const k of ['ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown', 'Enter', 'Space']) w.key(k);
   w.g.draw();
 };
 

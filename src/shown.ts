@@ -36,18 +36,18 @@ export const shown = {
     this.back = c.getTransform().inverse();
   },
   organ(c: C2, kind: Organ, at: Place, s = 1, rot = 0) {
+    // later ones lie on top of earlier ones
+    this.organs.push({ kind, at: this.place(c, at, s, rot, FRONT + this.organs.length * 0.5) });
+  },
+  /** From something's own units, with y up, to the scene's. */
+  place(c: C2, at: Place, s: number, rot: number, front = FRONT) {
     const m = this.back!.multiply(c.getTransform())
         .translate(at.x, at.y)
         .rotate((rot * 180) / Math.PI)
         .scale(s),
-      deep = Math.sqrt(Math.abs(m.a * m.d - m.b * m.c)),
-      // later ones lie on top of earlier ones
-      z = at.z ?? FRONT + this.organs.length * 0.5;
-    // y is down there and up here.
-    this.organs.push({
-      kind,
-      at: new Matrix4().set(m.a, -m.c, 0, m.e, -m.b, m.d, 0, -m.f, 0, 0, deep, z, 0, 0, 0, 1),
-    });
+      deep = Math.sqrt(Math.abs(m.a * m.d - m.b * m.c));
+    // y is down there and up here
+    return new Matrix4().set(m.a, -m.c, 0, m.e, -m.b, m.d, 0, -m.f, 0, 0, deep, at.z ?? front, 0, 0, 0, 1);
   },
   cord(c: C2, p: Place[], r: number, meat = false) {
     const m = this.back!.multiply(c.getTransform());

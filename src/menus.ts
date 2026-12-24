@@ -1,5 +1,6 @@
 // What each button does on each menu. How the menus look is in screens.ts.
 import { clearQueue, DIR, PAD, queueKey, queuePad, rumble, type Pad } from './input.ts';
+import { atTop, climb, lost, won } from './ladder.ts';
 import type { Game } from './main.ts';
 import { ROSTER, type CharId } from './moves.ts';
 import type { Mode, PadId } from './seats.ts';
@@ -70,6 +71,7 @@ export function items(game: Game): Item[] {
   if (game.screen === 'title')
     return [
       cpuFight(game),
+      ladderLine(game),
       { name: 'TWO PLAYERS', go: (pad) => choose(game, '2p', pad) },
       { name: 'WATCH A SLAUGHTER', go: () => choose(game, 'demo') },
       { name: 'TRAINING', go: (pad) => choose(game, '1p', pad, true) },
@@ -86,6 +88,31 @@ export function items(game: Game): Item[] {
       { name: 'QUIT', go: () => game.home() },
     ];
   if (game.sim.phase !== 'end') return [];
+  const { run } = game;
+  if (run && game.sim.winner === 0)
+    return [
+      atTop(run)
+        ? { name: 'CLAIM YOUR REWARD', go: () => game.toEnding() }
+        : {
+            name: 'NEXT VICTIM',
+            go: () => {
+              won(run);
+              game.toLadder();
+            },
+          },
+      home,
+    ];
+  if (run)
+    return [
+      {
+        name: 'TRY AGAIN',
+        go: () => {
+          lost(run);
+          game.climb();
+        },
+      },
+      home,
+    ];
   return [
     { name: 'REMATCH', go: () => game.again() },
     { name: 'CHANGE FIGHTERS', go: () => reselect(game) },
@@ -137,6 +164,18 @@ function cpuFight(game: Game): Item {
     name: `FIGHT THE CPU  ◀ ${settings.cpu.toUpperCase()} ▶`,
     go: (pad) => choose(game, '1p', pad),
     turn: level.turn,
+  };
+}
+
+/** Fight after fight, up to the boss. It starts from the same difficulty as the line above. */
+function ladderLine(game: Game): Item {
+  return {
+    ...cpuFight(game),
+    name: `ARCADE LADDER  ◀ ${settings.cpu.toUpperCase()} ▶`,
+    go: (pad) => {
+      choose(game, '1p', pad);
+      game.climbing = true;
+    },
   };
 }
 
@@ -276,6 +315,8 @@ function pause(game: Game, on: boolean) {
 function choose(game: Game, mode: Mode, pad?: PadId, practice = false) {
   game.mode = mode;
   game.practicing = practice;
+  game.climbing = false;
+  game.run = null;
   reselect(game);
   if (mode === '1p') {
     game.seats.takeSolo(pad);
@@ -294,6 +335,12 @@ function reselect(game: Game) {
 function toArena(game: Game) {
   game.screen = 'arena';
   game.preview();
+}
+/** You are chosen, and everyone else is on the way up. */
+function toLadder(game: Game) {
+  const [p] = game.pick;
+  game.run = climb(p === 'random' ? any(ROSTER) : p, ROSTER, settings.cpu);
+  game.toLadder();
 }
 function fight(game: Game) {
   const [p, q] = game.pick,
@@ -437,6 +484,8 @@ export function key(game: Game, k: string, pad?: PadId) {
   }
   if (game.screen === 'select') return game.mode === '2p' ? duoKey(game, k) : soloKey(game, k, pad);
   if (game.screen === 'arena') return arenaKey(game, k, pad);
+  if (game.screen === 'ladder') return ladderKey(game, k, pad);
+  if (game.screen === 'ending') return endingKey(game, k);
   if (game.screen === 'fight') {
     const over = game.sim.phase === 'end';
     if (game.missing().length && !over) {
@@ -470,6 +519,8 @@ function listKey(game: Game, k: string, pad?: PadId) {
     if (game.page) close(game);
     else if (game.screen === 'title') return;
     else if (game.paused) pause(game, false);
+    else if (game.run)
+      return; // a run ends by choosing to
     else reselect(game);
   } else if (game.page === 'moves') {
     if (!step?.[0]) return;
@@ -495,13 +546,35 @@ function soloKey(game: Game, k: string, pad?: PadId) {
   if (step) move(game, i, step);
   else if (now || k === 'Enter' || picks(k)) {
     if (game.mode === '1p') game.seats.takeSolo(pad);
-    if (now) fight(game);
+    if (game.climbing) {
+      game.snd.ching();
+      toLadder(game);
+    } else if (now) fight(game);
     else lock(game, i);
   } else if (k === 'Escape') {
     if (i) game.locked[0] = false;
     else game.home();
     game.snd.ui();
   }
+}
+
+/** Between the fights of the ladder: on to the next, or give up, which takes asking twice. */
+function ladderKey(game: Game, k: string, pad?: PadId) {
+  if (k === 'Enter' || k === 'Space' || picks(k)) {
+    game.seats.takeSolo(pad);
+    game.climb();
+  } else if (k === 'Escape') {
+    if (game.sure) game.home();
+    else game.sure = true;
+    game.snd.ui();
+  } else if (STEP[k]) game.sure = false;
+}
+/** An ending: hurry it along, line by line, and then back to the title. */
+function endingKey(game: Game, k: string) {
+  if (k !== 'Enter' && k !== 'Space' && k !== 'Escape' && !picks(k)) return;
+  if (game.nextLine()) return;
+  game.home();
+  game.snd.ui();
 }
 
 /** Fighter select for two, for whoever is on the keyboard. */

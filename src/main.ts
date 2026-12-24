@@ -1,3 +1,4 @@
+import { Vector3 } from 'three';
 import { AI, CPU } from './ai.ts';
 import { ANTIC_IDS, Antics, type AnticId } from './antics.ts';
 import { Sound } from './audio.ts';
@@ -6,13 +7,15 @@ import { Camera, H, W, type Aim } from './camera.ts';
 import { FighterView } from './fighterView.ts';
 import { STUFF, duckFor } from './blow.ts';
 import { frame, reel, type Reel } from './cinema.ts';
+import { endingOf, LINES_AT, OVER } from './endings.ts';
 import { Fx, type Drop } from './fx.ts';
 import { Hud } from './hud.ts';
 import { blockFeel, hitFeel, impactFrames, type Feel } from './impact.ts';
 import { clearQueue, held, listen, pressed, readPads, readPlayer, rumble, type Pad } from './input.ts';
 import { LOOKS } from './looks/index.ts';
+import { arenaOf, foe as nextFoe, levelOf, type Run } from './ladder.ts';
 import { closeAll, key, padPress, rival, type ArenaPick, type Page, type Pick } from './menus.ts';
-import { CHARS, ROSTER, type CharId } from './moves.ts';
+import { BOSS, CHARS, ROSTER, type CharId } from './moves.ts';
 import { tension } from './music.ts';
 import type { PostState } from './post.ts';
 import { $, mk, render } from './render.ts';
@@ -25,15 +28,17 @@ import { Stage } from './stage.ts';
 import { STAGES, type StageDef, type StageId } from './stages.ts';
 import { Training } from './training.ts';
 import type { Act, Angle, Cue, Show } from './ultimates/show.ts';
+import { SHUT } from './world/inside.ts';
+import { planId, type PlanId } from './world/plans.ts';
 import { World } from './world/world.ts';
 
 const params = new URLSearchParams(location.search);
 const STEP = 1000 / 60,
   /** How fast the game runs in slow motion. */
   SLOW = 0.38;
-type Screen = 'title' | 'select' | 'arena' | 'fight';
+type Screen = 'title' | 'select' | 'arena' | 'ladder' | 'fight' | 'ending';
 /** The menu music builds up towards the fight. */
-const MENU = { title: 0.26, select: 0.4, arena: 0.6 };
+const MENU = { title: 0.26, select: 0.4, arena: 0.6, ladder: 0.6, ending: 0.26 };
 
 interface Scene {
   who: 0 | 1;
@@ -91,6 +96,11 @@ export class Game {
   /** A solo fight against a dummy, for practice. */
   practicing = false;
   training = new Training();
+  /** The ladder was chosen on the title, and the climb once it is under way. */
+  climbing = false;
+  run: Run | null = null;
+  /** Ticks into the ending on screen, and how many of its lines are up. */
+  tale = { n: 0, lines: 0 };
   /** Counts down after each player's last press, to light up their name on the select screen. */
   lit = [0, 0];
   /** Reduced flashing. */
@@ -153,6 +163,8 @@ export class Game {
   cineT = 0;
   /** The last frame of an ultimate whose sounds and gore have been set off. */
   private cued = 0;
+  /** The camera is up close, on bones that break. Nothing may get in front of them. */
+  xray = false;
   /** This tick belongs to a scene that has something planned for it, sound included, so the usual noises of a
    *  hit would only get in its way. */
   private staged = false;
@@ -256,7 +268,7 @@ export class Game {
     this.prizes = [];
   }
   private opponent(mode: Mode) {
-    return new AI(1, mode === '1p' ? CPU[settings.cpu] : 0.5);
+    return new AI(1, mode !== '1p' ? 0.5 : this.run ? levelOf(this.run) : CPU[settings.cpu]);
   }
   /** Whether what is on screen is a practice fight, and not the demo behind a menu. */
   get inPractice() {
@@ -904,6 +916,20 @@ export class Game {
         wound: (at, force, slash = false) => foe.wound({ ...at, dir: this.sim.mark.dir, force, slash }),
         stare: (power) => (this.stare = power),
         slow: (ticks) => (this.slow = Math.max(this.slow, ticks)),
+        inside: (spot, { breaks = 7, hold = 14, force = 1, size = 1, way = { x: q.dir, y: 0 } } = {}) => {
+          // drawings have no bones, and nobody should have to wait for them
+          if (!foe.look.actor || !foe.look.butcher?.().boned) return;
+          const l = Math.hypot(way.x, way.y) || 1;
+          foe.peek = {
+            spot,
+            t: 0,
+            breaks,
+            shuts: breaks + hold,
+            way: new Vector3(way.x / l, -way.y / l, 0.25),
+            force,
+            size,
+          };
+        },
         cry: (side, c) => {
           const by = side === 'own' ? who : vic;
           if (c) this.speaker.act(by, this.sim.f[by].ch, c);
@@ -920,7 +946,46 @@ export class Game {
    *  players to see the distance, then wherever the scene wants it. */
   private aim(): Aim | null {
     const u = this.ultimate(),
-      s = this.sim;
+      s = this.sim,
+      close = this.closeUp();
+    if (this.screen === 'ending') {
+      const [a, b] = this.views;
+      return frame(endingOf(s.f[0].ch).shots, this.tale.n, a, b, [s.f[0].x, s.f[0].x], 1);
+    }
+    if (close || this.xray) {
+      const was = this.xray;
+      this.xray = !!close;
+      if (close) return { ...close, cut: !was };
+      // and straight back to wherever the camera belongs
+      const back = this.shot(u, s);
+      return back && { ...back, cut: true };
+    }
+    return this.shot(u, s);
+  }
+  /** Right up to the bones that are about to break. */
+  private closeUp(): Aim | null {
+    const i = this.views.findIndex((v) => v.peek?.at && v.peek.t <= v.peek.shuts),
+      p = this.views[i]?.peek,
+      // with less motion, it stays where it is
+      { at, wide } = p ?? {};
+    if (!p || !at || !wide || this.calm || this.sim.f[i].hidden) return null;
+    const towards = Math.sign(this.sim.f[i ? 0 : 1].x - this.sim.f[i].x) || 1,
+      since = Math.max(0, p.t - p.breaks);
+    return {
+      x: at.x,
+      h: at.y,
+      zoom:
+        (178 / wide) *
+        (1 + Math.min(1, p.t / p.breaks) * 0.08 - (since ? 0.1 * (1 - Math.exp(-since * 0.2)) : 0)),
+      orbit: towards * (0.34 + p.t * 0.004),
+      rise: -48,
+      roll: towards * 0.05,
+      cut: false,
+      // thrown about, they don't get to leave the picture
+      ease: Math.min(1, 0.3 + Math.hypot(at.x - this.cam.x, p.fast ?? 0) / (wide * 1.2)),
+    };
+  }
+  private shot(u: Scene | null, s: Sim): Aim | null {
     if (!u) {
       if (!this.last() || s.f[s.winner ? 0 : 1].flat) return null;
       const w = s.winner as 0 | 1,
@@ -986,6 +1051,8 @@ export class Game {
   }
 
   inputs(): [Input, Input] {
+    // on the ladder they only size each other up
+    if (this.screen === 'ladder') return [noInput(), noInput()];
     if (this.mode === 'demo') return [this.ais[0].think(this.sim), this.ais[1].think(this.sim)];
     if (this.mode === '1p')
       return [
@@ -1013,6 +1080,7 @@ export class Game {
       if (e.e === 'win') this.prizes = this.awards.give(s, this.antics.done);
     }
     if (!frozen) this.awards.tick(s);
+    if (this.run && this.screen === 'fight' && s.phase !== 'end') this.run.ticks++;
     if (this.inPractice) this.training.after(s);
     const [v, w] = this.views;
     v.talk = this.speaker.mouth(0);
@@ -1043,13 +1111,16 @@ export class Game {
       this.fx.blood(v.j.chest.x, v.j.chest.y + 30, this.t % 4 < 2 ? 1 : -1, 2, 0.25, 2);
     }
     this.rattle();
+    if (!frozen) for (const v of this.views) this.snapBones(v);
     if (!frozen || this.t % 4 === 0) this.fx.update();
     if (!frozen) this.antics.update();
     // the prizes are nailed up one by one
     if (this.screen === 'fight' && s.phase === 'end' && this.prizes[PRIZE_AT.indexOf(s.pt)]) this.snd.nail();
     this.hud.update(this.slow > 0 ? 1 / SLOW : 1);
-    if (this.screen !== 'fight' && s.phase === 'end' && s.pt > 150) {
+    if (this.screen === 'ending') this.tell();
+    else if (this.screen !== 'fight' && s.phase === 'end' && s.pt > 150) {
       if (this.screen === 'arena') this.preview();
+      else if (this.screen === 'ladder') this.toLadder(true);
       else {
         const a = ROSTER[Math.floor(Math.random() * ROSTER.length)];
         this.start(a, rival(a), 'demo');
@@ -1085,6 +1156,11 @@ export class Game {
       .map(([x, y, q, w]) => [x, y, q + 0.028, w] as [number, number, number, number])
       .filter((w) => w[2] < 1);
     p.impact = this.imp.shift() ?? 0;
+    if (this.xray) {
+      p.impact = p.lines = 0;
+      p.flash *= 0.4;
+      p.dark = 0.5;
+    }
     const bl = this.t % 420;
     p.blink = bl < 14 && p.shock < 0.1 && p.glare < 0.05 ? Math.sin((bl / 14) * Math.PI) : 0;
     // the sky watches the fight, turns to anything violent, and stares at whatever hazard is waking
@@ -1111,6 +1187,23 @@ export class Game {
     ];
   }
 
+  /** Bones that a scene is showing break, and the skin closes over them again. */
+  private snapBones(v: FighterView) {
+    const p = v.peek;
+    if (!p) return;
+    p.t++;
+    if (p.t === p.breaks) {
+      this.snd.play([
+        ['crack', 0.5 + p.force * 0.5],
+        ['pop', p.force * 0.6, 0.02],
+        ['grind', p.force * 0.5, 0.05],
+      ]);
+      this.cam.shake = Math.max(this.cam.shake, 8 + p.force * 14);
+      this.slow = Math.max(this.slow, p.shuts - p.breaks);
+    }
+    if (p.t > p.shuts + SHUT) v.peek = null;
+  }
+
   render() {
     render(this);
   }
@@ -1122,6 +1215,7 @@ export class Game {
     this.speaker.hush();
     this.start(a, b, mode);
     for (const v of this.views) this.fx.rehearse(v);
+    this.sharpen();
     this.screen = 'fight';
     this.paused = false;
     closeAll(this);
@@ -1130,13 +1224,36 @@ export class Game {
     if (this.practicing) this.resetPractice();
     else for (const e of this.sim.ev.splice(0)) this.on(e);
   }
+  /** Every way in which this fight can end someone in pieces, worked out before anyone needs it. */
+  private sharpen() {
+    const all = new Map<CharId, PlanId[]>();
+    this.views.forEach((v, i) => {
+      const { finisher, endings, ultra } = CHARS[this.views[i ? 0 : 1].ch],
+        kills = [finisher, endings.second, endings.secret, ultra.fatal, STAGES[this.stageId].finisher],
+        ids = kills.flatMap((k): PlanId[] => {
+          const style = k?.kill.style;
+          if (!style || style === 'flat') return [];
+          // scenes that do it themselves may still want the head
+          return style === 'gone' || style === 'stays' ? ['head torn'] : [planId(style)];
+        });
+      // something heavy can fall on anyone
+      all.set(v.ch, [...(all.get(v.ch) ?? []), ...ids, 'burst crushed']);
+    });
+    for (const [ch, ids] of all) {
+      const { butcher } = LOOKS[ch];
+      butcher?.().keep(ids);
+      butcher?.().prepare(ids);
+      butcher?.().bone();
+    }
+  }
   /** The same fight from the top. */
   again() {
     const [a, b] = this.sim.f;
     this.begin(a.ch, b.ch, this.mode);
   }
   home() {
-    this.practicing = this.paused = false;
+    this.practicing = this.paused = this.climbing = false;
+    this.run = null;
     closeAll(this);
     this.speaker.hush();
     this.screen = 'title';
@@ -1153,6 +1270,67 @@ export class Game {
     this.start(p, b === 'random' ? rival(p) : b, 'demo');
     this.sim.ev.length = 0;
     this.mode = mode;
+  }
+
+  /** The screen between the fights of the ladder, with the two of them waiting behind it. */
+  toLadder(quiet = false) {
+    const run = this.run!,
+      { mode } = this;
+    this.speaker.hush();
+    this.stageId = arenaOf(run);
+    this.start(run.you, nextFoe(run), 'demo');
+    this.sim.ev.length = this.sim.arena.hazards.length = 0;
+    this.mode = mode;
+    if (quiet) return;
+    closeAll(this);
+    this.screen = 'ladder';
+    this.speaker.boast(1, nextFoe(run), 0.5);
+  }
+  /** The next fight of the ladder, or the same one again. */
+  climb() {
+    const run = this.run!;
+    this.begin(run.you, nextFoe(run), '1p', arenaOf(run));
+  }
+  /** What the winner of the ladder does with the rest of their life. */
+  toEnding() {
+    const ch = this.run!.you,
+      { mode } = this;
+    this.speaker.hush();
+    this.stageId = endingOf(ch).arena;
+    this.start(ch, BOSS, 'demo');
+    this.mode = mode;
+    const s = this.sim,
+      [f, v] = s.f;
+    s.ev.length = 0;
+    s.phase = 'end';
+    s.pt = 0;
+    s.winner = 0;
+    f.st = 'win';
+    f.t = f.x = 0;
+    f.face = 1;
+    v.x = 300;
+    v.hidden = true;
+    this.snap();
+    this.tale = { n: 0, lines: 0 };
+    closeAll(this);
+    this.screen = 'ending';
+  }
+  private tell() {
+    const { tale } = this,
+      { sounds = [], every } = endingOf(this.sim.f[0].ch);
+    tale.n++;
+    if (tale.n === LINES_AT[tale.lines]) this.nextLine();
+    for (const [at, s] of sounds) if (at === tale.n) this.snd.antic(s);
+    if (every && tale.n < OVER && tale.n % every[0] === 0) this.snd.antic(every[1]);
+  }
+  /** Bring up the next line of the ending. Returns whether there was one. */
+  nextLine() {
+    const { tale } = this;
+    if (tale.lines === LINES_AT.length) return false;
+    // the scene keeps up with whoever reads fast
+    tale.n = Math.max(tale.n, LINES_AT[tale.lines++]);
+    this.snd.nail();
+    return true;
   }
 
   /** Players whose controller is gone. */

@@ -2,9 +2,12 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { AI } from '../src/ai.ts';
 import { EAT } from '../src/finishers/lake.ts';
-import { ROSTER, type CharId } from '../src/moves.ts';
+import { BOSS, ROSTER, type CharId } from '../src/moves.ts';
 import { HURL, LIFT, noInput, Sim, type Btn, type Ev, type Input } from '../src/sim.ts';
 import { STAGES, type StageDef } from '../src/stages.ts';
+
+/** The boss of the ladder has to work like everyone else. */
+const ALL = [...ROSTER, BOSS];
 
 const STAGE: StageDef = STAGES.abattoir;
 const BOTH = [0, 1] as const;
@@ -64,12 +67,13 @@ test('the saws run the whole floor, pass each other in the middle, and go back t
 });
 
 test('everyone can jump a saw, and it cuts whoever stays on the floor, once', () => {
-  for (const id of ROSTER) {
+  for (const id of ALL) {
     for (const jump of [true, false]) {
       const s = start(id, id), saw = s.arena.hazards[0];
       s.arena.hazards.splice(1); // one saw at a time
       while (saw.st !== 'on') { idle(s); s.f[0].x = 0; s.f[1].x = 850; }
-      while (saw.x < -130) idle(s);
+      // somebody this wide has to go sooner
+      while (saw.x < (id === BOSS ? -160 : -130)) idle(s);
       press(s, 0, { u: jump });
       const seen: Ev[] = [];
       while (saw.st === 'on') { idle(s); seen.push(...s.ev.splice(0)); }
@@ -80,7 +84,7 @@ test('everyone can jump a saw, and it cuts whoever stays on the floor, once', ()
 });
 
 test('there is time to walk out from under the cleaver, for everyone', () => {
-  for (const id of ROSTER) {
+  for (const id of ALL) {
     const s = start(id, id), cleaver = s.arena.hazards[2];
     s.arena.hazards.splice(0, 2);
     while (cleaver.st === 'rest') { idle(s); s.f[0].x = 195; s.f[1].x = 205; }
@@ -141,7 +145,7 @@ function won(id: CharId, me: 0 | 1, x: number, gap: number, stage = STAGE) {
 
 test('light + kick in END THEM feeds the loser to the arena, for every arena and winner, either side, anywhere', () => {
   for (const stage of Object.values(STAGES) as StageDef[])
-    for (const id of ROSTER)
+    for (const id of ALL)
       for (const me of BOTH)
         for (const x of [30 - stage.half, 0, stage.half - 30]) {
           const { s, w, v } = won(id, me, x, x && Math.sign(x) === (me ? 1 : -1) ? -120 : 150, stage),

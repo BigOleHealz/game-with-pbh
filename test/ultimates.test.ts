@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { CHARS, ROSTER, type CharId } from '../src/moves.ts';
+import { CHARS, BOSS, ROSTER, type CharId } from '../src/moves.ts';
 import { noInput, Sim, type Ev, type Input } from '../src/sim.ts';
+
+/** The boss of the ladder has to work like everyone else. */
+const ALL = [...ROSTER, BOSS];
 
 /** a uses their ultimate on b from `gap` away, while b does what `foe` says. Plays until `until`, or 900 ticks. */
 function play(a: CharId, b: CharId, o: { gap?: number; hp?: number; wins?: number; at?: number; foe?: (s: Sim, n: number) => Input; until?: (s: Sim) => boolean } = {}) {
@@ -24,9 +27,9 @@ function wait(s: Sim, while_: () => boolean) {
 }
 const freed = (s: Sim) => s.f[0].landed && !s.f[0].lock;
 
-for (const a of ROSTER) {
+for (const a of ALL) {
   test(`${a}'s ultimate takes 3 to 5 seconds, and leaves everyone on the floor`, () => {
-    for (const b of ROSTER) {
+    for (const b of ALL) {
       const { ticks, v, ev } = play(a, b, { until: freed });
       assert.ok(ticks >= 180 && ticks <= 290, `${b}: ${ticks} ticks`);
       assert.equal(v.st, 'launched');
@@ -46,7 +49,7 @@ for (const a of ROSTER) {
   });
 
   test(`${a}'s ultimate can be jumped over by anyone who sees it coming`, () => {
-    for (const b of ROSTER) {
+    for (const b of ALL) {
       let dodged = 0;
       for (let wait = 0; wait < 14; wait++) {
         let up = 0;

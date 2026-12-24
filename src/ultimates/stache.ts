@@ -2,7 +2,7 @@
 import type { MoveId, Ultra } from '../moves.ts';
 import { wrestle, type Atk, type Pose } from '../poses.ts';
 import type { Layer } from '../audio.ts';
-import { build, flurry, STANCE, type Cue, type Show } from './show.ts';
+import { build, flurry, STANCE, type Cue, type Show, snaps } from './show.ts';
 
 /** The liver and the ribs, two knees to the belly, two elbows to the face. */
 const BODY: Layer[][] = [
@@ -221,6 +221,7 @@ export const show = (A: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
           q.wave(q.gut, 1.5);
         },
       ],
+      snaps(THROUGH, 'ribs'),
       build(106, RIP),
       // feeling around for it
       ...[111, 116, 121].map((at, i): [number, (q: Cue) => void] => [

@@ -32,6 +32,8 @@ import { shown, type Cord } from '../shown.ts';
 import { flesh, heldFlesh } from './flesh.ts';
 import { rand, see, type Shared } from './materials.ts';
 import { organs, type Organ } from './organs.ts';
+import type { Remains } from './remains.ts';
+import type { Part } from './ragdoll.ts';
 
 /** Blood with nothing in it: dark where it is thick, bright where light gets through the edge. */
 function bloodMaterial() {
@@ -176,6 +178,8 @@ const HELD = 32;
 /** Screen pixels to a world unit from which loose organs need all of their triangles. In a fight there are 1.6 to
  *  2.5, in an ultimate up to 3.6, and only a finisher comes closer. */
 const CLOSE = 3.8;
+/** And from which the parts of 3D bodies do, as for the fighters themselves. */
+const NEAR = 3.4;
 /** How much smaller a drop is drawn than the stain it makes. */
 const DROP = 0.62;
 
@@ -190,6 +194,10 @@ export class GoreView {
   private slots = new Map<Piece, number>();
   private free: number[] = [];
   private shapes = new Set<NonNullable<Piece['shape']>>();
+  /** Parts of 3D fighters, by the body that they came from. */
+  private bodies = new Map<Remains, Set<Part>>();
+  /** Whether those are drawn with all of their triangles. */
+  private near = false;
   private ropes: Tubes;
   private laid: (Rope | null)[] = new Array(MAX_ROPES).fill(null);
   private strands: Tubes;
@@ -311,6 +319,9 @@ export class GoreView {
   /** `density` is screen pixels per world unit on the fight line. */
   update(fx: Fx, density: number) {
     const rough = density < CLOSE;
+    this.near = density > (this.near ? NEAR * 0.9 : NEAR);
+    this.drawParts(fx.gore.pieces);
+    this.detail(true);
     this.drawPieces(fx.gore.pieces, rough, rough !== this.rough);
     this.rough = rough;
     this.drawRopes(fx.gore.ropes);
@@ -369,6 +380,37 @@ export class GoreView {
     return long;
   }
 
+  /** For the reflection, which never needs all of the triangles. */
+  detail(near: boolean) {
+    for (const r of this.bodies.keys()) r.detail(near && this.near);
+  }
+  private drawParts(pieces: Piece[]) {
+    const now = new Set<Part>();
+    for (const { part } of pieces) {
+      if (!part) continue;
+      now.add(part);
+      let all = this.bodies.get(part.remains);
+      if (!all) {
+        this.bodies.set(part.remains, (all = new Set()));
+        this.object.add(part.remains.object);
+      }
+      all.add(part);
+      part.pose();
+    }
+    for (const [r, all] of this.bodies) {
+      r.settle();
+      for (const p of all)
+        if (!now.has(p)) {
+          all.delete(p);
+          r.hide(p.index);
+        }
+      if (all.size) continue;
+      this.bodies.delete(r);
+      this.object.remove(r.object);
+      r.dispose();
+    }
+  }
+
   private drawPieces(pieces: Piece[], rough: boolean, changed: boolean) {
     const now = new Set(pieces);
     for (const [p, slot] of this.slots)
@@ -379,6 +421,7 @@ export class GoreView {
       }
     const kept = new Set<object>();
     for (const p of pieces) {
+      if (p.part) continue;
       if (p.shape) {
         kept.add(p.shape);
         if (!this.shapes.has(p.shape)) {

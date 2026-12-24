@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { blockFeel, hitFeel, impactFrames, POWERS, type Feel } from '../src/impact.ts';
-import { CHARS, ROSTER } from '../src/moves.ts';
+import { CHARS, BOSS, ROSTER } from '../src/moves.ts';
 import { noInput, Sim, type Btn, type Ev, type Input } from '../src/sim.ts';
+
+/** The boss of the ladder has to work like everyone else. */
+const ALL = [...ROSTER, BOSS];
 
 const sizes = (f: Feel) => [f.stop, f.shake, f.jolt, f.sparks, ...f.rumble];
 
@@ -23,7 +26,7 @@ test('full-screen frames end before anyone can move again', () => {
   assert.deepEqual(impactFrames('light'), []);
 });
 
-function setup(a = ROSTER[0], b = ROSTER[0]) {
+function setup(a = ALL[0], b = ALL[0]) {
   const s = new Sim(a, b);
   while (s.phase === 'intro') s.step([noInput(), noInput()]);
   s.f[0].x = -70; s.f[1].x = 70; s.ev.length = 0;

@@ -2,7 +2,7 @@
 // OMAKASE: the chef decides.
 import type { Encore, Fatality } from '../moves.ts';
 import type { Pose } from '../poses.ts';
-import { between, build, flurry, LIMP, type Cut } from '../ultimates/show.ts';
+import { between, build, flurry, LIMP, type Cut, snaps } from '../ultimates/show.ts';
 import type { Layer } from '../audio.ts';
 import type { PropId } from '../world/props.ts';
 import type { Cuts } from './index.ts';
@@ -19,12 +19,12 @@ const SLICES = [38, 43, 48, 52, 56, 59, 62, 65],
   BITE = 264;
 /** What lands on the board, when, and where. */
 const COURSE: [PropId, x: number, z: number][] = [
-  ['nigiri', -230, 66],
-  ['maki', -138, 72],
-  ['gunkan', -56, 72],
-  ['nigiri', 38, 66],
-  ['maki', 130, 72],
-  ['nigiri', 226, 66],
+  ['nigiri', -262, 66],
+  ['maki', -172, 72],
+  ['gunkan', -92, 72],
+  ['nigiri', 88, 66],
+  ['maki', 180, 72],
+  ['nigiri', 268, 66],
   ['gunkan', -226, -58],
   ['maki', -140, -58],
   ['wasabi', 88, -40],
@@ -221,6 +221,7 @@ const unravelled: Cut = {
           q.cry('foe', 'gasp');
         },
       ],
+      snaps(TWISTS[0], 'ribs', { force: 0.8 }),
       ...times(TWISTS, (q, i) => {
         // steel turning between ribs
         give(q, q.gut, 0.3 + i * 0.2, [
@@ -583,8 +584,8 @@ const omakase = (A: Attacks): Cut => ({
     if (n < CLICK) return;
     const k = Math.min(1, (n - CLICK) / (HEAD - CLICK)),
       x = foe.j.hip.x - dir * 8,
-      y = -98 - (1 - k) * 220 - Math.sin(k * Math.PI) * 330;
-    severed(c, foe, { x, y }, (1 - k) * 11, 1.05);
+      y = (foe.look.actor ? -88 : -98) - (1 - k) * 220 - Math.sin(k * Math.PI) * 330;
+    severed(c, foe, { x, y, z: 30 }, (1 - k) * 11, 1.15);
     if (k < 1) return;
     // a garnish
     c.translate(x, y);

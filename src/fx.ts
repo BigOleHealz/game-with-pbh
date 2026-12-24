@@ -1,9 +1,13 @@
 // Blood, sparks and dismemberment. The solid gore lives in gore.ts, and world/gore3d.ts draws it and the blood.
+import { Vector3 } from 'three';
 import type { FighterView } from './fighterView.ts';
-import { Gore, INNARDS, type Anchor, type Piece } from './gore.ts';
+import { Gore, INNARDS, severed, type Anchor, type Piece } from './gore.ts';
 import type { DiceStyle } from './moves.ts';
 import type { Pt } from './rig.ts';
 import type { StageDef } from './stages.ts';
+import type { How } from './world/cutting.ts';
+import { planId } from './world/plans.ts';
+import { Part } from './world/ragdoll.ts';
 import { hide, slab, thickness } from './world/slab.ts';
 type C2 = CanvasRenderingContext2D;
 const R = (a: number, b: number) => a + Math.random() * (b - a);
@@ -92,20 +96,22 @@ export class Fx {
   /** Organs, bones, severed parts and intestines. */
   gore = new Gore({
     stain: (x, z, r, vx, vz) => this.stain(x, z, r, vx, vz),
-    drip: (x, y, z, vx, vy, vz) => {
-      if (this.drops.length < MAX_DROPS) this.drops.push({ x, y, z, vx, vy, vz, r: R(2, 6), in: -1 });
+    drip: (x, y, z, vx, vy, vz, r = R(2, 6)) => {
+      if (this.drops.length < MAX_DROPS) this.drops.push({ x, y, z, vx, vy, vz, r, in: -1 });
     },
     smack: (p) => {
       if (p.wait === 0 && p.y < -40) this.blood(p.x, p.y, Math.sign(p.vx) || 1, 6, 1, 1, p.z);
       else {
         this.landed(p);
-        this.blood(p.x, -6, 1, p.shape ? 6 : 2, 0.45, 3, p.z);
-        this.stain(p.x, p.z, p.shape ? 22 : 11);
+        this.blood(p.x, -6, 1, severed(p) ? 6 : 2, 0.45, 3, p.z);
+        this.stain(p.x, p.z, severed(p) ? 22 : 11);
       }
     },
     slap: (p, side) =>
       this.drops.push({ x: p.x, y: p.y, z: p.z, vx: side * 9, vy: 0, vz: 0, r: R(9, 13), in: 0 }),
   });
+  /** What happens in a moment. */
+  private due: { t: number; go: () => void }[] = [];
   fountains: { x: number; y: number; t: number; dir: number }[] = [];
   private splashes: string[] = [];
 
@@ -119,6 +125,7 @@ export class Fx {
   clear(all = false) {
     this.gore.clear(all);
     this.fountains = [];
+    this.due = [];
     this.strands = [];
     if (all) {
       this.drops = [];
@@ -371,13 +378,164 @@ export class Fx {
   private posed = new Set<string>();
   /** The first picture of a fighter takes a while to get ready. Take it now, and not in the middle of a kill. */
   rehearse(v: FighterView) {
-    if (this.posed.has(v.ch)) return;
+    // 3D ones are cut up by world/remains.ts
+    if (v.look.actor || this.posed.has(v.ch)) return;
     this.posed.add(v.ch);
     this.photograph(v, SHARP, FRAME);
   }
 
-  /** Render the fighter once, then cut that picture into real pieces. */
-  dismember(v: FighterView, style: DiceStyle, dir: number) {
+  /** Take a fighter apart. `how` says what did it: a blade, being pulled, or being smashed. */
+  dismember(v: FighterView, style: DiceStyle, dir: number, how?: How) {
+    const { hip, chest, head } = v.j,
+      ctr = { x: (hip.x + chest.x) / 2, y: (hip.y + chest.y) / 2 },
+      beheaded = style === 'head' || style === 'pop',
+      made = this.sever(v, style, dir, how) ?? this.slice(v, style, dir),
+      late = style === 'petals' ? 20 : style === 'cubes' ? 16 : style === 'split' ? 26 : 0,
+      [a, b] = made;
+    if (beheaded) {
+      this.behead(between(chest, head, 0.3), style === 'pop', dir, !!a?.part);
+      return;
+    }
+    // a clean cut shows for a moment before anything comes out of it
+    if (late) this.due.push({ t: late, go: () => this.empty(ctr, style, dir, a, b) });
+    else this.empty(ctr, style, dir, a, b);
+  }
+  /** Everything that was in a body, around its middle. a and b are its first two pieces. */
+  private empty(ctr: Pt, style: DiceStyle, dir: number, a?: Piece, b?: Piece) {
+    const { gore } = this;
+    if ((style === 'tear' || style === 'waist' || style === 'split') && a && b)
+      // the halves stay tied together by the guts until those snap
+      for (let k = 0; k < 4; k++) gore.rope(ctr.x, ctr.y, 22 + k * 3, 0, 0, { a: end(a, b), b: end(b, a) });
+    else
+      for (let k = 0; k < 4; k++)
+        gore.rope(ctr.x, ctr.y + R(-20, 20), 18 + k * 2, (k % 2 ? 1 : -1) * R(3, 12), -R(6, 15));
+    const kinds = [...INNARDS, 'brain', 'eye', 'eye', 'jaw'] as const,
+      n = style === 'burst' ? 30 : 22;
+    for (let i = 0; i < n; i++)
+      gore.add(
+        kinds[i % kinds.length],
+        ctr.x + R(-20, 20),
+        ctr.y + R(-60, 60),
+        R(-10, 10) + (style === 'burst' ? dir * 5 : 0),
+        -R(5, 20),
+      );
+    const boom = style === 'petals' || style === 'cubes' ? 110 : 200;
+    this.blood(ctr.x, ctr.y, 1, boom / 2, 1.25, 2.4);
+    this.blood(ctr.x, ctr.y, -1, boom / 2, 1.25, 2.4);
+    if (style !== 'cubes')
+      for (const s of [1, -1, 1, -1]) this.burst(ctr.x, ctr.y + R(-60, 60), s, R(260, 420));
+    this.mist(ctr.x, ctr.y, 16, 2);
+    this.splatLens(style === 'petals' ? 6 : 13, 1.25);
+    // real wounds bleed by themselves
+    if (!a?.part)
+      this.fountains.push({
+        x: ctr.x,
+        y: style === 'tear' ? ctr.y : -70,
+        t: style === 'burst' ? 50 : style === 'waist' ? 70 : 105,
+        dir: 0,
+      });
+  }
+
+  /** Cut up a 3D body. Returns nothing for drawn fighters. */
+  private sever(v: FighterView, style: DiceStyle, dir: number, how?: How): Piece[] | null {
+    const remains = v.carve?.(planId(style, how));
+    if (!remains) return null;
+    const made: Piece[] = [];
+    remains.names.forEach((name, i) => {
+      if (!remains.chunks.some((c) => c.part === i)) return;
+      // there is nothing left of it that anyone would recognise
+      if (style === 'pop' && name === 'head') return remains.hide(i);
+      const part = new Part(remains, i),
+        { x, y, z } = part.limp.middle(MID),
+        G = this.gore.add('body', x, -y, 0, 0, { part, z, vz: R(-1.5, 3), s: 1, bleed: R(70, 130) });
+      this.send(G, v, style, dir);
+      G.gush = style === 'cubes' ? 0.6 : style === 'petals' || style === 'burst' ? 1 : 2;
+      if (style === 'head' || style === 'pop') {
+        if (G.wait) {
+          // the knees give way
+          G.wait = 34;
+          G.spin.multiplyScalar(0.3);
+          G.gush = 5;
+        }
+      } else if (style === 'burst') G.vz = R(-5, 7);
+      else if (G.wait && style !== 'waist') G.dry = true;
+      made.push(G);
+    });
+    return made;
+  }
+
+  /** Decide where a piece of a body goes, by where on it that was. */
+  private send(G: Piece, v: FighterView, style: DiceStyle, dir: number) {
+    const { hip, chest, head } = v.j,
+      ctr = { x: (hip.x + chest.x) / 2, y: (hip.y + chest.y) / 2 },
+      { x: wx, y: wy } = G;
+    G.turn.identity();
+    /** Turn like the hands of a clock, and tumble a little. */
+    const whirl = (by: number) => G.spin.set(R(-0.2, 0.2) * by, R(-0.5, 0.5) * by, -by);
+    whirl(0);
+    const out = (wx - ctr.x) * 0.05,
+      up = (ctr.y - wy) * 0.03;
+    if (style === 'petals') {
+      G.wait = 16 + Math.floor((wy - ctr.y + 200) * 0.04);
+      G.vx = out + R(-3.5, 3.5);
+      G.vy = -R(3, 9) - up;
+      whirl(R(-0.11, 0.11));
+    } else if (style === 'tear') {
+      const s = Math.sign(wx - v.j.hip.x) || 1;
+      G.vx = s * R(5, 7);
+      G.vy = -R(4, 7);
+      whirl(s * R(0.03, 0.06));
+      G.bleed = 190;
+    } else if (style === 'cubes') {
+      // it holds together for a moment, and then the top slides off, and the next
+      G.wait = 12 + Math.floor((wy - ctr.y + 200) * 0.11);
+      G.vx = out * 0.9 + R(-1.5, 1.5);
+      G.vy = -R(0, 3);
+      whirl(R(-0.07, 0.07));
+    } else if (style === 'waist') {
+      const top = Math.hypot(wx - chest.x, wy - chest.y) < Math.hypot(wx - hip.x, wy - hip.y);
+      G.wait = top ? 0 : 44;
+      G.vx = dir * (top ? 5 : 1);
+      G.vy = top ? -9 : 0;
+      whirl(dir * (top ? 0.075 : -0.07));
+      G.bleed = 190;
+    } else if (style === 'thirds') {
+      // three strikes, and each part goes its own way
+      const part = Math.hypot(wx - head.x, wy - head.y) < 60 ? 2 : wy < (hip.y + chest.y) / 2 + 20 ? 1 : 0;
+      G.vx = dir * [-3, 9, 5][part];
+      G.vy = [-6, -15, -25][part];
+      whirl(dir * [-0.05, 0.11, 0.42][part]);
+      G.bleed = 190;
+    } else if (style === 'split') {
+      // it stands there for a moment, and then the halves peel apart
+      const s = Math.sign(wx - ctr.x) || 1;
+      G.wait = 26;
+      G.vx = s * R(3, 4);
+      G.vy = -R(2, 3);
+      whirl(s * 0.035);
+      G.bleed = 190;
+    } else if (style === 'head' || style === 'pop') {
+      const lying = Math.abs(chest.y - hip.y) < 50;
+      if (Math.hypot(wx - head.x, wy - head.y) < 60) {
+        // out of the park
+        G.vx = dir * 15;
+        G.vy = -21;
+        whirl(dir * 0.38);
+      } else if (!lying) {
+        // the rest hasn't been told yet
+        G.wait = 46;
+        whirl(dir * 0.068);
+      }
+      G.bleed = 190;
+    } else {
+      G.vx = out * 2 + R(-10, 10) + dir * 6;
+      G.vy = -R(8, 21);
+      whirl(R(-0.3, 0.3));
+    }
+  }
+
+  /** Take a picture of a drawn fighter, and cut that into real pieces. */
+  private slice(v: FighterView, style: DiceStyle, dir: number): Piece[] {
     const S = SHARP,
       W = FRAME,
       H = FRAME,
@@ -471,113 +629,14 @@ export class Fx {
         s: 1,
         bleed: R(60, 130),
       });
-      G.turn.identity();
-      /** Turn like the hands of a clock, and tumble a little. */
-      const whirl = (by: number) => G.spin.set(R(-0.2, 0.2) * by, R(-0.5, 0.5) * by, -by);
-      whirl(0);
-      const out = (wx - ctr.x) * 0.05,
-        up = (ctr.y - wy) * 0.03;
-      if (style === 'petals') {
-        G.wait = 16 + Math.floor((wy - ctr.y + 200) * 0.04);
-        G.vx = out + R(-3.5, 3.5);
-        G.vy = -R(3, 9) - up;
-        whirl(R(-0.11, 0.11));
-      } else if (style === 'tear') {
-        const s = Math.sign(wx - v.j.hip.x) || 1;
-        G.vx = s * R(5, 7);
-        G.vy = -R(4, 7);
-        whirl(s * R(0.03, 0.06));
-        G.bleed = 190;
-      } else if (style === 'cubes') {
-        // it holds together for a moment, and then the top slides off, and the next
-        G.wait = 12 + Math.floor((wy - ctr.y + 200) * 0.11);
-        G.vx = out * 0.9 + R(-1.5, 1.5);
-        G.vy = -R(0, 3);
-        whirl(R(-0.07, 0.07));
-      } else if (style === 'waist') {
-        const top = Math.hypot(wx - chest.x, wy - chest.y) < Math.hypot(wx - hip.x, wy - hip.y);
-        G.wait = top ? 0 : 44;
-        G.vx = dir * (top ? 5 : 1);
-        G.vy = top ? -9 : 0;
-        whirl(dir * (top ? 0.075 : -0.07));
-        G.bleed = 190;
-      } else if (style === 'thirds') {
-        // three strikes, and each part goes its own way
-        const part = Math.hypot(wx - head.x, wy - head.y) < 60 ? 2 : wy < (hip.y + chest.y) / 2 + 20 ? 1 : 0;
-        G.vx = dir * [-3, 9, 5][part];
-        G.vy = [-6, -15, -25][part];
-        whirl(dir * [-0.05, 0.11, 0.42][part]);
-        G.bleed = 190;
-      } else if (style === 'split') {
-        // it stands there for a moment, and then the halves peel apart
-        const s = Math.sign(wx - ctr.x) || 1;
-        G.wait = 26;
-        G.vx = s * R(3, 4);
-        G.vy = -R(2, 3);
-        whirl(s * 0.035);
-        G.bleed = 190;
-      } else if (beheaded) {
-        const lying = Math.abs(chest.y - hip.y) < 50;
-        if (Math.hypot(wx - head.x, wy - head.y) < 60) {
-          if (style === 'pop') {
-            this.gore.pieces.splice(this.gore.pieces.indexOf(G), 1);
-            continue;
-          }
-          // out of the park
-          G.vx = dir * 15;
-          G.vy = -21;
-          whirl(dir * 0.38);
-        } else if (!lying) {
-          // the rest hasn't been told yet
-          G.wait = 46;
-          whirl(dir * 0.068);
-        }
-        G.bleed = 190;
-      } else {
-        G.vx = out * 2 + R(-10, 10) + dir * 6;
-        G.vy = -R(8, 21);
-        whirl(R(-0.3, 0.3));
+      this.send(G, v, style, dir);
+      if (style === 'pop' && Math.hypot(wx - head.x, wy - head.y) < 60) {
+        this.gore.pieces.splice(this.gore.pieces.indexOf(G), 1);
+        continue;
       }
       made.push(G);
     }
-    const { gore } = this,
-      late = style === 'petals' ? 20 : style === 'cubes' ? 16 : style === 'split' ? 26 : 0,
-      [a, b] = made;
-    if ((style === 'tear' || style === 'waist' || style === 'split') && b)
-      // the halves stay tied together by the guts until those snap
-      for (let k = 0; k < 4; k++) gore.rope(ctr.x, ctr.y, 22 + k * 3, 0, 0, { a: () => a, b: () => b });
-    else if (!beheaded)
-      for (let k = 0; k < 4; k++)
-        gore.rope(ctr.x, ctr.y + R(-20, 20), 18 + k * 2, (k % 2 ? 1 : -1) * R(3, 12), -R(6, 15));
-    if (beheaded) {
-      this.behead(neck, style === 'pop', dir);
-      return;
-    }
-    const kinds = [...INNARDS, 'brain', 'eye', 'eye', 'jaw'] as const,
-      n = style === 'burst' ? 30 : 22;
-    for (let i = 0; i < n; i++)
-      gore.add(
-        kinds[i % kinds.length],
-        ctr.x + R(-20, 20),
-        ctr.y + R(-60, 60),
-        R(-10, 10) + (style === 'burst' ? dir * 5 : 0),
-        -R(5, 20),
-        { wait: late },
-      );
-    const boom = style === 'petals' || style === 'cubes' ? 110 : 200;
-    this.blood(ctr.x, ctr.y, 1, boom / 2, 1.25, 2.4);
-    this.blood(ctr.x, ctr.y, -1, boom / 2, 1.25, 2.4);
-    // a clean cut shows for a moment before the blood does
-    if (style !== 'cubes')
-      for (const s of [1, -1, 1, -1]) this.burst(ctr.x, ctr.y + R(-60, 60), s, R(260, 420));
-    this.mist(ctr.x, ctr.y, 16, 2);
-    this.splatLens(style === 'petals' ? 6 : 13, 1.25);
-    this.fountains.push({
-      x: ctr.x,
-      y: style === 'tear' ? ctr.y : -70,
-      t: style === 'burst' ? 50 : style === 'waist' ? 70 : 105,
-      dir: 0,
-    });
+    return made;
   }
 
   /** Blood keeps coming out of here for t ticks, straight up or towards `dir`. */
@@ -585,7 +644,7 @@ export class Fx {
     this.fountains.push({ x, y, t, dir });
   }
   /** What comes out of a neck, and out of a head that has burst. */
-  private behead({ x, y }: Pt, burst: boolean, dir: number) {
+  private behead({ x, y }: Pt, burst: boolean, dir: number, real: boolean) {
     const { gore } = this;
     if (burst) {
       gore.add('brain', x, y, dir * 3, -17, { s: 1.5 });
@@ -605,10 +664,12 @@ export class Fx {
     }
     this.mist(x, y, 12, 1.6);
     this.splatLens(burst ? 11 : 7, 1.2);
-    this.fountains.push({ x, y, t: 58, dir: 0 });
+    if (!real) this.fountains.push({ x, y, t: 58, dir: 0 });
   }
 
   update() {
+    for (const d of this.due) if (--d.t < 0) d.go();
+    if (this.due.length) this.due = this.due.filter((d) => d.t >= 0);
     for (const f of this.fountains) {
       f.t--;
       const k = 0.55 + 0.45 * Math.sin(f.t * 0.7);
@@ -833,6 +894,26 @@ export class Fx {
     c.globalAlpha = 1;
   }
 }
+
+/** Where a rope of guts comes out of one half of a body: out of the cut that faces the other half. */
+function end(p: Piece, other: Piece): Anchor {
+  const { part } = p;
+  if (!part?.mouths.length) return () => p;
+  let on = 0,
+    near = Infinity;
+  part.mouths.forEach((_, i) => {
+    part.mouth(i, MID, WAY);
+    const d = Math.hypot(MID.x - other.x, MID.y + other.y);
+    if (d < near) [on, near] = [i, d];
+  });
+  return () => {
+    part.mouth(on, MID, WAY);
+    return { x: MID.x - WAY.x * 6, y: -MID.y + WAY.y * 6, z: MID.z - WAY.z * 6 };
+  };
+}
+const MID = new Vector3(),
+  WAY = new Vector3(),
+  between = (a: Pt, b: Pt, k: number) => ({ x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k });
 
 /** The picture of a body with raw flesh along every cut. */
 function carve(src: HTMLCanvasElement, polys: Pt[][]) {

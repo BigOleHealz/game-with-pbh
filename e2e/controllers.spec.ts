@@ -3,7 +3,7 @@ import { run, setup } from './drive.ts';
 
 const twoPads = (page: Page) => run(page, (w) => {
   w.plug(0); w.plug(1); w.step();
-  w.tap(0, 13); w.tap(0, 0); // TWO PLAYERS, which also seats this controller
+  w.tap(0, 13); w.tap(0, 13); w.tap(0, 0); // TWO PLAYERS, which also seats this controller
   w.tap(1, 0);
   return w.look();
 });
@@ -50,7 +50,7 @@ test('one controller plus keyboard, with either as player 1', async ({ page }) =
   await setup(page);
   expect(await run(page, (w) => {
     w.plug(0); w.step();
-    w.tap(0, 13); w.tap(0, 0);
+    w.tap(0, 13); w.tap(0, 13); w.tap(0, 0);
     w.key('KeyF'); w.key('Enter'); w.tap(0, 0); w.tap(0, 0);
     return [w.look(), w.g.seats.duo[1]];
   })).toMatchObject([{ screen: 'fight', pads: [0, -1] }, 'keys']);
@@ -58,7 +58,7 @@ test('one controller plus keyboard, with either as player 1', async ({ page }) =
   expect(await run(page, (w) => { w.unplug(0); w.step(); w.key('KeyF'); w.key('KeyJ'); return w.look(); })).toMatchObject({ paused: true, missing: [0] });
   expect(await run(page, (w) => { w.key('Enter'); w.key('KeyP'); return [w.look(), w.g.seats.duo]; })).toMatchObject([{ paused: false, missing: [] }, ['keys', 'keys']]);
 
-  await run(page, (w) => { w.key('KeyP'); w.key('KeyW'); w.key('Enter'); w.key('KeyS'); w.key('Enter'); }); // QUIT, TWO PLAYERS
+  await run(page, (w) => { w.key('KeyP'); w.key('KeyW'); w.key('Enter'); w.key('KeyS'); w.key('KeyS'); w.key('Enter'); }); // QUIT, TWO PLAYERS
   expect(await run(page, (w) => {
     w.key('KeyF'); w.plug(0); w.tap(0, 0); w.key('KeyF'); w.tap(0, 0); w.key('Enter');
     return [w.look(), w.g.seats.duo[0]];
@@ -68,7 +68,7 @@ test('one controller plus keyboard, with either as player 1', async ({ page }) =
 test('keyboard only, two players on one keyboard', async ({ page }) => {
   await setup(page);
   expect(await run(page, (w) => {
-    w.key('KeyS'); w.key('Enter');
+    w.key('KeyS'); w.key('KeyS'); w.key('Enter');
     w.key('KeyF'); w.key('KeyJ'); w.key('KeyF'); w.key('KeyJ'); w.key('KeyF');
     w.step(200);
     const presses: unknown[] = [], think = w.g.inputs.bind(w.g);
@@ -89,7 +89,7 @@ test('a solo fight can move from keyboard to controller and back', async ({ page
 test('watching a fight lets one controller pick both fighters', async ({ page }) => {
   await setup(page);
   const see = () => run(page, (w) => [w.g.screen, w.g.mode, w.g.pick, w.g.locked]);
-  await run(page, (w) => { w.plug(0); w.step(); w.tap(0, 13); w.tap(0, 13); w.tap(0, 0); }); // WATCH A SLAUGHTER
+  await run(page, (w) => { w.plug(0); w.step(); w.tap(0, 13); w.tap(0, 13); w.tap(0, 13); w.tap(0, 0); }); // WATCH A SLAUGHTER
   expect(await see()).toEqual(['select', 'demo', ['vesna', 'gozan'], [false, false]]);
   await run(page, (w) => { w.tap(0, 15); w.tap(0, 0); w.tap(0, 14); });
   expect(await see()).toEqual(['select', 'demo', ['gozan', 'vesna'], [true, false]]);

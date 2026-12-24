@@ -81,7 +81,13 @@ export function guts(c: C2, pts: Place[], w = 15) {
 }
 
 /** A severed head, held up by the hair or on the end of something, with a ragged neck. */
-export function severed(c: C2, v: FighterView, at: Pt, rot: number, size = 1, face = v.face) {
+export function severed(c: C2, v: FighterView, at: Place, rot: number, size = 1, face = v.face) {
+  if (v.look.actor) {
+    // the real one
+    v.headAt = shown.place(c, at, size, rot);
+    v.headFace = face;
+    return;
+  }
   const s = v.look.headScale * size;
   c.save();
   c.translate(at.x, at.y);
@@ -92,17 +98,13 @@ export function severed(c: C2, v: FighterView, at: Pt, rot: number, size = 1, fa
   c.fill(new Path2D('M-17,16 L17,16 L15,40 L8,33 L3,46 L-4,35 L-10,43 L-15,32 Z'));
   c.fillStyle = '#c4122e';
   c.fill(new Path2D('M-14,16 L14,16 L12,34 L7,29 L3,40 L-4,31 L-9,38 L-12,29 Z'));
-  if (v.look.actor) {
-    // a model's portrait has shoulders too
-    c.beginPath();
-    c.ellipse(0, -4, 36, 37, 0, 0, 7);
-    c.clip();
-  }
   v.drawHead(c, 0, 0, 1, 0, face);
   c.restore();
 }
 /** What is left where a head was. */
 export function stump(c: C2, v: FighterView, s = 1) {
+  // 3D bodies have one of their own
+  if (v.look.actor) return;
   const { x, y } = neck(v),
     { chest, head } = v.j,
     a = Math.atan2(head.y - chest.y, head.x - chest.x) + Math.PI / 2;
