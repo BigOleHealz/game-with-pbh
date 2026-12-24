@@ -1,12 +1,10 @@
 import { H, W } from './camera.ts';
 import { text } from './hud.ts';
-import { CHARS } from './moves.ts';
 import { overlay } from './overlay.ts';
 import type { Game } from './main.ts';
 import { settings } from './settings.ts';
-import { ESCAPE, type State } from './sim.ts';
+import type { State } from './sim.ts';
 import { arena, pauseMenu, results, select, title } from './screens.ts';
-import { fightKeys, line } from './glyphs.ts';
 
 export const $ = (id: string) => document.getElementById(id) as HTMLCanvasElement;
 export const mk = () => document.createElement('canvas');
@@ -21,41 +19,6 @@ function projectiles(game: Game, c: CanvasRenderingContext2D) {
     look.drawShot(c, pal, game.t);
     c.restore();
     if (look.shotSplash && game.t % 2) game.fx.splash(q.x, 2, 1.4);
-  }
-}
-
-/** Tell a player what to press next to something they can pick up, and while they hold it. */
-function prompts(game: Game, h: CanvasRenderingContext2D) {
-  for (const f of game.sim.f) {
-    if (game.mode === 'demo' || (game.mode === '1p' && f.id)) continue;
-    const by = game.sim.f[f.id ? 0 : 1];
-    if (f.st === 'held' && by.st === 'throw' && by.t <= ESCAPE) {
-      const [x, y] = game.cam.toScreen(f.x, -CHARS[f.ch].height - 60),
-        [{ lp, lk }] = fightKeys(game, f.id);
-      line(h, `${lp} + ${lk}  =  ESCAPE`, x * W, Math.max(125, (1 - y) * H), 36, '#ffec3d');
-      continue;
-    }
-    const { arena } = game.sim,
-      free = f.st === 'idle' || f.st === 'walk' || f.st === 'crouch',
-      o = f.st === 'carry' ? arena.held(f.id) : free ? game.sim.reachable(f) : null;
-    if (!o) continue;
-    const [x, y] = game.cam.toScreen(o.x, (free ? f.y - CHARS[f.ch].height : o.y - o.spec.height) - 40),
-      [{ lp, hp }] = fightKeys(game, f.id),
-      s = f.st === 'carry' ? 'ANY ATTACK  =  SMASH' : `${lp} + ${hp}  =  LIFT`;
-    line(h, s, Math.max(130, Math.min(W - 130, x * W)), Math.max(125, (1 - y) * H), 30, '#ffec3d');
-  }
-}
-
-/** Mark a hazard that is about to strike. */
-function dangers(game: Game, h: CanvasRenderingContext2D) {
-  for (const { st, t, spec, x: mid } of game.sim.arena.hazards) {
-    if (st !== 'warn') continue;
-    const [x, y] = game.cam.toScreen(mid, -spec.height - 190),
-      at = Math.max(110, Math.min(W - 110, x * W)),
-      up = Math.max(165, (1 - y) * H),
-      big = game.calm ? 1 : 1 + 0.08 * Math.sin(t * 0.45);
-    text(h, '危', at, up, 104 * big, '#ffec3d', { jp: true, al: 'center', skew: 0, ink: '#a8002c' });
-    text(h, 'GET OUT', at, up + 72, 34, '#fff', { al: 'center', ink: '#a8002c' });
   }
 }
 
@@ -96,27 +59,14 @@ export function render(game: Game) {
   h.clearRect(0, 0, W, H);
   game.fx.drawLens(h);
   if (game.screen === 'fight') {
-    game.hud.draw(h, s, game.t, game.mode);
+    game.hud.draw(h, s, game.t);
     if (s.phase === 'end') results(game, h);
-    if (s.phase === 'dizzy' && game.mode !== 'demo' && !(game.mode === '1p' && s.winner === 1))
-      line(
-        h,
-        `GET CLOSE + ${fightKeys(game, s.winner as 0 | 1)[0].hp}  =  FINISHER`,
-        640,
-        430,
-        38,
-        '#ffec3d',
-      );
-    if (s.phase === 'fight') {
-      dangers(game, h);
-      prompts(game, h);
-    }
     if (game.paused) pauseMenu(game, h);
   } else if (game.screen === 'title') title(game, h);
   else if (game.screen === 'arena') arena(game, h);
   else select(game, h);
   if (game.showInput) overlay(game, h);
   // some browsers only unlock audio on a click or key press, never on a controller button
-  if (game.snd.refused && !game.snd.muted)
+  if (game.snd.refused && !game.snd.muted && (game.screen !== 'fight' || game.paused))
     text(h, 'CLICK OR PRESS ANY KEY ONCE FOR SOUND', 640, 128, 28, '#8ff4ff', { al: 'center', skew: 0 });
 }

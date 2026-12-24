@@ -44,17 +44,59 @@ test('controllers shake harder for harder hits, and ones that cannot shake do no
   expect(errors).toEqual([]);
 });
 
-test('during a fight, blood on the camera and lettering stay out of the way', async ({ page }) => {
+test('during a fight, blood on the camera stays out of the way', async ({ page }) => {
   await setup(page);
   const r = await run(page, (w) => {
     w.key('Enter'); w.key('Space');
     while (w.g.sim.phase === 'intro') w.g.tick();
     for (let n = 0; n < 30; n++) w.g.on({ e: 'hit', x: 0, y: -150, dir: 1, gore: 7, kind: 'blunt', vic: 1, dmg: 5, power: 'special', counter: true });
     w.g.draw();
-    const { lens, words } = w.g.fx;
-    return { n: lens.length, inWay: lens.filter((l: any) => l.x > 150 && l.x < 1130).length, low: words.filter((q: any) => q.y > -370).length };
+    const { lens } = w.g.fx;
+    return { n: lens.length, inWay: lens.filter((l: any) => l.x > 150 && l.x < 1130).length };
   });
-  expect(r).toEqual({ n: 22, inWay: 0, low: 0 });
+  expect(r).toEqual({ n: 22, inWay: 0 });
+});
+
+test('during a fight, the only words are the clock and one short callout at the top', async ({ page }) => {
+  await setup(page);
+  const r = await run(page, (w) => {
+    const g = w.g, ctx = g.hudC, seen: { s: string; y: number }[] = [], fill = ctx.fillText.bind(ctx);
+    w.key('Enter'); w.key('Space');
+    ctx.fillText = (s: string, x: number, y: number) => {
+      const m = ctx.getTransform();
+      seen.push({ s, y: m.f / (ctx.canvas.height / 720) });
+      fill(s, x, y);
+    };
+    const words = (all = true) => { seen.length = 0; if (all) g.draw(); else g.hud.draw(ctx, g.sim, g.t); return seen.splice(0).filter((q) => !/^\d\d$/.test(q.s)); };
+    g.inputs = () => [w.noInput(), w.noInput()];
+    w.step(200);
+    const quiet = words(), out: Record<string, { said: string[]; low: number; ms: number }> = {};
+    const [a, b] = g.sim.f;
+    // everything that used to put words up: a full meter, a long combo, a boulder in reach, a hazard waking
+    a.meter = b.meter = 100; a.combo = 12; a.comboT = 50;
+    a.x = g.sim.arena.objects[0].x;
+    for (const h of g.sim.arena.hazards) { h.st = 'warn'; h.t = 60; }
+    const busy = words();
+    const hit = { e: 'hit', x: 0, y: -150, dir: 1, gore: 7, kind: 'blunt', vic: 1, dmg: 5, power: 'special', counter: true };
+    for (const e of [hit, { ...hit, e: 'splat' }, { e: 'superStart', who: 0 }, { e: 'finishThem' }, { e: 'crush', vic: 1, x: 0 }, { e: 'dice', vic: 1, style: 'burst' }, { e: 'ko' }] as any[]) {
+      g.hud.call = null; g.slow = 0;
+      g.on(e);
+      const now = words(false); // drawing the whole scene is slow
+      let n = 0;
+      while (g.hud.call && n < 300) { w.step(); n++; }
+      out[e.e] = { said: now.map((q) => q.s), low: Math.max(0, ...now.map((q) => q.y)), ms: (n * 1000) / 60 };
+    }
+    return { quiet, busy, out };
+  });
+  expect(r.quiet).toEqual([]);
+  expect(r.busy).toEqual([]);
+  expect(r.out.hit.said).toEqual([]);
+  expect(r.out.splat.said).toEqual([]);
+  for (const e of ['superStart', 'finishThem', 'crush', 'dice', 'ko']) {
+    expect(r.out[e].said).toHaveLength(1);
+    expect(r.out[e].low).toBeLessThan(80);
+    expect(r.out[e].ms).toBeLessThan(1100); // slow motion included
+  }
 });
 
 test('the lake fills as blood is spilled, the eye turns to a big hit, and both start afresh in the next match', async ({ page }) => {

@@ -387,7 +387,7 @@ function moves(game: Game, h: C2) {
       ['SWEEP', on((m) => `${m.d} + ${m.lk}`)],
       ['THROW, OR ESCAPE ONE', on((m) => `${m.lp} + ${m.lk}`)],
       ['BACK THROW', on((m) => `BACK + ${m.lp} + ${m.lk}`)],
-      ['LIFT A BOULDER', on((m) => `${m.lp} + ${m.hp}`)],
+      ['LIFT A BOULDER, THEN SMASH IT', on((m) => `${m.lp} + ${m.hp}, THEN ANY ATTACK`)],
       ['BLOCK', 'HOLD BACK'],
       ['DASH', 'DOUBLE TAP LEFT OR RIGHT'],
       [`ULTRA: ${C.ultra.name}`, `FULL METER, ${on((m) => m.su)}`],

@@ -36,16 +36,6 @@ interface Bit {
   k: 'spark' | 'mist' | 'ring' | 'splash' | 'petal' | 'slash' | 'guard';
   a: number;
 }
-interface Word {
-  s: string;
-  x: number;
-  y: number;
-  t: number;
-  rot: number;
-  size: number;
-  c: string;
-  life: number;
-}
 interface Burst {
   x: number;
   y: number;
@@ -64,17 +54,9 @@ interface Lens {
   drip: number;
   seed: number;
 }
-const SFX = {
-  slash: ['ザシュッ', 'ズバァ', 'ザクッ', '斬'],
-  blunt: ['ドゴォ', 'バキッ', 'グシャ', '破'],
-  block: ['ガキン', 'ギンッ'],
-  kill: ['グチャァ', 'ブシャァ', '死'],
-} as const;
-
 export class Fx {
   drops: Drop[] = [];
   bits: Bit[] = [];
-  words: Word[] = [];
   lens: Lens[] = [];
   bursts: Burst[] = [];
   /** Organs, bones, severed parts and intestines. */
@@ -130,7 +112,6 @@ export class Fx {
   /** Between rounds, the blood and guts on the floor stay. `all` wipes those too. */
   clear(all = false) {
     this.gore.clear(all);
-    this.words = [];
     this.fountains = [];
     this.bursts = [];
     if (all) {
@@ -260,7 +241,6 @@ export class Fx {
     this.mist(x, -60, 14, 2);
     this.splatLens(11, 1.2);
     this.fountains.push({ x, y: -10, t: 45, dir: 0 });
-    this.word('kill', x, -120, 130);
   }
   /**
    * Solid gore for a hit. `g` is how gory the move is: light hits cost a scrap of meat,
@@ -296,19 +276,6 @@ export class Fx {
         k: 'petal',
         a: R(0, 6),
       });
-  }
-  word(k: keyof typeof SFX, x: number, y: number, size: number) {
-    this.words.push({
-      s: pick(SFX[k]),
-      x: x + pick([-1, 1]) * R(110, 190),
-      // over everyone's head and soon gone, except when the fight is over
-      y: k === 'kill' ? y - R(90, 150) : -R(375, 400),
-      t: 0,
-      rot: R(-0.35, 0.35),
-      size,
-      c: k === 'block' ? '#8ff4ff' : pick(['#ffec3d', '#ff2a4d', '#ffffff']),
-      life: k === 'kill' ? 38 : 26,
-    });
   }
   /** Blood on the camera. While the fight is `live` it stays small, brief and in the upper corners. */
   splatLens(n: number, big = 1, live = false) {
@@ -498,7 +465,6 @@ export class Fx {
       t: style === 'burst' ? 50 : 105,
       dir: 0,
     });
-    this.word('kill', ctr.x, ctr.y - 60, 130);
   }
 
   update() {
@@ -547,7 +513,6 @@ export class Fx {
       return b.t < b.life;
     });
     this.gore.update();
-    this.words = this.words.filter((w) => ++w.t < w.life);
     this.lens = this.lens.filter((l) => ++l.t < 260);
   }
 
@@ -739,28 +704,6 @@ export class Fx {
       }
     }
     c.restore();
-    for (const w of this.words) {
-      const k = w.t < 6 ? 1.9 - w.t * 0.15 : 1 + (w.t - 6) * 0.004;
-      c.save();
-      c.translate(w.x + R(-2, 2), w.y + R(-2, 2));
-      c.rotate(w.rot);
-      c.transform(1, 0, -0.22, 1, 0, 0);
-      c.scale(k, k);
-      c.globalAlpha = Math.min(1, (w.life - w.t) / 10);
-      c.font = `900 ${w.size}px "Hiragino Kaku Gothic StdN","Hiragino Sans","Yu Gothic","Noto Sans CJK JP",sans-serif`;
-      c.textAlign = 'center';
-      c.textBaseline = 'middle';
-      c.lineJoin = 'round';
-      c.strokeStyle = '#fff';
-      c.lineWidth = w.size * 0.3;
-      c.strokeText(w.s, 0, 0);
-      c.strokeStyle = '#0a0010';
-      c.lineWidth = w.size * 0.2;
-      c.strokeText(w.s, 0, 0);
-      c.fillStyle = w.c;
-      c.fillText(w.s, 0, 0);
-      c.restore();
-    }
   }
 
   /** Blood hitting the "camera". Drawn in screen space. */
