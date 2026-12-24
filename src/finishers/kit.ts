@@ -1,10 +1,11 @@
 // What the finishers share: ways to bleed, and pieces of people drawn in the hands of others.
 import type { FighterView } from '../fighterView.ts';
 import type { PieceKind } from '../gore.ts';
-import { picture } from '../goreArt.ts';
 import type { MoveId } from '../moves.ts';
 import type { Atk, Pose } from '../poses.ts';
 import type { C2, Pt } from '../rig.ts';
+import type { Organ } from '../world/organs.ts';
+import { shown, type Place } from '../shown.ts';
 import { between, type Cue, type Cut } from '../ultimates/show.ts';
 
 export type Cues = Cut['act']['cues'];
@@ -48,14 +49,13 @@ export function thump(q: Cue, x: number, k: number) {
   q.shake(8 + k * 20);
 }
 
-/** An organ or a bone, as in the gore that flies about. */
-export function organ(c: C2, k: Exclude<PieceKind, 'body'>, at: Pt, s = 1, rot = 0) {
-  c.save();
-  c.translate(at.x, at.y);
-  c.rotate(rot);
-  c.scale(s, s);
-  c.drawImage(picture(k), -48, -48, 96, 96);
-  c.restore();
+/** An organ or a bone, held up in 3D. */
+export function organ(c: C2, k: Organ, at: Place, s = 1, rot = 0) {
+  shown.organ(c, k, at, s, rot);
+}
+/** Bare muscle, thickest between its joints. w is how wide it is. */
+export function sinew(c: C2, pts: Place[], w: number) {
+  shown.cord(c, pts, w / 2, true);
 }
 /** An inked shape, wet inside. */
 export function wound(c: C2, p: Path2D, fill: string) {
@@ -66,44 +66,9 @@ export function wound(c: C2, p: Path2D, fill: string) {
   c.fillStyle = fill;
   c.fill(p);
 }
-/** A thick inked line with a highlight. */
-export function gutLine(c: C2, p: Path2D, w: number, colour = '#d8566c', shine = '#ffc2c8') {
-  c.lineCap = c.lineJoin = 'round';
-  for (const [col, l] of [
-    ['#1a0008', w + 6],
-    [colour, w],
-    [shine, w * 0.28],
-  ] as const) {
-    c.strokeStyle = col;
-    c.lineWidth = l;
-    c.stroke(p);
-  }
-}
-/** A loop of intestine, bulging along its length. */
-export function guts(c: C2, pts: Pt[], w = 15) {
-  c.save();
-  for (const [col, r, oy] of [
-    ['#1a0008', w / 2 + 3, 0],
-    ['#b8405a', w / 2, 0],
-    ['#ee8092', w / 2 - 2.4, -1.4],
-    ['#ffdcdc', w * 0.13, -3],
-  ] as const) {
-    c.fillStyle = col;
-    c.beginPath();
-    for (let i = 0; i + 1 < pts.length; i++) {
-      const a = pts[i],
-        b = pts[i + 1],
-        n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / (w * 0.55)));
-      for (let k = 0; k < n; k++) {
-        const p = between(a, b, k / n),
-          q = r * (1 + 0.13 * Math.sin((i * n + k) * 1.35));
-        c.moveTo(p.x + q, p.y + oy);
-        c.arc(p.x, p.y + oy, q, 0, 7);
-      }
-    }
-    c.fill();
-  }
-  c.restore();
+/** A loop of intestine, w wide. */
+export function guts(c: C2, pts: Place[], w = 15) {
+  shown.cord(c, pts, w / 2);
 }
 
 /** A severed head, held up by the hair or on the end of something, with a ragged neck. */
@@ -136,15 +101,21 @@ export function stump(c: C2, v: FighterView, s = 1) {
   c.translate(x, y);
   c.rotate(a);
   c.scale(s, s);
-  for (const [col, d] of [
-    ['#1a0008', 'M-23,9 L-20,-7 L-13,-2 L-7,-13 L0,-4 L7,-14 L13,-3 L20,-9 L23,9 Z'],
-    ['#a80f2a', 'M-19,8 L-17,-3 L-12,2 L-7,-8 L0,0 L7,-9 L12,1 L17,-4 L19,8 Z'],
-    ['#ff5f74', 'M-12,6 L-7,-3 L0,3 L7,-4 L12,6 Z'],
-    ['#f3e2c4', 'M-5,6 L-6,-9 L-1,-6 L2,-11 L6,-7 L5,6 Z'],
-  ]) {
-    c.fillStyle = col;
-    c.fill(new Path2D(d));
-  }
+  sinew(
+    c,
+    [
+      { x: 0, y: 14, z: 0 },
+      { x: 0, y: -5, z: 0 },
+    ],
+    34,
+  );
+  for (const [dx, z, turn] of [
+    [-9, 8, 1.3],
+    [10, 5, 1.9],
+    [1, -9, 1.6],
+  ])
+    organ(c, 'strip', { x: dx, y: -5, z }, 0.42, turn);
+  organ(c, 'vertebra', { x: 0, y: -9, z: 1 }, 0.62);
   c.restore();
 }
 /** A backbone hanging from a point, swinging. Returns its bones from top to bottom. */
@@ -158,22 +129,11 @@ export function backbone(c: C2, from: Pt, angle: number, n: number, sway: number
     x += Math.sin(a) * 13 * s;
     y += Math.cos(a) * 13 * s;
   }
-  const line = new Path2D();
-  all.forEach((p) => line.lineTo(p.x, p.y));
-  gutLine(c, line, 8 * s, '#c4122e', '#ff7a8c');
+  sinew(c, all, 11 * s);
   all.forEach((p, i) => {
     const q = all[i + 1] ?? all[i - 1],
-      turn = Math.atan2((q.y - p.y) * (i + 1 < n ? 1 : -1), (q.x - p.x) * (i + 1 < n ? 1 : -1)),
-      k = s * (1.15 - (i / n) * 0.5);
-    c.save();
-    c.translate(p.x, p.y);
-    c.rotate(turn - Math.PI / 2);
-    c.scale(k, k);
-    c.fillStyle = '#1a0008';
-    c.fill(new Path2D('M-10,-7 L10,-7 L19,-3 L18,4 L9,8 L-9,8 L-18,4 L-19,-3 Z'));
-    c.fillStyle = i % 4 === 3 ? '#e8b0a0' : '#f8ead2';
-    c.fill(new Path2D('M-8,-4 L8,-4 L15,-1 L14,2 L7,5 L-7,5 L-14,2 L-15,-1 Z'));
-    c.restore();
+      turn = Math.atan2((q.y - p.y) * (i + 1 < n ? 1 : -1), (q.x - p.x) * (i + 1 < n ? 1 : -1));
+    organ(c, 'vertebra', { ...p, z: 18 }, s * (1.15 - (i / n) * 0.5), turn - Math.PI / 2);
   });
   return all;
 }

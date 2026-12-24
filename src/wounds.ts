@@ -44,24 +44,48 @@ export interface Scar {
   seed: number;
 }
 
+/** Blood that has just landed on them, in the fight's units. */
+export interface Splash extends Pt {
+  z: number;
+  /** How wide it spreads. */
+  r: number;
+}
+/** Blood on a drawn fighter: where it is as for a Scar, and how wide in world units. */
+export type Spot = Pick<Scar, 'part' | 't' | 'off' | 'r' | 'seed'>;
+/** The most splashes a drawn fighter wears. */
+const MAX_SPOTS = 46;
+
 /** The most wounds from blows on one fighter. After that, the nearest one gets worse. */
 export const MAX_WOUNDS = 12;
 /** Health lost over the match that makes a fighter about two thirds wrecked. */
 const TOLL = 95;
 
-/** The limbs of a drawn fighter. A far one is only picked when nothing nearer was hit. */
-const LIMBS: [a: keyof Joints, b: keyof Joints, part: number, inside: Inside, far: number][] = [
-  ['s1', 'e1', 50, 'limb', 0],
-  ['e1', 'h1', 51, 'limb', 0],
-  ['hip', 'k1', 30, 'limb', 0],
-  ['k1', 'f1', 31, 'limb', 0],
-  ['hip', 'chest', 40, 'ribs', 0],
-  ['head', 'head', 60, 'skull', 0],
-  ['s2', 'e2', 10, 'limb', 30],
-  ['e2', 'h2', 11, 'limb', 30],
-  ['hip', 'k2', 20, 'limb', 30],
-  ['k2', 'f2', 21, 'limb', 30],
+/** The limbs of a fighter, and how thick they are. A far one is only picked when nothing nearer was hit. */
+type Limb = [a: keyof Joints, b: keyof Joints, part: number, inside: Inside, far: number, thick: number];
+const LIMBS: Limb[] = [
+  ['s1', 'e1', 50, 'limb', 0, 15],
+  ['e1', 'h1', 51, 'limb', 0, 13],
+  ['hip', 'k1', 30, 'limb', 0, 20],
+  ['k1', 'f1', 31, 'limb', 0, 15],
+  ['hip', 'chest', 40, 'ribs', 0, 36],
+  ['head', 'head', 60, 'skull', 0, 30],
+  ['s2', 'e2', 10, 'limb', 30, 15],
+  ['e2', 'h2', 11, 'limb', 30, 13],
+  ['hip', 'k2', 20, 'limb', 30, 20],
+  ['k2', 'f2', 21, 'limb', 30, 15],
 ];
+/** How far along a limb a place is, from 0 to 1, and how far from its middle. */
+function along(o: Pt, j: Joints, [a, b]: Limb) {
+  const p = j[a],
+    q = j[b],
+    dx = q.x - p.x,
+    dy = q.y - p.y,
+    t = clamp(((o.x - p.x) * dx + (o.y - p.y) * dy) / (dx * dx + dy * dy || 1));
+  return { t, d: Math.hypot(p.x + dx * t - o.x, p.y + dy * t - o.y) };
+}
+/** Whether a place is inside a body. */
+export const within = (x: number, y: number, z: number, j: Joints) =>
+  Math.abs(z) < 40 && LIMBS.some((l) => Math.hypot(along({ x, y }, j, l).d, z) < l[5]);
 
 export class Wounds {
   /** Health lost since the match began. A new round gives health back, but not skin. */
@@ -70,6 +94,9 @@ export class Wounds {
   fresh: Blow[] = [];
   marks: Mark[] = [];
   scars: Scar[] = [];
+  /** Blood the 3D figure has yet to look up on its skin. */
+  splashes: Splash[] = [];
+  spots: Spot[] = [];
   /** The belly is open, 0 to 1. */
   belly = 0;
 
@@ -89,21 +116,16 @@ export class Wounds {
     if (this.fresh.length > 4) this.fresh.shift();
     let best = LIMBS[0],
       near = 1e9,
-      along = 0;
+      far = 0;
     for (const l of LIMBS) {
-      const p = j[l[0]],
-        q = j[l[1]],
-        dx = q.x - p.x,
-        dy = q.y - p.y,
-        t = clamp(((b.x - p.x) * dx + (b.y - p.y) * dy) / (dx * dx + dy * dy || 1)),
-        d = Math.hypot(p.x + dx * t - b.x, p.y + dy * t - b.y) + l[4];
-      if (d < near) [best, near, along] = [l, d, t];
+      const { t, d } = along(b, j, l);
+      if (d + l[4] < near) [best, near, far] = [l, d + l[4], t];
     }
     worsen(
       this.scars,
       {
         part: best[2],
-        t: clamp(along + R(-0.18, 0.18), 0.12, 0.9),
+        t: clamp(far + R(-0.18, 0.18), 0.12, 0.9),
         off: R(-0.45, 0.45),
         r: 0.4 + b.force * 0.45,
         depth: this.bite(b.force),
@@ -115,6 +137,20 @@ export class Wounds {
       0.22,
       1,
     );
+  }
+  /** Someone's blood lands on them. */
+  splash(s: Splash, j: Joints) {
+    this.splashes.push(s);
+    if (this.splashes.length > 24) this.splashes.shift();
+    let best = LIMBS[0],
+      near = 1e9,
+      far = 0;
+    for (const l of LIMBS) {
+      const { t, d } = along(s, j, l);
+      if (d - l[5] < near) [best, near, far] = [l, d - l[5], t];
+    }
+    this.spots.push({ part: best[2], t: far, off: R(-0.8, 0.8), r: s.r, seed: Math.floor(R(0, 40)) });
+    if (this.spots.length > MAX_SPOTS) this.spots.shift();
   }
   /** The same blow cuts deeper into someone who is already in pieces. */
   bite(force: number) {

@@ -1,5 +1,4 @@
 import { PerspectiveCamera, Vector3 } from 'three';
-import type { Pt } from './rig.ts';
 import type { Sim } from './sim.ts';
 
 /** Where an ultimate wants the camera. Orbit and roll are as the camera has them, whichever way anyone faces. */
@@ -27,11 +26,6 @@ export const FOV = 36,
   DIST = H / 2 / Math.tan((FOV * Math.PI) / 360);
 /** How far the eye is above what it looks at, so that the floor reads as a floor. */
 const RISE = 62;
-
-/** Height of the eye over the floor when the camera is at rest. */
-export const REST = GROUND - H / 2 + RISE;
-/** How far in front of the fight line the floor is, `down` units below it on screen. */
-const floorDepth = (down: number) => (down * DIST) / (REST + down);
 
 export class Camera {
   x = 0;
@@ -68,15 +62,6 @@ export class Camera {
     eye.lookAt(x, y, 0);
     eye.updateMatrixWorld();
   }
-
-  /** Things on the floor are kept as x, and how far below the fight line they look from a camera at rest.
-   *  This says where on the fight line's plane they look from here. */
-  lay = (q: Pt): Pt => {
-    if (q.y <= 0) return q;
-    const { x, y, z } = this.eye.position,
-      k = z / (z - floorDepth(q.y));
-    return { x: x + (q.x - x) * k, y: y * (k - 1) };
-  };
 
   /** The part of the fight line that is on screen: left, top, right, bottom, with y down. */
   view(): [number, number, number, number] {

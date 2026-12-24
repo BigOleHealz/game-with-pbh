@@ -1,32 +1,61 @@
-// Blood, sparks, manga lettering and dismemberment. The solid gore lives in gore.ts.
+// Blood, sparks and dismemberment. The solid gore lives in gore.ts, and world/gore3d.ts draws it and the blood.
 import type { FighterView } from './fighterView.ts';
 import { Gore, INNARDS, type Anchor, type Piece } from './gore.ts';
-import { drawPiece, drawRope, type Place } from './goreArt.ts';
 import type { DiceStyle } from './moves.ts';
 import type { Pt } from './rig.ts';
 import type { StageDef } from './stages.ts';
+import { slab, thickness } from './world/slab.ts';
 type C2 = CanvasRenderingContext2D;
 const R = (a: number, b: number) => a + Math.random() * (b - a);
 const pick = <T>(a: readonly T[]) => a[Math.floor(Math.random() * a.length)];
-const INK = '#1a0008';
+/** The most drops, strings and unpainted stains at once. */
 const MAX_DROPS = 620;
+export const MAX_STRANDS = 30;
+const MAX_STAINS = 900;
+/** Drops that may land on fighters and scenery in one tick. The rest fly past. */
+const CATCH = 5;
 const hash = (n: number) => {
   const s = Math.sin(n * 127.1) * 43758.5453;
   return s - Math.floor(s);
 };
 
-interface Drop {
+/** Blood in the air. x and y are as in the fight rules, and z is toward the camera. */
+export interface Drop {
   x: number;
   y: number;
+  z: number;
   vx: number;
   vy: number;
+  vz: number;
   r: number;
-  fl: number;
-  hi: boolean;
+  /** Which of the solids it is inside of, and so can't land on until it has left them. -1 before its first tick. */
+  in: number;
 }
-interface Bit {
+/** A string of blood, which stretches until it tears. */
+export interface Strand {
+  p: { x: number; y: number; z: number; vx: number; vy: number; vz: number; down: boolean }[];
+  r: number;
+  t: number;
+}
+/** Blood that has reached the floor and is waiting to be painted there. */
+export interface Stain {
+  x: number;
+  z: number;
+  r: number;
+  /** The way it was going, which it is drawn out in. */
+  vx: number;
+  vz: number;
+}
+/** Something that blood can land on. */
+export interface Solid {
+  holds(x: number, y: number, z: number): boolean;
+  /** Returns whether it left a mark. */
+  take(d: Drop): boolean;
+}
+export interface Bit {
   x: number;
   y: number;
+  z?: number;
   vx: number;
   vy: number;
   t: number;
@@ -35,16 +64,6 @@ interface Bit {
   c: string;
   k: 'spark' | 'mist' | 'ring' | 'splash' | 'petal' | 'slash' | 'guard';
   a: number;
-}
-interface Burst {
-  x: number;
-  y: number;
-  a: number;
-  dir: number;
-  r: number;
-  t: number;
-  life: number;
-  seed: number;
 }
 interface Lens {
   x: number;
@@ -58,54 +77,35 @@ export class Fx {
   drops: Drop[] = [];
   bits: Bit[] = [];
   lens: Lens[] = [];
-  bursts: Burst[] = [];
+  strands: Strand[] = [];
+  /** Emptied by whoever paints the floor. */
+  stains: Stain[] = [];
+  /** All blood that has landed should be wiped off everything. */
+  wiped = false;
+  /** Fighters, walls and objects. */
+  solids: Solid[] = [];
   /** Organs, bones, severed parts and intestines. */
   gore = new Gore({
-    stain: (x, fl, r) => this.splat(x, fl, r),
-    drip: (x, y, vx, vy, fl) => {
-      if (this.drops.length < MAX_DROPS) this.drops.push({ x, y, vx, vy, r: R(2, 6), fl, hi: false });
+    stain: (x, z, r, vx, vz) => this.stain(x, z, r, vx, vz),
+    drip: (x, y, z, vx, vy, vz) => {
+      if (this.drops.length < MAX_DROPS) this.drops.push({ x, y, z, vx, vy, vz, r: R(2, 6), in: -1 });
     },
     smack: (p) => {
-      if (p.wait === 0 && p.y < p.fl - 40) this.blood(p.x, p.y, Math.sign(p.vx) || 1, 6);
-      else this.blood(p.x, p.fl - 6, 1, p.img ? 6 : 2, 0.45, 3);
+      if (p.wait === 0 && p.y < -40) this.blood(p.x, p.y, Math.sign(p.vx) || 1, 6, 1, 1, p.z);
+      else {
+        this.blood(p.x, -6, 1, p.shape ? 6 : 2, 0.45, 3, p.z);
+        this.stain(p.x, p.z, p.shape ? 22 : 11);
+      }
     },
-    settle: (p, r) => {
-      // pressed into the floor picture, which outlives the round and costs nothing to keep
-      const c = this.fc;
-      c.save();
-      c.lineCap = c.lineJoin = 'round';
-      c.translate(this.reach, 6 + Math.max(0, 24 - (p ?? r)!.fl));
-      if (r) drawRope(c, r);
-      else if (p && !p.img) drawPiece(c, p);
-      c.restore();
-    },
+    slap: (p, side) =>
+      this.drops.push({ x: p.x, y: p.y, z: p.z, vx: side * 9, vy: 0, vz: 0, r: R(9, 13), in: 0 }),
   });
   fountains: { x: number; y: number; t: number; dir: number }[] = [];
-  floor: HTMLCanvasElement;
-  fc: C2;
-  private reach = 0;
   private splashes: string[] = [];
-  private sprite: HTMLCanvasElement;
 
-  constructor() {
-    this.floor = document.createElement('canvas');
-    this.floor.height = 130;
-    this.fc = this.floor.getContext('2d')!;
-    this.sprite = document.createElement('canvas');
-    this.sprite.width = this.sprite.height = 128;
-    const c = this.sprite.getContext('2d')!,
-      g = c.createRadialGradient(64, 64, 0, 64, 64, 64);
-    g.addColorStop(0, 'rgba(220,0,40,.75)');
-    g.addColorStop(0.5, 'rgba(150,0,40,.3)');
-    g.addColorStop(1, 'rgba(90,0,30,0)');
-    c.fillStyle = g;
-    c.fillRect(0, 0, 128, 128);
-  }
-
-  /** Fit the blood on the floor to a stage. */
+  /** Fit the gore between a stage's walls. */
   fit(stage: StageDef) {
-    this.reach = stage.half + 200;
-    this.floor.width = this.reach * 2;
+    this.gore.half = stage.half;
     this.splashes = stage.splash;
   }
 
@@ -113,33 +113,64 @@ export class Fx {
   clear(all = false) {
     this.gore.clear(all);
     this.fountains = [];
-    this.bursts = [];
+    this.strands = [];
     if (all) {
       this.drops = [];
       this.bits = [];
       this.lens = [];
-      this.fc.clearRect(0, 0, this.floor.width, 130);
+      this.stains = [];
+      this.wiped = true;
     }
   }
 
-  blood(x: number, y: number, dir: number, n: number, pow = 1, spread = 1) {
+  blood(x: number, y: number, dir: number, n: number, pow = 1, spread = 1, z = 6) {
     for (let i = 0; i < n && this.drops.length < MAX_DROPS; i++) {
       const a = R(-0.75, 0.6) * spread,
         v = R(3, 21) * pow,
-        big = Math.random() < 0.16;
+        out = Math.cos(a) * v;
       this.drops.push({
         x: x + R(-8, 8),
         y: y + R(-8, 8),
-        vx: Math.cos(a) * v * dir + R(-1, 1),
+        z: z + R(-14, 14),
+        vx: out * dir + R(-1, 1),
         vy: Math.sin(a) * v - R(2, 8) * pow,
-        r: big ? R(7, 14) : R(1.8, 6),
-        fl: R(4, 105),
-        hi: big,
+        vz: v * R(-0.34, 0.46),
+        r: Math.random() < 0.16 ? R(7, 14) : R(1.8, 6),
+        in: -1,
       });
     }
   }
+  /** Strings and sheets of blood that follow a cut. `r` is about how far they reach. */
   burst(x: number, y: number, dir: number, r: number) {
-    this.bursts.push({ x, y, dir, a: R(-0.45, 0.25) * dir, r, t: 0, life: 15 + r * 0.025, seed: R(0, 999) });
+    const n = Math.min(9, Math.round(1.5 + r / 55));
+    for (let i = 0; i < n; i++)
+      this.strand(x, y, R(-0.95, 0.4), dir, r * R(0.045, 0.1), R(2.6, 4.4) + r * 0.006);
+    this.blood(x, y, dir, n * 2, 0.6 + r * 0.0014);
+  }
+  /** One string, thrown at angle `a` over the horizontal. */
+  private strand(x: number, y: number, a: number, dir: number, v: number, r: number) {
+    const side = R(-0.65, 0.75),
+      out = Math.cos(a) * Math.cos(side) * v * dir,
+      up = Math.sin(a) * v,
+      z = R(-8, 22);
+    if (this.strands.length >= MAX_STRANDS) this.strands.shift();
+    this.strands.push({
+      r,
+      t: 0,
+      // its end is faster than its start, so it is drawn out
+      p: Array.from({ length: 7 }, (_, i) => {
+        const k = 0.25 + i * 0.125;
+        return {
+          x: x + out * k,
+          y: y + up * k,
+          z,
+          vx: out * k + R(-0.5, 0.5),
+          vy: up * k + R(-0.5, 0.5),
+          vz: Math.sin(side) * v * k + R(-0.5, 0.5),
+          down: false,
+        };
+      }),
+    });
   }
   /** `life` is how long it hangs in the air at most. */
   mist(x: number, y: number, n: number, s = 1, life = 55) {
@@ -147,6 +178,7 @@ export class Fx {
       this.bits.push({
         x: x + R(-30, 30),
         y: y + R(-30, 30),
+        z: R(-40, 60),
         vx: R(-2, 2),
         vy: R(-2, 1),
         t: 0,
@@ -215,8 +247,7 @@ export class Fx {
   rubble(x: number, y: number, n: number) {
     for (let i = 0; i < n; i++)
       this.gore.add('stone', x + R(-35, 35), y - R(10, 100), R(-13, 13), -R(4, 17), {
-        fl: R(6, 85),
-        s: R(0.5, 1.7),
+        s: R(0.4, 1.4),
         bleed: 0,
       });
   }
@@ -248,7 +279,7 @@ export class Fx {
       this.burst(x, -20, d, 380);
       this.burst(x, -40, d, 260);
     }
-    for (let i = 0; i < 26; i++) this.splat(x + R(-170, 170), R(4, 60), R(14, 34));
+    for (let i = 0; i < 26; i++) this.stain(x + R(-170, 170), R(-70, 130), R(14, 34));
     this.mist(x, -60, 14, 2);
     this.splatLens(11, 1.2);
     this.fountains.push({ x, y: -10, t: 45, dir: 0 });
@@ -314,18 +345,8 @@ export class Fx {
     if (this.lens.length > 22) this.lens.splice(0, this.lens.length - 22);
   }
 
-  private splat(x: number, fl: number, r: number) {
-    const c = this.fc,
-      q = x + this.reach;
-    c.globalAlpha = R(0.65, 0.95);
-    c.fillStyle = pick(['#a30022', '#c00028', '#7a001c']);
-    c.beginPath();
-    c.ellipse(q, fl + 6, r * R(1.5, 3), r * 0.55, 0, 0, 7);
-    if (r > 5)
-      for (let i = 0; i < 4; i++)
-        c.ellipse(q + R(-5, 5) * r, fl + 6 + R(-1, 1) * r, r * R(0.2, 0.6), r * 0.2, 0, 0, 7);
-    c.fill();
-    c.globalAlpha = 1;
+  private stain(x: number, z: number, r: number, vx = 0, vz = 0) {
+    if (this.stains.length < MAX_STAINS) this.stains.push({ x, z, r, vx, vz });
   }
 
   /** Render the fighter once, then cut that picture into real pieces. */
@@ -337,11 +358,13 @@ export class Fx {
     const src = document.createElement('canvas');
     src.width = W;
     src.height = H;
-    const c = src.getContext('2d')!;
+    // kept in ordinary memory, since every piece is read back from it
+    const c = src.getContext('2d', { willReadFrequently: true })!;
     c.translate(W / 2, H / 2);
     c.scale(S, S);
     c.translate(-ctr.x, -ctr.y);
     v.draw(c);
+    const thick = thickness(c.getImageData(0, 0, W, H), S);
     let polys: Pt[][] = [
       [
         { x: 0, y: 0 },
@@ -422,9 +445,9 @@ export class Fx {
       g.lineJoin = 'round';
       for (const [col, lw] of [
         ['#3a000c', 27],
-        ['#c80028', 20],
-        ['#ff5f74', 9],
-        ['#ffe9d2', 3.5],
+        ['#6e0614', 20],
+        ['#b02a35', 9],
+        ['#d8b48c', 3.5],
       ] as const) {
         g.strokeStyle = col;
         g.lineWidth = lw;
@@ -433,55 +456,51 @@ export class Fx {
       }
       g.setLineDash([]);
       g.globalCompositeOperation = 'source-over';
-      // getImageData moved this picture off the graphics card; a fresh copy is quicker to draw every frame
-      const img = document.createElement('canvas');
-      img.width = w;
-      img.height = h;
-      img.getContext('2d')!.drawImage(m, 0, 0);
       const wx = ctr.x + (x0 + sx - W / 2) / S,
         wy = ctr.y + (y0 + sy - H / 2) / S;
       const G = this.gore.add('body', wx, wy, 0, 0, {
-        img,
-        rot: 0,
-        vr: 0,
-        fl: R(6, 70),
-        s: 1 / S,
+        shape: slab(m, px, { x: sx, y: sy }, S, (x, y) => thick(x0 + x, y0 + y)),
+        z: 0,
+        vz: R(-1.5, 3),
+        s: 1,
         bleed: R(60, 130),
-        sx,
-        sy,
       });
+      G.turn.identity();
+      /** Turn like the hands of a clock, and tumble a little. */
+      const whirl = (by: number) => G.spin.set(R(-0.2, 0.2) * by, R(-0.5, 0.5) * by, -by);
+      whirl(0);
       const out = (wx - ctr.x) * 0.05,
         up = (ctr.y - wy) * 0.03;
       if (style === 'petals') {
         G.wait = 16 + Math.floor((wy - ctr.y + 200) * 0.04);
         G.vx = out + R(-3.5, 3.5);
         G.vy = -R(3, 9) - up;
-        G.vr = R(-0.11, 0.11);
+        whirl(R(-0.11, 0.11));
       } else if (style === 'tear') {
         const s = Math.sign(wx - v.j.hip.x) || 1;
         G.vx = s * R(5, 7);
         G.vy = -R(4, 7);
-        G.vr = s * R(0.03, 0.06);
+        whirl(s * R(0.03, 0.06));
         G.bleed = 190;
       } else if (style === 'cubes') {
         // it holds together for a moment, and then the top slides off, and the next
         G.wait = 12 + Math.floor((wy - ctr.y + 200) * 0.11);
         G.vx = out * 0.9 + R(-1.5, 1.5);
         G.vy = -R(0, 3);
-        G.vr = R(-0.07, 0.07);
+        whirl(R(-0.07, 0.07));
       } else if (style === 'waist') {
         const top = Math.hypot(wx - chest.x, wy - chest.y) < Math.hypot(wx - hip.x, wy - hip.y);
         G.wait = top ? 0 : 44;
         G.vx = dir * (top ? 5 : 1);
         G.vy = top ? -9 : 0;
-        G.vr = dir * (top ? 0.075 : -0.07);
+        whirl(dir * (top ? 0.075 : -0.07));
         G.bleed = 190;
       } else if (style === 'thirds') {
         // three strikes, and each part goes its own way
         const part = Math.hypot(wx - head.x, wy - head.y) < 60 ? 2 : wy < (hip.y + chest.y) / 2 + 20 ? 1 : 0;
         G.vx = dir * [-3, 9, 5][part];
         G.vy = [-6, -15, -25][part];
-        G.vr = dir * [-0.05, 0.11, 0.42][part];
+        whirl(dir * [-0.05, 0.11, 0.42][part]);
         G.bleed = 190;
       } else if (style === 'split') {
         // it stands there for a moment, and then the halves peel apart
@@ -489,7 +508,7 @@ export class Fx {
         G.wait = 26;
         G.vx = s * R(3, 4);
         G.vy = -R(2, 3);
-        G.vr = s * 0.035;
+        whirl(s * 0.035);
         G.bleed = 190;
       } else if (beheaded) {
         const lying = Math.abs(chest.y - hip.y) < 50;
@@ -501,17 +520,17 @@ export class Fx {
           // out of the park
           G.vx = dir * 15;
           G.vy = -21;
-          G.vr = dir * 0.38;
+          whirl(dir * 0.38);
         } else if (!lying) {
           // the rest hasn't been told yet
           G.wait = 46;
-          G.vr = dir * 0.068;
+          whirl(dir * 0.068);
         }
         G.bleed = 190;
       } else {
         G.vx = out * 2 + R(-10, 10) + dir * 6;
         G.vy = -R(8, 21);
-        G.vr = R(-0.3, 0.3);
+        whirl(R(-0.3, 0.3));
       }
       made.push(G);
     }
@@ -520,8 +539,7 @@ export class Fx {
       [a, b] = made;
     if ((style === 'tear' || style === 'waist' || style === 'split') && b)
       // the halves stay tied together by the guts until those snap
-      for (let k = 0; k < 4; k++)
-        gore.rope(ctr.x, ctr.y, 22 + k * 3, 0, 0, { a: () => a, b: () => b, fl: 24 + k * 16 });
+      for (let k = 0; k < 4; k++) gore.rope(ctr.x, ctr.y, 22 + k * 3, 0, 0, { a: () => a, b: () => b });
     else if (!beheaded)
       for (let k = 0; k < 4; k++)
         gore.rope(ctr.x, ctr.y + R(-20, 20), 18 + k * 2, (k % 2 ? 1 : -1) * R(3, 12), -R(6, 15));
@@ -585,7 +603,6 @@ export class Fx {
   }
 
   update() {
-    this.bursts = this.bursts.filter((b) => ++b.t < b.life);
     for (const f of this.fountains) {
       f.t--;
       const k = 0.55 + 0.45 * Math.sin(f.t * 0.7);
@@ -594,24 +611,75 @@ export class Fx {
           this.drops.push({
             x: f.x + R(-14, 14),
             y: f.y,
+            z: R(-12, 12),
             vx: R(-4.5, 4.5),
             vy: -R(8, 23) * k,
+            vz: R(-3.6, 4.6),
             r: R(2, 9),
-            fl: R(4, 105),
-            hi: Math.random() < 0.2,
+            in: -1,
           });
+      if (f.t % 5 === 0)
+        this.strand(f.x, f.y, -R(1.1, 1.5), Math.random() < 0.5 ? 1 : -1, R(13, 24) * k, R(3, 5));
     }
     this.fountains = this.fountains.filter((f) => f.t > 0);
+    let left = CATCH;
     this.drops = this.drops.filter((d) => {
       d.vy += 0.72;
       d.vx *= 0.992;
+      d.vz *= 0.992;
       d.x += d.vx;
       d.y += d.vy;
-      if (d.y > d.fl && d.vy > 0) {
-        this.splat(d.x, d.fl, d.r);
+      d.z += d.vz;
+      if (d.y > 0 && d.vy > 0) {
+        this.stain(d.x, d.z, d.r, d.vx, d.vz);
         return false;
       }
+      const born = d.in < 0;
+      let inside = 0;
+      for (let i = 0; i < this.solids.length; i++) {
+        const s = this.solids[i];
+        if (!s.holds(d.x, d.y, d.z)) continue;
+        if (!born && left > 0 && !(d.in & (1 << i))) {
+          left--;
+          if (s.take(d)) return false;
+        }
+        inside |= 1 << i;
+      }
+      d.in = inside;
       return true;
+    });
+    this.strands = this.strands.filter((s) => {
+      let flying = 0;
+      s.p.forEach((q, i) => {
+        if (q.down) return;
+        flying++;
+        q.vy += 0.6;
+        q.vx *= 0.975;
+        q.vz *= 0.975;
+        const n = s.p[i + 1];
+        if (n) {
+          // it holds together for a while
+          const [dx, dy, dz] = [n.x - q.x, n.y - q.y, n.z - q.z],
+            l = Math.hypot(dx, dy, dz);
+          if (l > 16 && l < 60) {
+            const k = 0.035;
+            q.vx += dx * k;
+            q.vy += dy * k;
+            q.vz += dz * k;
+            n.vx -= dx * k;
+            n.vy -= dy * k;
+            n.vz -= dz * k;
+          }
+        }
+        q.x += q.vx;
+        q.y += q.vy;
+        q.z += q.vz;
+        if (q.y < 0) return;
+        this.stain(q.x, q.z, s.r * 1.5, q.vx * 1.5, q.vz * 1.5);
+        q.y = 0;
+        q.down = true;
+      });
+      return flying > 0 && ++s.t < 90;
     });
     this.bits = this.bits.filter((b) => {
       b.t++;
@@ -631,116 +699,6 @@ export class Fx {
     });
     this.gore.update();
     this.lens = this.lens.filter((l) => ++l.t < 260);
-  }
-
-  drawFloor(c: C2) {
-    c.globalAlpha = 0.85;
-    c.drawImage(this.floor, -this.reach, -6);
-    c.globalAlpha = 1;
-  }
-
-  /** `place` keeps what lies on the floor on its blood stains, wherever the camera is. */
-  drawGibs(c: C2, place: Place) {
-    c.lineCap = 'round';
-    c.lineJoin = 'round';
-    for (const r of this.gore.ropes) if (r.who === undefined) drawRope(c, r, place);
-    for (const p of this.gore.pieces) if (p.rest || p.img || p.kind === 'stone') drawPiece(c, p, place);
-  }
-
-  drawBlood(c: C2, place: Place) {
-    for (const b of this.bits)
-      if (b.k === 'mist') {
-        const k = b.t / b.life,
-          s = b.r * (0.6 + k);
-        c.globalAlpha = (1 - k) * 0.55;
-        c.drawImage(this.sprite, b.x - s, b.y - s, s * 2, s * 2);
-      }
-    c.globalAlpha = 1;
-    c.lineCap = 'round';
-    for (const b of this.bursts) this.drawBurst(c, b);
-    // teardrops in merged passes, so neighbouring drops fuse into one inked shape
-    const pass = (col: string, grow: number, mul: number, ox: number, oy: number, big = false) => {
-      c.fillStyle = col;
-      c.beginPath();
-      for (const d of this.drops) {
-        if (big && d.r < 5) continue;
-        const v = Math.hypot(d.vx, d.vy) || 1,
-          ux = d.vx / v,
-          uy = d.vy / v,
-          r = d.r * mul * (d.hi ? 1 : 0.8) + grow,
-          tail = r + Math.min(v * (d.hi ? 1.5 : 2.6), 46) * (big ? 0.4 : 1) + grow;
-        const x = d.x + ox,
-          y = d.y + oy,
-          a = Math.atan2(uy, ux);
-        c.moveTo(x - ux * tail, y - uy * tail);
-        c.quadraticCurveTo(x - ux * r - uy * -r * 0.55, y - uy * r - ux * r * 0.55, x + uy * r, y - ux * r);
-        c.arc(x, y, r, a - Math.PI / 2, a + Math.PI / 2);
-        c.quadraticCurveTo(
-          x - ux * r - uy * r * 0.55,
-          y - uy * r + ux * r * 0.55,
-          x - ux * tail,
-          y - uy * tail,
-        );
-      }
-      c.fill();
-    };
-    pass(INK, 2.2, 1, 0, 0);
-    pass('#9c0020', 0, 1, 0, 0);
-    pass('#e8062f', 0, 0.78, -0.8, -1.2);
-    pass('#ff8a98', 0, 0.24, -2, -3, true);
-    // guts hanging from a fighter, and organs in the air, go in front so the blood can't hide them
-    for (const r of this.gore.ropes) if (r.who !== undefined) drawRope(c, r, place);
-    for (const p of this.gore.pieces)
-      if (!p.rest && !p.img && p.kind !== 'stone' && p.wait === 0) drawPiece(c, p, place);
-  }
-
-  /** The hand-drawn looking sheet of blood that follows a cut. */
-  private drawBurst(c: C2, b: Burst) {
-    const k = b.t / b.life,
-      grow = 1 - (1 - k) ** 3,
-      N = 15;
-    c.save();
-    c.translate(b.x, b.y + k * k * 60);
-    c.rotate(b.a);
-    c.scale(b.dir, 1);
-    for (const [col, m, off] of [
-      [INK, 1.05, 5],
-      ['#8a001c', 1, 0],
-      ['#e8062f', 0.8, 0],
-    ] as const) {
-      c.fillStyle = col;
-      c.beginPath();
-      const hole = Math.max(0, k - 0.25) * 1.33;
-      for (let i = 0; i <= N; i++) {
-        const q = -1.15 + (i / N) * 2.3,
-          n = hash(b.seed + i * 3.7),
-          L = b.r * (0.35 + 0.95 * n) * Math.cos(q * 0.8) * grow * m + off,
-          q2 = q + 1.15 / N,
-          V = b.r * (0.16 + 0.2 * hash(b.seed + i)) * grow * m + off;
-        const w = 0.035 * (1 - k) + 0.012;
-        c.lineTo(Math.cos(q - w) * L * 0.85, Math.sin(q - w) * L * 0.85);
-        c.quadraticCurveTo(
-          Math.cos(q) * L * 1.12,
-          Math.sin(q) * L * 1.12,
-          Math.cos(q + w) * L * 0.85,
-          Math.sin(q + w) * L * 0.85,
-        );
-        c.quadraticCurveTo(
-          Math.cos(q2 - 0.03) * V,
-          Math.sin(q2 - 0.03) * V,
-          Math.cos(q2) * V,
-          Math.sin(q2) * V,
-        );
-      }
-      for (let i = N; i >= 0; i--) {
-        const q = -1.15 + (i / N) * 2.3,
-          L = b.r * (0.14 + 0.95 * hole * (0.6 + 0.5 * hash(b.seed + i * 5))) * grow - (off ? 5 : 0);
-        c.lineTo(Math.cos(q) * L * hole * 1.2 - 8, Math.sin(q) * L * hole * 1.2);
-      }
-      c.closePath();
-      c.fill();
-    }
-    c.restore();
   }
 
   drawBits(c: C2) {
@@ -877,7 +835,7 @@ function ragged(p: Pt[]): Pt[] {
       fwd = q.x < n.x || (q.x === n.x && q.y < n.y),
       [a, b] = fwd ? [q, n] : [n, q],
       L = Math.hypot(b.x - a.x, b.y - a.y),
-      k = Math.floor(L / 13),
+      k = Math.floor(L / 24),
       o: Pt[] = [];
     for (let j = 1; j < k; j++) {
       const t = j / k,
