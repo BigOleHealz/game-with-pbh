@@ -1,0 +1,437 @@
+// Pure game simulation: no DOM, no rendering. It emits events that fx/audio react to.
+import { CHARS, type CharId, type Kind, type Move, type MoveId } from './moves.ts';
+
+export type Btn = 'lp' | 'hp' | 'lk' | 'sp' | 'su';
+export interface Input { l: boolean; r: boolean; u: boolean; d: boolean; press: Btn | null }
+export const noInput = (): Input => ({ l: false, r: false, u: false, d: false, press: null });
+
+export type State = 'idle' | 'walk' | 'crouch' | 'jump' | 'dash' | 'attack' | 'hurt' | 'block' | 'launched' | 'down' | 'getup'
+  | 'dizzy' | 'held' | 'finish' | 'win' | 'dead';
+
+export interface Fighter {
+  id: 0 | 1; ch: CharId; x: number; y: number; vx: number; vy: number; face: 1 | -1;
+  hp: number; lag: number; meter: number; st: State; t: number; mv: MoveId | null; landed: boolean;
+  stun: number; juggle: number; combo: number; comboT: number; comboDmg: number;
+  buf: Btn | null; bufT: number; low: boolean; hidden: boolean; wins: number;
+  lock: number; tapDir: number; tapT: number; prevL: boolean; prevR: boolean; lift: number; rot: number; phase: number;
+}
+export interface Proj { owner: 0 | 1; x: number; y: number; vx: number; t: number; dead: boolean; ch: CharId }
+export type Phase = 'intro' | 'fight' | 'ko' | 'dizzy' | 'finisher' | 'end';
+
+export type Ev =
+  | { e: 'hit'; x: number; y: number; dir: number; gore: number; kind: Kind; vic: 0 | 1; dmg: number; heavy: boolean }
+  | { e: 'block'; x: number; y: number; dir: number }
+  | { e: 'whoosh'; ch: CharId; heavy: boolean }
+  | { e: 'shoot'; ch: CharId; x: number; y: number; dir: number }
+  | { e: 'superStart'; who: 0 | 1 }
+  | { e: 'superEnd'; x: number; y: number }
+  | { e: 'land' | 'jump' | 'slam' | 'dash'; x: number; dir: number }
+  | { e: 'round'; n: number }
+  | { e: 'fight' | 'ko' | 'finishThem' }
+  | { e: 'finisherStart'; who: 0 | 1 }
+  | { e: 'cut'; vic: 0 | 1; x: number; y: number }
+  | { e: 'blink'; x0: number; x1: number; y: number }
+  | { e: 'dice'; vic: 0 | 1; style: 'petals' | 'tear' | 'burst' }
+  | { e: 'strain'; x: number; y: number }
+  | { e: 'win'; who: 0 | 1; perfect: boolean; gore: boolean };
+
+export const STAGE = 1000; // half width
+const HP = 100;
+const other = (i: 0 | 1): 0 | 1 => (i === 0 ? 1 : 0);
+
+export class Sim {
+  f: [Fighter, Fighter];
+  proj: Proj[] = [];
+  ev: Ev[] = [];
+  phase: Phase = 'intro';
+  pt = 0;
+  round = 1;
+  clock = 99 * 60;
+  hitstop = 0;
+  freeze = 0;
+  winner: 0 | 1 = 0;
+  seed: number;
+
+  constructor(a: CharId, b: CharId, seed = 1) {
+    this.seed = seed;
+    this.f = [this.mk(0, a), this.mk(1, b)];
+    this.startRound();
+  }
+
+  rnd(): number {
+    this.seed = (this.seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(this.seed ^ (this.seed >>> 15), 1 | this.seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  }
+
+  private mk(id: 0 | 1, ch: CharId): Fighter {
+    return {
+      id, ch, x: 0, y: 0, vx: 0, vy: 0, face: 1, hp: HP, lag: HP, meter: 0, st: 'idle', t: 0, mv: null, landed: false,
+      stun: 0, juggle: 0, combo: 0, comboT: 0, comboDmg: 0, buf: null, bufT: 0, low: false, hidden: false, wins: 0,
+      lock: 0, tapDir: 0, tapT: 0, prevL: false, prevR: false, lift: 0, rot: 0, phase: 0,
+    };
+  }
+
+  startRound() {
+    for (const f of this.f) {
+      Object.assign(f, this.mk(f.id, f.ch), { wins: f.wins, meter: f.meter });
+      f.x = f.id ? 210 : -210;
+      f.face = f.id ? -1 : 1;
+    }
+    this.proj = [];
+    this.phase = 'intro';
+    this.pt = 0;
+    this.clock = 99 * 60;
+    this.hitstop = this.freeze = 0;
+    this.ev.push({ e: 'round', n: this.round });
+  }
+
+  set(f: Fighter, st: State) { f.st = st; f.t = 0; if (st !== 'attack') f.mv = null; }
+  move(f: Fighter): Move | null { return f.mv ? CHARS[f.ch].moves[f.mv] : null; }
+
+  step(inp: [Input, Input]) {
+    for (const f of this.f) {
+      const p = inp[f.id].press;
+      if (p) { f.buf = p; f.bufT = 9; } else if (f.bufT > 0 && this.hitstop <= 0 && this.freeze <= 0 && --f.bufT === 0) f.buf = null;
+    }
+    if (this.freeze > 0) { this.freeze--; return; }
+    if (this.hitstop > 0) { this.hitstop--; return; }
+    this.pt++;
+    if (this.phase === 'finisher') { this.finisher(); return; }
+    const live = this.phase === 'fight' || this.phase === 'dizzy';
+    for (const f of this.f) this.tick(f, live ? inp[f.id] : noInput(), live);
+    this.push();
+    if (live) for (const f of this.f) this.strike(f);
+    this.tickProj(live);
+    this.flow();
+  }
+
+  private flow() {
+    const [a, b] = this.f;
+    if (this.phase === 'intro' && this.pt === 95) { this.phase = 'fight'; this.pt = 0; this.ev.push({ e: 'fight' }); }
+    else if (this.phase === 'fight') {
+      this.clock--;
+      if (this.clock <= 0) {
+        if (a.hp === b.hp) { this.startRound(); return; }
+        const l = a.hp < b.hp ? a : b;
+        l.hp = 0;
+        this.kill(l, false);
+      }
+    } else if (this.phase === 'dizzy') {
+      if (this.pt > 420) this.collapse(this.f[other(this.winner)]);
+    } else if (this.phase === 'ko' && this.pt > 170) {
+      if (this.f[this.winner].wins >= 2) this.finish(false);
+      else { this.round++; this.startRound(); }
+    }
+  }
+
+  private finish(gore: boolean) {
+    const w = this.f[this.winner];
+    this.phase = 'end';
+    this.pt = 0;
+    if (w.y >= 0) this.set(w, 'win');
+    this.ev.push({ e: 'win', who: this.winner, perfect: w.hp >= HP, gore });
+  }
+
+  private collapse(v: Fighter) {
+    this.phase = 'ko'; this.pt = 0;
+    this.set(v, 'dead');
+    v.vx = -v.face * 3;
+    this.ev.push({ e: 'ko' });
+  }
+
+  private kill(v: Fighter, bySuper: boolean) {
+    const w = this.f[other(v.id)];
+    this.winner = w.id;
+    w.wins++;
+    this.proj = [];
+    if (w.wins >= 2 && bySuper) {
+      this.phase = 'finisher'; this.pt = 1000; // straight to pieces
+      this.set(v, 'held');
+      this.ev.push({ e: 'dice', vic: v.id, style: 'burst' });
+      v.hidden = true;
+      return;
+    }
+    if (w.wins >= 2) {
+      this.phase = 'dizzy'; this.pt = 0;
+      this.set(v, 'dizzy'); v.y = 0; v.vx = v.vy = 0;
+      this.ev.push({ e: 'finishThem' });
+      return;
+    }
+    this.phase = 'ko'; this.pt = 0;
+    if (v.st !== 'launched') { this.set(v, 'launched'); v.vy = -11; v.vx = -v.face * 8; v.y = -4; }
+    this.hitstop = 22;
+    this.ev.push({ e: 'ko' });
+  }
+
+  private neutral(f: Fighter) { return f.st === 'idle' || f.st === 'walk' || f.st === 'crouch'; }
+
+  private tick(f: Fighter, i: Input, live: boolean) {
+    const c = CHARS[f.ch], o = this.f[other(f.id)];
+    f.t++;
+    f.lag += (f.hp - f.lag) * (o.comboT > 0 ? 0.004 : 0.06);
+    if (f.comboT > 0 && --f.comboT === 0) { f.combo = 0; f.comboDmg = 0; }
+    if (this.neutral(f)) f.face = o.x >= f.x ? 1 : -1;
+    const fwd = f.face === 1 ? i.r : i.l, back = f.face === 1 ? i.l : i.r;
+
+    // double tap to dash
+    if (f.tapT > 0) f.tapT--;
+    const tapped = i.r && !f.prevR ? 1 : i.l && !f.prevL ? -1 : 0;
+    let dash = 0;
+    if (tapped) { if (f.tapT > 0 && f.tapDir === tapped) { dash = tapped; f.tapT = 0; } else { f.tapDir = tapped; f.tapT = 13; } }
+    f.prevL = i.l; f.prevR = i.r;
+
+    switch (f.st) {
+      case 'idle': case 'walk': case 'crouch': {
+        f.low = i.d;
+        if (live && f.buf && this.tryAttack(f, i, fwd)) break;
+        if (dash) { this.set(f, 'dash'); f.vx = dash * c.speed * 2.9; this.ev.push({ e: 'dash', x: f.x, dir: dash }); break; }
+        if (i.u) {
+          this.set(f, 'jump'); f.vy = -c.jump; f.y = -1;
+          f.vx = (fwd ? f.face : back ? -f.face : 0) * c.speed * 1.35;
+          this.ev.push({ e: 'jump', x: f.x, dir: f.face }); break;
+        }
+        const st: State = i.d ? 'crouch' : fwd !== back ? 'walk' : 'idle';
+        if (st !== f.st) this.set(f, st);
+        f.vx = st === 'walk' ? (fwd ? f.face * c.speed : -f.face * c.speed * 0.78) : 0;
+        f.phase += f.vx * f.face * 0.032;
+        break;
+      }
+      case 'dash': f.vx *= 0.9; if (live && f.buf && f.t > 4 && this.tryAttack(f, i, fwd)) break; if (f.t > 15) this.set(f, 'idle'); break;
+      case 'jump':
+        if (live && f.buf && f.buf !== 'su') { f.buf = null; f.st = 'attack'; f.mv = 'air'; f.t = 0; f.landed = false; this.ev.push({ e: 'whoosh', ch: f.ch, heavy: false }); }
+        break;
+      case 'attack': this.tickAttack(f, i, fwd, live); break;
+      case 'hurt': case 'block': f.vx *= 0.86; if (--f.stun <= 0) this.set(f, 'idle'); break;
+      case 'down': f.vx *= 0.8; if (this.phase === 'fight' && f.t > 26) { this.set(f, 'getup'); } break;
+      case 'getup': if (f.t > 20) this.set(f, 'idle'); break;
+      case 'dead': f.vx *= 0.9; break;
+      case 'dizzy': case 'win': f.vx = 0; break;
+      case 'held': f.vx = 0; if (o.st !== 'attack' && this.phase === 'fight') this.set(f, 'idle'); break;
+      default: break;
+    }
+    if (f.y < 0 && f.st !== 'held') {
+      f.vy += 0.95; f.y += f.vy;
+      if (f.y >= 0) {
+        f.y = 0; f.vy = 0;
+        if (f.st === 'launched') {
+          this.set(f, this.phase === 'ko' && f.hp <= 0 ? 'dead' : 'down');
+          f.juggle = 0; this.ev.push({ e: 'slam', x: f.x, dir: 1 });
+        } else if (f.st === 'jump' || f.mv === 'air') { this.set(f, 'idle'); f.vx = 0; this.ev.push({ e: 'land', x: f.x, dir: 1 }); }
+      }
+    } else if (f.st === 'launched' && f.y >= 0) this.set(f, f.hp <= 0 ? 'dead' : 'down');
+    f.x = Math.max(-STAGE + 60, Math.min(STAGE - 60, f.x + f.vx));
+  }
+
+  private tryAttack(f: Fighter, i: Input, fwd: boolean): boolean {
+    const b = f.buf; f.buf = null; f.bufT = 0;
+    if (!b) return false;
+    let m: MoveId;
+    if (b === 'su') {
+      if (f.meter < 100 || this.phase !== 'fight') return false;
+      m = 'super';
+    } else if (b === 'sp') m = fwd ? 'fsp' : 'sp';
+    else if (i.d) m = b === 'lp' ? 'cl' : b === 'hp' ? 'chp' : 'clk';
+    else m = b;
+    // finisher input
+    const o = this.f[other(f.id)];
+    if (this.phase === 'dizzy' && f.id === this.winner && (b === 'hp' || b === 'sp') && Math.abs(o.x - f.x) < 230) {
+      this.phase = 'finisher'; this.pt = 0;
+      f.face = o.x >= f.x ? 1 : -1;
+      this.set(f, 'finish'); this.set(o, 'held'); o.vx = f.vx = 0; o.face = f.face === 1 ? -1 : 1;
+      this.ev.push({ e: 'finisherStart', who: f.id });
+      return true;
+    }
+    if (m === 'sp' && this.proj.some((p) => p.owner === f.id && !p.dead)) m = 'fsp';
+    f.st = 'attack'; f.mv = m; f.t = 0; f.landed = false; f.vx = 0; f.lock = 0; f.low = m === 'cl' || m === 'clk';
+    f.face = o.x >= f.x ? 1 : -1;
+    if (m === 'super') { f.meter = 0; this.freeze = 62; this.ev.push({ e: 'superStart', who: f.id }); }
+    else this.ev.push({ e: 'whoosh', ch: f.ch, heavy: m !== 'lp' && m !== 'cl' });
+    return true;
+  }
+
+  private tickAttack(f: Fighter, i: Input, fwd: boolean, live: boolean) {
+    const m = this.move(f)!;
+    if (f.mv === 'air') return;
+    if (f.lock > 0) { this.superLock(f); return; }
+    const act = f.t >= m.s - 2 && f.t < m.s + m.a;
+    f.vx = act && !f.landed ? f.face * (m.adv ?? 0) : f.vx * 0.72;
+    if (m.proj && f.t === m.s) {
+      this.proj.push({ owner: f.id, x: f.x + f.face * 90, y: f.ch === 'vesna' ? -170 : 0, vx: f.face * (f.ch === 'vesna' ? 14 : 10), t: 0, dead: false, ch: f.ch });
+      this.ev.push({ e: 'shoot', ch: f.ch, x: f.x + f.face * 90, y: f.ch === 'vesna' ? -170 : 0, dir: f.face });
+    }
+    // chains: lights cancel to anything, everything normal cancels to special
+    if (live && f.landed && f.buf && f.t > m.s + 1 && f.mv !== 'super' && f.mv !== 'fsp' && f.mv !== 'sp') {
+      const light = f.mv === 'lp' || f.mv === 'cl';
+      if (light || f.buf === 'sp' || f.buf === 'su') { if (this.tryAttack(f, i, fwd)) return; }
+    }
+    if (f.t >= m.s + m.a + m.r) { f.low = i.d; this.set(f, i.d ? 'crouch' : 'idle'); }
+  }
+
+  /** Locked multi-hit part of a super. */
+  private superLock(f: Fighter) {
+    const v = this.f[other(f.id)];
+    f.lock++;
+    f.vx = 0;
+    v.x += (f.x + f.face * 105 - v.x) * 0.3;
+    const n = f.lock;
+    if (n < 74 && n % 7 === 0) {
+      if (f.ch === 'vesna' && n % 14 === 0) {
+        const nx = Math.max(-STAGE + 60, Math.min(STAGE - 60, v.x + f.face * 105));
+        this.ev.push({ e: 'blink', x0: f.x, x1: nx, y: -160 });
+        f.x = nx; f.face = f.face === 1 ? -1 : 1; v.face = f.face === 1 ? -1 : 1;
+      }
+      this.damage(f, v, 2.6, false);
+      this.ev.push({ e: 'hit', x: v.x, y: -110 - this.rnd() * 140, dir: f.face, gore: 3, kind: CHARS[f.ch].moves.super.kind, vic: v.id, dmg: 3, heavy: false });
+      this.hitstop = 2;
+    }
+    if (n === 90) {
+      f.lock = 0;
+      f.landed = true;
+      const m = this.move(f)!;
+      f.t = m.s + m.a;
+      this.damage(f, v, 14, true);
+      this.ev.push({ e: 'hit', x: v.x, y: -190, dir: f.face, gore: 7, kind: m.kind, vic: v.id, dmg: 14, heavy: true });
+      this.ev.push({ e: 'superEnd', x: v.x, y: -170 });
+      this.hitstop = 16;
+      if (this.phase === 'fight') { this.set(v, 'launched'); v.y = -10; v.vy = -16; v.vx = f.face * 13; v.juggle = 9; }
+    }
+  }
+
+  private damage(a: Fighter, v: Fighter, dmg: number, sup: boolean): number {
+    const scale = Math.max(0.35, 1 - a.combo * 0.09);
+    const d = dmg * CHARS[v.ch].dmgTaken * (a.lock || sup ? 1 : scale);
+    v.hp = Math.max(sup ? 0 : a.lock ? 0.5 : 0, v.hp - d);
+    a.combo++; a.comboT = 55; a.comboDmg += d;
+    if (a.mv !== 'super') a.meter = Math.min(100, a.meter + d * 1.7);
+    v.meter = Math.min(100, v.meter + d * 1.1);
+    if (v.hp <= 0 && this.phase === 'fight') this.kill(v, sup);
+    return d;
+  }
+
+  private canBlock(v: Fighter, m: Move, inpBack: boolean, crouch: boolean) {
+    if (!(this.neutral(v) || v.st === 'block') || v.y < 0 || !inpBack) return false;
+    if (m.lvl === 'low' && !crouch) return false;
+    if (m.lvl === 'over' && crouch) return false;
+    return true;
+  }
+
+  hurtbox(v: Fighter): [number, number, number, number] {
+    const c = CHARS[v.ch], h = v.st === 'launched' ? 130 : v.low || v.st === 'crouch' ? c.height * 0.64 : c.height;
+    return [v.x - c.half, v.y - h, c.half * 2, h];
+  }
+
+  private overlap(x: number, y: number, w: number, h: number, v: Fighter) {
+    const [a, b, c, d] = this.hurtbox(v);
+    return x < a + c && x + w > a && y < b + d && y + h > b;
+  }
+
+  private strike(f: Fighter) {
+    const m = this.move(f);
+    if (!m || m.proj || f.st !== 'attack' || f.landed || f.lock || f.t < m.s || f.t >= m.s + m.a) return;
+    const v = this.f[other(f.id)];
+    const [bx, by, bw, bh] = m.box;
+    const x = f.face === 1 ? f.x + bx : f.x - bx - bw;
+    if (!this.overlap(x, f.y + by, bw, bh, v)) return;
+    this.connect(f, v, m, Math.max(x, Math.min(x + bw, v.x - f.face * 12)), f.y + by + bh * 0.4, f.face);
+  }
+
+  private connect(f: Fighter, v: Fighter, m: Move, x: number, y: number, dir: number): boolean {
+    if (v.st === 'down' || v.st === 'getup' || v.st === 'held' || v.st === 'dead' || v.hidden) return false;
+    if (v.st === 'launched' && v.juggle >= 4) return false;
+    f.landed = true;
+    const holdBack = v.face === 1 ? v.prevL : v.prevR;
+    y = Math.max(-CHARS[v.ch].height + 40, Math.min(-30, y));
+    if (this.phase === 'fight' && this.canBlock(v, m, holdBack, v.low)) {
+      this.set(v, 'block'); v.stun = Math.round(m.hs * 0.7); v.vx = dir * m.kb * 0.9; f.vx = -dir * 3;
+      v.hp = Math.max(1, v.hp - m.dmg * 0.08);
+      f.meter = Math.min(100, f.meter + 3);
+      this.hitstop = 5;
+      this.ev.push({ e: 'block', x, y, dir });
+      return true;
+    }
+    if (this.phase === 'dizzy') {
+      this.ev.push({ e: 'hit', x, y, dir, gore: m.gore + 3, kind: m.kind, vic: v.id, dmg: m.dmg, heavy: true });
+      this.hitstop = 14;
+      this.collapse(v);
+      this.set(v, 'launched'); v.y = -8; v.vy = -13; v.vx = dir * 9;
+      return true;
+    }
+    if (f.mv === 'super' && v.st !== 'launched') {
+      f.lock = 1; this.set(v, 'held'); v.y = 0; v.vy = 0; v.face = f.face === 1 ? -1 : 1;
+      this.ev.push({ e: 'hit', x, y, dir, gore: 3, kind: m.kind, vic: v.id, dmg: 1, heavy: true });
+      this.hitstop = 8;
+      return true;
+    }
+    const heavy = m.dmg >= 10;
+    const air = v.y < 0 || v.st === 'launched';
+    this.hitstop = heavy ? 12 : 7;
+    this.ev.push({ e: 'hit', x, y, dir, gore: m.gore, kind: m.kind, vic: v.id, dmg: m.dmg, heavy });
+    if (m.up || m.kd || air) {
+      v.juggle = v.st === 'launched' ? v.juggle + 1 : 1;
+      this.set(v, 'launched');
+      v.vy = m.up ? -m.up : air ? -9 : -8; v.vx = dir * m.kb * 0.75; v.y = Math.min(v.y, -2);
+    } else { this.set(v, 'hurt'); v.stun = m.hs; v.vx = dir * m.kb; }
+    this.damage(f, v, m.dmg, false);
+    return true;
+  }
+
+  private tickProj(live: boolean) {
+    for (const p of this.proj) {
+      p.t++; p.x += p.vx;
+      if (Math.abs(p.x) > STAGE + 150 || p.t > 110) p.dead = true;
+      if (p.dead || !live) continue;
+      const f = this.f[p.owner], v = this.f[other(p.owner)], m = CHARS[p.ch].moves.sp;
+      const hit = p.ch === 'vesna' ? this.overlap(p.x - 25, p.y - 80, 50, 150, v) : this.overlap(p.x - 40, -90, 80, 90, v);
+      if (hit) { const was = f.landed; if (this.connect(f, v, m, p.x, p.ch === 'vesna' ? p.y : -80, Math.sign(p.vx))) p.dead = true; f.landed = was || f.mv === 'sp'; }
+    }
+    const [a, b] = [this.proj.find((p) => p.owner === 0 && !p.dead), this.proj.find((p) => p.owner === 1 && !p.dead)];
+    if (a && b && Math.abs(a.x - b.x) < 40) { a.dead = b.dead = true; this.ev.push({ e: 'block', x: a.x, y: -150, dir: 1 }); }
+    this.proj = this.proj.filter((p) => !p.dead);
+  }
+
+  private push() {
+    const [a, b] = this.f;
+    if (a.hidden || b.hidden) return;
+    const solid = (f: Fighter) => f.st !== 'down' && f.st !== 'dead' && f.st !== 'held' && f.y > -170;
+    if (!solid(a) || !solid(b)) return;
+    const min = CHARS[a.ch].half + CHARS[b.ch].half + 22, d = b.x - a.x;
+    if (Math.abs(d) < min) {
+      const s = d >= 0 ? 1 : -1, p = (min - Math.abs(d)) / 2;
+      a.x -= s * p; b.x += s * p;
+      const lim = STAGE - 60;
+      for (const [f, g, k] of [[a, b, -s], [b, a, s]] as const) if (Math.abs(f.x) > lim) { f.x = Math.sign(f.x) * lim; g.x = f.x - k * min; }
+    }
+  }
+
+  private finisher() {
+    const w = this.f[this.winner], v = this.f[other(this.winner)], t = this.pt;
+    w.t++; v.t++;
+    if (t >= 1000) { // killed outright by a super
+      if (w.st === 'attack' && t > 1040) this.set(w, 'win');
+      if (t > 1170) this.finish(true);
+      return;
+    }
+    if (w.ch === 'vesna') {
+      if (t === 46) {
+        const x1 = v.x + w.face * 210;
+        this.ev.push({ e: 'blink', x0: w.x, x1, y: -150 });
+        w.x = x1; this.hitstop = 5;
+      }
+      if (t > 54 && t < 112 && t % 4 === 0) this.ev.push({ e: 'cut', vic: v.id, x: v.x, y: -40 - this.rnd() * 240 });
+      if (t === 132) { this.ev.push({ e: 'dice', vic: v.id, style: 'petals' }); v.hidden = true; this.hitstop = 10; }
+      if (t === 290) this.finish(true);
+    } else {
+      if (t < 24) { const tx = v.x - w.face * 95; w.x += (tx - w.x) * 0.2; }
+      if (t === 24) this.ev.push({ e: 'hit', x: v.x, y: -200, dir: w.face, gore: 3, kind: 'blunt', vic: v.id, dmg: 5, heavy: true });
+      if (t >= 24 && t < 140) {
+        const k = Math.min(1, (t - 24) / 34), e = k * k * (3 - 2 * k);
+        v.x += (w.x - v.x) * 0.2; v.lift = -e * 305; v.rot = -90 * e;
+        if (t > 72 && t % 6 === 0) this.ev.push({ e: 'strain', x: w.x, y: -330 });
+      }
+      if (t === 140) { this.ev.push({ e: 'dice', vic: v.id, style: 'tear' }); v.hidden = true; this.hitstop = 14; }
+      if (t === 300) this.finish(true);
+    }
+  }
+}

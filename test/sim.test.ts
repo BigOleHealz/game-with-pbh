@@ -1,0 +1,53 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { AI } from '../src/ai.ts';
+import { noInput, Sim, STAGE, type Input } from '../src/sim.ts';
+
+const fight = (s: Sim) => { while (s.phase === 'intro') s.step([noInput(), noInput()]); };
+const press = (s: Sim, p: Partial<Input>, n = 60) => { s.step([{ ...noInput(), ...p }, noInput()]); for (let i = 0; i < n; i++) s.step([noInput(), noInput()]); };
+
+test('CPU vs CPU matches always reach an end, in bounds, for many seeds', () => {
+  const styles = new Set<string>();
+  for (let seed = 1; seed <= 40; seed++) {
+    const s = new Sim(seed % 2 ? 'vesna' : 'gozan', seed % 3 ? 'gozan' : 'vesna', seed);
+    const a = new AI(0), b = new AI(1);
+    let n = 0;
+    while (s.phase !== 'end' && n++ < 90000) {
+      s.step([a.think(s), b.think(s)]);
+      for (const f of s.f) {
+        assert.ok(Number.isFinite(f.x) && Number.isFinite(f.y));
+        assert.ok(f.hp >= 0 && f.hp <= 100 && f.y <= 0);
+        assert.ok(Math.abs(f.x) <= STAGE + 220);
+      }
+      for (const e of s.ev) if (e.e === 'dice') styles.add(e.style);
+      s.ev.length = 0;
+    }
+    assert.equal(s.phase, 'end', `seed ${seed} never finished`);
+    assert.equal(s.f[s.winner].wins, 2);
+  }
+  assert.ok(styles.has('petals') && styles.has('tear'), [...styles].join());
+});
+
+test('a light attack in range hurts; holding back blocks it', () => {
+  for (const block of [false, true]) {
+    const s = new Sim('vesna', 'gozan'); fight(s);
+    s.f[0].x = -70; s.f[1].x = 70;
+    const hold = { ...noInput(), r: block };
+    s.step([noInput(), hold]);
+    s.step([{ ...noInput(), press: 'lp' }, hold]);
+    for (let i = 0; i < 12; i++) s.step([noInput(), hold]);
+    assert.equal(s.f[1].hp > 99, block);
+    assert.equal(s.f[1].st === 'block', block);
+  }
+});
+
+test('super needs full meter, then lands its whole sequence', () => {
+  const s = new Sim('gozan', 'vesna'); fight(s);
+  s.f[0].x = -70; s.f[1].x = 70;
+  press(s, { press: 'su' });
+  assert.equal(s.f[1].hp, 100);
+  s.f[0].meter = 100;
+  press(s, { press: 'su' }, 330);
+  assert.ok(s.f[1].hp < 75 && s.f[1].hp > 0, String(s.f[1].hp));
+  assert.notEqual(s.f[1].st, 'held');
+});

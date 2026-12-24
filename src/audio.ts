@@ -1,0 +1,48 @@
+// Everything is synthesised; there are no audio files.
+type Note = [number, number];
+export class Sound {
+  ctx: AudioContext | null = null; private out!: GainNode; private mus!: GainNode; private noise!: AudioBuffer; private dist!: WaveShaperNode;
+  muted = false; private next = 0; private step = 0; heat = 0;
+  start() {
+    if (this.ctx) { void this.ctx.resume(); return; }
+    const c = (this.ctx = new AudioContext()); const comp = c.createDynamicsCompressor(); comp.threshold.value = -14; comp.connect(c.destination);
+    this.out = c.createGain(); this.out.gain.value = this.muted ? 0 : 0.7; this.out.connect(comp); this.mus = c.createGain(); this.mus.gain.value = 0.34; this.mus.connect(this.out);
+    this.noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate); const d = this.noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    this.dist = c.createWaveShaper(); const k = new Float32Array(257); for (let i = 0; i < 257; i++) k[i] = Math.tanh((i / 128 - 1) * 5); this.dist.curve = k; this.dist.connect(this.mus);
+    this.next = c.currentTime + 0.1;
+  }
+  toggle() { this.muted = !this.muted; if (this.ctx) this.out.gain.value = this.muted ? 0 : 0.7; }
+  private env(g: GainNode, v: number, t: number, d: number) { g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0008, t + d); }
+  private hiss(type: BiquadFilterType, f0: number, f1: number, q: number, v: number, d: number, at = 0, to?: AudioNode) {
+    const c = this.ctx; if (!c) return; const t = Math.max(c.currentTime, at), s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.noise; f.type = type; f.Q.value = q;
+    f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + d); this.env(g, v, t, d); s.connect(f).connect(g).connect(to ?? this.out); s.start(t, Math.random()); s.stop(t + d);
+  }
+  private tone(type: OscillatorType, [f0, f1]: Note, v: number, d: number, at = 0, to?: AudioNode) {
+    const c = this.ctx; if (!c) return; const t = Math.max(c.currentTime, at), o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + d); this.env(g, v, t, d); o.connect(g).connect(to ?? this.out); o.start(t); o.stop(t + d);
+  }
+  whoosh(h: boolean) { this.hiss('bandpass', h ? 500 : 900, h ? 2600 : 3800, 1.4, h ? 0.4 : 0.22, h ? 0.24 : 0.13); }
+  squelch(v = 0.5) { const t = this.ctx?.currentTime ?? 0; for (let i = 0; i < 4; i++) this.hiss('bandpass', 300 + Math.random() * 700, 160 + Math.random() * 300, 7, v * 2.4, 0.07 + Math.random() * 0.09, t + i * 0.04); }
+  hit(slash: boolean, h: boolean) { this.tone('sine', [h ? 170 : 220, 38], h ? 1 : 0.6, h ? 0.32 : 0.16); this.hiss('lowpass', h ? 3200 : 2200, 200, 1, h ? 0.9 : 0.55, h ? 0.2 : 0.1); if (slash) { this.hiss('highpass', 3000, 8500, 2, 0.4, 0.2); this.tone('sawtooth', [2600, 900], 0.06, 0.18); } this.squelch(h ? 0.7 : 0.35); }
+  block() { this.tone('square', [1500, 700], 0.14, 0.12); this.tone('triangle', [2900, 2300], 0.22, 0.3); this.hiss('highpass', 4000, 2000, 1, 0.25, 0.08); }
+  boom() { this.tone('sine', [130, 24], 1.3, 1.1); this.hiss('lowpass', 1800, 60, 1, 1, 0.9); this.squelch(1); }
+  gore() { this.boom(); const t = this.ctx?.currentTime ?? 0; for (let i = 0; i < 14; i++) this.hiss('bandpass', 250 + Math.random() * 900, 120, 6, 1.2, 0.12, t + 0.1 + i * 0.07); }
+  charge() { this.tone('sawtooth', [70, 900], 0.22, 0.95); this.hiss('bandpass', 200, 5000, 2, 0.35, 0.95); this.tone('square', [35, 70], 0.3, 0.9); }
+  ching() { for (const f of [3100, 4200, 6300]) this.tone('sine', [f, f * 0.98], 0.13, 1.1); this.hiss('highpass', 7000, 5000, 1, 0.2, 0.1); }
+  gong() { for (const f of [82, 123, 197, 311]) this.tone('triangle', [f, f * 0.97], 0.35, 2.2); this.hiss('lowpass', 900, 100, 1, 0.4, 0.5); }
+  ui() { this.tone('square', [500, 900], 0.08, 0.08); }
+  /** Schedules a doom-taiko loop a little ahead of time. */
+  music() {
+    const c = this.ctx; if (!c) return; if (this.next < c.currentTime - 0.5) this.next = c.currentTime + 0.05;
+    while (this.next < c.currentTime + 0.12) {
+      const s = this.step++ % 64, t = this.next, sp = 60 / 148 / 4, bar = Math.floor(s / 16), root = [41.2, 41.2, 49, 38.9][bar];
+      if (s % 8 === 0 || s % 16 === 11) this.tone('sine', [150, 40], 1.5, 0.24, t, this.mus);
+      if (s % 16 === 4 || s % 16 === 12) { this.hiss('bandpass', 1900, 900, 0.8, 1, 0.15, t, this.mus); this.tone('triangle', [260, 130], 0.6, 0.12, t, this.mus); }
+      if (s % 2) this.hiss('highpass', 8000, 9000, 1, 0.2, 0.035, t, this.mus);
+      if ([0, 3, 6, 8, 11, 14].includes(s % 16)) this.tone('sawtooth', [root * (s % 16 === 14 ? 1.5 : 1), root], 0.5, 0.17, t, this.dist);
+      const scale = [1, 1.0595, 1.335, 1.498, 1.587, 2, 2.119], m = scale[(s * 5 + bar * 3) % 7];
+      if (s % 2 === 0 || this.heat > 0.5) this.tone('square', [root * 8 * m, root * 8 * m * 1.004], 0.05 + this.heat * 0.07, 0.13, t, this.mus);
+      if (s === 0 || s === 40) this.tone('triangle', [root * 16 * 1.498, root * 16 * 1.335], 0.26, 0.9, t, this.mus);
+      this.next += sp;
+    }
+  }
+}
