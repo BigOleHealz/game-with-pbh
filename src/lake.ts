@@ -233,8 +233,8 @@ function charm() {
   );
 }
 /** Skulls, near and far. */
-const heads = (s: Shared) => s.once('skull', () => skull(3.3));
-const farHeads = (s: Shared) => s.once('skullFar', () => skull(6));
+const heads = (s: Shared) => s.once('skull', () => skull(4.2));
+const farHeads = (s: Shared) => s.once('skullFar', () => skull(7));
 
 function build(s: Shared): Scenery {
   const root = new Group(),
@@ -976,11 +976,11 @@ function wall(s: Shared): Prop<Wall> {
     FACE = -16; // where backs hit it
   const shape = s.once('wallShape', () => {
     const rough = [0, 1, 2, 3].map((i) =>
-        hewn(i + 5, ['#6f6670', '#5f5862', '#7a6c70', '#665a68'][i], 15, 0.12),
+        hewn(i + 5, ['#6f6670', '#5f5862', '#7a6c70', '#665a68'][i], 19, 0.12),
       ),
       // only the sides that show: nobody gets behind the wall
-      end = front(knuckle(4.2), (p) => p.z > -8),
-      face = front(skull(3.6), (p, n) => p.z > -6 && n.z > -0.5),
+      end = front(knuckle(5.6), (p) => p.z > -8),
+      face = front(skull(4.8), (p, n) => p.z > -6 && n.z > -0.5),
       g: BufferGeometry[] = [];
     // courses of hewn stone, with the dead stacked in between
     for (let row = 0, y = 0; row < 7; row++) {

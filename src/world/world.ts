@@ -10,6 +10,7 @@ import {
   PerspectiveCamera,
   Plane,
   PointLight,
+  Quaternion,
   PMREMGenerator,
   Scene,
   ShaderMaterial,
@@ -66,6 +67,9 @@ export class World {
   private pic = new WebGLRenderTarget(1, 1, { samples: 4, colorSpace: 'srgb' });
   private mirror = new WebGLRenderTarget(1, 1, { colorSpace: 'srgb' });
   private under = new PerspectiveCamera();
+  /** Which of the sky and the reflection is drawn next, and where the camera was when each was last drawn. */
+  private turn = 0;
+  private drawnFrom = [0, 1].map(() => ({ at: new Vector3(1e9), way: new Quaternion() }));
   private cast: { view: FighterView; body: FighterBody }[] = [];
   private gore = new GoreView(this.shared);
   private pools = new Pools(this.shared);
@@ -150,6 +154,7 @@ export class World {
   setStage(stage: Stage) {
     if (this.stage) this.scene.remove(this.stage.root);
     this.stage = stage;
+    this.redraw();
     this.scene.add(stage.root);
     const { color, density } = stage.art.fog,
       { shared } = this;
@@ -241,11 +246,17 @@ export class World {
     this.hit.intensity = Math.min(1.6, power) * 5200;
   }
 
+  /** The sky and the reflection are out of date. */
+  private redraw() {
+    for (const { at } of this.drawnFrom) at.setScalar(1e9);
+  }
+
   resize(w: number, h: number) {
     this.gl.setSize(w, h, false);
     this.pic.setSize(w, h);
     this.mirror.setSize(Math.round(w * 0.36), Math.round(h * 0.36));
     this.post.resize(w, h);
+    this.redraw();
     for (const s of [this.back, this.front]) s.resize(w, h);
   }
 
@@ -307,8 +318,17 @@ export class World {
     for (const m of shared.scenery) m.envMapIntensity = 0.75 * dim;
     this.dome.position.copy(lens.position);
 
-    this.post.paintSky(p, lens);
-    this.reflect(lens, stage);
+    // the sky and the reflection take turns, since both know where they were seen from. A cut needs both.
+    this.turn = 1 - this.turn;
+    gl.shadowMap.needsUpdate = true;
+    this.drawnFrom.forEach((was, i) => {
+      if (i !== this.turn && was.at.distanceTo(lens.position) < 60 && was.way.angleTo(lens.quaternion) < 0.05)
+        return;
+      was.at.copy(lens.position);
+      was.way.copy(lens.quaternion);
+      if (i) this.reflect(lens, stage);
+      else this.post.paintSky(p, lens);
+    });
     gl.setRenderTarget(this.pic);
     gl.render(scene, lens);
     this.post.render(this.pic.texture as Texture, p);
@@ -346,7 +366,6 @@ export class World {
     for (const o of stage.scenery.unreflected) o.visible = false;
     shared.dim.value = true;
     for (const { body } of this.cast) body.outline(false);
-    gl.shadowMap.needsUpdate = true;
     gl.setRenderTarget(this.mirror);
     gl.render(scene, under);
     for (const o of stage.scenery.unreflected) o.visible = true;

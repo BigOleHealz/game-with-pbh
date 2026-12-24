@@ -78,8 +78,8 @@ const bright = (s: Shared) => s.once('bright', () => stuff(s, { emissive: '#1f28
 /** The same, for what stands far off. */
 const remote = (s: Shared) => s.once('remote', () => stuff(s, {}, { far: true }));
 /** Hogs, near and far. */
-const HOG = (s: Shared) => s.once('hog', () => hog(4.6));
-const farHog = (s: Shared) => s.once('hogFar', () => hog(6));
+const HOG = (s: Shared) => s.once('hog', () => hog(5.6));
+const farHog = (s: Shared) => s.once('hogFar', () => hog(7.4));
 /** A bent glass tube through some points. */
 const tube = (pts: P2[], thick: number, closed = false) =>
   new TubeGeometry(
@@ -785,7 +785,7 @@ function vats(s: Shared, spots: P2[]) {
 function line(s: Shared, n: number, gap: number, z: number, y: number, size: number, speed: number) {
   const object = new Group(),
     hogs = new InstancedMesh(
-      s.once('hung', () => join([farHog(s).clone(), entrails(4.4)])),
+      s.once('hung', () => join([farHog(s).clone(), entrails(5.4)])),
       stock(s),
       n,
     ),
@@ -1545,7 +1545,7 @@ function wall(s: Shared): Prop<Wall> {
   // heads on the top edge, looking in
   add(
     s.once('wallHeads', () => {
-      const one = severed(3.9);
+      const one = severed(5);
       return join(
         [
           [-270, 0.92, 0.25],

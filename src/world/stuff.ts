@@ -263,7 +263,7 @@ export function stuff(
       .replace(
         '#include <common>',
         `#include <common>
-        attribute vec3 mat; flat varying float vKind; varying vec2 vMat; varying vec3 vP, vN, vW; varying mat3 vTurn;`,
+        attribute vec3 mat; flat varying float vKind; varying vec2 vMat; varying vec3 vP, vN, vW; flat varying mat3 vTurn;`,
       )
       .replace(
         '#include <project_vertex>',
@@ -284,7 +284,7 @@ export function stuff(
         '#include <common>',
         `#include <common>
         uniform highp sampler2DArray detail; uniform float time, spill, damp, hot, wear; uniform bool dim;
-        flat varying float vKind; varying vec2 vMat; varying vec3 vP, vN, vW; varying mat3 vTurn;
+        flat varying float vKind; varying vec2 vMat; varying vec3 vP, vN, vW; flat varying mat3 vTurn;
         const vec4 LOOK[${STUFF.length}] = ${table(0)};
         const vec4 UNDER[${STUFF.length}] = ${table(1)};
         const vec4 DEEP[${STUFF.length}] = ${table(2)};
