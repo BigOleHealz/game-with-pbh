@@ -28,7 +28,7 @@ test('hazards can be switched off on the arena screen, by keyboard or controller
   await setup(page);
   const see = () => run(page, (w) => { w.g.draw(); return [w.g.screen, w.g.hazards, w.g.sim.arena.hazards.length]; });
   await run(page, (w) => { w.key('Enter'); w.key('Enter'); w.key('Enter'); });
-  expect(await see()).toEqual(['arena', true, 1]);
+  expect(await see()).toEqual(['arena', true, 2]);
   await run(page, (w) => w.key('ArrowDown'));
   expect(await see()).toEqual(['arena', false, 0]);
   await run(page, (w) => w.key('ArrowRight')); // only one arena: nowhere to go
