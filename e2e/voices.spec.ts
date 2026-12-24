@@ -12,9 +12,9 @@ test('voices take the place of words on the screen, and the words are back when 
       sp = g.speaker,
       said: { slot: string; text: string }[] = [],
       play = sp.play.bind(sp);
-    sp.play = (slot: any, who: any, l: any, ...rest: any[]) => {
-      const ok = play(slot, who, l, ...rest);
-      if (ok) said.push({ slot: String(slot), text: l.text });
+    sp.play = (slot: any, ...rest: any[]) => {
+      const ok = play(slot, ...rest);
+      if (ok) said.push({ slot: String(slot), text: sp.now[slot].text });
       return ok;
     };
     const boss = () => said.splice(0).filter((s) => s.slot === 'boss').map((s) => s.text);

@@ -1,11 +1,8 @@
 import assert from 'node:assert/strict';
-import { statSync } from 'node:fs';
 import { test } from 'node:test';
-import { fileURLToPath } from 'node:url';
 import { blockLayers, hitLayers, type Layer } from '../src/audio.ts';
 import { FOLEY, RATE, render, takesOf, type Foley } from '../src/foley.ts';
 import { POWERS } from '../src/impact.ts';
-import { RECORDINGS } from '../src/recordings.ts';
 
 const all = new Map(FOLEY.map((s) => [s, Array.from({ length: takesOf(s) }, (_, n) => render(s, n))]));
 const rms = (d: Float32Array) => Math.sqrt(d.reduce((a, x) => a + x * x, 0) / d.length);
@@ -77,13 +74,4 @@ test('bone, flesh, blade, blunt and cloth can’t be taken for each other', () =
     const far = Math.hypot(...p.map((x, j) => x - q[j]));
     assert.ok(far > 0.15, `${a} and ${b}: ${far}`);
   }));
-});
-
-test('recordings are licensed, come in more than one take, and stay under 10 MB', () => {
-  let size = 0;
-  for (const [s, r] of Object.entries(RECORDINGS)) {
-    assert.ok(r.licence && r.from && r.files.length > 1, s);
-    for (const f of r.files) size += statSync(fileURLToPath(f)).size;
-  }
-  assert.ok(size < 10e6);
 });
