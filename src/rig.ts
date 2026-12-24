@@ -2,6 +2,7 @@
 import type { FighterView } from './fighterView.ts';
 import type { MoveId } from './moves.ts';
 import type { Atk, Pose } from './poses.ts';
+import type { Actor } from './puppet.ts';
 
 export interface Pt {
   x: number;
@@ -202,6 +203,8 @@ export interface Look {
   tailColor(p: Palette): string;
   /** Draws the whole body at once, for 3D fighters. The parts below are then only used for drawHead. */
   drawBody?(v: FighterView, c: C2): void;
+  /** A new 3D figure of this fighter for a three.js scene. Only looks made from a model have one. */
+  actor?(): Actor;
   // Parts, in the order they are drawn. Near limbs come last.
   drawBack(v: FighterView, c: C2): void;
   drawArm(v: FighterView, c: C2, s: Pt, e: Pt, h: Pt, seed: number, far: boolean): void;
