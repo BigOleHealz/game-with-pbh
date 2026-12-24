@@ -2,7 +2,8 @@ import { GROUND, H, W } from './camera.ts';
 import { text } from './hud.ts';
 import { overlay } from './overlay.ts';
 import type { Game } from './main.ts';
-import { pauseMenu, results, select, title } from './menus.ts';
+import { arena, pauseMenu, results, select, title } from './screens.ts';
+import { fightKeys, line } from './glyphs.ts';
 
 export const $ = (id: string) => document.getElementById(id) as HTMLCanvasElement;
 export const mk = () => document.createElement('canvas');
@@ -114,9 +115,17 @@ export function render(game: Game) {
     game.hud.draw(h, s, game.t, game.mode);
     if (s.phase === 'end') results(game, h);
     if (s.phase === 'dizzy' && game.mode !== 'demo' && !(game.mode === '1p' && s.winner === 1))
-      text(h, 'GET CLOSE + HEAVY  =  FINISHER', 640, 430, 34, '#ffec3d', { al: 'center', ink: '#7a0020' });
+      line(
+        h,
+        `GET CLOSE + ${fightKeys(game, s.winner as 0 | 1)[0].hp}  =  FINISHER`,
+        640,
+        430,
+        38,
+        '#ffec3d',
+      );
     if (game.paused) pauseMenu(game, h);
   } else if (game.screen === 'title') title(game, h);
+  else if (game.screen === 'arena') arena(game, h);
   else select(game, h);
   if (game.showInput) overlay(game, h);
   // some browsers only unlock audio on a click or key press, never on a controller button

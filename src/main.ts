@@ -6,7 +6,7 @@ import { Fx } from './fx.ts';
 import { Hud } from './hud.ts';
 import { clearQueue, held, listen, pressed, readPads, readPlayer, rumble, type Pad } from './input.ts';
 import { LOOKS } from './looks/index.ts';
-import { key, padPress, rival } from './menus.ts';
+import { key, padPress, rival, type ArenaPick, type Page, type Pick } from './menus.ts';
 import { CHARS, ROSTER, type CharId } from './moves.ts';
 import { Post, type PostState } from './post.ts';
 import { $, mk, render } from './render.ts';
@@ -17,7 +17,7 @@ import { STAGES, type StageDef, type StageId } from './stages.ts';
 
 const params = new URLSearchParams(location.search);
 const STEP = 1000 / 60;
-type Screen = 'title' | 'select' | 'fight';
+type Screen = 'title' | 'select' | 'arena' | 'fight';
 
 export class Game {
   post = new Post($('gl'));
@@ -36,8 +36,17 @@ export class Game {
   ais: [AI, AI] = [new AI(0), new AI(1)];
   screen: Screen = 'title';
   mode: Mode = 'demo';
+  /** Which line of the current list is lit, and where to return to when a page on top of it closes. */
   menu = 0;
-  pick: [CharId, CharId] = [ROSTER[0], ROSTER[1]];
+  under = 0;
+  page: Page = null;
+  /** Whose moves the move list shows. */
+  moveList: 0 | 1 = 0;
+  /** What was used last, so that hints show the right buttons. */
+  device: 'keys' | 'pad' = 'keys';
+  pick: [Pick, Pick] = [ROSTER[0], 'random'];
+  arenas = Object.keys(STAGES) as StageId[];
+  arena: ArenaPick = this.arenas[0];
   locked = [false, false];
   seats = new Seats();
   /** Counts down after each player's last press, to light up their name on the select screen. */
@@ -407,18 +416,41 @@ export class Game {
     render(this);
   }
 
-  begin() {
+  begin(a: CharId, b: CharId, mode: Mode, stage = this.stageId) {
     clearQueue();
     this.snd.boom();
-    this.start(this.pick[0], this.pick[1], this.mode);
+    this.stageId = stage;
+    this.start(a, b, mode);
     this.screen = 'fight';
+    this.paused = false;
+    this.page = null;
+    this.menu = 0;
+    this.moveList = 0;
     for (const e of this.sim.ev.splice(0)) this.on(e);
+  }
+  /** The same fight from the top. */
+  again() {
+    const [a, b] = this.sim.f;
+    this.begin(a.ch, b.ch, this.mode);
   }
   home() {
     this.paused = false;
+    this.page = null;
+    this.menu = 0;
     this.screen = 'title';
     this.start(ROSTER[0], ROSTER[1], 'demo');
     this.sim.ev.length = 0;
+  }
+  /** Show the arena under the cursor, with the chosen fighters in it. */
+  preview() {
+    if (this.arena === 'random') return;
+    const { mode } = this,
+      [a, b] = this.pick,
+      p = a === 'random' ? ROSTER[0] : a;
+    this.stageId = this.arena;
+    this.start(p, b === 'random' ? rival(p) : b, 'demo');
+    this.sim.ev.length = 0;
+    this.mode = mode;
   }
 
   /** Players whose controller is gone. */
@@ -428,9 +460,12 @@ export class Game {
   /** Stop the fight when a controller drops out. */
   checkLost() {
     const gone = this.missing();
+    if (this.screen === 'arena' && this.mode === '2p' && gone.length) this.screen = 'select';
     if (this.screen === 'select' && this.mode === '2p') for (const i of gone) this.locked[i] = false;
     if (!gone.length || this.paused || this.screen !== 'fight' || this.sim.phase === 'end') return;
     this.paused = true;
+    this.page = null;
+    this.menu = 0;
     clearQueue();
     this.snd.ui();
   }

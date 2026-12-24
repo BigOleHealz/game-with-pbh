@@ -132,7 +132,7 @@ export function rumble(pad: number, strong: number, ms: number) {
 }
 
 /** The keys player i fights with. */
-function keysFor(seats: Seats, mode: Mode, i: 0 | 1): Map_ {
+export function keysFor(seats: Seats, mode: Mode, i: 0 | 1): Map_ {
   if (mode !== '2p') return i ? NONE : SOLO;
   const left = seats.keySeat(0) === i,
     right = seats.keySeat(1) === i;
