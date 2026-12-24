@@ -4,7 +4,7 @@ import type { Btn, Input } from './sim.ts';
 export const held = new Set<string>();
 export const pressed: string[] = [];
 /** Everything with a button of its own. 'gr' is light and heavy together. */
-type Attack = Exclude<Btn, 'gr'>;
+export type Attack = Exclude<Btn, 'gr'>;
 interface Map_ {
   l: string[];
   r: string[];
@@ -138,17 +138,11 @@ export function rumble(pad: number, strong: number, ms: number) {
 }
 
 /** The keys player i fights with. */
-function keysFor(seats: Seats, mode: Mode, i: 0 | 1): Map_ {
+export function keysFor(seats: Seats, mode: Mode, i: 0 | 1): Map_ {
   if (mode !== '2p') return i ? NONE : SOLO;
   const left = seats.keySeat(0) === i,
     right = seats.keySeat(1) === i;
   return left && right ? SOLO : left ? LEFT : right ? RIGHT : NONE;
-}
-/** What player i presses to pick something up, for the prompt on screen. */
-export function liftKeys(seats: Seats, mode: Mode, i: 0 | 1): string {
-  if (seats.padOf(mode, i) >= 0) return 'X + Y';
-  const { b } = keysFor(seats, mode, i);
-  return `${b.lp[0].slice(3)} + ${b.hp[0].slice(3)}`;
 }
 /** What player i is doing this step, on keyboard or controller. Takes their oldest waiting press. */
 export function readPlayer(seats: Seats, mode: Mode, i: 0 | 1, pads: Pad[]): Input {

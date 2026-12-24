@@ -1,10 +1,10 @@
 import { H, W } from './camera.ts';
 import { text } from './hud.ts';
 import { CHARS } from './moves.ts';
-import { liftKeys } from './input.ts';
 import { overlay } from './overlay.ts';
 import type { Game } from './main.ts';
-import { pauseMenu, results, select, title } from './menus.ts';
+import { arena, pauseMenu, results, select, title } from './screens.ts';
+import { fightKeys, line } from './glyphs.ts';
 
 export const $ = (id: string) => document.getElementById(id) as HTMLCanvasElement;
 export const mk = () => document.createElement('canvas');
@@ -31,11 +31,9 @@ function prompts(game: Game, h: CanvasRenderingContext2D) {
       o = f.st === 'carry' ? arena.held(f.id) : free ? game.sim.reachable(f) : null;
     if (!o) continue;
     const [x, y] = game.cam.toScreen(o.x, (free ? f.y - CHARS[f.ch].height : o.y - o.spec.height) - 40),
-      s = f.st === 'carry' ? 'ANY ATTACK  =  SMASH' : `${liftKeys(game.seats, game.mode, f.id)}  =  LIFT`;
-    text(h, s, Math.max(130, Math.min(W - 130, x * W)), Math.max(125, (1 - y) * H), 30, '#ffec3d', {
-      al: 'center',
-      ink: '#7a0020',
-    });
+      [{ lp, hp }] = fightKeys(game, f.id),
+      s = f.st === 'carry' ? 'ANY ATTACK  =  SMASH' : `${lp} + ${hp}  =  LIFT`;
+    line(h, s, Math.max(130, Math.min(W - 130, x * W)), Math.max(125, (1 - y) * H), 30, '#ffec3d');
   }
 }
 
@@ -78,10 +76,18 @@ export function render(game: Game) {
     game.hud.draw(h, s, game.t, game.mode);
     if (s.phase === 'end') results(game, h);
     if (s.phase === 'dizzy' && game.mode !== 'demo' && !(game.mode === '1p' && s.winner === 1))
-      text(h, 'GET CLOSE + HEAVY  =  FINISHER', 640, 430, 34, '#ffec3d', { al: 'center', ink: '#7a0020' });
+      line(
+        h,
+        `GET CLOSE + ${fightKeys(game, s.winner as 0 | 1)[0].hp}  =  FINISHER`,
+        640,
+        430,
+        38,
+        '#ffec3d',
+      );
     if (s.phase === 'fight') prompts(game, h);
     if (game.paused) pauseMenu(game, h);
   } else if (game.screen === 'title') title(game, h);
+  else if (game.screen === 'arena') arena(game, h);
   else select(game, h);
   if (game.showInput) overlay(game, h);
   // some browsers only unlock audio on a click or key press, never on a controller button

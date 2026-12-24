@@ -2,7 +2,7 @@
 
 A one-on-one anime fighting game with Mortal Kombat levels of violence, set on a blood lake under a giant eye. It runs in the browser.
 
-Contains extreme cartoon gore and flashing lights. The title screen has a **Flashing effects: Reduced** option.
+Contains extreme cartoon gore and flashing lights. **Settings**, on the title and pause menus, has a **Flashing effects: Reduced** option.
 
 ## Run it
 
@@ -30,11 +30,13 @@ Your browser opens on the title screen. Chrome is the best bet for frame rate.
 - Down + heavy launches, down + kick sweeps.
 - Lights chain into anything on hit. Heavies and kicks chain into specials and ultras.
 - **Finisher:** when END THEM appears, get close and press heavy.
-- `P` or `Esc` pauses, `M` mutes.
+- `P` or `Esc` pauses, for the move list, settings, restart and quit. `M` mutes.
 - Two attacks pressed on the same frame: the stronger one comes out (ultra, special, heavy, kick, light).
 - `` ` `` (above Tab) shows the input overlay: what each player holds, the buffered attack, the current move and frame, and how long each press took to reach the fight.
 
 **Xbox controllers** (one or two): stick or d-pad moves, `X` light, `Y` heavy, `A` kick, `B` special, `RB`/`RT` ultra, `Menu` pauses. In menus, `A` confirms and `B` goes back.
+
+**Quick start:** on fighter select, `Space` or `Menu` starts a solo fight at once, with whoever is highlighted.
 
 - **Two players:** each player presses `A` on a controller (or `F` / `J` on the keyboard) to join. The screen shows who is P1 and P2, and your controller shakes when it joins. Any mix of controllers and keyboard works. Facing a controller, the keyboard player can use either half.
 - A controller stays with its player until they press `B` on the character screen to leave.
@@ -56,7 +58,8 @@ TypeScript, Vite and three.js, with no asset files. All art, animation, sound an
 | `src/main.ts` | The game itself: rounds, reactions to hits, the main loop |
 | `src/input.ts`, `src/seats.ts` | Keyboard and controllers, and which player holds which |
 | `src/overlay.ts` | The input overlay |
-| `src/menus.ts` | Title, character select, pause and results screens, and their keys |
+| `src/menus.ts`, `src/screens.ts` | What each button does on the title, fighter, arena, pause and results screens, and how those look |
+| `src/glyphs.ts` | Controller button and key icons in menu text |
 | `src/camera.ts`, `src/render.ts` | Camera movement, and drawing each frame |
 | `src/world/` | The 3D scene: lights, shadows, the mirror in the floor, materials, and how 2D drawings stand in it |
 | `src/sim.ts`, `src/moves.ts`, `src/ai.ts` | Fight rules, frame data and CPU player. No rendering, so it can be tested in Node |
