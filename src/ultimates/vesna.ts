@@ -126,6 +126,7 @@ export const show = (A: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
             q.fx.slash(q.gut.x, y, a, 240, i % 2 ? '#ff1f4b' : '#ffffff', 22);
             q.fx.blood(q.gut.x, y, i % 2 ? 1 : -1, 14, 0.9, 1.6);
             q.fx.gore.spill(q.gut.x, y, i % 2 ? 1 : -1, 2, 0.9, ['strip', 'meat']);
+            if (i % 3 === 1) q.wound({ x: q.gut.x, y }, 0.8, true);
           }
           q.hang();
         },

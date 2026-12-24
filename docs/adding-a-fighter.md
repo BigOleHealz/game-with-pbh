@@ -86,11 +86,23 @@ back: {
 
 Nothing may happen in the first 14 frames, because the victim can still escape then.
 
-**Ultimate.** If `super` connects, `ultra` takes over. This one hits 10 times, 7 frames apart, then lands a last blow on frame 90. `end` must come after the other hits. `swap: 2` makes the fighter blink to the other side on every second hit.
+**Ultimate.** If `super` connects, a scene takes over that nobody can interrupt: `ultra`, in a file of its own under `src/ultimates`. It says where both fighters are on which frames, counted from the hit. `own` and `foe` are lists of places: `x` is how far beyond the spot the victim was caught on, `y` how high (up is negative) and `rot` how far they are tipped over. In between they glide, or appear at once with `blink: true`. `hits` land on the way, and `end` is the last blow, which lets go.
 
 ```ts
-ultra: { name: 'WHITE FUNERAL', every: 7, hits: 10, dmg: 2.6, end: 90, endDmg: 14, swap: 2 }
+export const ultra: Ultra = {
+  name: 'SUPERNOVA',
+  room: [120, 200], // how much floor it needs behind and ahead of the victim
+  own: [{ at: 0, x: -110 }, { at: 60, x: 150, blink: true }],
+  foe: [{ at: 0, x: 0 }, { at: 40, x: 0, y: -160, rot: 30 }],
+  hits: [{ at: 20, dmg: 3, y: -150, gore: 3, kind: 'blunt' }, { at: 70, dmg: 4, y: -200, gore: 4, kind: 'slash' }],
+  end: { at: 120, dmg: 14, y: -200, gore: 7, kind: 'blunt', vx: 14, vy: -12 },
+  fatal: { own: [{ at: 0, x: 150 }], foe: [{ at: 0, x: 0, y: -160 }], hits: [], kill: { at: 44, style: 'head', stop: 14 }, end: 190 },
+};
 ```
+
+If the last blow kills, `fatal` follows instead of a knockout. It is a short scene of the same kind, and `kill.style` is one of the ways a body comes apart (below), or `flat`. Give each fighter one that no one else has.
+
+From the button to the last blow it should take 3 to 5 seconds, which is an `end` between about 110 and 150. `test/ultimates.test.ts` checks that for every fighter in the roster, and also that the ultimate can be blocked, jumped over and punished, and that it stays between the walls. To make jumping it possible, `super` has a low `box`. `caught` is the taller one that counts if they are already being hit.
 
 **Finisher.** A list of beats, each with the frames it runs on, then the kill:
 
@@ -116,7 +128,7 @@ finisher: {
 | `lift` | hoist the victim overhead, turning them by `turn` degrees |
 | `strain` | blood squeezed out every few frames |
 
-`kill.style` is how the body comes apart: `petals` (sliced), `tear` (pulled in half) or `burst`.
+`kill.style` is how the body comes apart: `petals` (sliced), `tear` (pulled in half), `burst`, `cubes`, `waist` (cut in two), `head` (knocked off) or `pop` (the head bursts).
 
 If a finisher needs something new, add a kind of beat to `Beat` in `src/moves.ts` and to `beat()` in `src/sim.ts`. Describe the action, not the fighter, so others can use it too.
 
@@ -129,7 +141,8 @@ This is the drawing: proportions, colours, poses, and a function for each body p
 - **`drawShot`** draws every projectile. It is given the shot, so a fighter with several can tell them apart by `shot.mv`.
 - **`throws`** has the thrower's poses, and what their hands hold (`neck`, `waist` or `foot`) on which frames. While they hold something the arms bend to reach it by themselves, on drawn and 3D fighters alike.
 - **`finisher(t)`** gives the pose for each frame, so its times should match the beats in step 1.
-- **`drawHead`** is also the portrait on fighter select and in the ultimate cut-in.
+- **`ultra`** is how the ultimate looks and sounds, a `Show` from `src/ultimates/show.ts`. Write it next to the rules in `src/ultimates/nova.ts`, so that the frames can be read side by side. It has the colour the world turns (`dye`), the pose held while the name is up (`omen`), and for `scene` and `fatal` the poses, the camera's `shots`, and `cues` for sound and gore. `draw` is for props. Call `q.wound` when something hurts that isn't one of the `hits`. Impact frames, flashes, camera cuts and rolls are held back by themselves when flashing is reduced.
+- **`drawHead`** is also the portrait on fighter select.
 
 Nothing in `src/fighters` depends on this file, so the drawing can change completely without touching how a fighter plays.
 

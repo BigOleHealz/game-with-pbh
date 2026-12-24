@@ -75,6 +75,7 @@ const { hoist, slam } = wrestle(STANCE),
 /** Red-hot iron on skin. */
 const press = (q: Cue) => {
   q.snd.sizzle();
+  q.wound(q.gut, 0.9);
   for (const s of [1, -1]) q.fx.sparks(q.own.j.h1.x, q.own.j.h1.y, s, 12, ['#ff8a1f', '#ffe14a', '#fff']);
   q.fx.mist(q.own.j.h1.x, q.own.j.h1.y - 30, 3, 0.7, 40);
 };

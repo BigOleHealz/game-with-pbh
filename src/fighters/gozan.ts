@@ -9,7 +9,7 @@ export const gozan: CharDef = {
   jump: 18,
   half: 46,
   height: 330,
-  dmgTaken: 0.663,
+  dmgTaken: 0.661,
   moves: {
     lp: { s: 6, a: 3, r: 10, dmg: 5, box: [30, -270, 145, 70], kb: 6, hs: 16, gore: 1, kind: 'blunt' },
     hp: {
