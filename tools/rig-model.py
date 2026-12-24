@@ -630,18 +630,20 @@ top, low = P[lip_rims["top"]], P[lip_rims["low"]]
 skin_ = BVHTree.FromPolygons([Vector(p) for p in P], F.tolist())
 
 
-def behind(p, first=0):
+def behind(p, first=0, corners=0.0):
     for i in range(first, len(p)):
         hit = skin_.ray_cast(Vector((p[i, 0], -1.0, p[i, 2])), Vector((0, 1, 0)))[0]
         if hit is not None:
-            p[i, 1] = max(p[i, 1], hit.y + 0.0028)
+            # towards the corners the lips go back with the jaw, and the upper teeth do not
+            side = min(abs(p[i, 0] - face.mid) / face.half, 1)
+            p[i, 1] = max(p[i, 1], hit.y + 0.0028 + corners * side**2)
     return p
 
 
 for p, f, kind, l, x, weights, *flat in [*face.eyeballs(), *face.lining(top, low), *face.teeth(low), *face.tongue(low)]:
     if kind != EYE:
         # the first ring of the lining is the edge of the lips itself
-        behind(p, len(p) // 3 if kind == LINING else 0)
+        behind(p, len(p) // 3 if kind == LINING else 0, 0.011 if kind == TOOTH else 0)
     w = np.zeros((len(p), len(NAMES)))
     for b, v in weights.items():
         w[:, at_[b]] = v
