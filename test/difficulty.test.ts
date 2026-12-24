@@ -48,6 +48,44 @@ test('and once it has seen it, a good player answers', () => {
   assert.ok(answered > 20, `${answered} of 40`);
 });
 
+/** How many of 60 ultimates, from each fighter in turn, a CPU of this level lets through. Each is used
+ *  while the CPU is free to act. */
+function caught(level: Difficulty) {
+  let n = 0;
+  for (let seed = 1; seed <= 60; seed++) {
+    const s = new Sim(IDS[seed % IDS.length], 'gozan', seed),
+      cpu = new AI(1, CPU[level]);
+    const hold = () => {
+      s.f[0].x = -110;
+      s.f[0].meter = 100;
+      s.f[1].meter = 0;
+    };
+    while (s.phase !== 'fight') s.step([noInput(), noInput()]);
+    s.f[1].x = 110;
+    // let it settle in against someone standing there
+    for (let t = 0; t < 60 || !['idle', 'walk', 'crouch'].includes(s.f[1].st); t++) {
+      hold();
+      s.f[1].hp = s.f[0].hp = 100;
+      s.step([noInput(), cpu.think(s)]);
+      s.ev.length = 0;
+    }
+    hold();
+    s.f[1].x = 110;
+    let through = false;
+    for (let t = 0; t < 400; t++) {
+      s.step([{ ...noInput(), press: t ? null : 'su' }, cpu.think(s)]);
+      for (const e of s.ev.splice(0)) if (e.e === 'superEnd' && e.who === 0) through = true;
+    }
+    n += +through;
+  }
+  return n;
+}
+
+test('a harder CPU gets caught by fewer ultimates', () => {
+  const [easy, normal, hard, nightmare] = DIFFICULTIES.map(caught);
+  assert.ok(easy > 30 && nightmare < 10 && normal < easy && hard < normal, `${easy} ${normal} ${hard} ${nightmare}`);
+});
+
 /** Matches between two levels, over every pairing, with the sides swapped halfway. */
 function duel(a: Difficulty, b: Difficulty) {
   let wins = 0,

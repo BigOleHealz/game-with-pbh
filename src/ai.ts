@@ -104,6 +104,13 @@ export class AI {
   }
 
   think(s: Sim): Input {
+    const i = this.decide(s);
+    // the screen stops as an ultimate begins. Nobody mashes into that: they watch, and hold a direction
+    if (this.level && s.freeze > 0) i.press = null;
+    return i;
+  }
+
+  private decide(s: Sim): Input {
     const f = s.f[this.id],
       real = s.f[this.id ? 0 : 1],
       o = this.level ? this.recall(real) : real;
@@ -198,8 +205,7 @@ export class AI {
     const m = o.mv ? moveOf(o.ch, o.mv, o.amp) : null;
     const danger =
       crush ||
-      // with a level, someone winding up to throw something is a threat from further off
-      (o.st === 'attack' && m && o.t < m.s + m.a && d < (this.level && m.proj?.speed ? 560 : 290)) ||
+      (o.st === 'attack' && m && o.t < m.s + m.a && d < this.threat(f, o, m)) ||
       s.proj.some((p) => p.owner !== this.id && p.vx && p.t >= see && Math.abs(p.x - f.x) < 260);
     const snare = s.proj.some(
       (p) =>
@@ -209,8 +215,11 @@ export class AI {
         (p.x - f.x) * (o.x - f.x) > 0 &&
         Math.abs(p.x - f.x) < 170,
     );
-    if (danger && r() < this.skill) this.defend(s, f, o, d, i, fwd, back, !!crush, m);
-    else if (snare && f.st !== 'jump' && r() < this.skill) {
+    if (danger && r() < this.skill) {
+      this.defend(s, f, o, d, i, fwd, back, !!crush, m);
+      // and an ultimate is blocked until it is over
+      if (this.level && o.mv === 'super' && m) this.t = s.freeze + m.s + m.a;
+    } else if (snare && f.st !== 'jump' && r() < this.skill) {
       i.u = true;
       i[fwd] = true;
       this.t = 4;
@@ -326,6 +335,13 @@ export class AI {
     return { ...o, ...this.past[0] };
   }
 
+  /** How close an attack has to be to worry about. With a level, shots and ultimates worry from further off. */
+  private threat(f: Fighter, o: Fighter, m: Move): number {
+    if (!this.level) return 290;
+    if (o.mv === 'super') return this.reach(o, f, 'super') + 60;
+    return m.proj?.speed ? 560 : 290;
+  }
+
   /** Block, jump or get out of the way of what is coming. */
   private defend(
     s: Sim,
@@ -338,7 +354,8 @@ export class AI {
     crush: boolean,
     m: Move | null,
   ) {
-    const out = s.rnd() < 0.22 && !crush && this.escape(f, o, d);
+    // nothing catches an ultimate, so a CPU with a level doesn't try
+    const out = s.rnd() < 0.22 && !crush && !(this.level && o.mv === 'super') && this.escape(f, o, d);
     if (out) this.aim(i, out, fwd, back);
     else if (m?.lvl === 'crush' && f.st !== 'jump') {
       i.u = true;
@@ -376,7 +393,8 @@ export class AI {
     const m = attack ? moveOf(o.ch, seen.mv!, seen.amp) : null,
       // having seen it start, it knows how far along it must be by now
       now = seen.t + l.see;
-    if (this.eager && m && !seen.landed && now >= m.s + m.a && FREE.includes(f.st)) {
+    // an attack that missed it, or an ultimate it blocked, which leaves them open for a long time
+    if (this.eager && m && (!seen.landed || seen.mv === 'super') && now >= m.s + m.a && FREE.includes(f.st)) {
       const left = m.s + m.a + m.r - now;
       const b = (['hp', 'lk', 'lp'] as const).find((b) => {
         const q = moveOf(f.ch, b);
@@ -404,17 +422,26 @@ export class AI {
     }
     // a swing within reach, or someone winding up to throw: the shot is coming before it can be seen
     const shot = m?.proj?.speed,
-      strike = fresh && !!m && seen.t < m.s + m.a && (shot ? d < 560 : !m.proj && d < 290);
+      strike =
+        fresh &&
+        !!m &&
+        seen.t < m.s + m.a &&
+        !(m.proj && !shot) &&
+        d < this.threat(f, { ...o, mv: seen.mv }, m);
     if (!(strike || volley) || s.rnd() >= l.guard) return null;
     const i = noInput();
-    this.t = strike && shot ? Math.min(45, Math.max(0, m.s - now) + Math.round(d / shot) + 4) : 14;
-    // armor that is left is better spent swinging than cowering
+    // how long to keep it up: past the shot's arrival, or the whole of an ultimate
+    let hold = 14;
+    if (strike && shot) hold = Math.min(45, Math.max(0, m.s - now) + Math.round(d / shot) + 4);
+    if (strike && seen.mv === 'super') hold = s.freeze + m.s + m.a;
+    // armor that is left is better spent swinging than cowering, though it does nothing against an ultimate
     const armored =
-      CHARS[f.ch].trait.kind === 'plates' && f.pips
+      CHARS[f.ch].trait.kind === 'plates' && f.pips && seen.mv !== 'super'
         ? SPECIALS.find((mv) => moveOf(f.ch, mv).armor && d <= this.reach(f, o, mv))
         : undefined;
     if (strike && armored && m.lvl !== 'crush' && s.rnd() < l.trick * 0.5) this.aim(i, armored, fwd, back);
     else this.defend(s, f, o, d, i, fwd, back, false, strike ? m : null);
+    this.t = hold;
     this.plan = { ...i, press: null };
     return i;
   }
