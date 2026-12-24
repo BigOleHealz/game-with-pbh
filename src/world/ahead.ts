@@ -2,7 +2,8 @@
 // without a wait. Whatever isn't ready by then is made on the spot.
 import { BufferAttribute, BufferGeometry } from 'three';
 import { entrails, hog, offal, severed } from './butchery.ts';
-import { texture, tiles, type Rock } from './materials.ts';
+import { bigFace, horse, jackHead, popcorn } from './fairground.ts';
+import { boards, texture, tiles, type Rock } from './materials.ts';
 
 export const PARTS = {
   /** Close enough to touch. */
@@ -13,6 +14,12 @@ export const PARTS = {
   severed: () => severed(5),
   offal,
   tiles,
+  horse: () => horse(2.7),
+  farHorse: () => horse(5),
+  popcorn,
+  jack: () => jackHead(3.4),
+  clown: () => bigFace(6.5),
+  boards,
 };
 export type PartId = keyof typeof PARTS;
 type Part<K extends PartId> = ReturnType<(typeof PARTS)[K]>;

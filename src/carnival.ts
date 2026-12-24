@@ -30,16 +30,12 @@ import type { Backdrop, Feast, Prop, Scenery } from './backdrops.ts';
 import { halves, PRIZE as P } from './finishers/carnival.ts';
 import {
   arms,
-  bigFace,
   brass,
   candy,
   glove,
   gutDog,
   HEADS,
-  horse,
-  jackHead,
   mallet,
-  popcorn,
   range,
   regular,
   spring,
@@ -49,7 +45,8 @@ import {
   winch,
 } from './world/fairground.ts';
 import { floorMaterial } from './world/floor.ts';
-import { boards, mistMaterial, rand as r, see, shaftMaterial, v3, type Shared } from './world/materials.ts';
+import { part } from './world/ahead.ts';
+import { mistMaterial, rand as r, see, shaftMaterial, v3, type Shared } from './world/materials.ts';
 import { both, join, rod, slab } from './world/relics.ts';
 import { at, box, merge, put, shade, smears, spread } from './world/shapes.ts';
 import { of, stuff } from './world/stuff.ts';
@@ -78,7 +75,7 @@ const remote = (s: Shared) =>
     m.color.set('#b9a2b4');
     return m;
   });
-const farHorse = (s: Shared) => s.once('horseFar', () => horse(5));
+const farHorse = (s: Shared) => s.once('horseFar', () => part('farHorse'));
 const smooth = (k: number) => {
   const q = Math.min(1, Math.max(0, k));
   return q * q * (3 - 2 * q);
@@ -696,7 +693,18 @@ function build(s: Shared): Scenery {
     p = deck.attributes.position;
   for (let i = 0; i < p.count; i++) deck.attributes.uv.setXY(i, p.getX(i) / 900, p.getZ(i) / 900);
   const floor = add(
-    new Mesh(deck, floorMaterial(s, s.once('boards', boards), 0.75, '#ffd9a0', '#8a7a7c', 0, true)),
+    new Mesh(
+      deck,
+      floorMaterial(
+        s,
+        s.once('boards', () => part('boards')),
+        0.75,
+        '#ffd9a0',
+        '#8a7a7c',
+        0,
+        true,
+      ),
+    ),
   );
   floor.receiveShadow = true;
   floor.renderOrder = 0.25;
@@ -888,7 +896,7 @@ function loose(s: Shared): Prop<StageObject> {
     body = new Group(),
     m = stock(s);
   const q = new Mesh(
-    s.once('horseNear', () => join([horse(2.7), brass(-68, 78)])),
+    s.once('horseNear', () => join([part('horse'), brass(-68, 78)])),
     m,
   );
   q.castShadow = q.receiveShadow = true;
@@ -911,7 +919,10 @@ function snack(s: Shared): Prop<StageObject> {
     turn = new Group(),
     m = stock(s),
     pot = new Mesh(s.once('tub', tub), m),
-    food = new Mesh(s.once('popcorn', popcorn), m);
+    food = new Mesh(
+      s.once('popcorn', () => part('popcorn')),
+      m,
+    );
   for (const q of [pot, food]) q.castShadow = q.receiveShadow = true;
   turn.add(pot, food);
   object.add(turn);
@@ -962,7 +973,7 @@ function jack(s: Shared): Prop<Hazard> {
       m,
     ),
     head = new Mesh(
-      s.once('jack', () => jackHead(3.4)),
+      s.once('jack', () => part('jack')),
       m,
     ),
     /** Turns while the tune plays. */
@@ -1112,7 +1123,7 @@ function wall(s: Shared): Prop<Wall> {
   };
   add(
     s.once('clown', () =>
-      bigFace(6.5)
+      part('clown')
         .rotateY(-Math.PI / 2)
         .translate(X, 0, MID),
     ),
