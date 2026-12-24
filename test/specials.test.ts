@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { AI } from '../src/ai.ts';
-import { CHARS, isSpecial, lands, moveOf, ROSTER, SPECIALS, type CharId, type Move, type MoveId, type SpecialId } from '../src/moves.ts';
+import { CHARS, isSpecial, lands, moveOf, BOSS, ROSTER, SPECIALS, type CharId, type Move, type MoveId, type SpecialId } from '../src/moves.ts';
 import { AMP, noInput, Sim, type Ev, type Input } from '../src/sim.ts';
+
+/** The boss of the ladder has to work like everyone else. */
+const ALL = [...ROSTER, BOSS];
 
 function setup(a: CharId, b: CharId = 'vesna', gap = 140, x = 0) {
   const s = new Sim(a, b);
@@ -35,7 +38,7 @@ const hurt = (a: CharId, mv: SpecialId, press: 'sp' | 'ex' = 'sp', gap = 140) =>
   return g;
 };
 
-for (const id of ROSTER)
+for (const id of ALL)
   test(`${id} has four different specials, named, each stronger when powered up`, () => {
     const { moves, amped, trait } = CHARS[id];
     assert.equal(new Set(SPECIALS.map((k) => moves[k].name)).size, 4);
@@ -63,7 +66,7 @@ const worth = (m: Move, mv: MoveId) => {
   ];
 };
 test('every move has a use: none is beaten by another in every way', () => {
-  for (const id of ROSTER) {
+  for (const id of ALL) {
     const { moves, trait } = CHARS[id], keys = (Object.keys(moves) as MoveId[]).filter((k) => k !== 'super');
     for (const a of keys)
       for (const b of keys) {
@@ -76,7 +79,7 @@ test('every move has a use: none is beaten by another in every way', () => {
 });
 
 test('heavy and special together powers up a special for a third of the meter', () => {
-  for (const id of ROSTER)
+  for (const id of ALL)
     for (const k of SPECIALS) {
       if (CHARS[id].trait.kind === 'temper') continue; // tested below
       const g = setup(id);
@@ -361,11 +364,11 @@ test('a nap ducks under shots and gives meter or health, unless someone wakes hi
 });
 
 test('the CPU uses all four specials of every fighter, and powers some up', () => {
-  for (const id of ROSTER) {
+  for (const id of ALL) {
     const used = new Set<string>();
     let amps = 0;
     for (let seed = 1; seed <= 24 && (used.size < 4 || !amps); seed++) {
-      const s = new Sim(id, ROSTER[seed % ROSTER.length], seed), ais = [new AI(0), new AI(1)];
+      const s = new Sim(id, ALL[seed % ALL.length], seed), ais = [new AI(0), new AI(1)];
       for (let n = 0; s.phase !== 'end' && n < 40000; n++) {
         s.step([ais[0].think(s), ais[1].think(s)]);
         if (isSpecial(s.f[0].mv)) used.add(s.f[0].mv);

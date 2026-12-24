@@ -37,6 +37,9 @@ import { clamp, rad, type Pt } from './rig.ts';
 import { grain, rich, type Surface } from './surface.ts';
 import { INSIDE, MAX_WOUNDS, opened, type Blow, type Mark, type Splash, type Wounds } from './wounds.ts';
 import { SkinBlood } from './world/blood.ts';
+import type { PlanId } from './world/plans.ts';
+import { Butcher, Remains } from './world/remains.ts';
+import { Inside, peekIn, peekPars } from './world/inside.ts';
 import { screen } from './world/screen.ts';
 
 /** Largest picture, in pixels across. */
@@ -418,6 +421,10 @@ export interface Actor {
   pose(o: Shot3): void;
   /** The bone that carries the head, those that hang from it, and where the neck is on the model. */
   head: { bone: number; with: number[]; neck: [number, number, number] };
+  /** Cut it into pieces, as it is posed now. The figure itself stays whole, for whoever draws it to hide. */
+  carve(plan: PlanId): Remains;
+  /** What is under the skin, for a scene to show. */
+  inside: Inside;
   /** Blood on the skin. Whoever draws the scene has to update it. */
   blood: SkinBlood;
   /** Free what this figure alone holds on the graphics card. */
@@ -507,8 +514,10 @@ export class Puppet {
   private face: Features;
   /** Hair and clothes that hang loose. None on models that tools/loosen.py has not seen. */
   private hanging: Hanging[];
+  private solid?: Loose['solid'];
   /** How each hand is built: see measure(). */
   private built: Record<'L' | 'R', ReturnType<Puppet['measure']>>;
+  private cutter?: Butcher;
   /** The figure that render() photographs. */
   private sitter?: Actor;
 
@@ -532,7 +541,7 @@ export class Puppet {
       m.normalMap,
       height,
       JSON.parse(mesh.userData.fighter as string) as Features,
-      (JSON.parse((mesh.userData.cloth as string | undefined) ?? 'null') as Loose | null)?.chains ?? [],
+      JSON.parse((mesh.userData.cloth as string | undefined) ?? 'null') as Loose | null,
       surface || undefined,
     );
   }
@@ -544,10 +553,11 @@ export class Puppet {
     detail: Texture,
     height: number,
     face: Features,
-    hanging: Hanging[],
+    loose: Loose | null,
     surface?: Surface,
   ) {
-    this.hanging = hanging;
+    this.hanging = loose?.chains ?? [];
+    this.solid = loose?.solid;
     this.face = face;
     this.surface = surface;
     this.geometry = skinned.geometry;
@@ -722,6 +732,20 @@ export class Puppet {
     return this.rest[a].distanceTo(this.rest[b]) * this.scale;
   }
 
+  /** Whoever cuts this body up. */
+  get butcher() {
+    return (this.cutter ??= new Butcher({
+      name: this.geometry.uuid,
+      near: this.geometry,
+      far: this.far,
+      solid: this.solid,
+      rest: this.rest,
+      joints: Object.keys(this.index),
+      brow: this.face.brow,
+      chin: this.face.chin,
+    }));
+  }
+
   /** A figure with its own pose, blood and dye. The mesh and textures are shared. One that is `still` is only for
    *  pictures, so nothing on it swings. */
   actor(still = false): Actor {
@@ -757,6 +781,7 @@ export class Puppet {
       wasBones: { value: null as Texture | null },
       glow: { value: new Color() },
       aura: { value: 0 },
+      peek: { value: new Vector4() },
     };
     const { brow, chin, mouth } = this.face;
     u.lips.value.set(...mouth);
@@ -810,7 +835,7 @@ export class Puppet {
       );
       s.vertexShader = after(s.vertexShader, 'skinning_vertex', smearBody);
       const bare = this.surface ? 'float(part == UNDER && skin > .5)' : '0.0';
-      let f = after(s.fragmentShader, 'common', `#define BARE ${bare}\n${dress.fragmentPars}`);
+      let f = after(s.fragmentShader, 'common', `#define BARE ${bare}\n${dress.fragmentPars}${peekPars}`);
       if (this.surface) {
         s.uniforms.ormMap = { value: this.surface.orm };
         s.uniforms.kindMap = { value: this.surface.kind };
@@ -818,14 +843,14 @@ export class Puppet {
         f = f.replace('#include <roughnessmap_fragment>', rich.roughness + dress.rough);
         f = f.replace('#include <metalnessmap_fragment>', rich.metal);
         f = after(f, 'common', rich.pars);
-        f = after(f, 'map_fragment', WHICH + rich.colour + dress.colour + rich.under);
+        f = after(f, 'map_fragment', WHICH + rich.colour + dress.colour + rich.under + peekIn);
         f = after(f, 'lights_physical_pars_fragment', rich.light);
         f = f.replace('#include <normal_fragment_maps>', rich.normal + torn);
         f = after(f, 'lights_fragment_end', rich.finish);
         s.fragmentShader = after(f, 'dithering_fragment', `gl_FragColor.a = ${REAL.toFixed(2)};`);
         return;
       }
-      f = after(f, 'map_fragment', WHICH + dress.colour);
+      f = after(f, 'map_fragment', WHICH + dress.colour + peekIn);
       f = after(f, 'roughnessmap_fragment', dress.rough);
       f = f.replace('#include <normal_fragment_maps>', dress.normal);
       s.fragmentShader = after(f, 'lights_fragment_end', dress.light);
@@ -913,6 +938,20 @@ export class Puppet {
     }
     outline.name = 'ink';
     object.add(outline);
+    const inside = new Inside(
+      {
+        skin: this.geometry,
+        loose: cloth && u.loose,
+        bones: () => this.butcher.skeleton(),
+        rest: this.rest,
+        joints: Object.keys(this.index),
+        brow,
+        chin,
+      },
+      skeleton,
+      u.peek.value,
+    );
+    object.add(inside.object);
     return {
       object,
       detail: (near) => {
@@ -925,8 +964,15 @@ export class Puppet {
           .map((k) => this.index[k]),
         neck: this.rest.head.toArray(),
       },
+      carve: (plan) => {
+        // whatever was still catching up does so at once
+        u.smear.value = 0;
+        return new Remains(this.butcher, plan, skin, bones, () => cloth?.settle());
+      },
       blood,
+      inside,
       dispose() {
+        inside.dispose();
         blood.dispose();
         skeleton.dispose();
         ghost.dispose();

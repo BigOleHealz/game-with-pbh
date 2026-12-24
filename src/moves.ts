@@ -3,14 +3,18 @@ import { dusty } from './fighters/dusty.ts';
 import { gozan } from './fighters/gozan.ts';
 import { snooze } from './fighters/snooze.ts';
 import { stache } from './fighters/stache.ts';
+import { swine } from './fighters/swine.ts';
 import { vesna } from './fighters/vesna.ts';
 import type { Power } from './impact.ts';
 import type { Angle } from './ultimates/show.ts';
 
 /** The roster, in fighter select order. docs/adding-a-fighter.md explains how to add to it. */
 const roster = { vesna, gozan, dusty, ace, stache, snooze };
-export type CharId = keyof typeof roster;
-export const CHARS: Record<CharId, CharDef> = roster;
+/** Waits at the top of the ladder, and can't be picked. */
+const bosses = { swine };
+export type CharId = keyof typeof roster | keyof typeof bosses;
+export const CHARS: Record<CharId, CharDef> = { ...roster, ...bosses };
+export const BOSS: CharId = 'swine';
 /** Who can be picked. src/boot.ts takes out anyone whose 3D model is missing. */
 export const ROSTER = Object.keys(roster) as CharId[];
 

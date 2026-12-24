@@ -5,6 +5,7 @@
 // with the fight line at 0. Turns are as the 3D scene has them, with y up.
 import { Quaternion, Vector3, type Object3D } from 'three';
 import type { Pt } from './rig.ts';
+import type { Part } from './world/ragdoll.ts';
 
 const R = (a: number, b: number) => a + Math.random() * (b - a);
 
@@ -85,9 +86,18 @@ export interface Piece {
   /** A severed body part: its own model in world units, with its middle at 0 and its front along z. It belongs to
    *  this piece, and is thrown away with it. */
   shape?: Object3D;
+  /** Or part of a 3D fighter, which bends and falls by itself. The turn and spin above only start it off. */
+  part?: Part;
+  /** How hard blood comes out of where that was cut, and whether that waits until it moves. */
+  gush?: number;
+  dry?: boolean;
+  /** Set once it has been thrown. */
+  gone?: boolean;
   /** Something has hold of it and moves it, so gravity doesn't. */
   held?: boolean;
 }
+/** Whether it was part of the body itself, and not something from inside. */
+export const severed = (p: Piece) => !!(p.shape || p.part);
 /** What a rope hangs from. Null while that is out of sight. */
 export type Anchor = () => Spot | null;
 interface Node {
@@ -125,7 +135,7 @@ export interface GoreEvents {
   /** Blood lands on the floor, on its way in some direction. */
   stain(x: number, z: number, r: number, vx?: number, vz?: number): void;
   /** Blood flies. */
-  drip(x: number, y: number, z: number, vx: number, vy: number, vz: number): void;
+  drip(x: number, y: number, z: number, vx: number, vy: number, vz: number, r?: number): void;
   /** A piece hits the floor hard. */
   smack(p: Piece): void;
   /** A piece slaps into the wall on side 1 or -1. */
@@ -149,7 +159,7 @@ export class Gore {
   /** A new round clears away the bodies, and what hangs from anyone. The rest stays where it lies unless `wipe`. */
   clear(wipe: boolean) {
     this.ropes = wipe ? [] : this.ropes.filter((r) => !r.a && !r.b);
-    this.pieces = wipe ? [] : this.pieces.filter((p) => !p.shape && !p.wait);
+    this.pieces = wipe ? [] : this.pieces.filter((p) => !severed(p) && !p.wait);
   }
 
   add(kind: PieceKind, x: number, y: number, vx: number, vy: number, more: Partial<Piece> = {}): Piece {
@@ -157,7 +167,7 @@ export class Gore {
       // loose innards go first, then whatever is oldest
       const i = Math.max(
           0,
-          this.pieces.findIndex((p) => p.rest && !p.shape),
+          this.pieces.findIndex((p) => p.rest && !severed(p)),
         ),
         [old] = this.pieces.splice(i, 1);
       if (old.rest) this.on.stain(old.x, old.z, KINDS[old.kind].r * 1.6);
@@ -266,7 +276,7 @@ export class Gore {
   jolt(x: number, reach: number, pow: number) {
     for (const p of this.pieces) {
       const d = p.x - x;
-      if (!p.rest || p.shape || Math.abs(d) > reach) continue;
+      if (!p.rest || severed(p) || Math.abs(d) > reach) continue;
       const k = pow * (1 - Math.abs(d) / reach);
       if (k < 1) continue;
       p.rest = false;
@@ -292,6 +302,7 @@ export class Gore {
   private move(p: Piece) {
     const K = KINDS[p.kind];
     if (p.held) return;
+    if (p.part) return this.flop(p, p.part);
     if (p.wait > 0) {
       p.wait--;
       if (p.shape && p.wait < 14) {
@@ -364,6 +375,66 @@ export class Gore {
         p.settling = 26;
       }
     }
+  }
+  /** Move part of a 3D body. */
+  private flop(p: Piece, part: Part) {
+    const { limp } = part;
+    if (p.wait > 0) {
+      p.wait--;
+      if (p.wait < 14) limp.shift(Math.sign(p.vx) * 0.9);
+      if (p.wait === 0) this.on.smack(p);
+      if (!p.dry) this.gush(p, part);
+      if (p.wait > 0) {
+        limp.middle(V);
+        p.x = V.x;
+        p.y = -V.y;
+        return;
+      }
+    }
+    if (!p.gone) {
+      p.gone = true;
+      limp.fling(V.set(p.vx, -p.vy, p.vz), p.spin);
+    }
+    if (!limp.rest) {
+      limp.step({ half: this.half - 20, back: DEPTH.back, front: DEPTH.front });
+      limp.speed(V);
+      p.vx = V.x;
+      p.vy = -V.y;
+      p.vz = V.z;
+      limp.middle(V);
+      p.x = V.x;
+      p.y = -V.y;
+      p.z = V.z;
+      if (limp.hit.force > 5) this.on.smack(p);
+      if (limp.wall) this.on.slap(p, limp.wall);
+    }
+    p.rest = limp.rest;
+    this.gush(p, part);
+  }
+  /** Blood comes out of every cut, in beats that get weaker, and runs out under it once that lies on the floor. */
+  private gush(p: Piece, part: Part) {
+    if (p.bleed <= 0) return;
+    p.bleed--;
+    const pow = Math.min(1, p.bleed / 60) * (0.55 + 0.45 * Math.sin(p.bleed * 0.42));
+    part.mouths.forEach((_, i) => {
+      const r = part.mouth(i, V, UP);
+      if (V.y < 14) {
+        if (Math.random() < 0.13) this.on.stain(V.x + R(-r, r), V.z + R(-r, r), R(5, 13));
+        return;
+      }
+      for (let n = (p.gush ?? 1) * pow * Math.min(1.4, r / 14); n > Math.random(); n--) {
+        const v = R(2, 5 + 2.4 * Math.min(4, p.gush ?? 1)) * (0.4 + pow);
+        this.on.drip(
+          V.x + R(-r, r) * 0.5,
+          -V.y,
+          V.z + R(-r, r) * 0.5,
+          UP.x * v + p.vx * 0.6 + R(-1.2, 1.2),
+          -UP.y * v + p.vy * 0.6 + R(-1.2, 1.2),
+          UP.z * v + p.vz * 0.6 + R(-1.2, 1.2),
+          R(1.1, 3.4),
+        );
+      }
+    });
   }
   /** Turn it part of the way onto its flat side. Balls lie any way, and severed parts face up. */
   private flatten(p: Piece, k: number) {

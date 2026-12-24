@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { AI, CPU } from '../src/ai.ts';
-import { CHARS, type CharId } from '../src/moves.ts';
+import { ROSTER } from '../src/moves.ts';
 import { DIFFICULTIES, type Difficulty } from '../src/settings.ts';
 import { noInput, Sim, type Input } from '../src/sim.ts';
 import { STAGES } from '../src/stages.ts';
 
-const IDS = Object.keys(CHARS) as CharId[];
+const IDS = ROSTER;
 
 /** What the CPU would press, frame by frame, while the other fighter stands there or starts an attack. Its
  *  presses are not acted on, so all that can differ between the two is what it sees. */

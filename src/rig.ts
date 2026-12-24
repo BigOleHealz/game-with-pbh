@@ -4,6 +4,7 @@ import type { FighterView } from './fighterView.ts';
 import type { MoveId } from './moves.ts';
 import type { Atk, Pose } from './poses.ts';
 import type { Actor } from './puppet.ts';
+import type { Butcher } from './world/remains.ts';
 import type { Proj } from './sim.ts';
 import type { Show } from './ultimates/show.ts';
 
@@ -227,6 +228,8 @@ export interface Look {
   drawBody?(v: FighterView, c: C2): void;
   /** A new 3D figure of this fighter for a three.js scene. Only looks made from a model have one. */
   actor?(): Actor;
+  /** Whoever cuts that figure into pieces. */
+  butcher?(): Butcher;
   /** Pose that figure as this fighter is now. */
   stand?(v: FighterView, a: Actor): void;
   // Parts, in the order they are drawn. Near limbs come last.

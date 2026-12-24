@@ -2,7 +2,7 @@
 // PINATA: a rope, a stick, and somebody full of surprises.
 import type { Encore, Fatality } from '../moves.ts';
 import type { Pose } from '../poses.ts';
-import { between, build, FLOORED, LIMP, rope, shape, STANCE, type Cut } from '../ultimates/show.ts';
+import { between, build, FLOORED, LIMP, rope, shape, STANCE, type Cut, snaps } from '../ultimates/show.ts';
 import type { Placed } from '../world/props.ts';
 import type { Cuts } from './index.ts';
 import { erupt, guts, organ, ramp, thump, times, type Attacks, type Poses } from './kit.ts';
@@ -187,6 +187,7 @@ const cattle = (A: Attacks): Cut => ({
       },
     ],
     cues: [
+      snaps(BOOT, 'ribs'),
       [
         BOOT,
         (q) => {
@@ -615,6 +616,9 @@ export const cuts: Cuts = (A, P) => ({
         },
       ],
       cues: [
+        snaps(30, 'leg', { force: 0.8 }),
+        // the fist stays in there
+        snaps(80, 'skull'),
         [
           30,
           (q) => {

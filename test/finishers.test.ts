@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { CHARS, ROSTER, type CharId } from '../src/moves.ts';
+import { CHARS, BOSS, ROSTER, type CharId } from '../src/moves.ts';
 import { noInput, Sim, type Ev, type Input } from '../src/sim.ts';
 import { STAGES, type StageDef } from '../src/stages.ts';
 import { FEASTS, VOICES } from '../src/voices.ts';
+
+/** The boss of the ladder has to work like everyone else. */
+const ALL = [...ROSTER, BOSS];
 
 const ENCORES = ['second', 'secret'] as const;
 const INPUTS = { first: { press: 'hp' }, second: { press: 'lk' }, secret: { press: 'lk', d: true } } as const;
@@ -36,7 +39,7 @@ function won(id: CharId, me: 0 | 1, x: number, stage: StageDef = STAGES.lake) {
 }
 
 test('three buttons start three different finishers', () => {
-  for (const id of ROSTER) {
+  for (const id of ALL) {
     const { finisher, endings } = CHARS[id],
       names = { first: finisher.name, second: endings.second.name, secret: endings.secret.name };
     for (const which of Object.keys(INPUTS) as Which[]) {
@@ -50,7 +53,7 @@ test('three buttons start three different finishers', () => {
 });
 
 test('the new finishers play to their end, for every winner, from either side and against either wall', () => {
-  for (const id of ROSTER)
+  for (const id of ALL)
     for (const which of ENCORES)
       for (const stage of Object.values(STAGES))
         for (const me of [0, 1] as const)
@@ -87,7 +90,7 @@ test('no two finishers kill the same way', () => {
 });
 
 test('their data comes in order', () => {
-  for (const id of ROSTER)
+  for (const id of ALL)
     for (const which of ENCORES) {
       const { own, foe, hits, kill, end } = CHARS[id].endings[which];
       for (const path of [own, foe])
@@ -100,7 +103,7 @@ test('their data comes in order', () => {
 test('the announcer knows every new finisher, and every arena’s', () => {
   for (const { backdrop, finisher } of Object.values(STAGES) as StageDef[])
     assert.equal(FEASTS[backdrop].text.replace('!', '').toUpperCase(), finisher?.name);
-  for (const id of ROSTER)
+  for (const id of ALL)
     for (const which of ENCORES)
       assert.equal(VOICES[id].endings[which].text.replace(/[!.]/g, '').toUpperCase(), CHARS[id].endings[which].name);
 });

@@ -38,6 +38,8 @@ export class Camera {
   /** How much higher or lower than usual the eye is. */
   rise = 0;
   eye = new PerspectiveCamera(FOV, W / H, 60, 16000);
+  /** Leave out scenery that would be right in front of the lens. */
+  clear = false;
   private p = new Vector3();
   private drift = 0;
 
@@ -60,6 +62,11 @@ export class Camera {
     eye.position.set(x + Math.sin(orbit) * d, Math.max(24, y + RISE + this.rise), Math.cos(orbit) * d);
     eye.up.set(Math.sin(this.roll), Math.cos(this.roll), 0);
     eye.lookAt(x, y, 0);
+    const near = this.clear ? Math.max(60, d * 0.55) : 60;
+    if (eye.near !== near) {
+      eye.near = near;
+      eye.updateProjectionMatrix();
+    }
     eye.updateMatrixWorld();
   }
 

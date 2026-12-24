@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ComboPlayer } from '../src/combos.ts';
-import { CHARS, ROSTER, type CharDef, type CharId, type Combo } from '../src/moves.ts';
+import { CHARS, BOSS, ROSTER, type CharDef, type CharId, type Combo } from '../src/moves.ts';
 import { COMBO, noInput, Sim, type Btn, type Input } from '../src/sim.ts';
+
+/** The boss of the ladder has to work like everyone else. */
+const ALL = [...ROSTER, BOSS];
 
 function setup(a: CharId = 'vesna', b: CharId = 'gozan', x = 0, gap = 140) {
   const s = new Sim(a, b);
@@ -29,13 +32,13 @@ function perform(a: CharId, b: CharId, combo: Combo, x = 0) {
 }
 const blows = (c: Combo) => c.filter((m) => m !== 'jump').length;
 
-for (const a of ROSTER)
+for (const a of ALL)
   test(`${a} has an easy, a medium and a hard combo that work on everyone, anywhere`, () => {
     const { easy, medium, hard } = CHARS[a].combos;
     assert.equal(blows(easy), 3);
     assert.ok(CHARS[a].moves[medium[0] as 'chp'].up && medium[1] === 'jump', 'medium starts with a launcher');
     assert.ok(blows(hard) > blows(medium));
-    for (const b of ROSTER)
+    for (const b of ALL)
       for (const x of [-700, 0, 700]) {
         const got = [easy, medium, hard].map((c) => perform(a, b, c, x));
         assert.deepEqual(got.map((g) => g.hits), [easy, medium, hard].map(blows), `on ${b} at ${x}`);
@@ -45,8 +48,8 @@ for (const a of ROSTER)
 
 test('what a beginner learns with one fighter works with every other', () => {
   const chain: Combo = ['lp', 'lk', 'hp'], launch: Combo = ['lp', 'lk', 'chp', 'jump', 'alp', 'alk', 'ahp'];
-  for (const a of ROSTER)
-    for (const b of ROSTER)
+  for (const a of ALL)
+    for (const b of ALL)
       for (const x of [-700, 0, 700])
         for (const c of [chain, launch]) assert.equal(perform(a, b, c, x).hits, blows(c), `${a} on ${b} at ${x}: ${c}`);
 });
@@ -55,8 +58,8 @@ test('no string of attacks loops or takes more than 40% without an ultimate', ()
   let seed = 7, longest = 0, most = 0;
   const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
   const moves: Combo = ['lp', 'cl', 'lk', 'clk', 'hp', 'chp', 'sp', 'fsp', 'alp', 'alk', 'ahp', 'jump'];
-  for (const a of ROSTER)
-    for (const b of ROSTER)
+  for (const a of ALL)
+    for (const b of ALL)
       for (const x of [0, 700])
         for (let n = 0; n < 30; n++) {
           const { s, f, v, step } = setup(a, b, x);
@@ -113,7 +116,7 @@ test('light, heavy and kick are different attacks in the air', () => {
     step({ press });
     assert.equal(f.mv, mv);
   }
-  for (const id of ROSTER) {
+  for (const id of ALL) {
     const { alp, alk, ahp } = CHARS[id].moves;
     assert.ok(alp.s < alk.s && alk.s < ahp.s && alp.dmg < alk.dmg && alk.dmg < ahp.dmg, id);
   }
@@ -193,7 +196,7 @@ test('an attack uses the directions held when it was pressed, not when it comes 
 });
 
 test('light, kick, heavy pressed in quick succession all come out', () => {
-  for (const id of ROSTER) {
+  for (const id of ALL) {
     const { f, v, step } = setup(id), done: string[] = [];
     const presses: Record<number, Btn> = { 0: 'lp', 4: 'lk', 8: 'hp' };
     for (let i = 0; i < 90; i++) { step({ press: presses[i] ?? null }); if (f.mv && done.at(-1) !== f.mv) done.push(f.mv); }

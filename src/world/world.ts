@@ -30,6 +30,7 @@ import { LOOKS } from '../looks/index.ts';
 import type { CharId } from '../moves.ts';
 import { Post, type PostState } from '../post.ts';
 import type { Stage } from '../stage.ts';
+import { insideSample } from './inside.ts';
 import { screen } from './screen.ts';
 import { Pools, Splashes } from './blood.ts';
 import { FighterBody, Sheet } from './cards.ts';
@@ -242,7 +243,12 @@ export class World {
     this.kept = [
       slab(hide(px), { x: 0, y: 0, w: 20, h: 20, solid: () => true }, { x: 10, y: 10 }, 1, () => 9),
       this.splashes.sample(),
+      insideSample(),
     ];
+    for (const id of ids) {
+      const flesh = LOOKS[id].butcher?.().sample();
+      if (flesh) this.kept.push(flesh);
+    }
     all.push(...this.kept);
     this.scene.add(...all);
     this.gl.shadowMap.needsUpdate = true;
@@ -273,10 +279,12 @@ export class World {
     const { gl, scene } = this;
     scene.updateMatrixWorld();
     for (const { body } of this.cast) body.casting(true);
+    this.gore.detail(false);
     gl.shadowMap.needsUpdate = true;
     gl.setRenderTarget(this.speck);
     gl.render(this.nothing, lens);
     for (const { body } of this.cast) body.casting(false);
+    this.gore.detail(true);
   }
 
   /** The sky and the reflection are out of date. */
@@ -294,8 +302,10 @@ export class World {
   }
 
   /** Put all blood and guts where they are now. */
-  bleed(fx: Fx, density: number) {
+  /** `loose` is whether what has come off them shows. Close to an open body it would only be in the way. */
+  bleed(fx: Fx, density: number, loose = true) {
     this.gore.update(fx, density);
+    this.gore.object.visible = loose;
     this.pools.update(this.gl, fx.stains, fx.wiped);
     if (fx.wiped) this.splashes.wipe();
     fx.wiped = false;
@@ -333,6 +343,9 @@ export class World {
     });
     for (const i of [0, 1])
       if (!order.some((o) => o.i === i)) {
+        // there may still be a head
+        const { body } = this.cast[i];
+        body.object.visible = body.served(px * cam.z);
         shared.feet.value[i].y = 0;
         shared.soles.value[i * 2].y = shared.soles.value[i * 2 + 1].y = 0;
       }
@@ -399,10 +412,12 @@ export class World {
     for (const o of stage.scenery.unreflected) o.visible = false;
     shared.dim.value = true;
     for (const { body } of this.cast) body.outline(false);
+    this.gore.detail(false);
     gl.setRenderTarget(this.mirror);
     gl.render(scene, under);
     for (const o of stage.scenery.unreflected) o.visible = true;
     shared.dim.value = false;
     for (const { body } of this.cast) body.outline(true);
+    this.gore.detail(true);
   }
 }
