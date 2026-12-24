@@ -3,6 +3,7 @@ import { H, W } from './camera.ts';
 import { FighterView } from './fighterView.ts';
 import { fightKeys, hints, keyCap, line, menuKeys, padCap, type FightKeys } from './glyphs.ts';
 import { drip, text } from './hud.ts';
+import type { Award } from './awards.ts';
 import type { Game } from './main.ts';
 import { ACTION_NAMES, arenaCells, bindable, grid, items, type Pick } from './menus.ts';
 import { CHARS, type CharId } from './moves.ts';
@@ -271,6 +272,66 @@ export function arena(game: Game, h: C2) {
   ]);
 }
 
+/** When each prize goes up on the results screen. */
+export const PRIZE_AT = [64, 88, 112];
+/** The prizes, as tags for a toe: each player's on their own side, and a guest's wherever there is room. */
+function prizes(game: Game, h: C2) {
+  const { pt } = game.sim,
+    used = [0, 0];
+  game.prizes.forEach((p, i) => {
+    const side = p.who ?? (used[0] <= used[1] ? 0 : 1),
+      row = used[side]++,
+      k = Math.min(1, Math.max(0, (pt - PRIZE_AT[i] + 5) / 5));
+    if (!k) return;
+    h.save();
+    h.globalAlpha = k;
+    h.translate(side ? 1090 : 190, 330 + row * 132);
+    // it swings from its nail
+    h.rotate(
+      (side ? 1 : -1) * 0.035 + Math.sin(pt * 0.05 + i * 2) * 0.012 + 0.2 * Math.exp((PRIZE_AT[i] - pt) / 9),
+    );
+    h.scale(2 - k, 2 - k);
+    tag(game, h, p, i);
+    h.restore();
+  });
+}
+function tag(game: Game, h: C2, { who: by, title, why }: Award, i: number) {
+  const box = new Path2D('M-150,-46 L-130,-58 L130,-58 L150,-46 L150,58 L-150,58 Z');
+  h.shadowColor = 'rgba(0,0,0,.6)';
+  h.shadowBlur = 14;
+  h.shadowOffsetY = 6;
+  h.fillStyle = '#ecdfc0';
+  h.fill(box);
+  h.shadowColor = 'transparent';
+  h.save();
+  h.clip(box);
+  // somebody handled it with wet hands
+  h.fillStyle = 'rgba(150,0,28,.82)';
+  const x = i % 2 ? -128 : 126;
+  for (const [dx, dy, r] of [
+    [0, 46, 25],
+    [i % 2 ? 26 : -26, 58, 17],
+    [i % 2 ? -14 : 14, 20, 9],
+    [i % 2 ? 44 : -44, 50, 5],
+  ]) {
+    h.beginPath();
+    h.arc(x + dx, dy, r, 0, 7);
+    h.fill();
+  }
+  h.restore();
+  h.strokeStyle = '#5a3a22';
+  h.lineWidth = 3;
+  h.stroke(box);
+  h.fillStyle = '#8b93a5';
+  h.beginPath();
+  h.arc(0, -47, 5, 0, 7);
+  h.fill();
+  h.stroke();
+  line(h, by === null ? 'SPECIAL MENTION' : who(game, by), 0, -26, 22, by === null ? '#ffb3d0' : P_COL[by]);
+  line(h, title, 0, 4, 30, '#ff2a4d', { max: 276 });
+  line(h, why.toUpperCase(), 0, 35, 21, '#fff', { max: 272 });
+}
+
 export function results(game: Game, h: C2) {
   const s = game.sim,
     w = s.f[s.winner],
@@ -284,6 +345,7 @@ export function results(game: Game, h: C2) {
   h.fillRect(0, 330, W, H - 330);
   drip(h, `${CHARS[w.ch].name} FEASTS`, 640, 120, 100, s.pt);
   if (w.hp >= 100) text(h, 'UNTOUCHED', 640, 200, 46, '#ffec3d', { al: 'center' });
+  prizes(game, h);
   // the choices show up once they work
   h.globalAlpha = Math.max(0, Math.min(1, (s.pt - 40) / 10));
   list(game, h, 640 - items(game).length * 56);

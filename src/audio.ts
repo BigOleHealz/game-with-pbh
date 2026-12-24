@@ -1,5 +1,6 @@
 // Plays the sounds of foley.ts in layers, and the music. Everything is synthesised, unless recordings.ts says
 // otherwise.
+import type { AnticSound } from './antics.ts';
 import { Band } from './band.ts';
 import { FOLEY, RATE, render, takesOf, type Foley } from './foley.ts';
 import type { PieceKind } from './gore.ts';
@@ -595,6 +596,78 @@ export class Sound {
     const t = this.ctx?.currentTime ?? 0;
     for (let i = 0; i < 9; i++) this.hiss('bandpass', 190 + i * 14, 150, 5, 0.9, 0.05, t + i * 0.045);
     this.tone('sine', [900, 420], 0.06, 0.4, t + 0.48);
+  }
+  /** The noises of whatever has turned up uninvited. Quieter than any hit, which players have to hear. */
+  antic(s: AnticSound) {
+    const t = this.ctx?.currentTime ?? 0;
+    switch (s) {
+      case 'caw':
+        for (const after of [0, 0.24, 0.46])
+          for (let i = 0; i < 5; i++) {
+            this.tone('sawtooth', [760 - i * 34, 620 - i * 30], 0.07, 0.05, t + after + i * 0.028);
+            this.hiss('bandpass', 1500, 1000, 3, 0.2, 0.04, t + after + i * 0.028);
+          }
+        break;
+      case 'flap':
+        this.hiss('lowpass', 900, 200, 1, 0.22, 0.09);
+        break;
+      case 'step':
+        this.hiss('bandpass', 700, 300, 1.5, 0.2, 0.05);
+        break;
+      case 'wet':
+        this.squelch(0.35);
+        break;
+      case 'pop':
+        this.tone('sine', [260, 980], 0.28, 0.07);
+        this.squelch(0.3);
+        break;
+      case 'burst':
+        this.play([
+          ['splat', 0.55],
+          ['wet', 0.5, 0.05],
+          ['fall', 0.3, 0.02],
+        ]);
+        break;
+      case 'punch':
+        this.play([
+          ['smack', 0.4],
+          ['wet', 0.2, 0.01],
+        ]);
+        break;
+      case 'chatter':
+        for (let i = 0; i < 3; i++) this.tone('square', [1900 - i * 90, 1200], 0.05, 0.014, t + i * 0.036);
+        break;
+      case 'bite':
+        this.play([
+          ['crack', 0.35],
+          ['wet', 0.35, 0.02],
+        ]);
+        break;
+      case 'bones':
+        for (let i = 0; i < 9; i++)
+          this.tone('triangle', [700 + ((i * 317) % 900), 420], 0.2, 0.05, t + i * 0.05 + (i % 3) * 0.018);
+        this.play([
+          ['fall', 0.45],
+          ['crack', 0.4, 0.05],
+        ]);
+        break;
+      case 'squeak':
+        this.tone('sine', [1900, 3100], 0.12, 0.07, t);
+        this.tone('sine', [2900, 2100], 0.1, 0.08, t + 0.08);
+        break;
+      case 'quack':
+        for (const after of [0, 0.2]) {
+          this.tone('sawtooth', [520, 330], 0.12, 0.13, t + after);
+          this.hiss('bandpass', 1300, 800, 4, 0.3, 0.12, t + after);
+        }
+    }
+  }
+  /** A prize is nailed up. */
+  nail() {
+    this.play([
+      ['knock', 0.55],
+      ['wet', 0.2, 0.03],
+    ]);
   }
   /** A stadium on its feet. */
   cheer() {

@@ -155,6 +155,8 @@ TypeScript, Vite and three.js, with no asset files. All art, animation, sound, s
 | `src/fighters/` | Each fighter's moves, projectile and finisher, as data |
 | `src/ultimates/` | Each fighter's ultimate from start to finish: what it does, and its poses, camera, sound, gore and props |
 | `src/finishers/` | Each fighter's finishers, written the same way as the ultimates. `kit.ts` has the parts they share, and `lake.ts` is the blood lake's own |
+| `src/antics.ts`, `src/world/critters.ts` | Rare surprises behind a fight, such as a crow that steals an eye: what they do and how often they come, and their shapes. They never change the fight |
+| `src/awards.ts` | The silly prizes on the results screen: what is counted, and what it takes to win one |
 | `src/cinema.ts` | The camera during a killing: which shot is on, how it moves, and what is left on show afterwards |
 | `src/looks/` | Each fighter's colours, poses and drawing |
 | `src/fighterView.ts`, `src/rig.ts`, `src/poses.ts` | What all fighters share: skeleton, cel shading, hair and cloth physics |

@@ -85,6 +85,8 @@ export interface Piece {
   /** A severed body part: its own model in world units, with its middle at 0 and its front along z. It belongs to
    *  this piece, and is thrown away with it. */
   shape?: Object3D;
+  /** Something has hold of it and moves it, so gravity doesn't. */
+  held?: boolean;
 }
 /** What a rope hangs from. Null while that is out of sight. */
 export type Anchor = () => Spot | null;
@@ -289,6 +291,7 @@ export class Gore {
 
   private move(p: Piece) {
     const K = KINDS[p.kind];
+    if (p.held) return;
     if (p.wait > 0) {
       p.wait--;
       if (p.shape && p.wait < 14) {

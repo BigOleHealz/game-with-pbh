@@ -32,6 +32,7 @@ import type { Stage } from '../stage.ts';
 import { Pools, Splashes } from './blood.ts';
 import { FighterBody, Sheet } from './cards.ts';
 import { GoreView } from './gore3d.ts';
+import { CRITTERS } from './critters.ts';
 import { domeMaterial, Shared } from './materials.ts';
 import { Props, type Placed } from './props.ts';
 import { slab } from './slab.ts';
@@ -187,7 +188,8 @@ export class World {
   warm(ids: CharId[]) {
     const all = ids.flatMap((id) => LOOKS[id].actor?.().object ?? []);
     this.gore.show({ organs: [{ kind: 'tooth', at: new Matrix4() }], cords: [] });
-    this.props.set([{ id: 'bone', x: 0, y: -100, z: 0 }]);
+    // what turns up in the middle of a fight can't make it wait
+    this.props.set((Object.keys(CRITTERS) as (keyof typeof CRITTERS)[]).map((id) => ({ id, x: 0, y: -100 })));
     // gore and splashes too, which are kept so that the graphics card doesn't forget them
     const px = document.createElement('canvas');
     px.width = px.height = 20;
@@ -207,7 +209,7 @@ export class World {
     this.props.set([]);
   }
 
-  /** The solid props of a cutscene, for this frame. */
+  /** The solid props of a cutscene or a surprise, for this frame. */
   set(placed: Placed[]) {
     this.props.set(placed);
   }
