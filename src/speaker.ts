@@ -192,7 +192,7 @@ export class Speaker {
           [c, often] = OUCH[e.power],
           combo = by.mv === 'super' ? undefined : COMBOS[by.combo];
         // dying is left to the events that end the round
-        if ((sim.f[e.vic].hp > 0 || sim.phase === 'dizzy') && Math.random() < often)
+        if ((sim.f[e.vic].hp > 0 || sim.phase === 'dizzy' || sim.fatal) && Math.random() < often)
           this.cry(e.vic, ch(e.vic), c);
         if (combo && sim.phase === 'fight') this.call(combo, 0);
         return false;
@@ -217,12 +217,13 @@ export class Speaker {
         for (const f of sim.f) if (f.hp <= 0) this.cry(f.id, f.ch, 'death');
         return sim.drawn ? this.heard : this.call('ko', 1, 0.5);
       case 'crush':
+        if (sim.fatal) this.cry(e.vic, ch(e.vic), 'death');
         return sim.drawn ? this.heard : this.call('crush', 1, 0.4);
-      case 'dice': {
-        const w = foe(e.vic);
-        this.cry(e.vic, ch(e.vic), 'death');
-        return e.style === 'burst' ? this.call('burst', 1, 0.6) : this.say(VOICES[ch(w)].finisher, 1, 0.6);
-      }
+      case 'dice':
+        // nobody screams without a head
+        if (e.style === 'head' || e.style === 'pop') this.stop(e.vic);
+        else this.cry(e.vic, ch(e.vic), 'death');
+        return sim.fatal ? this.call('burst', 1, 0.6) : this.say(VOICES[ch(foe(e.vic))].finisher, 1, 0.6);
       case 'win':
         this.boast(e.who, ch(e.who), e.perfect ? 2.6 : 1.7);
         return e.perfect ? this.call('perfect', 1, 0.2) : this.say(wins(ch(e.who)), 1, 0.2);

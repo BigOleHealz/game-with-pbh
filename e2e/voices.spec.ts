@@ -38,6 +38,11 @@ test('voices take the place of words on the screen, and the words are back when 
     note('crush');
     g.on({ e: 'finishThem' }); note('finish');
     g.on({ e: 'dice', vic: 1, style: 'petals' }); note('dice');
+    g.sim.fatal = true;
+    g.on({ e: 'dice', vic: 1, style: 'head' });
+    const headless = sp.now[1] === null;
+    note('fatal');
+    g.sim.fatal = false;
     g.on({ e: 'win', who: 0, perfect: true, gore: true }); note('perfect');
     sp.hush();
     g.on({ e: 'superStart', who: 0 });
@@ -50,7 +55,7 @@ test('voices take the place of words on the screen, and the words are back when 
     volume.voices = 10;
     // back on the title, everyone shuts up
     g.on({ e: 'fight' }); g.home();
-    return { menu, out, death, line, fights, left: Object.values(sp.now).filter(Boolean).length };
+    return { menu, out, death, headless, line, fights, left: Object.values(sp.now).filter(Boolean).length };
   });
   expect(r.menu).toEqual([]);
   for (const k of ['round', 'fight', 'combo5', 'ko', 'finish', 'dice', 'perfect']) {
@@ -62,6 +67,9 @@ test('voices take the place of words on the screen, and the words are back when 
   expect(r.out.combo4.said).toEqual([]);
   expect(r.out.ultimate.said).toEqual([]);
   expect(r.death).toBe(true);
+  expect(r.headless).toBe(true);
+  expect(['Obliterated!', 'Get a mop!']).toContain(r.out.fatal.said[0]);
+  expect(r.out.fatal.words).toBeNull();
   expect(r.line.filter((s) => s.slot === '0')).toHaveLength(1);
   expect(r.fights.filter((t, i) => i && t === r.fights[i - 1])).toEqual([]);
   expect(new Set(r.fights).size).toBe(3);
