@@ -2,15 +2,15 @@ import { expect, test } from '@playwright/test';
 import { run, setup } from './drive.ts';
 
 // Controller buttons: 0 A, 1 B, 9 Menu, 12 up, 13 down, 14 left, 15 right
-const roster = ['vesna', 'gozan'];
 
 test('two presses start a solo fight, on keyboard or controller', async ({ page }) => {
   await setup(page);
-  const now = () => run(page, (w) => [w.g.screen, w.g.mode, w.g.sim.f[0].ch, w.g.sim.f[1].ch, w.g.device]);
+  // the CPU takes anyone else at random, and who there is to take depends on the models present
+  const now = () => run(page, (w) => [w.g.screen, w.g.mode, w.g.sim.f[0].ch, w.g.sim.f[1].ch !== w.g.sim.f[0].ch, w.g.device]);
   await run(page, (w) => { w.key('Enter'); w.key('Space'); });
-  expect(await now()).toEqual(['fight', '1p', ...roster, 'keys']);
+  expect(await now()).toEqual(['fight', '1p', 'vesna', true, 'keys']);
   await run(page, (w) => { w.g.home(); w.plug(0); w.step(); w.tap(0, 0); w.tap(0, 9); });
-  expect(await now()).toEqual(['fight', '1p', ...roster, 'pad']);
+  expect(await now()).toEqual(['fight', '1p', 'vesna', true, 'pad']);
   expect(await run(page, (w) => w.g.seats.padOf('1p', 0))).toBe(0);
 });
 
