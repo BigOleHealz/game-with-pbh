@@ -1,4 +1,4 @@
-import { AI } from './ai.ts';
+import { AI, CPU } from './ai.ts';
 import { Sound } from './audio.ts';
 import { Camera, H, W } from './camera.ts';
 import { FighterView } from './fighterView.ts';
@@ -176,7 +176,7 @@ export class Game {
     );
     this.views = [new FighterView(a, false), new FighterView(b, a === b)];
     this.world.setCast(this.views);
-    this.ais = [new AI(0, 0.6), new AI(1, mode === '1p' ? 0.42 : 0.5)];
+    this.ais = [new AI(0, 0.6), new AI(1, mode === '1p' ? CPU[settings.cpu] : 0.5)];
     this.snap();
   }
   private setStage(def: StageDef) {

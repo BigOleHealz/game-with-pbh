@@ -1,0 +1,81 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { AI, CPU } from '../src/ai.ts';
+import { CHARS, type CharId } from '../src/moves.ts';
+import { DIFFICULTIES, type Difficulty } from '../src/settings.ts';
+import { noInput, Sim, type Input } from '../src/sim.ts';
+
+const IDS = Object.keys(CHARS) as CharId[];
+
+/** What the CPU would press, frame by frame, while the other fighter stands there or starts an attack. Its
+ *  presses are not acted on, so all that can differ between the two is what it sees. */
+function presses(level: Difficulty, seed: number, attack: Input['press'], frames: number) {
+  const s = new Sim('vesna', 'gozan', seed),
+    cpu = new AI(1, CPU[level]);
+  while (s.phase !== 'fight') s.step([noInput(), noInput()]);
+  // close enough to be a threat, too far for a light attack to connect
+  s.f[0].x = -140;
+  s.f[1].x = 140;
+  const out: string[] = [];
+  for (let n = 0; n < 40 + frames; n++) {
+    out.push(JSON.stringify(cpu.think(s)));
+    s.step([n === 40 ? { ...noInput(), press: attack } : noInput(), noInput()]);
+  }
+  return out.slice(40);
+}
+
+test('no level answers a button before it has had time to see what it did', () => {
+  for (const level of DIFFICULTIES) {
+    const { see } = CPU[level];
+    assert.ok(see >= 10, `${level} sees after ${see} frames`);
+    for (let seed = 1; seed <= 40; seed++)
+      // a light attack moves nobody and here reaches nobody, so only reading the button could tell it apart.
+      // It starts on the first frame, and shows one frame later.
+      assert.deepEqual(presses(level, seed, 'lp', see + 1), presses(level, seed, null, see + 1), `${level} ${seed}`);
+  }
+});
+
+test('the harder the level, the sooner it sees', () => {
+  const sees = DIFFICULTIES.map((d) => CPU[d].see);
+  assert.deepEqual(sees, [...sees].sort((a, b) => b - a));
+});
+
+test('and once it has seen it, a good player answers', () => {
+  let answered = 0;
+  for (let seed = 1; seed <= 40; seed++)
+    if (JSON.stringify(presses('nightmare', seed, 'lp', 16)) !== JSON.stringify(presses('nightmare', seed, null, 16)))
+      answered++;
+  assert.ok(answered > 20, `${answered} of 40`);
+});
+
+/** Matches between two levels, over every pairing, with the sides swapped halfway. */
+function duel(a: Difficulty, b: Difficulty) {
+  let wins = 0,
+    matches = 0;
+  const used = new Set<string>();
+  for (const x of IDS)
+    for (const y of IDS)
+      for (let seed = 1; seed <= 2; seed++) {
+        const first = seed === 1 ? 0 : 1,
+          s = new Sim(x, y, seed),
+          ais = [new AI(0, CPU[first ? b : a]), new AI(1, CPU[first ? a : b])] as const;
+        for (let n = 0; n < 72000 && s.f[0].wins < 2 && s.f[1].wins < 2; n++) {
+          s.step([ais[0].think(s), ais[1].think(s)]);
+          for (const e of s.ev.splice(0)) used.add(e.e);
+        }
+        matches++;
+        if (s.f[first].wins >= 2) wins++;
+      }
+  return { rate: wins / matches, used };
+}
+
+test('each level beats the one below it, and all of them use the whole game', () => {
+  for (let n = 1; n < DIFFICULTIES.length; n++) {
+    const [low, high] = [DIFFICULTIES[n - 1], DIFFICULTIES[n]],
+      { rate, used } = duel(high, low);
+    assert.ok(rate > 0.65, `${high} beat ${low} only ${Math.round(rate * 100)}% of the time`);
+    // throws, boulders, ultimates, traits, powered-up specials, blocking and the walls
+    for (const e of ['grab', 'lift', 'hurl', 'superStart', 'trait', 'amp', 'block', 'splat'])
+      assert.ok(used.has(e), `${high} against ${low}: no ${e}`);
+  }
+});
