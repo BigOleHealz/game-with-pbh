@@ -3,7 +3,7 @@ import type { Sound } from './audio.ts';
 import { ROSTER, type CharId } from './moves.ts';
 import { settings } from './settings.ts';
 import type { Ev, Sim } from './sim.ts';
-import { speak, VOICE_RATE, type Line, type Throat } from './voice.ts';
+import { lips, SLICE, speak, VOICE_RATE, type Line, type Lips, type Throat } from './voice.ts';
 import {
   ANNOUNCER,
   CALLS,
@@ -26,8 +26,10 @@ const FAINT = new Set<Cry>(['choke', 'gurgle', 'whimper', 'muffled', 'gasp', 'pl
 interface Said {
   src: AudioBufferSourceNode;
   gain: GainNode;
+  start: number;
   end: number;
   rank: number;
+  lips: Lips[];
 }
 /** How often each kind of hit gets a noise out of whoever took it, and which. */
 const OUCH = {
@@ -59,7 +61,7 @@ export class Deck {
 }
 
 export class Speaker {
-  private made = new Map<string, AudioBuffer>();
+  private made = new Map<string, { sound: AudioBuffer; lips: Lips[] }>();
   private decks = new Map<string, Deck>();
   /** How many of their own lines each fighter has said, since those go in order. */
   private turns = new Map<CharId, number>();
@@ -101,14 +103,21 @@ export class Speaker {
   }
   private make(who: Throat, l: Line) {
     const id = `${who.pitch} ${l.say}`;
-    let b = this.made.get(id);
-    if (!b) {
-      const d = speak(who, l);
-      b = new AudioBuffer({ length: d.length, sampleRate: VOICE_RATE });
-      b.copyToChannel(d, 0);
-      this.made.set(id, b);
+    let m = this.made.get(id);
+    if (!m) {
+      const d = speak(who, l),
+        sound = new AudioBuffer({ length: d.length, sampleRate: VOICE_RATE });
+      sound.copyToChannel(d, 0);
+      this.made.set(id, (m = { sound, lips: lips(who, l) }));
     }
-    return b;
+    return m;
+  }
+  /** What a fighter's mouth is doing at this moment, if they are making any noise. */
+  mouth(who: 0 | 1): Lips | undefined {
+    const said = this.now[who],
+      t = this.snd.ctx?.currentTime ?? 0;
+    if (!said || t < said.start || t >= said.end) return;
+    return said.lips[Math.floor(((t - said.start) * said.src.playbackRate.value) / SLICE)];
   }
   /** The announcer stands in a very large, very empty hall. */
   private boss(c: AudioContext) {
@@ -141,14 +150,15 @@ export class Speaker {
     this.stop(slot);
     const src = c.createBufferSource(),
       gain = c.createGain();
-    src.buffer = this.make(who, l);
+    const made = this.make(who, l);
+    src.buffer = made.sound;
     // the announcer always sounds the same; cries never quite do
     if (slot !== 'boss' && !l.text) src.playbackRate.value = 0.94 + Math.random() * 0.12;
     gain.gain.value = vol;
     src.connect(gain).connect(slot === 'boss' ? this.boss(c) : this.snd.voice);
     src.start(t + after);
     const long = src.buffer.duration / src.playbackRate.value;
-    this.now[slot] = { src, gain, rank, end: t + after + long };
+    this.now[slot] = { src, gain, rank, start: t + after, end: t + after + long, lips: made.lips };
     // words have to be understood; cries only have to hurt
     if (l.text) this.snd.makeRoom(after, long);
     return true;

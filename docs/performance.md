@@ -18,7 +18,7 @@ Several runs on one computer take turns, so they don't measure each other. The o
 
 The fight moves in 60 steps a second. Until December 2026, a 120 Hz screen got every picture twice, for twice the work.
 
-Smooth motion at 120 Hz would need new pictures in between the steps, each within 8.3 ms. On an M2 Pro a calm frame takes 9 to 10 ms, before any blood, so it would only work at a visibly lower resolution. So the game draws each step once, on any screen. `Game.frame` in `src/main.ts` does this, and `e2e/input.spec.ts` checks it from 60 to 240 Hz. This is worth another look if a calm frame ever takes less than about 6 ms.
+Smooth motion at 120 Hz would need new pictures in between the steps, each within 8.3 ms. On an M2 Pro a calm frame takes about 8 ms, before any blood, so it would only work at a visibly lower resolution. So the game draws each step once, on any screen. `Game.frame` in `src/main.ts` does this, and `e2e/input.spec.ts` checks it from 60 to 240 Hz. This is worth another look if a calm frame ever takes less than about 6 ms.
 
 ## Memory and loading
 
@@ -26,18 +26,18 @@ Measured on 24 December 2026 with all four 3D fighters, over 10 matches in both 
 
 | What                          | After the first match | After 10 more             |
 | ----------------------------- | --------------------- | ------------------------- |
-| Objects in memory             | 13.8 MB               | 16.7 MB (16.4 MB after 4) |
-| Textures on the graphics card | 878 MB                | 898 MB                    |
+| Objects in memory             | 17.1 MB               | 20.1 MB (19.6 MB after 4) |
+| Textures on the graphics card | 519 MB                | 539 MB                    |
 | Drawing surfaces              | 135 MB                | 135 MB                    |
-| Shapes on the graphics card   | 41 MB                 | 48 MB                     |
+| Shapes on the graphics card   | 43 MB                 | 52 MB                     |
 
-The game is ready to play 1.6 seconds after opening it from this computer.
-
-359 MB of the textures are the fighters' own, a second time: the 3D picture and the small renderer for portraits and severed parts each keep a copy.
+The game is ready to play 1.4 seconds after opening it from this computer.
 
 ## What keeps it fast
 
 - Everything that piles up has a limit: loose organs, ropes of guts, drops, strands and stains. See the constants at the top of `src/fx.ts` and `src/gore.ts`.
 - A body is cut up from a single picture that is read back once. The first picture of a fighter takes about 60 ms, so `Fx.rehearse` takes it before the fight starts.
 - Loose organs have two shapes. The simple one is shown unless the camera comes close (`CLOSE` in `src/world/gore3d.ts`). Thin shapes such as ribs keep all their triangles.
+- Fighters have two shapes as well: about 100,000 triangles close up, and 34,000 at fighting distance, in reflections and in shadows (`CLOSE` in `src/world/cards.ts`).
+- There is one renderer (`src/world/screen.ts`). Portraits and severed parts are drawn with it too, because a second one would keep its own copy of every texture.
 - `World.warm` prepares shaders before the first fight. Anything new that first turns up in the middle of a fight belongs there too.

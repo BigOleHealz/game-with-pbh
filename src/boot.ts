@@ -32,7 +32,7 @@ async function loadModels() {
       const url = urls.get(id);
       if (!url) return missing.push(id);
       try {
-        LOOKS[id as CharId] = modelLook(await Puppet.load(url, look.height, look.features), look);
+        LOOKS[id as CharId] = modelLook(await Puppet.load(url, look.height), look);
       } catch (e) {
         console.error(`Could not load ${id}'s model`, e);
         broken.push(id);

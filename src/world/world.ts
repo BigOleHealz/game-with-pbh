@@ -30,6 +30,7 @@ import { LOOKS } from '../looks/index.ts';
 import type { CharId } from '../moves.ts';
 import { Post, type PostState } from '../post.ts';
 import type { Stage } from '../stage.ts';
+import { screen } from './screen.ts';
 import { Pools, Splashes } from './blood.ts';
 import { FighterBody, Sheet } from './cards.ts';
 import { GoreView } from './gore3d.ts';
@@ -83,6 +84,7 @@ export class World {
       antialias: false,
       powerPreference: 'high-performance',
     });
+    screen.gl = this.gl;
     this.gl.setPixelRatio(1);
     this.gl.setClearColor(0, 0);
     // near to far, whatever things are made of: the scenery costs more to light than to switch to

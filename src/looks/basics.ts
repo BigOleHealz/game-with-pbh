@@ -41,6 +41,7 @@ export const dusty: Basics = {
     wind: [64, -20, 40, 20, 30, 10, ...CROUCH, 0, 0],
     hit: [-74, 40, -34, -20, -20, -8, 146, 152, 128, 120, 0, 0],
     still: true,
+    hands: 'splay',
   },
   clk: {
     wind: [14, -4, 10, 60, ...HAT, 96, -40, 40, -78, 0, 0],
@@ -169,7 +170,7 @@ export const snooze: Basics = {
   lp: {
     wind: [-2, 16, -40, 10, ...HANG, -16, -30, 20, -6, 0, 0],
     hit: [8, 22, 104, 100, ...HANG, -26, -40, 36, -2, 0, 0],
-    fist: 0.1,
+    hands: ['palm', 'open'],
   },
   // nods off
   hp: {
@@ -188,13 +189,13 @@ export const snooze: Basics = {
   cl: {
     wind: [26, 10, -20, 30, 20, 30, ...CROUCH, 0, 0],
     hit: [44, 0, 74, 78, 14, 24, ...CROUCH, 0, 0],
-    fist: 0.1,
+    hands: ['palm', 'open'],
   },
   // arms out, and a good stretch
   chp: {
     wind: [46, 20, 10, 60, 20, 70, ...CROUCH, 0, 0],
     hit: [-16, -30, -138, -164, 138, 164, -12, -12, 14, 6, 0, 0],
-    fist: 0.1,
+    hands: 'splay',
   },
   // down on one elbow
   clk: {
@@ -206,7 +207,7 @@ export const snooze: Basics = {
   alp: {
     wind: [0, 10, 150, 190, ...HANG, 20, -40, 50, -30, 0, 0],
     hit: [18, 16, 74, 70, ...HANG, 0, -44, 40, -36, 0, 0],
-    fist: 0.1,
+    hands: ['palm', 'open'],
   },
   alk: {
     wind: [-10, 10, -10, 20, ...SCRATCH, 60, 10, 20, -40, 0, 0],
@@ -219,6 +220,6 @@ export const snooze: Basics = {
     wind: [-10, -20, 150, 170, 140, 160, -10, -30, 10, -20, 30, 0],
     hit: [-8, -30, 150, 160, 100, 110, -14, -24, 6, 0, 84, 0],
     still: true,
-    fist: 0,
+    hands: 'splay',
   },
 };

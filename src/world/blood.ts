@@ -344,8 +344,12 @@ export class SkinBlood {
       blendSrc: OneFactor,
       blendDst: OneFactor,
       vertexShader: /* glsl */ `
-        precision highp float; in vec3 position; in vec2 uv; uniform vec4 nudge; out vec3 p;
-        void main() { p = position; gl_Position = vec4(uv * 2. - 1. + nudge.xy, 0., 1.); }`,
+        precision highp float; in vec3 position, _part; in vec2 uv; uniform vec4 nudge; out vec3 p;
+        void main() {
+          p = position; gl_Position = vec4(uv * 2. - 1. + nudge.xy, 0., 1.);
+          // eyes, teeth and the inside of the mouth have no place in the picture
+          if (_part.x > .5 && _part.x < 4.5) gl_Position = vec4(2., 2., 2., 1.);
+        }`,
       fragmentShader: /* glsl */ `
         precision highp float; in vec3 p; out vec4 o; uniform vec4 dabs[${DABS}]; ${NOISE}
         void main() {
