@@ -1,7 +1,8 @@
-// WebGL2 pipeline: psychedelic sky + blood lake underneath the 2D scene, then feedback, bloom and impact frames.
+// WebGL2 pipeline: the stage's sky and floor underneath the 2D scene, then feedback, bloom and impact frames.
 const VS = `#version 300 es
 in vec2 p; out vec2 uv; void main(){ uv=p*.5+.5; gl_Position=vec4(p,0.,1.); }`;
 
+/** Each stage's GLSL goes in at `@@BACKDROP` and defines `vec3 bg(vec2 uv)`. It can use everything above it. */
 const COMP = `#version 300 es
 precision highp float; in vec2 uv; out vec4 o;
 uniform sampler2D scene, prev;
@@ -13,41 +14,7 @@ float n(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i
 float fbm(vec2 p){ float s=0.,a=.5; for(int i=0;i<4;i++){ s+=a*n(p); p=mat2(1.6,1.2,-1.2,1.6)*p; a*=.5; } return s; }
 vec3 pal(float t){ return .5+.5*cos(6.2831*(t+vec3(0.,.33,.62))); }
 mat2 rot(float a){ float c=cos(a),s=sin(a); return mat2(c,-s,s,c); }
-vec3 sky(vec2 q){ // q: centred on the eye, y up
-  float t=time*.35, r=length(q), a=atan(q.y,q.x);
-  vec2 w=vec2(fbm(q*2.3+t*.35),fbm(q*2.3+vec2(5.2,1.3)-t*.3));
-  float f=fbm(q*2.6+w*2.4+vec2(0.,-t*.25));
-  float tun=sin(log(r+.03)*9.-time*1.6+w.x*7.+sin(a*3.+t)*1.4);
-  vec3 c=mix(vec3(.055,.01,.13),pal(f*1.15+t*.12+r*.35)*vec3(.62,.3,.72),smoothstep(.22,.85,f));
-  c+=pal(w.y+t*.1+.5)*smoothstep(.35,1.,tun)*(.1+.2*trip)*smoothstep(.12,.6,r);
-  float ray=smoothstep(.3,.95,sin(a*18.+w.x*5.-t*1.2)); c+=vec3(.55,.03,.2)*ray*.2*smoothstep(1.5,.2,r);
-  c=mix(c,vec3(dot(c,vec3(.45)))*vec3(1.7,.12,.24)+c*.35,gore*.65);
-  // the eye
-  vec2 e=q/.27; float lid=mix(1.,.04,blink), sh=abs(e.y)-lid*(1.-pow(abs(e.x)/1.55,2.))*.98;
-  float in_=smoothstep(.03,-.03,sh)*step(abs(e.x),1.55);
-  vec2 ip=e-look*vec2(.42,.2); float ir=length(ip), ia=atan(ip.y,ip.x);
-  float vein=smoothstep(.55,.62,n(vec2(ia*6.,ir*2.6)+fbm(e*3.)*2.));
-  vec3 ec=mix(vec3(1.,.86,.8),vec3(.8,.04,.13),clamp(vein*.75+pow(abs(e.x)/1.5,3.)+gore*.25,0.,1.));
-  float fib=n(vec2(ia*14.,ir*3.-time*.9))*.6+n(vec2(ia*34.,ir*7.))*.4;
-  vec3 irc=mix(vec3(1.,.13,.05),pal(ir*1.3-time*.22+fib*.35),.35+.55*trip)*(.35+fib*1.15);
-  ec=mix(ec,irc,smoothstep(.72,.68,ir)); ec*=1.-.75*smoothstep(.07,0.,abs(ir-.7));
-  float pup=length(ip*vec2(3.1+1.8*sin(time*.7),1.)); ec=mix(ec,vec3(.02,0.,.03),smoothstep(.56,.48,pup));
-  ec+=smoothstep(.13,.07,length(ip-vec2(-.24,.27)))*.9; ec*=smoothstep(0.,-.5,sh)*.5+.5;
-  c=mix(c,ec*.92,in_); c*=1.-.9*smoothstep(.09,0.,abs(sh))*step(abs(e.x),1.62);
-  c+=vec3(1.,.12,.3)*.09/(abs(sh)+.16)*(1.-in_);
-  return c;
-}
-vec3 bg(vec2 u){
-  vec2 q=(u-vec2(.5,0.))*vec2(A,1.); float hz=horizon; vec2 eye=vec2(-camx*.00012,hz+.34);
-  if(u.y>=hz) return sky((q-eye)/mix(1.,zoom,.35));
-  float d=(hz-u.y); float ds=d/(hz+.001);
-  float rip=sin((d*150.)/(0.25+ds*1.5)+time*2.4+n(vec2(q.x*7./(.3+ds),time*.6))*7.)*.006*(.4+ds*2.);
-  vec2 m=vec2(q.x+rip*2.2+(n(vec2(q.x*9.,d*60.-time))-.5)*.02,hz+d*1.75+rip*3.);
-  vec3 c=sky((m-eye)/mix(1.,zoom,.35))*mix(vec3(.62,.22,.32),vec3(.55,.05,.12),.35+gore*.6);
-  c+=vec3(1.,.25,.38)*smoothstep(.0045,.0065,rip)*.16;
-  c=mix(vec3(.9,.2,.42),c,smoothstep(0.,.016,d)*.72+.28);
-  return c*mix(1.,.5,ds);
-}
+@@BACKDROP
 vec3 hue(vec3 c,float a){ const vec3 k=vec3(.57735); float s=sin(a),q=cos(a); return c*q+cross(k,c)*s+k*dot(k,c)*(1.-q); }
 void main(){
   vec2 u=uv, c=(uv-.5)*vec2(A,1.);
@@ -106,7 +73,8 @@ export interface PostState {
 
 export class Post {
   gl: WebGL2RenderingContext;
-  private comp: WebGLProgram;
+  private comp!: WebGLProgram;
+  private skies = new Map<string, WebGLProgram>();
   private fin: WebGLProgram;
   private tex: WebGLTexture;
   private fb: { f: WebGLFramebuffer; t: WebGLTexture }[] = [];
@@ -125,7 +93,6 @@ export class Post {
     });
     if (!gl) throw new Error('This game needs WebGL2, which this browser does not provide.');
     this.gl = gl;
-    this.comp = this.prog(COMP);
     this.fin = this.prog(FINAL);
     const b = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, b);
@@ -135,6 +102,12 @@ export class Post {
     this.tex = this.mk();
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+  }
+  /** Switch to a stage's sky and floor. Each one is compiled the first time it is used. */
+  setSky(glsl: string) {
+    let p = this.skies.get(glsl);
+    if (!p) this.skies.set(glsl, (p = this.prog(COMP.replace('@@BACKDROP', () => glsl))));
+    this.comp = p;
   }
   private mk() {
     const gl = this.gl,

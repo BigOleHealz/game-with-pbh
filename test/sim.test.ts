@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { AI } from '../src/ai.ts';
-import { noInput, Sim, STAGE, type Input } from '../src/sim.ts';
+import { noInput, Sim, type Input } from '../src/sim.ts';
 
 const fight = (s: Sim) => { while (s.phase === 'intro') s.step([noInput(), noInput()]); };
 const press = (s: Sim, p: Partial<Input>, n = 60) => { s.step([{ ...noInput(), ...p }, noInput()]); for (let i = 0; i < n; i++) s.step([noInput(), noInput()]); };
@@ -17,7 +17,7 @@ test('CPU vs CPU matches always reach an end, in bounds, for many seeds', () => 
       for (const f of s.f) {
         assert.ok(Number.isFinite(f.x) && Number.isFinite(f.y));
         assert.ok(f.hp >= 0 && f.hp <= 100 && f.y <= 0);
-        assert.ok(Math.abs(f.x) <= STAGE + 220);
+        assert.ok(Math.abs(f.x) <= s.arena.def.half + 220);
       }
       for (const e of s.ev) if (e.e === 'dice') styles.add(e.style);
       s.ev.length = 0;

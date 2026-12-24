@@ -26,6 +26,7 @@ export function render(game: Game) {
     k = game.cc,
     S = game.scale,
     { cam } = game,
+    { floor, light } = game.stage.def,
     sh = cam.shake * (game.calm ? 0.4 : 1),
     sx = (Math.random() - 0.5) * sh * 2,
     sy = (Math.random() - 0.5) * sh * 2,
@@ -53,7 +54,7 @@ export function render(game: Game) {
   c.save();
   world(c);
   game.fx.drawFloor(c);
-  c.strokeStyle = '#ff8fb4';
+  c.strokeStyle = floor.ripple;
   for (const v of game.views)
     if (v.shadow > 0.05)
       for (let i = 0; i < 3; i++) {
@@ -65,22 +66,23 @@ export function render(game: Game) {
         c.stroke();
       }
   c.restore();
-  // characters on their own layer so the lake can mirror them
+  // characters on their own layer so the floor can mirror them
   k.save();
   world(k);
   const s = game.sim;
+  game.stage.drawThings(k, s.arena, game.t);
   game.fx.drawGibs(k);
   const order = s.f[0].st === 'attack' || s.f[0].st === 'finish' || s.f[1].hidden ? [1, 0] : [0, 1];
   for (const i of order) if (!s.f[i].hidden) game.views[i].draw(k);
   for (const i of order) if (!s.f[i].hidden) game.views[i].drawTrail(k);
-  // seat the figures in the scene: lake light from below, sky light from above
+  // seat the figures in the scene: floor light from below, sky light from above
   k.save();
   k.setTransform(S, 0, 0, S, 0, 0);
   k.globalCompositeOperation = 'source-atop';
   const lg = k.createLinearGradient(0, gy - 330 * cam.z, 0, gy + 10);
-  lg.addColorStop(0, 'rgba(255,190,240,.10)');
-  lg.addColorStop(0.45, 'rgba(60,0,60,.06)');
-  lg.addColorStop(1, 'rgba(120,0,45,.42)');
+  lg.addColorStop(0, light.sky);
+  lg.addColorStop(0.45, light.mid);
+  lg.addColorStop(1, light.floor);
   k.fillStyle = lg;
   k.fillRect(0, 0, W, H);
   k.restore();
@@ -88,7 +90,7 @@ export function render(game: Game) {
   game.fx.drawBlood(k);
   k.restore();
   c.save();
-  c.globalAlpha = 0.34;
+  c.globalAlpha = floor.mirror;
   c.translate(0, gy + 8);
   c.scale(1, -0.36);
   c.translate(0, -gy);
