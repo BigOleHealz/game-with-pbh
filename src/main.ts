@@ -1,111 +1,34 @@
 import { AI } from './ai.ts';
 import { Sound } from './audio.ts';
+import { Camera, H, W } from './camera.ts';
 import { FighterView } from './fighterView.ts';
 import { Fx } from './fx.ts';
-import { drip, Hud, text } from './hud.ts';
+import { Hud } from './hud.ts';
+import {
+  clearQueue,
+  held,
+  LEFT,
+  listen,
+  pressed,
+  readPads,
+  readPlayer,
+  RIGHT,
+  rumble,
+  SOLO,
+  type Pad,
+} from './input.ts';
+import { key } from './menus.ts';
 import { CHARS, type CharId } from './moves.ts';
 import { Post, type PostState } from './post.ts';
-import { noInput, Sim, type Btn, type Ev, type Input } from './sim.ts';
+import { $, mk, render } from './render.ts';
+import { noInput, Sim, type Ev, type Input } from './sim.ts';
 import { Stage } from './stage.ts';
 
-const W = 1280,
-  H = 720,
-  GROUND = 596;
-const $ = (id: string) => document.getElementById(id) as HTMLCanvasElement;
-const mk = () => document.createElement('canvas');
 const params = new URLSearchParams(location.search);
 type Mode = '1p' | '2p' | 'demo';
 type Screen = 'title' | 'select' | 'fight';
 
-// ---------- input ----------
-const held = new Set<string>();
-const pressed: string[] = [];
-interface Map_ {
-  l: string[];
-  r: string[];
-  u: string[];
-  d: string[];
-  b: Record<Btn, string[]>;
-}
-const LEFT: Map_ = {
-  l: ['KeyA'],
-  r: ['KeyD'],
-  u: ['KeyW'],
-  d: ['KeyS'],
-  b: { lp: ['KeyF'], hp: ['KeyG'], lk: ['KeyH'], sp: ['KeyR'], su: ['KeyT'] },
-};
-const RIGHT: Map_ = {
-  l: ['ArrowLeft'],
-  r: ['ArrowRight'],
-  u: ['ArrowUp'],
-  d: ['ArrowDown'],
-  b: { lp: ['KeyJ'], hp: ['KeyK'], lk: ['KeyL'], sp: ['KeyI'], su: ['KeyO'] },
-};
-const SOLO: Map_ = {
-  l: [...LEFT.l, ...RIGHT.l],
-  r: [...LEFT.r, ...RIGHT.r],
-  u: [...LEFT.u, ...RIGHT.u],
-  d: [...LEFT.d, ...RIGHT.d],
-  b: Object.fromEntries(
-    (['lp', 'hp', 'lk', 'sp', 'su'] as Btn[]).map((k) => [k, [...LEFT.b[k], ...RIGHT.b[k]]]),
-  ) as Record<Btn, string[]>,
-};
-const padPrev: boolean[][] = [[], []];
-const queue: [Btn | null, Btn | null] = [null, null];
-
-let onPad = () => {};
-interface Pad {
-  l: boolean;
-  r: boolean;
-  u: boolean;
-  d: boolean;
-}
-/** Xbox layout: X light, Y heavy, A kick, B special, RB/RT ultra. Presses go into a queue, so none
- *  are lost when the screen refreshes faster than the 60Hz game tick. Menus reuse the keyboard paths. */
-function readPads(menu: 'title' | 'select' | 'end' | 'paused' | null): Pad[] {
-  const pads = [...(navigator.getGamepads?.() ?? [])].filter((p): p is Gamepad => !!p && p.connected);
-  return pads.slice(0, 2).map((p, i) => {
-    const b = p.buttons.map((x) => x.pressed || x.value > 0.4),
-      [ax = 0, ay = 0] = p.axes,
-      was = padPrev[i];
-    const l = b[14] || ax < -0.4,
-      r = b[15] || ax > 0.4,
-      u = b[12] || ay < -0.55,
-      d = b[13] || ay > 0.5;
-    const now = (padPrev[i] = [...Array.from({ length: 17 }, (_, n) => !!b[n]), l, r, u, d]),
-      hit = (n: number) => now[n] && !was[n];
-    if (now.some((v, n) => v && !was[n])) onPad();
-    if (menu) {
-      const K = i
-        ? ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'KeyJ']
-        : ['KeyA', 'KeyD', 'KeyW', 'KeyS', 'KeyF'];
-      [17, 18, 19, 20].forEach((n, k) => {
-        if (hit(n)) pressed.push(K[k]);
-      });
-      if (hit(0)) pressed.push(menu === 'select' ? K[4] : menu === 'paused' ? 'KeyP' : 'Enter');
-      if (hit(1)) pressed.push('Escape');
-      if (hit(9)) pressed.push(menu === 'paused' ? 'KeyP' : menu === 'select' ? K[4] : 'Enter');
-    } else {
-      const press: Btn | null =
-        hit(5) || hit(7) ? 'su' : hit(2) ? 'lp' : hit(3) ? 'hp' : hit(0) ? 'lk' : hit(1) ? 'sp' : null;
-      if (press) queue[i] = press;
-      if (hit(9)) pressed.push('KeyP');
-    }
-    return { l, r, u, d };
-  });
-}
-function rumble(i: number, strong: number, ms: number) {
-  const p = [...(navigator.getGamepads?.() ?? [])].filter((q) => q?.connected)[i];
-  void p?.vibrationActuator
-    ?.playEffect('dual-rumble', {
-      duration: ms,
-      strongMagnitude: Math.min(1, strong),
-      weakMagnitude: Math.min(1, strong * 0.7),
-    })
-    .catch(() => {});
-}
-
-class Game {
+export class Game {
   post = new Post($('gl'));
   hudC = $('hud').getContext('2d')!;
   scene = mk();
@@ -127,7 +50,7 @@ class Game {
   calm = params.has('calm') || matchMedia('(prefers-reduced-motion: reduce)').matches;
   paused = false;
   t = 0;
-  cam = { x: 0, z: 1, shake: 0, roll: 0, y: 0 };
+  cam = new Camera();
   scale = 2;
   slow = 0;
   acc = 0;
@@ -194,11 +117,8 @@ class Game {
     h.height = H * d;
   }
 
-  toScreen(x: number, y: number): [number, number] {
-    return [(W / 2 + (x - this.cam.x) * this.cam.z) / W, 1 - (GROUND + this.cam.y + y * this.cam.z) / H];
-  }
   wave(x: number, y: number, a: number) {
-    const [u, v] = this.toScreen(x, y);
+    const [u, v] = this.cam.toScreen(x, y);
     this.p.waves.push([u, v, 0, a]);
     if (this.p.waves.length > 4) this.p.waves.shift();
     this.p.focus = [u, v];
@@ -393,25 +313,9 @@ class Game {
   }
 
   inputs(): [Input, Input] {
-    const read = (m: Map_, i: 0 | 1): Input => {
-      const any = (k: string[]) => k.some((x) => held.has(x));
-      const o = { l: any(m.l), r: any(m.r), u: any(m.u), d: any(m.d), press: queue[i] };
-      queue[i] = null;
-      return o;
-    };
-    const merge = (i: Input, n: number) => {
-      const p = this.pads[n];
-      if (p) {
-        i.l ||= p.l;
-        i.r ||= p.r;
-        i.u ||= p.u;
-        i.d ||= p.d;
-      }
-      return i;
-    };
     if (this.mode === 'demo') return [this.ais[0].think(this.sim), this.ais[1].think(this.sim)];
-    if (this.mode === '1p') return [merge(read(SOLO, 0), 0), this.ais[1].think(this.sim)];
-    return [merge(read(LEFT, 0), 0), merge(read(RIGHT, 1), 1)];
+    if (this.mode === '1p') return [readPlayer(SOLO, 0, this.pads), this.ais[1].think(this.sim)];
+    return [readPlayer(LEFT, 0, this.pads), readPlayer(RIGHT, 1, this.pads)];
   }
   pads: Pad[] = [];
 
@@ -431,31 +335,9 @@ class Game {
       const a = Math.random() < 0.5;
       this.start(a ? 'vesna' : 'gozan', a ? 'gozan' : 'vesna', 'demo');
     }
-    // camera
     const [a, b] = s.f,
       fin = s.phase === 'finisher' || s.phase === 'dizzy',
-      d = Math.abs(a.x - b.x),
-      sup = a.lock > 0 || b.lock > 0;
-    const vh = s.f.find((f) => f.hidden),
-      wf = s.f[s.winner],
-      cx = s.phase === 'end' || vh ? wf.x * 0.7 + (vh?.x ?? wf.x) * 0.3 : (a.x + b.x) / 2;
-    const tz =
-      s.phase === 'finisher'
-        ? wf.ch === 'gozan' && s.pt < 1000
-          ? 1.02
-          : 1.24
-        : sup || fin
-          ? 1.3
-          : Math.max(0.82, Math.min(1.24, 760 / (d + 330)));
-    const lim = 1000 - W / 2 / this.cam.z + 90;
-    this.cam.x += (Math.max(-lim, Math.min(lim, cx)) - this.cam.x) * 0.1;
-    this.cam.z += (tz - this.cam.z) * 0.07;
-    this.cam.shake *= 0.87;
-    const topY = Math.min(a.y, b.y);
-    this.cam.y += ((topY < -160 ? (-topY - 160) * 0.35 : 0) - this.cam.y) * 0.1;
-    this.cam.roll +=
-      ((sup ? Math.sin(this.t * 0.07) * 0.045 : fin ? Math.sin(this.t * 0.02) * 0.02 : 0) - this.cam.roll) *
-      0.1;
+      cx = this.cam.follow(s, this.t);
     // mind-bending
     this.kalT = Math.max(0, this.kalT - 1);
     this.cineT = Math.max(0, this.cineT - 1);
@@ -488,382 +370,16 @@ class Game {
     this.snd.music();
   }
 
-  projectiles(c: CanvasRenderingContext2D) {
-    for (const q of this.sim.proj) {
-      const s = Math.sign(q.vx),
-        P = this.views[q.owner].pal;
-      c.save();
-      c.translate(q.x, q.y);
-      c.scale(s, 1);
-      if (q.ch === 'vesna') {
-        c.globalCompositeOperation = 'lighter';
-        c.shadowColor = P.glow2;
-        c.shadowBlur = 40;
-        for (const [col, k] of [
-          [P.glow2, 1.25],
-          [P.glow, 1],
-          ['#fff', 0.7],
-        ] as const) {
-          c.fillStyle = col;
-          c.globalAlpha = 0.85;
-          c.beginPath();
-          c.moveTo(-34, -100 * k);
-          c.quadraticCurveTo(64 * k, 0, -34, 100 * k);
-          c.quadraticCurveTo(14, 0, -34, -100 * k);
-          c.fill();
-        }
-      } else
-        for (let i = 0; i < 6; i++) {
-          const x = -i * 24,
-            h = (150 - i * 20) * (0.75 + 0.25 * Math.sin(this.t * 0.7 + i * 2));
-          for (const [col, w, m] of [
-            ['#1a0008', 24, 1.06],
-            ['#d8002b', 18, 1],
-            ['#ff7a1a', 9, 0.72],
-            ['#fff0a0', 4, 0.45],
-          ] as const) {
-            c.fillStyle = col;
-            c.beginPath();
-            c.moveTo(x - w, 6);
-            c.quadraticCurveTo(x - w * 0.3, -h * 0.5 * m, x + 12, -h * m);
-            c.quadraticCurveTo(x + w * 0.8, -h * 0.4 * m, x + w, 6);
-            c.fill();
-          }
-        }
-      c.restore();
-      if (q.ch === 'gozan' && this.t % 2) this.fx.splash(q.x, 2, 1.4);
-    }
-  }
-
   render() {
-    const c = this.sc,
-      k = this.cc,
-      S = this.scale,
-      { cam } = this,
-      sh = cam.shake * (this.calm ? 0.4 : 1),
-      sx = (Math.random() - 0.5) * sh * 2,
-      sy = (Math.random() - 0.5) * sh * 2,
-      gy = GROUND + cam.y + sy;
-    const hz = gy - 82 * cam.z;
-    this.p.horizon = 1 - hz / H;
-    this.p.camx = cam.x;
-    this.p.zoom = cam.z;
-    c.setTransform(S, 0, 0, S, 0, 0);
-    c.clearRect(0, 0, W, H);
-    k.setTransform(S, 0, 0, S, 0, 0);
-    k.clearRect(0, 0, W, H);
-    const world = (q: CanvasRenderingContext2D) => {
-      q.translate(W / 2 + sx, gy);
-      q.rotate(cam.roll);
-      q.scale(cam.z, cam.z);
-      q.translate(-cam.x, 0);
-    };
-    c.save();
-    c.translate(W / 2 + sx, hz);
-    c.rotate(cam.roll * 0.6);
-    c.scale(0.6 + cam.z * 0.5, 0.6 + cam.z * 0.5);
-    this.stage.draw(c, cam.x, this.t);
-    c.restore();
-    c.save();
-    world(c);
-    this.fx.drawFloor(c);
-    c.strokeStyle = '#ff8fb4';
-    for (const v of this.views)
-      if (v.shadow > 0.05)
-        for (let i = 0; i < 3; i++) {
-          const q = (this.t * 0.012 + i / 3) % 1;
-          c.globalAlpha = (1 - q) * 0.4 * v.shadow;
-          c.lineWidth = 2;
-          c.beginPath();
-          c.ellipse(v.j.hip.x, 4, 40 + q * 95, 8 + q * 17, 0, 0, 7);
-          c.stroke();
-        }
-    c.restore();
-    // characters on their own layer so the lake can mirror them
-    k.save();
-    world(k);
-    const s = this.sim;
-    this.fx.drawGibs(k);
-    const order = s.f[0].st === 'attack' || s.f[0].st === 'finish' || s.f[1].hidden ? [1, 0] : [0, 1];
-    for (const i of order) if (!s.f[i].hidden) this.views[i].draw(k);
-    for (const i of order) if (!s.f[i].hidden) this.views[i].drawTrail(k);
-    // seat the figures in the scene: lake light from below, sky light from above
-    k.save();
-    k.setTransform(S, 0, 0, S, 0, 0);
-    k.globalCompositeOperation = 'source-atop';
-    const lg = k.createLinearGradient(0, gy - 330 * cam.z, 0, gy + 10);
-    lg.addColorStop(0, 'rgba(255,190,240,.10)');
-    lg.addColorStop(0.45, 'rgba(60,0,60,.06)');
-    lg.addColorStop(1, 'rgba(120,0,45,.42)');
-    k.fillStyle = lg;
-    k.fillRect(0, 0, W, H);
-    k.restore();
-    this.projectiles(k);
-    this.fx.drawBlood(k);
-    k.restore();
-    c.save();
-    c.globalAlpha = 0.34;
-    c.translate(0, gy + 8);
-    c.scale(1, -0.36);
-    c.translate(0, -gy);
-    c.beginPath();
-    c.rect(0, -2000, W, 2000 + gy);
-    c.clip();
-    c.drawImage(this.chars, 0, 0, W, H);
-    c.restore();
-    c.drawImage(this.chars, 0, 0, W, H);
-    c.save();
-    world(c);
-    this.fx.drawBits(c);
-    c.restore();
-    this.post.render(this.scene, this.p);
-    const h = this.hudC,
-      d = $('hud').width / W;
-    h.setTransform(d, 0, 0, d, 0, 0);
-    h.clearRect(0, 0, W, H);
-    this.fx.drawLens(h);
-    if (this.screen === 'fight') {
-      this.hud.draw(h, s, this.t, this.mode);
-      if (s.phase === 'end') this.results(h);
-      if (s.phase === 'dizzy' && this.mode !== 'demo' && !(this.mode === '1p' && s.winner === 1))
-        text(h, 'GET CLOSE + HEAVY  =  FINISHER', 640, 430, 34, '#ffec3d', { al: 'center', ink: '#7a0020' });
-      if (this.paused) {
-        h.fillStyle = 'rgba(5,0,12,.72)';
-        h.fillRect(0, 0, W, H);
-        drip(h, 'PAUSED', 640, 170, 110, this.t);
-        this.controls(h, 330);
-        text(h, 'P  RESUME      ESC  QUIT TO TITLE', 640, 650, 28, '#fff', { al: 'center' });
-      }
-    } else if (this.screen === 'title') this.title(h);
-    else this.select(h);
-    // some browsers only unlock audio on a click or key press, never on a controller button
-    if (this.pads.length && !this.snd.on && !this.snd.muted)
-      text(h, 'CLICK OR PRESS ANY KEY ONCE FOR SOUND', 640, 128, 28, '#8ff4ff', { al: 'center', skew: 0 });
-  }
-
-  controls(h: CanvasRenderingContext2D, y: number) {
-    const L = (a: string, b: string, x: number, i: number) => {
-      text(h, a, x, y + i * 38, 25, '#ff5a78', { al: 'right', skew: 0, w: 5 });
-      text(h, b, x + 18, y + i * 38, 25, '#fff', { skew: 0, w: 5 });
-    };
-    text(
-      h,
-      'XBOX PAD:   X LIGHT    Y HEAVY    A KICK    B SPECIAL    RB / RT ULTRA',
-      640,
-      y + 226,
-      27,
-      '#8ff4ff',
-      { al: 'center', skew: 0, w: 5 },
-    );
-    text(h, 'PLAYER 1', 330, y - 46, 32, '#ffec3d', { al: 'center' });
-    text(h, 'PLAYER 2  (OR PLAYER 1 WHEN SOLO)', 930, y - 46, 32, '#ffec3d', { al: 'center' });
-    [
-      ['W A S D', 'move, jump, crouch'],
-      ['F / G / H', 'light, heavy, kick'],
-      ['R', 'special (hold forward: rush)'],
-      ['T', 'ultra, when the meter is full'],
-      ['HOLD BACK', 'block   (double tap: dash)'],
-    ].forEach(([a, b], i) => L(a, b, 230, i));
-    [
-      ['ARROWS', 'move, jump, crouch'],
-      ['J / K / L', 'light, heavy, kick'],
-      ['I', 'special (hold forward: rush)'],
-      ['O', 'ultra, when the meter is full'],
-      ['DOWN + HEAVY', 'launcher   (down + kick: sweep)'],
-    ].forEach(([a, b], i) => L(a, b, 840, i));
-  }
-  title(h: CanvasRenderingContext2D) {
-    const g = h.createLinearGradient(0, 0, 0, H);
-    g.addColorStop(0, 'rgba(5,0,14,.55)');
-    g.addColorStop(0.5, 'rgba(5,0,14,.12)');
-    g.addColorStop(1, 'rgba(5,0,14,.85)');
-    h.fillStyle = g;
-    h.fillRect(0, 0, W, H);
-    text(h, '血', 250, 210, 330, 'rgba(255,255,255,.95)', {
-      jp: true,
-      al: 'center',
-      skew: 0,
-      ink: '#c4002a',
-      w: 20,
-    });
-    text(h, '幻', 1030, 210, 330, 'rgba(255,255,255,.95)', {
-      jp: true,
-      al: 'center',
-      skew: 0,
-      ink: '#c4002a',
-      w: 20,
-    });
-    drip(h, 'HEMOTRIP', 640, 235, 178, this.t);
-    this.items().forEach((s, i) => {
-      const on = i === this.menu;
-      text(h, s, 640, 432 + i * 52, on ? 48 : 36, on ? '#ffec3d' : '#fff', {
-        al: 'center',
-        ink: on ? '#a8002c' : '#0a0014',
-      });
-    });
-    text(
-      h,
-      'ARROWS + ENTER     M  SOUND     EXTREME CARTOON GORE, FLASHING LIGHTS',
-      640,
-      692,
-      22,
-      '#e9c9ff',
-      { al: 'center', skew: 0 },
-    );
-  }
-  items() {
-    return [
-      'FIGHT THE CPU',
-      'TWO PLAYERS',
-      'WATCH A SLAUGHTER',
-      `FLASHING EFFECTS: ${this.calm ? 'REDUCED' : 'FULL'}`,
-    ];
-  }
-  heads: Record<CharId, FighterView> = {
-    vesna: new FighterView('vesna', false),
-    gozan: new FighterView('gozan', false),
-  };
-  select(h: CanvasRenderingContext2D) {
-    h.fillStyle = 'rgba(5,0,14,.62)';
-    h.fillRect(0, 0, W, H);
-    drip(h, 'CHOOSE YOUR BUTCHER', 640, 78, 84, this.t);
-    (['vesna', 'gozan'] as CharId[]).forEach((ch, i) => {
-      const x = 340 + i * 600,
-        C = CHARS[ch],
-        v = this.heads[ch],
-        on = this.pick[0] === ch,
-        on2 = this.pick[1] === ch && this.mode === '2p';
-      v.time++;
-      v.expr = on || on2 ? 'rage' : 'cool';
-      const box = new Path2D(`M${x - 250},150 L${x + 270},150 L${x + 240},520 L${x - 280},520 Z`);
-      h.save();
-      h.save();
-      h.clip(box);
-      const g = h.createLinearGradient(0, 150, 0, 520);
-      g.addColorStop(0, v.pal.glow2);
-      g.addColorStop(1, '#12001f');
-      h.fillStyle = g;
-      h.fillRect(x - 300, 150, 600, 380);
-      text(h, C.kanji, x + (i ? 130 : -140), 300, 330, 'rgba(255,255,255,.28)', {
-        jp: true,
-        al: 'center',
-        skew: 0,
-        w: 0.01,
-      });
-      v.drawHead(h, x, 372, on || on2 ? 5 : 4.5, 0, i ? -1 : 1);
-      h.restore();
-      h.lineWidth = on || on2 ? 9 : 3;
-      h.strokeStyle = on ? '#ffec3d' : on2 ? '#36f0ff' : '#fff';
-      h.stroke(box);
-      h.restore();
-      text(h, C.name, x, 548, 56, '#fff', { al: 'center', ink: '#a8002c' });
-      text(h, C.title, x, 594, 25, '#ffb3d0', { al: 'center' });
-      if (on) text(h, this.locked[0] ? 'P1 LOCKED' : 'P1', x - 180, 176, 36, '#ffec3d', { al: 'center' });
-      if (on2) text(h, this.locked[1] ? 'P2 LOCKED' : 'P2', x + 180, 176, 36, '#36f0ff', { al: 'center' });
-    });
-    text(
-      h,
-      this.mode === '2p'
-        ? 'P1  A/D + F      P2  ARROWS + J      PADS  STICK + A      ESC  BACK'
-        : 'LEFT/RIGHT      ENTER  FIGHT      ESC  BACK',
-      640,
-      668,
-      27,
-      '#fff',
-      { al: 'center' },
-    );
-  }
-  results(h: CanvasRenderingContext2D) {
-    const s = this.sim,
-      w = s.f[s.winner],
-      k = Math.min(1, s.pt / 20);
-    h.globalAlpha = k;
-    const g = h.createLinearGradient(0, 380, 0, H);
-    g.addColorStop(0, 'rgba(5,0,14,0)');
-    g.addColorStop(1, 'rgba(5,0,14,.92)');
-    h.fillStyle = g;
-    h.fillRect(0, 380, W, 340);
-    drip(h, `${CHARS[w.ch].name} FEASTS`, 640, 120, 100, s.pt);
-    if (w.hp >= 100) text(h, 'UNTOUCHED', 640, 200, 46, '#ffec3d', { al: 'center' });
-    text(h, 'ENTER  REMATCH          ESC  TITLE', 640, 670, 34, '#fff', { al: 'center' });
-    h.globalAlpha = 1;
+    render(this);
   }
 
   begin() {
-    queue[0] = queue[1] = null;
+    clearQueue();
     this.snd.boom();
     this.start(this.pick[0], this.pick[1], this.mode);
     this.screen = 'fight';
     for (const e of this.sim.ev.splice(0)) this.on(e);
-  }
-  key(k: string) {
-    if (k === 'KeyM') {
-      this.snd.toggle();
-      return;
-    }
-    const L = k === 'ArrowLeft' || k === 'KeyA',
-      R = k === 'ArrowRight' || k === 'KeyD',
-      ok = k === 'Enter' || k === 'Space';
-    if (this.screen === 'title') {
-      if (k === 'ArrowUp' || k === 'KeyW') {
-        this.menu = (this.menu + 3) % 4;
-        this.snd.ui();
-      }
-      if (k === 'ArrowDown' || k === 'KeyS') {
-        this.menu = (this.menu + 1) % 4;
-        this.snd.ui();
-      }
-      if (ok) {
-        this.snd.ui();
-        if (this.menu === 3) this.calm = !this.calm;
-        else if (this.menu === 2) {
-          this.mode = 'demo';
-          this.begin();
-        } else {
-          this.mode = this.menu ? '2p' : '1p';
-          this.locked = [false, false];
-          this.screen = 'select';
-        }
-      }
-    } else if (this.screen === 'select') {
-      const flip = (i: 0 | 1) => {
-        if (!this.locked[i]) {
-          this.pick[i] = this.pick[i] === 'vesna' ? 'gozan' : 'vesna';
-          this.snd.ui();
-        }
-      };
-      if (k === 'Escape') {
-        this.screen = 'title';
-        return;
-      }
-      if (this.mode === '1p') {
-        if (L || R) flip(0);
-        if (ok || k === 'KeyF' || k === 'KeyJ') {
-          this.pick[1] = this.pick[0] === 'vesna' ? 'gozan' : 'vesna';
-          this.begin();
-        }
-      } else {
-        if (k === 'KeyA' || k === 'KeyD') flip(0);
-        if (k === 'ArrowLeft' || k === 'ArrowRight') flip(1);
-        if (k === 'KeyF') this.locked[0] = true;
-        if (k === 'KeyJ') this.locked[1] = true;
-        if (ok) this.locked = [true, true];
-        if (this.locked[0] && this.locked[1]) this.begin();
-      }
-    } else {
-      if (this.sim.phase === 'end' && this.sim.pt > 25) {
-        if (ok) this.begin();
-        if (k === 'Escape') this.home();
-        return;
-      }
-      if (k === 'KeyP' || (k === 'Escape' && !this.paused)) {
-        this.paused = !this.paused;
-        queue[0] = queue[1] = null;
-      } else if (k === 'Escape') this.home();
-      const m: [Map_, Map_] = this.mode === '2p' ? [LEFT, RIGHT] : [SOLO, SOLO];
-      for (const i of [0, 1] as const)
-        for (const b of Object.keys(m[i].b) as Btn[]) if (m[i].b[b].includes(k)) queue[i] = b;
-    }
   }
   home() {
     this.paused = false;
@@ -882,7 +398,7 @@ class Game {
             ? 'end'
             : null,
     );
-    for (const k of pressed.splice(0)) this.key(k);
+    for (const k of pressed.splice(0)) key(this, k);
     if (!this.paused) {
       this.acc = Math.min(this.acc + dt * (this.slow > 0 ? 0.38 : 1), 100);
       const m = this.mode;
@@ -898,19 +414,7 @@ class Game {
 }
 
 const g = new Game();
-onPad = () => g.snd.start(); // so controller-only players get sound
-addEventListener('pointerdown', () => g.snd.start());
-addEventListener('keydown', (e) => {
-  if (e.metaKey || e.ctrlKey) return;
-  if (/^(Arrow|Space|Enter)/.test(e.code)) e.preventDefault();
-  g.snd.start();
-  if (!e.repeat) {
-    held.add(e.code);
-    pressed.push(e.code);
-  }
-});
-addEventListener('keyup', (e) => held.delete(e.code));
-addEventListener('blur', () => held.clear());
+listen(() => g.snd.start());
 addEventListener('resize', () => g.resize());
 
 // Drop internal resolution only if that really speeds things up. A browser capped at 30fps

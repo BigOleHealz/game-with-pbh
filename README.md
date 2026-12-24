@@ -44,10 +44,14 @@ TypeScript and Vite, with no runtime dependencies and no asset files. All art, a
 
 | File | What it does |
 |---|---|
+| `src/main.ts` | The game itself: rounds, reactions to hits, the main loop |
+| `src/input.ts` | Keyboard and controllers |
+| `src/menus.ts` | Title, character select, pause and results screens, and their keys |
+| `src/camera.ts`, `src/render.ts` | Camera movement, and drawing each frame |
 | `src/sim.ts`, `src/moves.ts`, `src/ai.ts` | Fight rules, frame data and CPU player. No rendering, so it can be tested in Node |
 | `src/fighterView.ts`, `src/poses.ts` | Skeleton, poses, cel shading, hair and cloth physics |
 | `src/fx.ts` | Blood, dismemberment, sparks, manga lettering |
 | `src/post.ts` | WebGL2 shaders: sky, lake, feedback trails, kaleidoscope, bloom, impact frames |
 | `src/stage.ts`, `src/hud.ts`, `src/audio.ts` | Background, interface, synthesised sound |
 
-`npm test` runs the fight logic tests. `npm run build` type-checks and builds to `dist/`. Adding `?debug` to the URL exposes `g` (the game) and `sheet(frames, every)` in the console.
+`npm test` runs the fight logic tests. `npm run build` type-checks and builds to `dist/`. `npm run format` formats `src` with Prettier. Adding `?debug` to the URL exposes `g` (the game) and `sheet(frames, every)` in the console.
