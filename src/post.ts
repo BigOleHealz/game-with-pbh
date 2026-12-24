@@ -65,7 +65,8 @@ void main(){
   o=vec4(col,s.a); // the last step looks for REAL
 }`;
 
-/** The alpha that marks a fighter with real surfaces, who gets no print dots and a softer contrast. See surface.ts. */
+/** The alpha that marks a fighter with real surfaces, who gets a softer contrast. See surface.ts. Only fighters who are
+ *  drawings, at 1, get print dots. */
 export const REAL = 0.98;
 
 const FINAL = `precision highp float; const float REAL=${REAL.toFixed(2)}; in vec2 uv; out vec4 o; uniform sampler2D t; uniform float time, ca, impact, flash, trip, dark, lines; uniform vec2 focus; uniform vec3 fcol;
@@ -77,7 +78,7 @@ void main(){
   c+=max(bl-.36,0.)*1.05; 
   vec2 px=gl_FragCoord.xy; float l=dot(c,vec3(.3,.55,.15));
   mat2 m=mat2(.7071,-.7071,.7071,.7071); vec2 g=fract(m*px/7.)-.5; float dot_=smoothstep(.02,-.08,length(g)-.46*sqrt(clamp(.42-l,0.,1.)));
-  float who=1.-smoothstep(.004,.012,abs(texture(t,uv).a-REAL)); c*=1.-.2*dot_*(1.-who);
+  float al=texture(t,uv).a, who=1.-smoothstep(.004,.012,abs(al-REAL)), drawn=smoothstep(.985,.998,al); c*=1.-.2*dot_*drawn; who=max(who,(1.-drawn)*.8);
   vec2 fd=(uv-focus)*vec2(16./9.,1.); float fa=atan(fd.y,fd.x), fr=length(fd); float ln=step(.62,h(vec2(floor(fa*46.),floor(time*18.))))*smoothstep(.28,.75,fr+.12*h(vec2(floor(fa*46.),3.)));
   c=mix(c,vec3(1.,.95,.98),ln*lines*.75);
   if(impact>.5){ float q=smoothstep(.26,.34,l+ln*.8); if(impact<1.5) c=mix(vec3(.02,0.,.03),vec3(1.),q); else if(impact<2.5) c=mix(vec3(1.,.02,.12),vec3(.03,0.,.02),q); else c=mix(vec3(.02,0.,.04),vec3(1.,.05,.16),q); }

@@ -52,6 +52,10 @@ export class Shared {
   rim = { value: new Vector3() };
   /** Where the camera is when it stands still, which is how blood on the floor is laid out. */
   stand = { value: new Vector2() };
+  /** How wet the place is, 0 to 1. */
+  damp = { value: 0 };
+  /** Materials of the scenery, which reflect the arena they stand in. */
+  scenery: MeshStandardMaterial[] = [];
   private made = new Map<string, unknown>();
   /** Make something once, however many pieces use it. */
   once<T>(key: string, make: () => T): T {
@@ -218,7 +222,7 @@ export function painted(w: number, h: number, draw: (c: CanvasRenderingContext2D
 }
 
 /** How strongly the picture's alpha protects scenery from the smearing, trippy trails in post.ts. Fighters are 1. */
-const SCENERY = 0.75;
+export const SCENERY = 0.75;
 const keep = (glsl: string, a: number) =>
   glsl.replace('#include <dithering_fragment>', `gl_FragColor.a = ${a.toFixed(2)};`);
 
@@ -385,6 +389,28 @@ export function domeMaterial(s: Shared) {
       void main() {
         vec3 c = texture2D(sky, vSky.xy / vSky.w * .5 + .5).rgb;
         gl_FragColor = vec4(mix(c, fogColor, smoothstep(.13, -.01, vUp) * .92), 0.);
+      }`,
+  });
+}
+
+/** Shafts of light that stream towards the viewer from `from`, on a card that stands in the scene, so that whatever is
+ *  nearer blocks them. */
+export function shaftMaterial(s: Shared, from: Value<Vector3>, color: string, strength: number, count = 13) {
+  return new ShaderMaterial({
+    ...see(true),
+    uniforms: { time: s.time, from, tint: { value: new Color(color).multiplyScalar(strength) } },
+    vertexShader: /* glsl */ `
+      uniform vec3 from; varying vec4 vHere, vFrom; varying vec2 vUv;
+      void main() { vUv = uv; mat4 m = projectionMatrix * viewMatrix; vFrom = m * vec4(from, 1.); vHere = m * modelMatrix * vec4(position, 1.); gl_Position = vHere; }`,
+    fragmentShader: /* glsl */ `
+      uniform float time; uniform vec3 tint; varying vec4 vHere, vFrom; varying vec2 vUv;
+      ${NOISE}
+      void main() {
+        vec2 d = (vHere.xy / vHere.w - vFrom.xy / vFrom.w) * vec2(1.78, 1.); float r = length(d), a = atan(d.y, d.x);
+        float ray = n2(vec2(a * ${count.toFixed(1)}, time * .5)) * .6 + n2(vec2(a * ${(count * 2.7).toFixed(1)} + 9., time * .8)) * .4;
+        float dust = .6 + .6 * n2(vHere.xy / vHere.w * 5. + time * .15);
+        float edge = smoothstep(0., .15, vUv.x) * smoothstep(1., .85, vUv.x) * smoothstep(0., .1, vUv.y) * smoothstep(1., .7, vUv.y);
+        gl_FragColor = vec4(tint * smoothstep(.42, .85, ray) * dust * edge * smoothstep(.05, .35, r) * exp(-r * 1.1), 1.);
       }`,
   });
 }

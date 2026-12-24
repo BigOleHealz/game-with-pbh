@@ -7,15 +7,14 @@ import {
   CylinderGeometry,
   DoubleSide,
   DynamicDrawUsage,
-  ExtrudeGeometry,
   Group,
   IcosahedronGeometry,
   InstancedMesh,
   LatheGeometry,
   Matrix4,
+  type Material,
   Mesh,
   MeshBasicMaterial,
-  MeshStandardMaterial,
   Object3D,
   PlaneGeometry,
   PointLight,
@@ -25,7 +24,6 @@ import {
   TorusGeometry,
   TubeGeometry,
   Vector2,
-  Vector3,
 } from 'three';
 import { GROW, type Hazard, type StageObject, type Wall } from './arena.ts';
 import type { Backdrop, Prop, Scenery } from './backdrops.ts';
@@ -35,130 +33,194 @@ import {
   floorMaterial,
   mistMaterial,
   NOISE,
-  painted,
   paving,
   rand as r,
-  rock,
   see,
-  solid,
+  shaftMaterial,
   v3,
   waterMaterial,
   type Shared,
 } from './world/materials.ts';
-import { at, box, horn, merge, put, smears, spread } from './world/shapes.ts';
+import {
+  both,
+  boulderShape,
+  copy,
+  girth,
+  hewn,
+  join,
+  knuckle,
+  plate,
+  rod,
+  rope,
+  skull,
+  slab,
+  turned,
+  tusk,
+} from './world/relics.ts';
+import { at, box, merge, put, smears, spread } from './world/shapes.ts';
+import { of, stuff, type Kind } from './world/stuff.ts';
 
-const FOG = '#4c0826';
+const FOG = '#4a0a26';
 /** Top of the water, below the causeway, and how far spilled blood raises it. */
 const WATER = -46,
   RISE = 38;
 
+/** What everything here that is not a drawing or a light is made of. */
+const relic = (s: Shared) => s.once('relic', () => stuff(s));
+/** The same, for what is so thin that both its sides show. */
+const sheet = (s: Shared) => s.once('sheet', () => stuff(s, { side: DoubleSide }));
+
+const RED = '#8a1018',
+  BLACK = '#2a1f2b',
+  IRON = '#4a4048';
+
+/** Part of a beam that curves up at its ends, from x = a to b. `top` gives its height. */
+const curved = (a: number, b: number, h: number, deep: number, color: string, top: (x: number) => number) => {
+  const q = new Shape(),
+    n = 8,
+    xs = Array.from({ length: n + 1 }, (_, i) => a + ((b - a) * i) / n);
+  q.moveTo(a, top(a));
+  for (const x of xs) q.lineTo(x, top(x));
+  for (const x of xs.reverse()) q.lineTo(x, top(x) - h);
+  return plate(q, deep, 'beam', color, 0, Math.min(3, h / 8));
+};
+
 /** A gate 1000 units tall. */
 function gateGeometry() {
-  const beam = (w: number, y: number, h: number, rise: number, deep: number) => {
-    const s = new Shape();
-    s.moveTo(-w, y + rise);
-    s.quadraticCurveTo(0, y - rise * 0.35, w, y + rise);
-    s.lineTo(w * 0.965, y + rise - h);
-    s.quadraticCurveTo(0, y - rise * 0.35 - h, -w * 0.965, y + rise - h);
-    return new ExtrudeGeometry(s, { depth: deep, bevelEnabled: false, curveSegments: 14 }).translate(
-      0,
-      0,
-      -deep / 2,
-    );
-  };
-  return merge([
-    ...[-1, 1].flatMap((s) => [
-      at(new CylinderGeometry(38, 50, 960, 14), s * 360, 470, 0, 0, 0, s * 0.045),
-      at(new CylinderGeometry(66, 72, 90, 14), s * 382, 20, 0),
+  const beam = (w: number, y: number, h: number, rise: number, deep: number, color: string) =>
+    curved(-w, w, h, deep, color, (x) => y - rise * 0.3 + rise * 1.3 * (x / w) ** 2);
+  return join([
+    ...both((s) => [
+      ...[
+        [0, 'lacquer', RED, 38, 50, 960],
+        // iron bands
+        [-300, 'iron', IRON, 51, 52, 34],
+        [150, 'iron', IRON, 46, 47, 26],
+      ].map(([y, kind, c, a, b, h]) =>
+        rod(+a, +b, +h, kind as Kind, c as string, 0, 28)
+          .translate(0, +y, 0)
+          .rotateZ(s * 0.045)
+          .translate(s * 360, 470, 0),
+      ),
+      turned(
+        [
+          [0, 74],
+          [54, 72],
+          [62, 62],
+          [68, 44],
+          [70, 8],
+          [84, 0],
+          [90, -40],
+          [0, -40],
+        ],
+        'stone',
+        '#5b5058',
+      ).translate(s * 382, 0, 0),
+      // wedges that hold the cross beam
+      slab(90, 26, 62, 'wood', BLACK).translate(s * 352, 760, 0),
     ]),
-    beam(640, 985, 60, 62, 120),
-    beam(585, 925, 52, 40, 84),
-    box(960, 62, 46).translate(0, 720, 0),
-    box(70, 140, 40).translate(0, 815, 0),
+    beam(640, 985, 40, 62, 120, BLACK),
+    beam(612, 942, 26, 54, 98, RED),
+    beam(585, 912, 44, 40, 84, RED),
+    slab(960, 62, 46, 'beam', RED, 0, 5).translate(0, 720, 0),
+    slab(84, 150, 30, 'iron', IRON, 0, 6).translate(0, 818, 14),
+    slab(62, 126, 36, 'wood', BLACK, 0, 3).translate(0, 818, 16),
   ]);
 }
 
 /** A leaning tower of `n` floors, and its lit windows. */
 function pagoda(n: number, w: number, seed: number) {
   const walls: BufferGeometry[] = [],
-    lit: BufferGeometry[] = [];
+    lit: BufferGeometry[] = [],
+    ROOF = '#3a3444',
+    WALL = '#5a4a52';
   let y = 0;
   for (let i = 0; i < n; i++) {
     const k = 1 - i / (n + 1.6),
       a = w * k,
       h = 95 * k + 45;
-    walls.push(box(a * 0.72, h, a * 0.72).translate(0, y + h / 2, 0));
+    walls.push(of(box(a * 0.72, h, a * 0.72).translate(0, y + h / 2, 0), 'stone', WALL));
+    // posts at the corners, a balcony, and the ends of the rafters
+    for (const [q, z] of [
+      [-1, 1],
+      [1, 1],
+      [-1, -1],
+      [1, -1],
+    ])
+      walls.push(of(box(a * 0.06, h, a * 0.06).translate(q * a * 0.36, y + h / 2, z * a * 0.36), 'lacquer', '#5c141a'));
+    walls.push(of(box(a * 0.86, 7, a * 0.86).translate(0, y + 6, 0), 'beam', '#4a1418'));
+    if (i) walls.push(of(box(a * 0.84, 5, a * 0.84).translate(0, y + h * 0.27, 0), 'beam', '#5c141a'));
+    for (let j = -4; j <= 4; j++)
+      for (const z of [-1, 1])
+        walls.push(of(box(a * 0.035, 9, a * 0.2).translate(j * a * 0.13, y + h + 13, z * a * 0.44), 'plank', '#3a1a1c'));
     const eave = [
       [a * 0.86, h + 26],
       [a * 0.6, h + 8],
       [a * 0.36, h + 22],
       [a * 0.2, h + 62 * k],
     ].map(([q, v]) => new Vector2(q, v));
-    walls.push(new LatheGeometry(eave, 4).rotateY(Math.PI / 4).translate(0, y, 0));
+    walls.push(of(new LatheGeometry(eave, 4).toNonIndexed().rotateY(Math.PI / 4).translate(0, y, 0), 'stone', ROOF));
+    // ridges that run down to the corners and turn up at the tips
+    for (let q = 0; q < 4; q++)
+      walls.push(
+        of(
+          new TubeGeometry(
+            new CatmullRomCurve3([
+              v3(a * 0.2, h + 62 * k + 3, 0),
+              v3(a * 0.38, h + 24, 0),
+              v3(a * 0.62, h + 12, 0),
+              v3(a * 0.88, h + 30, 0),
+              v3(a * 0.97, h + 52, 0),
+            ]),
+            10,
+            5,
+            5,
+          )
+            .rotateY(Math.PI / 4 + (q * Math.PI) / 2)
+            .translate(0, y, 0),
+          'stone',
+          ROOF,
+        ),
+      );
     for (let j = -1; j <= 1; j++)
       if (r(seed + i * 7 + j) > 0.3)
         lit.push(new PlaneGeometry(a * 0.1, h * 0.42).translate(j * a * 0.21, y + h * 0.48, a * 0.362));
     y += h + 22 * k;
   }
-  walls.push(new CylinderGeometry(3, 7, 170, 6).translate(0, y + 70, 0));
-  return { walls: merge(walls), lit: merge(lit) };
+  walls.push(rod(3, 7, 170, 'iron', IRON, 0, 6).translate(0, y + 70, 0));
+  for (let i = 0; i < 4; i++)
+    walls.push(of(new TorusGeometry(13 - i * 2, 2.5, 5, 12).rotateX(Math.PI / 2).translate(0, y + 40 + i * 20, 0), 'iron', IRON));
+  return { walls: join(walls), lit: merge(lit) };
 }
 
-/** A skull about 60 units across, looking along +z, and the dark hollows in it. */
-function skull() {
-  const both = (f: (q: number) => BufferGeometry) => [-1, 1].map(f);
-  return {
-    bone: merge([
-      new SphereGeometry(30, 18, 14).scale(0.88, 0.92, 1.05),
-      new SphereGeometry(20, 14, 10).scale(1, 0.95, 0.9).translate(0, -18, 14),
-      ...both((q) => new SphereGeometry(9, 8, 6).scale(1, 0.7, 1).translate(q * 19, -13, 17)),
-      box(24, 13, 18).translate(0, -35, 17),
-      new TorusGeometry(15, 4, 6, 14, Math.PI).rotateX(Math.PI / 2 + 0.25).translate(0, -41, 10),
-    ]),
-    holes: merge([
-      ...both((q) => new SphereGeometry(8.5, 10, 8).scale(1, 1.05, 0.7).translate(q * 11, -5, 27)),
-      new SphereGeometry(4.5, 6, 5).scale(0.8, 1.3, 0.6).translate(0, -18, 32),
-      ...[-2, -1, 0, 1, 2].map((i) => box(1.4, 11, 2).translate(i * 4.4, -35, 25.8)),
-    ]),
-  };
-}
-
-/** Twisted straw, for the ropes. */
-const straw = (s: Shared) =>
-  s.once('straw', () =>
-    painted(64, 64, (c) => {
-      c.fillStyle = '#c9a768';
-      c.fillRect(0, 0, 64, 64);
-      c.lineWidth = 7;
-      for (let i = -64; i < 128; i += 16) {
-        c.strokeStyle = i % 32 ? '#8d6a35' : '#e8cf96';
-        c.beginPath();
-        c.moveTo(i, 0);
-        c.lineTo(i + 40, 64);
-        c.stroke();
-      }
+/** A folded paper charm, hanging down from y = 0, old and spattered. */
+function charm() {
+  return join(
+    [0, 1, 2].map((i) => {
+      const g = new PlaneGeometry(13, 17, 3, 3),
+        p = g.attributes.position;
+      for (let k = 0; k < p.count; k++)
+        p.setZ(k, Math.sin(p.getX(k) * 0.35 + i) * 1.6 + Math.cos(p.getY(k) * 0.3 + i * 2) * 1.1);
+      g.computeVertexNormals();
+      return of(
+        at(g, (i % 2 ? 5 : -4) + i, -9 - i * 14, i % 2 ? 2 : 0, 0, i % 2 ? 0.5 : -0.4),
+        'cloth',
+        '#d9ccb4',
+        0.3,
+      );
     }),
   );
-/** A folded paper charm, hanging down from y = 0. */
-function charm() {
-  return merge(
-    [0, 1, 2].map((i) =>
-      at(new PlaneGeometry(13, 17), (i % 2 ? 5 : -4) + i, -9 - i * 14, i % 2 ? 2 : 0, 0, i % 2 ? 0.5 : -0.4),
-    ),
-  );
 }
+/** Skulls, near and far. */
+const heads = (s: Shared) => s.once('skull', () => skull(1.75));
+const farHeads = (s: Shared) => s.once('skullFar', () => skull(3.1));
 
 function build(s: Shared): Scenery {
   const root = new Group(),
-    stone = s.once('rock', rock),
-    wood = solid({ color: '#6a0e18', roughness: 0.62, normalMap: stone.normalMap }),
-    dark = solid({ ...stone, color: '#4a3d62', roughness: 0.9 }),
-    bone = solid({ color: '#a8927a', roughness: 0.55, normalMap: stone.normalMap }),
-    iron = solid({ color: '#1b1522', roughness: 0.45, metalness: 0.7 }),
-    glow = new MeshBasicMaterial({ color: new Color(2.4, 0.28, 0.42) }),
-    paper = solid({ color: '#fff4e4', roughness: 0.9, side: DoubleSide, emissive: '#4a2030' }),
-    rope = solid({ map: straw(s), roughness: 0.95 });
-  const add = (o: Object3D) => (root.add(o), o);
+    made = relic(s),
+    glow = new MeshBasicMaterial({ color: new Color(2.2, 0.16, 0.1) });
+  const add = (o: Object3D) => (root.add(o), o),
+    shafts: Object3D[] = [];
 
   // the causeway
   const W = 5200,
@@ -173,16 +235,21 @@ function build(s: Shared): Scenery {
   floor.receiveShadow = true;
   add(floor);
   // broken edging stones along the back, and a drop to the water
-  const kerbs: Matrix4[] = [];
+  const kerbs: Matrix4[][] = [[], [], []];
   for (let x = -W / 2, i = 0; x < W / 2; i++) {
     const w = 0.8 + r(i) * 0.5;
-    if (r(i + 40) > 0.12)
-      kerbs.push(
-        put(x + 55 * w, 4 - r(i + 9) * 16, BACK - 8, w, (r(i + 3) - 0.5) * 0.16, (r(i + 5) - 0.5) * 0.1),
+    if (r(i + 40) > 0.1)
+      kerbs[i % 3].push(
+        put(x + 55 * w, 2 - r(i + 9) * 16, BACK - 8, w, (r(i + 3) - 0.5) * 0.16, (r(i + 5) - 0.5) * 0.1),
+      );
+    // rubble that has come off them
+    if (r(i + 70) > 0.35)
+      kerbs[(i + 1) % 3].push(
+        put(x + r(i + 71) * 90, 2, BACK + 34 + r(i + 72) * 40, 0.1 + r(i + 73) * 0.17, r(i) * 6, r(i + 1) * 6, r(i + 2) * 6),
       );
     x += 112 * w;
   }
-  add(spread(box(104, 60, 62), dark, kerbs, true));
+  kerbs.forEach((k, i) => add(spread(hewn(i + 1, '#6d636c', 7).scale(1.06, 0.62, 0.66), made, k, true)));
 
   // the lake
   const water = new Mesh(new PlaneGeometry(26000, 13000).rotateX(-Math.PI / 2), waterMaterial(s));
@@ -192,7 +259,7 @@ function build(s: Shared): Scenery {
   // an avenue of gates leading to the eye
   const gate = gateGeometry();
   add(
-    spread(gate, wood, [
+    spread(gate, made, [
       put(0, WATER, -1250, 1.12),
       put(0, WATER, -2500, 1.22, 0.02),
       put(0, WATER, -4100, 1.35, -0.02),
@@ -218,14 +285,14 @@ function build(s: Shared): Scenery {
         ),
       );
     }
-    add(spread(walls, dark, w));
+    add(spread(walls, made, w));
     add(spread(lit, win, w));
   });
   // the ribs of something enormous
   const ribs = [-1, 1].flatMap((side) =>
     [0, 1, 2, 3, 4].map((i) => {
       const k = 1 - Math.abs(i - 1.6) * 0.13;
-      return horn(
+      return tusk(
         [
           v3(0, -80, 0),
           v3(side * 210 * k, 230 * k, 10),
@@ -233,15 +300,18 @@ function build(s: Shared): Scenery {
           v3(-side * 10, 720 * k, 36),
           v3(-side * 190 * k, 740 * k, 44),
         ].map((q) => q.add(v3(side * (1010 + i * 50), WATER, -760 - i * 235))),
-        38 * k,
+        40 * k,
+        34,
+        '#a58e70',
+        0.12,
       );
     }),
   );
-  add(new Mesh(merge(ribs), bone));
+  add(new Mesh(join(ribs), made));
 
   // heads on poles
   const poles: Matrix4[] = [],
-    skulls: Matrix4[] = [];
+    skulls: Matrix4[][] = [[], []];
   for (let i = 0; i < 34; i++) {
     const near = i < 12,
       x = near ? (i - 5.5) * 335 + (r(i) - 0.5) * 120 : (r(i * 3) - 0.5) * 5200,
@@ -250,57 +320,94 @@ function build(s: Shared): Scenery {
       lean = (r(i + 1) - 0.5) * 0.22;
     if (!near && Math.abs(x) < 560) continue;
     poles.push(put(x, WATER, z, 1, 0, lean).multiply(new Matrix4().makeScale(1, h, 1)));
-    skulls.push(put(x - Math.sin(lean) * h, WATER + h + 22, z, 0.95, (r(i + 4) - 0.5) * 1.3, lean * 2));
+    skulls[near ? 0 : 1].push(
+      put(x - Math.sin(lean) * h, WATER + h + 22, z, 0.95, (r(i + 4) - 0.5) * 1.3, lean * 2, (r(i + 6) - 0.4) * 0.4),
+    );
   }
-  add(spread(new CylinderGeometry(4, 6, 1, 7).translate(0, 0.5, 0), iron, poles));
-  const head = skull();
-  add(spread(head.bone, bone, skulls));
-  add(spread(head.holes, solid({ color: '#0c0208', roughness: 1 }), skulls));
-  add(spread(merge([-1, 1].map((q) => new SphereGeometry(3, 8, 6).translate(q * 11, -5, 33))), glow, skulls));
+  add(spread(rod(3.4, 5.5, 1, 'wood', '#4a3226', 0.3, 9).translate(0, 0.5, 0), made, poles));
+  // embers, deep in the sockets
+  const stare = merge(both((q) => new SphereGeometry(2.1, 8, 6).translate(q * 10.2, -4, 13.5)));
+  [heads(s), farHeads(s)].forEach((g, i) => {
+    add(spread(g, made, skulls[i], !i));
+    add(spread(stare, glow, skulls[i]));
+  });
 
   // fire bowls, a low rope with paper charms between them
   const bowlsAt = [-1230, -640, 640, 1230],
     bowls = bowlsAt.map((x) => put(x, 0, BACK + 70));
   add(
     spread(
-      merge([
-        new LatheGeometry(
+      join([
+        turned(
           [
-            [0, 118],
-            [30, 120],
-            [56, 142],
-            [66, 172],
-            [58, 170],
-            [40, 146],
-            [0, 138],
-          ].map(([a, b]) => new Vector2(a, b)),
-          18,
+            [0, 112],
+            [22, 113],
+            [40, 122],
+            [58, 142],
+            [67, 164],
+            [74, 170],
+            [75, 178],
+            [69, 181],
+            [62, 172],
+            [46, 150],
+            [0, 146],
+          ],
+          'iron',
+          '#5a4438',
+          0.1,
         ),
-        ...[0, 1, 2].map((i) => {
-          const a = (i / 3) * Math.PI * 2 + 0.4;
-          return at(
-            new CylinderGeometry(6, 8, 150, 7),
-            Math.cos(a) * 34,
-            68,
-            Math.sin(a) * 34,
-            Math.sin(a) * -0.3,
-            0,
-            Math.cos(a) * 0.3,
+        of(new TorusGeometry(61, 3.4, 8, 40).rotateX(Math.PI / 2).translate(0, 150, 0), 'steel', '#8a6a48'),
+        // coals
+        ...Array.from({ length: 26 }, (_, i) => {
+          const a = i * 2.4,
+            d = Math.sqrt(i / 26) * 52;
+          return of(
+            new IcosahedronGeometry(9 + r(i) * 6, 0)
+              .rotateX(i)
+              .rotateY(i * 2)
+              .translate(Math.cos(a) * d, 158 + r(i + 5) * 8 - d * 0.05, Math.sin(a) * d),
+            'stone',
+            '#1a1214',
           );
         }),
+        ...[0, 1, 2].flatMap((i) => {
+          const a = (i / 3) * Math.PI * 2 + 0.4,
+            c = Math.cos(a),
+            q = Math.sin(a);
+          return [
+            // clawed feet
+            tusk([v3(c * 36, 134, q * 36), v3(c * 58, 96, q * 58), v3(c * 34, 48, q * 34), v3(c * 62, -4, q * 62)], 10, 20, '#6a5348'),
+            of(new SphereGeometry(9, 12, 8).translate(c * 60, 6, q * 60), 'iron', IRON),
+          ];
+        }),
+        of(new TorusGeometry(40, 3.5, 7, 30).rotateX(Math.PI / 2).translate(0, 62, 0), 'iron', IRON),
       ]),
-      iron,
+      made,
       bowls,
       true,
     ),
   );
+  add(
+    spread(
+      new CircleGeometry(56, 24).rotateX(-Math.PI / 2).translate(0, 157, 0),
+      new MeshBasicMaterial({ color: new Color(2.6, 0.55, 0.08) }),
+      bowls,
+    ),
+  );
+  // each fire is three flames deep
   const flames = new InstancedMesh(
     new PlaneGeometry(1, 1).translate(0, 0.42, 0),
     fireMaterial(s),
-    bowlsAt.length,
+    bowlsAt.length * 3,
   );
   bowlsAt.forEach((x, i) =>
-    flames.setMatrixAt(i, new Matrix4().makeScale(150, 250, 150).setPosition(x, 150, BACK + 70)),
+    [
+      [0, 150, 270, 0],
+      [-24, 92, 170, 22],
+      [28, 84, 140, 30],
+    ].forEach(([dx, w, h, dz], k) =>
+      flames.setMatrixAt(i * 3 + k, new Matrix4().makeScale(w, h, w).setPosition(x + dx, 152, BACK + 60 + dz)),
+    ),
   );
   flames.frustumCulled = false;
   flames.renderOrder = 2;
@@ -317,39 +424,57 @@ function build(s: Shared): Scenery {
   for (let i = -7; i <= 7; i++) {
     const x = i * 320 + 160;
     posts.push(put(x, 0, BACK + 26));
-    const c = new CatmullRomCurve3([
+    const pts = [
       v3(x, 104, 0),
       v3(x + 80, 76, 0),
       v3(x + 160, 68, 0),
       v3(x + 240, 76, 0),
       v3(x + 320, 104, 0),
-    ]);
-    for (let k = 0; k < 12; k++) {
-      const a = c.getPoint(k / 12),
-        b = c.getPoint((k + 1) / 12);
-      lines.push(
-        at(
-          new CylinderGeometry(7.5, 7.5, a.distanceTo(b) + 3, 7),
-          (a.x + b.x) / 2,
-          (a.y + b.y) / 2,
-          BACK + 26,
-          0,
-          0,
-          0,
-        ).applyMatrix4(
-          new Matrix4()
-            .makeTranslation((a.x + b.x) / 2, (a.y + b.y) / 2, 0)
-            .multiply(new Matrix4().makeRotationZ(Math.atan2(b.y - a.y, b.x - a.x) - Math.PI / 2))
-            .multiply(new Matrix4().makeTranslation(-(a.x + b.x) / 2, -(a.y + b.y) / 2, 0)),
-        ),
-      );
-      if (k % 3 === 1) tags.push(put(a.x, a.y - 5, BACK + 30, 1));
+    ].map((q) => q.setZ(BACK + 26));
+    const c = new CatmullRomCurve3(pts);
+    lines.push(rope(pts, 9, 9));
+    // a knot round each post
+    lines.push(
+      rope(
+        [0, 1, 2, 3, 4, 5].map((k) => v3(x + Math.cos(k * 1.047) * 19, 104 + (k % 2) * 3, BACK + 26 + Math.sin(k * 1.047) * 19)),
+        7,
+        8,
+        '#a8854c',
+        true,
+      ),
+    );
+    for (let k = 1; k < 12; k += 3) {
+      const a = c.getPoint(k / 12);
+      tags.push(put(a.x, a.y - 5, BACK + 30, 1, (r(i * 3 + k) - 0.5) * 0.8, (r(i + k) - 0.5) * 0.2));
     }
   }
-  const lineMesh = add(new Mesh(merge(lines), rope));
+  const lineMesh = add(new Mesh(join(lines), made));
   lineMesh.castShadow = true;
-  add(spread(charm(), paper, tags));
-  add(spread(new CylinderGeometry(12, 16, 124, 8).translate(0, 62, 0), wood, posts, true));
+  add(spread(charm(), sheet(s), tags));
+  add(
+    spread(
+      join([
+        rod(12, 15, 124, 'lacquer', RED).translate(0, 62, 0),
+        turned(
+          [
+            [0, 138],
+            [9, 134],
+            [15, 126],
+            [16, 118],
+            [0, 118],
+          ],
+          'iron',
+          IRON,
+          0,
+          16,
+        ),
+        rod(18, 23, 20, 'stone', '#5b5058', 0, 14).translate(0, 10, 0),
+      ]),
+      made,
+      posts,
+      true,
+    ),
+  );
 
   // paper lanterns adrift on the water
   const N = 26,
@@ -373,11 +498,22 @@ function build(s: Shared): Scenery {
     add(m);
   }
 
+  // light from the eye, falling through the gates
+  for (const [z, w, k] of [
+    [-820, 5200, 0.34],
+    [-2100, 9000, 0.42],
+  ]) {
+    const m = new Mesh(new PlaneGeometry(w, w * 0.5), shaftMaterial(s, s.skyMid, '#ff5a6e', k));
+    m.position.set(0, w * 0.2, z);
+    m.renderOrder = 1;
+    shafts.push(add(m));
+  }
+
   // embers
   const E = 130,
     ember = new InstancedMesh(
-      new PlaneGeometry(5, 5),
-      new MeshBasicMaterial({ color: new Color(2.6, 0.7, 0.2) }),
+      new CircleGeometry(2.1, 6),
+      new MeshBasicMaterial({ color: new Color(2.8, 0.75, 0.2) }),
       E,
     );
   ember.instanceMatrix.setUsage(DynamicDrawUsage);
@@ -387,7 +523,7 @@ function build(s: Shared): Scenery {
   const M = new Matrix4();
   return {
     object: root,
-    unreflected: [floor, water, ember],
+    unreflected: [floor, water, ember, ...shafts],
     update(t, p) {
       const high = WATER + RISE * p.spill;
       water.position.y = high;
@@ -422,76 +558,55 @@ function build(s: Shared): Scenery {
   };
 }
 
-/** Make a material show glowing cracks as `hot` goes from 0 to 1. `fine` is how close together they are. */
-function cracks(m: MeshStandardMaterial, hot: { value: number }, fine: number) {
-  m.onBeforeCompile = (q) => {
-    Object.assign(q.uniforms, { hot, fine: { value: fine } });
-    q.vertexShader = q.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vRock;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRock = position;');
-    q.fragmentShader = q.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vRock; uniform float hot, fine;')
-      .replace(
-        '#include <emissivemap_fragment>',
-        `vec3 c = vRock * fine; float f = abs(sin(c.x * 1.3 + sin(c.y * 2.1) * 1.4) + sin(c.y * 1.7 + c.z * 1.9 + sin(c.x * 3.) * .8));
-        totalEmissiveRadiance += hot * vec3(1.6, .08, .1) * smoothstep(.13, .0, f);`,
-      );
-  };
-}
-
 /** A sacred stone, tied with a rope, that has opened one eye about being picked up. */
 function boulder(s: Shared): Prop<StageObject> {
   const object = new Group(),
     turn = new Group(),
-    stone = s.once('rock', rock),
     hot = { value: 0 };
-  const g = s.once('boulder', () => {
-    const q = new IcosahedronGeometry(60, 9),
-      a = q.attributes.position,
-      v = new Vector3();
-    for (let i = 0; i < a.count; i++) {
-      v.fromBufferAttribute(a, i).normalize();
-      // flat facets, as if hacked into shape
-      let k = 1.12;
-      for (let j = 0; j < 22; j++) {
-        const y = 1 - (j + 0.5) / 11,
-          e = Math.sqrt(1 - y * y),
-          d = v.x * Math.cos(j * 2.4) * e + v.y * y + v.z * Math.sin(j * 2.4) * e;
-        if (d > 0.1) k = Math.min(k, (0.9 + r(j) * 0.1) / d);
-      }
-      v.multiplyScalar(62 * k);
-      a.setXYZ(i, v.x, v.y, v.z);
-    }
-    q.computeVertexNormals();
-    return q;
-  });
-  const m = new MeshStandardMaterial({ ...stone, color: '#a58cc0', roughness: 0.85 });
-  cracks(m, hot, 0.05);
+  const g = s.once('boulder', boulderShape),
+    m = stuff(s, {}, { hot }),
+    // a rope that follows the shape of the stone
+    LOW = -14,
+    round = s.once('boulderGirth', () => girth(g, LOW, 40)),
+    out = (a: number) => round[((Math.round((a / (Math.PI * 2)) * 40) % 40) + 40) % 40];
   const ball = new Mesh(g, m),
     cord = new Mesh(
-      s.once('cord', () => {
-        const q = new TorusGeometry(60, 6, 8, 40).rotateX(Math.PI / 2 - 0.1),
-          uv = q.attributes.uv;
-        for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 22, uv.getY(i) * 2);
-        return q.translate(0, -8, 0);
-      }),
-      s.once('cordMat', () => new MeshStandardMaterial({ map: straw(s), roughness: 0.9 })),
+      s.once('cord', () =>
+        rope(
+          Array.from({ length: 20 }, (_, i) => {
+            const a = (i / 20) * Math.PI * 2,
+              d = Math.max(out(a), out(a + 0.16), out(a - 0.16)) + 3;
+            return v3(Math.cos(a) * d, LOW, Math.sin(a) * d);
+          }),
+          6.5,
+          6,
+          '#a8854c',
+          true,
+        ),
+      ),
+      relic(s),
     ),
     tags = new Mesh(
       s.once('tags', () =>
-        merge([-0.75, 0, 0.75, 2.4, 3.9].map((a) => charm().translate(0, -8, 67).rotateY(a))),
+        join(
+          [-0.75, 0, 0.75, 2.4, 3.9].map((a) =>
+            charm()
+              .translate(0, LOW, out(Math.PI / 2 - a) + 12)
+              .rotateY(a),
+          ),
+        ),
       ),
-      s.once(
-        'tagMat',
-        () => new MeshStandardMaterial({ color: '#fff6ea', side: DoubleSide, roughness: 0.9 }),
-      ),
+      sheet(s),
     );
-  const eye = new Mesh(new SphereGeometry(22, 24, 16), eyeball(s));
+  const eye = new Mesh(new SphereGeometry(22, 36, 24), eyeball(s));
   const socket = new Group();
   socket.position.set(2, 26, 42);
   socket.rotation.x = -0.35;
   const lids = [1, -1].map((q) => {
-    const l = new Mesh(new SphereGeometry(25, 20, 8, 0, Math.PI * 2, 0, Math.PI / 2), m);
+    const l = new Mesh(
+      of(new SphereGeometry(25, 28, 10, 0, Math.PI * 2, 0, Math.PI / 2), 'stone', '#75606f'),
+      m,
+    );
     l.scale.y = q;
     socket.add(l);
     return l;
@@ -541,99 +656,117 @@ function gate(s: Shared): Prop<StageObject> {
   const object = new Group(),
     whole = new Group(),
     ruin = new Group(),
-    stone = s.once('rock', rock),
     hot = { value: 0 },
-    red = new MeshStandardMaterial({ color: '#a3121f', roughness: 0.55, normalMap: stone.normalMap }),
-    black = s.once('gateBlack', () =>
-      solid({ color: '#241a2e', roughness: 0.5, normalMap: stone.normalMap }),
-    ),
+    made = relic(s),
+    // the wood, which glows from its cracks once it is damaged
+    wood = stuff(s, {}, { hot }),
     POST = 104,
     LOW = 14; // how high the middle of a piece lies on the floor
-  cracks(red, hot, 0.045);
-  /** Part of a curved beam, from x = a to b. */
-  const beam = (a: number, b: number, y: number, h: number, deep: number) => {
-    const top = (x: number) => y + 24 * (x / 170) ** 2,
-      q = new Shape(),
-      n = 6,
-      xs = Array.from({ length: n + 1 }, (_, i) => a + ((b - a) * i) / n);
-    q.moveTo(a, top(a));
-    for (const x of xs) q.lineTo(x, top(x));
-    for (const x of xs.reverse()) q.lineTo(x, top(x) - h);
-    return new ExtrudeGeometry(q, { depth: deep, bevelEnabled: false }).translate(0, 0, -deep / 2);
-  };
+  const beam = (a: number, b: number, y: number, h: number, deep: number, color: string) =>
+    curved(a, b, h, deep, color, (x) => y + 24 * (x / 170) ** 2);
   /** Splinters, hidden inside the next piece until the two part. */
   const torn = (x: number, y: number) =>
     [-1, 0, 1].map((i) =>
-      new CylinderGeometry(0, 6, 34 + i * 9, 5).translate(x + i * 7, y + 12 + i * 4, i * i * 5 - 3),
+      of(
+        new CylinderGeometry(0, 6, 34 + i * 9, 5).translate(x + i * 7, y + 12 + i * 4, i * i * 5 - 3),
+        'wood',
+        '#b98f5e',
+      ),
     );
   // where each piece is when the gate is whole, and whether it falls as a post, which has to lie down
-  const parts: { g: BufferGeometry; m: MeshStandardMaterial; x: number; y: number; post?: boolean }[] = [
-    ...[-1, 1].flatMap((q) => {
+  const parts: { g: BufferGeometry; x: number; y: number; post?: boolean }[] = [
+    ...both((q) => {
       const x = q * POST;
       return [
         {
-          g: merge([new CylinderGeometry(15, 16, 120, 12).translate(x, 100, 0), ...torn(x, 160)]),
-          m: red,
+          g: join([
+            rod(15, 16, 120, 'lacquer', RED).translate(x, 100, 0),
+            rod(17.5, 17.5, 12, 'iron', IRON).translate(x, 148, 0),
+            ...torn(x, 160),
+          ]),
           x,
           y: 100,
           post: true,
         },
-        { g: new CylinderGeometry(14, 15, 164, 12).translate(x, 242, 0), m: red, x, y: 242, post: true },
         {
-          g: box(q * 128, 24, 18)
-            .scale(q, 1, 1)
-            .translate(q * 64, 262, 0),
-          m: red,
-          x: q * 64,
-          y: 262,
+          g: join([
+            rod(14, 15, 164, 'lacquer', RED).translate(x, 242, 0),
+            rod(17, 17, 10, 'iron', IRON).translate(x, 232, 0),
+            slab(44, 12, 26, 'wood', BLACK).translate(x, 281, 0),
+          ]),
+          x,
+          y: 242,
+          post: true,
         },
-        { g: beam(q < 0 ? -156 : 45, q < 0 ? -45 : 156, 330, 20, 34), m: red, x: q * 100, y: 330 },
-        { g: beam(q < 0 ? -172 : 60, q < 0 ? -60 : 172, 352, 24, 48), m: black, x: q * 116, y: 350 },
+        { g: slab(128, 24, 18, 'beam', RED).translate(q * 64, 262, 0), x: q * 64, y: 262 },
+        { g: beam(q < 0 ? -156 : 45, q < 0 ? -45 : 156, 330, 20, 34, RED), x: q * 100, y: 330 },
+        { g: beam(q < 0 ? -172 : 60, q < 0 ? -60 : 172, 352, 24, 48, BLACK), x: q * 116, y: 350 },
       ];
     }),
-    { g: beam(-45, 45, 330, 20, 34), m: red, x: 0, y: 320 },
-    { g: beam(-60, 60, 352, 24, 48), m: black, x: 0, y: 340 },
-    { g: box(40, 58, 12).translate(0, 290, 6), m: black, x: 0, y: 290 },
+    { g: beam(-45, 45, 330, 20, 34, RED), x: 0, y: 320 },
+    { g: beam(-60, 60, 352, 24, 48, BLACK), x: 0, y: 340 },
+    {
+      g: join([
+        slab(46, 64, 10, 'iron', IRON).translate(0, 290, 8),
+        slab(34, 52, 13, 'wood', BLACK, 0.2).translate(0, 290, 9),
+      ]),
+      x: 0,
+      y: 290,
+    },
   ];
-  const mesh = (g: BufferGeometry, m: MeshStandardMaterial, to: Group) => {
+  const mesh = (g: BufferGeometry, m: Material, to: Group) => {
     const q = new Mesh(g, m);
     q.castShadow = q.receiveShadow = true;
     to.add(q);
     return q;
   };
-  for (const m of [red, black])
-    mesh(
-      s.once(m === red ? 'gateRed' : 'gateTop', () => merge(parts.filter((p) => p.m === m).map((p) => p.g))),
-      m,
-      whole,
-    );
+  mesh(
+    s.once('gateWhole', () => join(parts.map((p) => p.g))),
+    wood,
+    whole,
+  );
   // a straw rope with charms, sagging between the posts
   const sag = (x: number) => 205 + 26 * (x / POST) ** 2,
-    cord = new CatmullRomCurve3([-1, -0.5, 0, 0.5, 1].map((k) => v3(k * POST, sag(k * POST), 16)));
+    cord = [-1, -0.5, 0, 0.5, 1].map((k) => v3(k * POST, sag(k * POST), 17));
   mesh(
-    new TubeGeometry(cord, 20, 8, 7),
-    s.once('gateRope', () => solid({ map: straw(s), roughness: 0.95 })),
+    join([
+      rope(cord, 9, 7),
+      // it frays where it is tied
+      ...both((q) => rope([v3(q * POST, 230, 20), v3(q * (POST + 7), 206, 24), v3(q * (POST + 4), 180, 22)], 5, 7)),
+    ]),
+    made,
     whole,
   );
   mesh(
-    merge([-66, -24, 20, 64].map((x) => charm().translate(x, sag(x) - 6, 20))),
-    s.once('gateCharm', () => solid({ color: '#fff4e4', roughness: 0.9, side: DoubleSide })),
+    join([-66, -24, 20, 64].map((x) => charm().translate(x, sag(x) - 6, 21))),
+    sheet(s),
     whole,
   );
   // the feet stay where they are
   const feet = mesh(
-    merge(
-      [-1, 1].flatMap((q) => [
-        new CylinderGeometry(25, 29, 34, 12).translate(q * POST, 17, 0),
-        new CylinderGeometry(15, 16, 30, 12).translate(q * POST, 42, 0),
+    join(
+      both((q) => [
+        turned(
+          [
+            [0, 40],
+            [20, 39],
+            [26, 34],
+            [28, 14],
+            [34, 11],
+            [36, 0],
+          ],
+          'stone',
+          '#655a62',
+        ).translate(q * POST, 0, 0),
+        rod(15, 16, 30, 'lacquer', RED).translate(q * POST, 42, 0),
         ...torn(q * POST, 50),
       ]),
     ),
-    black,
+    made,
     object,
   );
   const falling = parts.map((p, i) => {
-    const q = mesh(p.g.clone().translate(-p.x, -p.y, 0), p.m, ruin),
+    const q = mesh(p.g.clone().translate(-p.x, -p.y, 0), wood, ruin),
       up = 5 + r(i + 3) * 9,
       side = r(i * 3 + 1) < 0.5 ? -1 : 1;
     return {
@@ -781,68 +914,66 @@ function glare(s: Shared): Prop<Hazard> {
 function wall(s: Shared): Prop<Wall> {
   const object = new Group(),
     body = new Group(),
-    stone = s.once('rock', rock),
-    dark = s.once('wallStone', () => solid({ ...stone, color: '#7d6a98', roughness: 0.88 })),
-    bone = s.once('wallBone', () => solid({ color: '#c0a988', roughness: 0.5, normalMap: stone.normalMap })),
+    made = relic(s),
     FACE = -16; // where backs hit it
-  const blocks: BufferGeometry[] = [],
-    skulls: Matrix4[] = [];
-  for (let row = 0, y = 0; row < 5; row++) {
-    const h = 88 + r(row + 11) * 26;
-    for (let i = -1, z = -350 + (row % 2) * -60; z < 60; i++) {
-      const d = 105 + r(row * 7 + i) * 50,
-        n = row * 9 + i;
-      // the top is ragged
-      if (row < 3 || r(n + 2) > (row - 2) * 0.36) {
-        const w = 92 + r(n + 4) * 34;
-        blocks.push(
-          box(w, h - 4, d - 4)
-            .rotateX((r(n + 6) - 0.5) * 0.05)
-            .translate(FACE + w / 2 + r(n) * 9, y + h / 2, z + d / 2),
-        );
-        if (r(n + 5) > 0.45)
-          skulls.push(put(FACE - 3, y + h / 2, z + d / 2, 0.95, -Math.PI / 2 + (r(n) - 0.5) * 0.5, 0, 0));
-      }
-      z += d;
+  const shape = s.once('wallShape', () => {
+    const rough = [0, 1, 2, 3].map((i) => hewn(i + 5, ['#6f6670', '#5f5862', '#7a6c70', '#665a68'][i], 7, 0.12)),
+      end = knuckle(),
+      face = skull(2.3),
+      g: BufferGeometry[] = [];
+    // courses of hewn stone, with the dead stacked in between
+    for (let row = 0, y = 0; row < 7; row++) {
+      const dead = row % 2 === 1,
+        h = dead ? 58 : 92 + r(row + 11) * 14;
+      if (dead) {
+        const top = row === 5;
+        for (let z = -330, i = 0; z < 60; i++) {
+          const n = row * 40 + i,
+            head = r(n) > 0.52,
+            w = head ? 47 : 27;
+          if (!top || r(n + 9) > 0.3)
+            g.push(
+              head
+                ? copy(face, FACE + 14 + r(n + 1) * 7, y + 36, z + w / 2, [0.86, 0.86, 0.86], -Math.PI / 2 + (r(n + 2) - 0.5) * 0.9, (r(n + 3) - 0.5) * 0.4, (r(n + 4) - 0.5) * 0.5)
+                : copy(end, FACE + 8 + r(n + 1) * 12, y + 15 + (i % 2) * 6, z + w / 2, [0.86, 0.9, 1], -Math.PI / 2, r(n + 2) * 3),
+            );
+          if (!head && (!top || r(n + 19) > 0.4))
+            g.push(copy(end, FACE + 9 + r(n + 5) * 12, y + 41, z + w / 2, [0.86, 0.9, 1], -Math.PI / 2, r(n + 6) * 3));
+          z += w;
+        }
+        // the dark behind them
+        g.push(slab(64, h + 12, 380, 'stone', '#1c1418').translate(FACE + 56, y + h / 2, -150));
+      } else
+        for (let i = 0, z = -350 - (row % 4) * 22; z < 60; i++) {
+          const d = 96 + r(row * 7 + i) * 54,
+            n = row * 9 + i;
+          // the top is ragged
+          if (row < 5 || r(n + 2) > 0.42)
+            g.push(copy(rough[n % 4], FACE + 50 + r(n) * 8, y + h / 2, z + d / 2, [1, (h + 3) / 98, (d - 1) / 98], 0, 0, (r(n + 6) - 0.5) * 0.05));
+          z += d;
+        }
+      y += h;
     }
-    y += h;
-  }
-  const spikes = [
-    [70, -52],
-    [150, 38],
-    [205, -70],
-    [285, -20],
-    [320, 44],
-    [120, -190],
-    [260, -230],
-  ].map(([y, z], i) =>
-    horn(
-      [v3(20, y, z), v3(-18, y - 5, z), v3(-40, y + 2, z), v3(-58 - r(i) * 16, y + 16, z)],
-      12 + r(i + 2) * 4,
-      10,
-    ),
-  );
-  // two great tusks curling in over the top
-  spikes.push(
-    ...[-300, 20].map((z, i) =>
-      horn([v3(60, 330, z), v3(70, 500, z), v3(10, 600 + i * 30, z), v3(-110, 640 + i * 30, z)], 34),
-    ),
-  );
-  const head = s.once('wallSkull', skull),
-    add = (q: Mesh) => {
-      q.castShadow = q.receiveShadow = true;
-      body.add(q);
-    };
-  add(new Mesh(merge(blocks), dark));
-  add(new Mesh(merge(spikes), bone));
-  body.add(
-    spread(head.bone, bone, skulls),
-    spread(
-      head.holes,
-      s.once('wallHoles', () => solid({ color: '#0c0208', roughness: 1 })),
-      skulls,
-    ),
-  );
+    // spikes to land on, and two great tusks curling in over the top
+    for (const [i, [y, z]] of [
+      [44, -52],
+      [118, 34],
+      [214, -78],
+      [286, -20],
+      [340, 44],
+      [70, -196],
+      [262, -236],
+    ].entries())
+      g.push(
+        tusk([v3(20, y, z), v3(-18, y - 5, z), v3(-40, y + 2, z), v3(-58 - r(i) * 16, y + 16, z)], 13 + r(i + 2) * 4, 16, '#c0a87e', 0.42),
+      );
+    for (const [i, z] of [-300, 20].entries())
+      g.push(tusk([v3(60, 330, z), v3(70, 500, z), v3(10, 600 + i * 30, z), v3(-110, 640 + i * 30, z)], 36, 34));
+    return join(g);
+  });
+  const all = new Mesh(shape, made);
+  all.castShadow = all.receiveShadow = true;
+  body.add(all);
   const show = smears(s, body, FACE - 1);
   object.add(body);
   return {
@@ -887,6 +1018,7 @@ export const lake: Backdrop = {
   sky: SKY,
   skyHeight: 0.235,
   fog: { color: FOG, density: 0.00021 },
+  damp: 0.45,
   light: {
     key: ['#ffe9dc', 2.1],
     back: ['#ff6a80', 3.6],

@@ -1311,6 +1311,7 @@ export const abattoir: Backdrop = {
   sky: SKY,
   skyHeight: 0.235,
   fog: { color: FOG, density: 0.00017 },
+  damp: 0.8,
   light: {
     key: ['#e6efff', 2],
     back: ['#ff5cc0', 3.3],

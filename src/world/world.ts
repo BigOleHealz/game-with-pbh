@@ -52,6 +52,8 @@ export class World {
   private ambient = new HemisphereLight();
   /** What shiny things reflect in each arena. */
   private around = new Map<Backdrop, Texture>();
+  /** What the scenery reflects, which is the arena itself. */
+  private within = new Map<Stage, Texture>();
   /** Lights up whoever is near a hit. */
   private hit = new PointLight('#ffb09a', 0, 900, 1.3);
   private pic = new WebGLRenderTarget(1, 1, { samples: 4, colorSpace: 'srgb' });
@@ -112,13 +114,18 @@ export class World {
   }
 
   /** Soft light and glints from all around, so that nothing looks like it is in a void. */
-  private environment({ below, above, back, front }: Lighting['around']) {
+  private environment(light: Lighting['around']) {
     const s = new Scene(),
-      rgb = (c: number[]) => `vec3(${c.map((v) => v.toFixed(3)).join(', ')})`,
       gen = new PMREMGenerator(this.gl);
-    s.add(
-      new Mesh(
-        new SphereGeometry(10, 32, 16),
+    s.add(this.surround(light, 10));
+    const { texture } = gen.fromScene(s, 0.02);
+    gen.dispose();
+    return texture;
+  }
+  private surround({ below, above, back, front }: Lighting['around'], size: number) {
+    const rgb = (c: number[]) => `vec3(${c.map((v) => v.toFixed(3)).join(', ')})`;
+    return new Mesh(
+        new SphereGeometry(size, 32, 16),
         new ShaderMaterial({
           side: 1,
           vertexShader: `varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
@@ -128,11 +135,7 @@ export class World {
             c += ${rgb(front)} * smoothstep(.86, .97, dot(n, normalize(vec3(-.6, .75, .8))));
             gl_FragColor = vec4(c, 1.); }`,
         }),
-      ),
     );
-    const { texture } = gen.fromScene(s, 0.02);
-    gen.dispose();
-    return texture;
   }
 
   setStage(stage: Stage, floor: HTMLCanvasElement) {
@@ -150,7 +153,25 @@ export class World {
     this.stains.anisotropy = 4;
     shared.stains.value = this.stains;
     this.post.setSky(stage.art);
+    shared.damp.value = stage.art.damp;
     this.relight(stage.art);
+    if (!this.within.has(stage)) this.within.set(stage, this.look(stage));
+    for (const m of shared.scenery) m.envMap = this.within.get(stage)!;
+  }
+
+  /** The arena as seen from the middle of it, for its own metal and wet stone to reflect. */
+  private look(stage: Stage) {
+    const s = new Scene(),
+      gen = new PMREMGenerator(this.gl),
+      far = this.surround(stage.art.light.around, 11000);
+    s.fog = this.scene.fog;
+    s.add(far, stage.root);
+    const { texture } = gen.fromScene(s, 0.01, 20, 14000, { size: 128, position: new Vector3(0, 260, 60) });
+    gen.dispose();
+    this.scene.add(stage.root);
+    far.geometry.dispose();
+    far.material.dispose();
+    return texture;
   }
 
   private relight(art: Backdrop) {
@@ -257,6 +278,7 @@ export class World {
     key.color.set(stage.art.light.key[0]).lerp(own, p.wash * 0.3);
     eye.color.set(stage.art.light.back[0]).lerp(own, p.wash * 0.85);
     scene.environmentIntensity = 0.42 * dim;
+    for (const m of shared.scenery) m.envMapIntensity = 0.75 * dim;
     this.dome.position.copy(lens.position);
 
     this.post.paintSky(p, lens);
