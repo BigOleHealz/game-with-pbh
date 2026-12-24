@@ -4,15 +4,16 @@ import { AI } from '../src/ai.ts';
 import { PRIZE } from '../src/finishers/carnival.ts';
 import { BOSS, ROSTER, type CharId } from '../src/moves.ts';
 import { HURL, LIFT, noInput, Sim, type Ev, type Input } from '../src/sim.ts';
-import { STAGES } from '../src/stages.ts';
+import { STAGES, type StageDef } from '../src/stages.ts';
 
 const ALL = [...ROSTER, BOSS];
-const STAGE = STAGES.carnival;
+const STAGE: StageDef = STAGES.carnival;
 const start = (a: CharId = 'vesna', b: CharId = 'gozan') => {
   const s = new Sim(a, b, 1, STAGE);
   while (s.phase === 'intro') s.step([noInput(), noInput()]);
   return s;
 };
+const resting = (h: Sim['arena']['hazards'][number]) => h.st === 'rest';
 const idle = (s: Sim) => s.step([noInput(), noInput()]);
 const press = (s: Sim, mine: Partial<Input>) => s.step([{ ...noInput(), ...mine }, noInput()]);
 
@@ -52,10 +53,10 @@ test('there is time to walk off a trapdoor and out from under the mallet, for ev
       const s = start(id, id), h = s.arena.hazards[at];
       s.arena.hazards = [h];
       const x = h.spec.x ?? 200;
-      while (h.st === 'rest') { idle(s); s.f[0].x = x - 5; s.f[1].x = x + 5; }
+      while (resting(h)) { idle(s); s.f[0].x = x - 5; s.f[1].x = x + 5; }
       assert.ok(Math.abs(h.x - x) < 1);
       s.f[1].x = 800;
-      while (h.st !== 'rest') press(s, { l: true });
+      while (!resting(h)) press(s, { l: true });
       assert.deepEqual(s.f.map((f) => f.hp), [100, 100], `${id} ${h.spec.kind}`);
     }
 });
@@ -88,10 +89,10 @@ test('a good CPU gets off a trapdoor', () => {
   for (const x of [-240, 240]) {
     const s = start(), ai = new AI(0, 1), h = s.arena.hazards[x < 0 ? 0 : 1];
     s.arena.hazards = [h];
-    while (h.st === 'rest') idle(s);
+    while (resting(h)) idle(s);
     s.f[0].x = x; s.f[1].x = x < 0 ? 855 : -855;
     const seen: Ev[] = [];
-    while (h.st !== 'rest') {
+    while (!resting(h)) {
       s.step([{ ...ai.think(s), press: null }, noInput()]);
       seen.push(...s.ev.splice(0));
     }
