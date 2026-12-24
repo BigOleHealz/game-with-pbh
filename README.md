@@ -37,6 +37,7 @@ Your browser opens on the title screen. Chrome is the best bet for frame rate.
 - **Hazards:** the blood lake has a mouth in the middle of the floor. When it opens and glows, get out before it bites. It hurts both players the same, can't be blocked, and can be switched off on the arena screen with up or down. Between bites, the giant eye picks the spot halfway between the fighters, stares at it, and burns it.
 - **Gates:** a wooden gate stands behind each player. Send someone flying into it twice, or throw a boulder at it once, and it comes down in pieces. It is back 25 seconds later.
 - **Rising blood:** the lake reddens and rises with every bit of damage done in a match, until it covers the floor. The eye turns to look at the worst hits.
+- **Battle damage:** every blow marks the spot where it lands. Clothes tear, skin bruises and splits, and ribs, bone and guts come out. Health returns each round, but wounds stay for the whole match.
 - Down + heavy launches, down + kick sweeps.
 - **Specials:** hold a direction and press special. There are no other stick motions to learn. Each fighter's four are listed below and in the pause menu's move list.
 - **Powered-up specials:** press heavy + special together, with a direction or without, to spend a third of the meter on a stronger version. The meter bar is split into thirds. Three powered-up specials cost as much as one ultra.
@@ -125,6 +126,7 @@ TypeScript, Vite and three.js, with no asset files. All art, animation, sound an
 | `src/impact.ts` | How hard each kind of hit lands: pause, shake, gore, sparks and rumble, in one table |
 | `src/fx.ts` | Blood, dismemberment, sparks |
 | `src/gore.ts`, `src/goreArt.ts` | Organs, bones, severed parts and intestines: how they move (no drawing), and how they look |
+| `src/wounds.ts`, `src/scars.ts` | Wounds on the fighters themselves: where they were hit and how the match wears them down (no drawing), and how that looks on the 2D fighters. `src/puppet.ts` shows it on the 3D ones |
 | `src/post.ts` | Full-screen shaders: the sky, feedback trails, kaleidoscope, bloom, impact frames |
 | `src/stage.ts`, `src/backdrops.ts`, `src/lake.ts` | Builds the current arena, the list of arena scenery, and the scenery of the blood lake |
 | `src/hud.ts` | What shows during a fight: slim bars, round marks, the clock, and one callout of a second at most. Keep words off the gore: how-tos go in the pause menu's move list |

@@ -18,7 +18,9 @@ import {
   type Part,
   type Pt,
 } from './rig.ts';
+import { drawScars } from './scars.ts';
 import { GRAB, HURL, LIFT, SMASH, type Fighter, type Sim } from './sim.ts';
+import { Wounds, type Blow } from './wounds.ts';
 
 export interface Hand extends Pt {
   /** Towards the viewer. Only 3D fighters have a use for it. */
@@ -39,7 +41,10 @@ export class FighterView {
   scarf: Chain[];
   tails: Chain[];
   time = Math.random() * 100;
+  /** How wrecked they look, 0 to 1. It builds up over the whole match. */
   dmg = 0;
+  wounds = new Wounds();
+  private hp = 100;
   expr: 'cool' | 'hurt' | 'rage' | 'dead' = 'cool';
   aura = 0;
   bloody = 0;
@@ -181,7 +186,10 @@ export class FighterView {
     this.pose = mix(this.pose, t, k);
     if (f.rot) this.pose[10] = f.rot;
     this.face = f.face;
-    this.dmg = 1 - f.hp / 100;
+    // health handed back or cut between rounds, or taken when time runs out, is not an injury
+    if (s.phase !== 'intro' && s.clock > 0) this.wounds.lost += clamp(this.hp - f.hp, 0, 100);
+    this.hp = f.hp;
+    this.dmg = this.wounds.level;
     this.bloody = Math.max(0, this.bloody - 0.0004);
     this.expr =
       f.st === 'dead'
@@ -290,6 +298,11 @@ export class FighterView {
     return { ...between(chest, head, 0.25), z: side * 13 };
   }
 
+  /** A blow leaves its mark where it landed. */
+  wound(b: Blow) {
+    this.wounds.strike(b, this.j);
+  }
+
   private solve(f: Fighter) {
     const p = this.pose,
       { dim: D, shoulders, hips } = this.look,
@@ -392,7 +405,7 @@ export class FighterView {
       c.clip(q.p);
       c.fillStyle = q.s;
       c.fill(inverse(q.p, this.face * 5, -7), 'evenodd');
-      if (q.w) this.wound(c, q.w);
+      if (q.w) this.bleed(c, q.w);
       c.globalAlpha = 0.9;
       c.fillStyle = rimC;
       c.fill(inverse(q.p, -this.face * 0.5, 2.4), 'evenodd');
@@ -403,8 +416,8 @@ export class FighterView {
   }
 
   /** Blood soaks in as the fighter loses health. */
-  private wound(c: C2, w: { a: Pt; b: Pt; r: number; seed: number }) {
-    const lvl = clamp(this.dmg * 0.95 + this.bloody * 0.6);
+  private bleed(c: C2, w: { a: Pt; b: Pt; r: number; seed: number }) {
+    const lvl = clamp(this.dmg * 0.7 + this.bloody * 0.5);
     for (let i = 0; i < 7; i++) {
       const h = hash(w.seed * 13 + i * 7.7);
       if (lvl < 0.12 + h * 0.8) continue;
@@ -419,6 +432,7 @@ export class FighterView {
       c.fill();
       c.fillRect(x - r * 0.3, y, r * 0.5, r * (1.5 + h * 3));
     }
+    drawScars(c, this.wounds, w.seed, w.a, w.b, w.r, this.pal.skin);
   }
 
   /** Foot `len` long at ankle a, below knee k. Flattens out as it nears the ground. */
