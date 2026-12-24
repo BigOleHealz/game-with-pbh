@@ -4,25 +4,46 @@ import { ROSTER, type CharId } from './moves.ts';
 
 const files = import.meta.glob<string>('/models/*.glb', { query: '?url', import: 'default', eager: true });
 
+/** Says on screen which fighters are left out and why. A click closes it. */
+function notice(lines: string[]) {
+  const box = document.createElement('div');
+  box.id = 'notice';
+  box.textContent = [...lines, 'Click to close.'].join('\n');
+  box.style.cssText = `position: fixed; inset: 12px 12px auto; z-index: 10; margin: auto; max-width: 640px; padding: 12px 18px;
+    background: #14061f; border: 2px solid #ffec3d; color: #fff; font: 16px/1.5 system-ui, sans-serif;
+    text-align: center; white-space: pre-line; cursor: pointer`;
+  box.onclick = () => box.remove();
+  document.body.append(box);
+}
+
 async function loadModels() {
   const urls = new Map(Object.entries(files).map(([path, url]) => [path.slice(8, -4), url]));
-  if (!urls.size) return;
+  // a published game never has the models, so there it is not worth a message
+  if (!urls.size && !import.meta.env.DEV) return;
   const [{ Puppet }, { modelLook }, { MODELS }] = await Promise.all([
     import('./puppet.ts'),
     import('./looks/model.ts'),
     import('./looks/models.ts'),
   ]);
+  const missing: string[] = [],
+    broken: string[] = [];
   await Promise.all(
     Object.entries(MODELS).map(async ([id, look]) => {
       const url = urls.get(id);
-      if (!url) return;
+      if (!url) return missing.push(id);
       try {
         LOOKS[id as CharId] = modelLook(await Puppet.load(url, look.height), look);
       } catch (e) {
         console.error(`Could not load ${id}'s model`, e);
+        broken.push(id);
       }
     }),
   );
+  const list = (ids: string[]) => ids.sort().join(', ').toUpperCase(),
+    lines = [];
+  if (missing.length) lines.push(`Left out: ${list(missing)}. No 3D model in the models folder.`);
+  if (broken.length) lines.push(`Left out: ${list(broken)}. The 3D model is out of date or damaged.`);
+  if (lines.length) notice([...lines, 'Put the current files in the models folder, then reload.']);
 }
 
 await loadModels();
