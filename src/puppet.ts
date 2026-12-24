@@ -20,7 +20,7 @@ import {
   Vector2,
   Vector3,
   Vector4,
-  WebGLRenderer,
+  WebGLRenderTarget,
   type BufferGeometry,
   type Object3D,
   type Texture,
@@ -34,6 +34,7 @@ import { clamp, rad, type Pt } from './rig.ts';
 import { grain, rich, type Surface } from './surface.ts';
 import { INSIDE, MAX_WOUNDS, opened, type Blow, type Mark, type Splash, type Wounds } from './wounds.ts';
 import { SkinBlood } from './world/blood.ts';
+import { screen } from './world/screen.ts';
 
 /** Largest picture, in pixels across. */
 const MAX = 1700;
@@ -445,17 +446,31 @@ function twisted(parent: Quaternion, q: Quaternion, axis: Vector3) {
 
 /** Lights and camera for pictures. A scene that holds an actor brings its own. */
 function studio() {
-  const gl = new WebGLRenderer({ alpha: true, antialias: true }),
-    scene = new Scene(),
+  const scene = new Scene(),
     camera = new PerspectiveCamera(),
     key = new DirectionalLight('#fff4e6', 3.5),
     back = new DirectionalLight('#ffd0e0', 1.1);
-  gl.setSize(MAX, MAX, false);
-  gl.setClearColor(0, 0);
   scene.add(new HemisphereLight('#ffffff', '#7a5a80', 1.4), key, back);
-  return { gl, scene, camera, key, back };
+  return { scene, camera, key, back };
 }
 let shared: ReturnType<typeof studio> | undefined;
+/** The graphics card starts at the bottom and darkens see-through edges. Canvases do neither. */
+function develop({ data, width, height }: ImageData) {
+  const line = width * 4,
+    spare = new Uint8ClampedArray(line);
+  for (let a = 0, b = (height - 1) * line; a < b; a += line, b -= line) {
+    spare.set(data.subarray(a, a + line));
+    data.copyWithin(a, b, b + line);
+    data.set(spare, b);
+  }
+  for (let i = 3; i < data.length; i += 4) {
+    const a = data[i];
+    if (!a) continue;
+    // nearly solid is how the skin is marked for the main picture
+    if (a > 245) data[i] = 255;
+    else for (let k = i - 3; k < i; k++) data[k] = (data[k] * 255) / a;
+  }
+}
 
 export class Puppet {
   /** World units per model unit. */
@@ -522,15 +537,9 @@ export class Puppet {
     this.scale = height / 1.9;
     map.colorSpace = SRGBColorSpace;
     map.anisotropy = detail.anisotropy = 8;
-    const { gl } = (shared ??= studio());
-    gl.initTexture(map); // now, not in the middle of a fight
-    gl.initTexture(detail);
     if (surface) {
       surface.kind.colorSpace = NoColorSpace;
-      for (const t of [surface.orm, surface.kind]) {
-        t.anisotropy = 8;
-        gl.initTexture(t);
-      }
+      surface.orm.anisotropy = surface.kind.anisotropy = 8;
     }
     this.mats = skinned.skeleton.bones.map((b, i) => {
       this.index[b.name] = i;
@@ -1199,9 +1208,10 @@ export class Puppet {
     });
   }
 
-  /** Draws the character and returns the picture, whose top left square of `size` pixels holds it. */
+  /** Draws the character and returns the picture, which is `size` pixels wide and high. */
   render(o: Shot3) {
-    const { gl, scene, camera, key, back } = (shared ??= studio()),
+    const gl = screen.gl!,
+      { scene, camera, key, back } = (shared ??= studio()),
       size = Math.min(MAX, Math.ceil(o.half * 2 * o.density)),
       sitter = (this.sitter ??= this.actor()),
       away = 1500;
@@ -1214,9 +1224,19 @@ export class Puppet {
     camera.position.set(o.mid.x, -o.mid.y, away);
     camera.updateProjectionMatrix();
     scene.add(sitter.object);
-    gl.setViewport(0, MAX - size, size, size); // where drawImage counts from
+    const film = new WebGLRenderTarget(size, size, { samples: 4, colorSpace: SRGBColorSpace }),
+      was = gl.getRenderTarget(),
+      picture = new ImageData(size, size);
+    gl.setRenderTarget(film);
     gl.render(scene, camera);
+    gl.readRenderTargetPixels(film, 0, 0, size, size, picture.data);
+    gl.setRenderTarget(was);
+    film.dispose();
     scene.remove(sitter.object);
-    return { image: gl.domElement, size };
+    develop(picture);
+    const image = document.createElement('canvas');
+    image.width = image.height = size;
+    image.getContext('2d')!.putImageData(picture, 0, 0);
+    return { image, size };
   }
 }

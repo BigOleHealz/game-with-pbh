@@ -200,10 +200,11 @@ class Face:
         rings = [(0, 0), (0.0025, 0.0004), (0.0046, 0.0125), (0.0125, 0.0165), (0.034, 0.014), (0.052, 0.0)]
         for edge, way, lip in ((top, 1, 1), (low, -1, -1)):
             n = len(edge)
-            u = np.clip((edge[:, 0] - self.mid) / self.half, -1, 1)
+            # -1 and 1 are the very corners, where both halves have to meet, or the cheek is open
+            u = np.interp(edge[:, 0], [edge[0, 0], self.mid, edge[-1, 0]], [-1, 0, 1])
             g = np.clip(1 - abs(u) ** 4, 0, 1) ** 0.5
             P, lips, deep, jaw = [], [], [], []
-            on_edge = self.jaw(edge, np.full(n, 1 if way > 0 else 2))
+            on_edge = self.jaw(edge, np.r_[0, np.full(n - 2, 1 if way > 0 else 2), 0])
             for k, (back, high) in enumerate(rings):
                 wide = 1 + 0.22 * smooth(0.002, 0.012, back)
                 P.append(np.column_stack([self.mid + (edge[:, 0] - self.mid) * wide, edge[:, 1] + back, edge[:, 2] + way * high * g]))

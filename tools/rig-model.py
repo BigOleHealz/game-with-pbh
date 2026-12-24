@@ -654,7 +654,11 @@ for p, f, kind, l, x, weights, *flat in [*face.eyeballs(), *face.lining(top, low
             want = [face.mid, -(face.front - 0.024), face.line(face.mid)] - m
     else:
         want = m - p.mean(0)
-    f = np.where(((n_ * want).sum(1) < 0)[:, None], f[:, ::-1], f)
+    wrong = (n_ * want).sum(1) < 0
+    if kind == LINING:
+        # its folds would fool a test of single triangles, but the palate faces down and the floor of the mouth up
+        wrong[:] = n_[np.asarray(x)[f].min(1) > 0.55, 2].sum() * np.sum(l) > 0
+    f = np.where(wrong[:, None], f[:, ::-1], f)
     add(p, f, flat[0][f] if flat else np.zeros((len(f), 3, 2)), np.column_stack([np.full(len(p), kind), l, x]), w)
 
 img = next(i for i in bpy.data.images if i.size[0])

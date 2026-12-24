@@ -40,4 +40,6 @@ The game is ready to play 1.6 seconds after opening it from this computer.
 - Everything that piles up has a limit: loose organs, ropes of guts, drops, strands and stains. See the constants at the top of `src/fx.ts` and `src/gore.ts`.
 - A body is cut up from a single picture that is read back once. The first picture of a fighter takes about 60 ms, so `Fx.rehearse` takes it before the fight starts.
 - Loose organs have two shapes. The simple one is shown unless the camera comes close (`CLOSE` in `src/world/gore3d.ts`). Thin shapes such as ribs keep all their triangles.
+- Fighters have two shapes as well: about 100,000 triangles close up, and 34,000 at fighting distance, in reflections and in shadows (`CLOSE` in `src/world/cards.ts`).
+- There is one renderer (`src/world/screen.ts`). Portraits and severed parts are drawn with it too, because a second one would keep its own copy of every texture.
 - `World.warm` prepares shaders before the first fight. Anything new that first turns up in the middle of a fight belongs there too.
