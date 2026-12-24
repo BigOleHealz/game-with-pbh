@@ -57,6 +57,8 @@ export interface Backdrop {
   /** Colour that distance fades to, and how thick the haze is. */
   fog: { color: string; density: number };
   light: Lighting;
+  /** How much water stands on things and runs down them, 0 to 1. */
+  damp: number;
   build(s: Shared): Scenery;
   /** One for each kind of object and hazard. x = 0 is its middle, y = 0 the floor. */
   objects: Record<string, (s: Shared) => Prop<StageObject>>;

@@ -3,13 +3,13 @@
 import {
   BufferAttribute,
   BufferGeometry,
-  CircleGeometry,
   DynamicDrawUsage,
   Group,
   InstancedMesh,
   Matrix4,
   Mesh,
   MeshStandardMaterial,
+  PlaneGeometry,
   Quaternion,
   RepeatWrapping,
   ShaderMaterial,
@@ -20,8 +20,9 @@ import type { Feast, Prop } from './backdrops.ts';
 import { EAT, REACH } from './finishers/lake.ts';
 import { ramp } from './finishers/kit.ts';
 import type { Pt } from './rig.ts';
-import { NOISE, painted, rand as r, rock, see, solid, v3, type Shared } from './world/materials.ts';
-import { horn } from './world/shapes.ts';
+import { NOISE, painted, rand as r, see, v3, type Shared } from './world/materials.ts';
+import { tusk } from './world/relics.ts';
+import { stuff } from './world/stuff.ts';
 
 /** Bloodshot, with a burning iris. It looks along +z. */
 export const eyeball = (s: Shared) =>
@@ -29,13 +30,19 @@ export const eyeball = (s: Shared) =>
     'eye',
     () =>
       new MeshStandardMaterial({
-        roughness: 0.15,
-        map: painted(256, 128, (c) => {
-          c.fillStyle = '#ffeee4';
+        roughness: 0.07,
+        envMapIntensity: 1.6,
+        map: painted(1024, 512, (c) => {
+          c.scale(4, 4);
+          const white = c.createRadialGradient(64, 64, 14, 64, 64, 66);
+          white.addColorStop(0, '#f4dccb');
+          white.addColorStop(0.55, '#dcb3a0');
+          white.addColorStop(1, '#8e2a2c');
+          c.fillStyle = white;
           c.fillRect(0, 0, 256, 128);
-          c.strokeStyle = '#c81030';
-          for (let i = 0; i < 26; i++) {
-            c.lineWidth = 0.6 + r(i) * 1.4;
+          for (let i = 0; i < 90; i++) {
+            c.strokeStyle = i % 3 ? '#a8122a' : '#6e0a1c';
+            c.lineWidth = 0.15 + r(i) ** 3 * 1.3;
             c.beginPath();
             c.moveTo(64 + Math.cos(i) * 60, 64 + Math.sin(i) * 60);
             c.quadraticCurveTo(
@@ -47,16 +54,32 @@ export const eyeball = (s: Shared) =>
             c.stroke();
           }
           for (const [q, col] of [
-            [21, '#4a0010'],
-            [18, '#ff1f3c'],
-            [12, '#ff7a30'],
-            [8, '#000'],
+            [21, '#2a0408'],
+            [18.5, '#a3141c'],
+            [12, '#d8641c'],
           ] as const) {
             c.fillStyle = col;
             c.beginPath();
             c.arc(64, 64, q, 0, 7);
             c.fill();
           }
+          // the fibres of its iris, then a slit
+          for (let i = 0; i < 150; i++) {
+            const a = i * 2.4,
+              d = 13 + r(i) * 6;
+            c.strokeStyle = ['#ffb347', '#5a0a10', '#ff5a2a', '#2e0508'][i % 4];
+            c.globalAlpha = 0.7;
+            c.lineWidth = 0.25 + r(i + 7) * 0.45;
+            c.beginPath();
+            c.moveTo(64 + Math.cos(a) * 6, 64 + Math.sin(a) * 6);
+            c.lineTo(64 + Math.cos(a + 0.05) * d, 64 + Math.sin(a + 0.05) * d);
+            c.stroke();
+          }
+          c.globalAlpha = 1;
+          c.fillStyle = '#050002';
+          c.beginPath();
+          c.ellipse(64, 64, 4.6, 14, 0, 0, 7);
+          c.fill();
         }),
       }),
   );
@@ -80,24 +103,43 @@ export function jaws(s: Shared) {
     open = { value: 0 },
     heat = { value: 0 };
   const lips = new Mesh(
-    new CircleGeometry(1, 48).rotateX(-Math.PI / 2).scale(WIDE * 1.3, 1, DEEP * 1.45),
+    new PlaneGeometry(2, 2, 84, 56).rotateX(-Math.PI / 2).scale(WIDE * 1.3, 1, DEEP * 1.45),
     new ShaderMaterial({
       ...see(false),
       uniforms: { time: s.time, open, heat },
-      vertexShader: `varying vec2 q; void main(){ q = uv * 2. - 1.; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
-      fragmentShader: /* glsl */ `
-        uniform float time, open, heat; varying vec2 q; ${NOISE}
+      // the lips stand up out of the floor, thickest where they part, and swell with every breath
+      vertexShader: /* glsl */ `
+        uniform float time, open; varying vec2 q; varying vec3 vAt; ${NOISE}
         void main() {
-          float r = length(q), w = n2(q * 5. + time * .4) - .5, g = n2(q * vec2(9., 22.) + 4.);
+          q = uv * 2. - 1.; float r = length(q), w = n2(q * 5. + time * .4) - .5;
+          float e = abs(q.y + w * .07) - open * .74 * sqrt(max(0., 1. - q.x * q.x * 1.45));
+          float lip = smoothstep(-.03, .07, e) * smoothstep(.62, .1, e) * smoothstep(1., .72, r);
+          vec3 p = position; p.y += lip * (17. + 5. * sin(time * 1.7 + q.x * 3.) + 9. * n2(q * vec2(7., 5.) + 2.));
+          vec4 at = modelMatrix * vec4(p, 1.); vAt = at.xyz; gl_Position = projectionMatrix * viewMatrix * at;
+        }`,
+      fragmentShader: /* glsl */ `
+        uniform float time, open, heat; varying vec2 q; varying vec3 vAt; ${NOISE}
+        void main() {
+          float r = length(q), w = n2(q * 5. + time * .4) - .5;
           float gap = open * .74 * sqrt(max(0., 1. - q.x * q.x * 1.45)), e = abs(q.y + w * .07) - gap;
-          // wet lips around a throat that glows from below
-          vec3 flesh = mix(vec3(.2, .0, .03), vec3(.72, .07, .13), g) * (.55 + .7 * smoothstep(.45, .0, e)) + vec3(1., .5, .5) * smoothstep(.82, .95, g) * .3;
-          float ring = sin(length(q * vec2(1., 1.5)) * 26. + time * 9. + w * 5.);
-          vec3 throat = mix(vec3(.03, .0, .015), vec3(1.7, .16, .06), heat * smoothstep(.2, 1., ring) * .8 + heat * .14);
+          // creases run out from the opening, with veins and pimples between them
+          vec2 c1 = vec2(q.x * 21. + w * 2.5, e * 5. + w);
+          float crease = n2(c1) * .6 + n2(c1 * vec2(2.3, 3.) + 5.) * .4, pimple = n2(q * 34.), vein = smoothstep(.07, .0, abs(n2(q * vec2(9., 13.) + 7.) - .5));
+          float relief = (crease * 4. + pimple * 1.6) * smoothstep(2.4, .6, length(fwidth(q)) * 200.);
+          vec3 dx = dFdx(vAt), dy = dFdy(vAt), n = normalize(cross(dx, dy)); n *= sign(n.y + 1e-4);
+          vec3 r1 = cross(dy, n), r2 = cross(n, dx); float det = dot(dx, r1);
+          n = normalize(abs(det) * n - sign(det) * (dFdx(relief) * r1 + dFdy(relief) * r2));
+          vec3 v = normalize(cameraPosition - vAt), l1 = normalize(vec3(-.42, .62, .7)), l2 = normalize(vec3(-.26, .7, -.6));
+          vec3 skin = mix(vec3(.07, .004, .01), vec3(.25, .03, .035), crease) * (1. - vein * .5) * mix(1.25, .5, smoothstep(.1, .5, e));
+          vec3 flesh = skin * (.25 + vec3(1., .85, .78) * max(0., dot(n, l1)) * 1.5 + vec3(1., .3, .4) * max(0., dot(n, l2)) * 1.3);
+          flesh += vec3(1., .85, .8) * pow(max(0., dot(n, normalize(l1 + v))), 60.) * .55 + vec3(1., .4, .5) * pow(max(0., dot(n, normalize(l2 + v))), 34.) * .7;
+          flesh += vec3(.5, .03, .02) * heat * smoothstep(.3, .0, e) * .5; // the glow shines through
+          // down the throat: rings of muscle, lit from far below
+          float d = clamp(-e * 2.4, 0., 1.), ring = sin(length(q * vec2(1., 1.5)) * 26. + time * 9. + w * 5.);
+          vec3 throat = mix(vec3(.05, .0, .012), vec3(.9, .07, .03), heat * smoothstep(.1, 1., ring) * (.25 + d)) + vec3(1.5, .35, .06) * heat * d * d * .7;
           vec3 c = mix(flesh, throat, smoothstep(.02, -.03, e));
-          c += vec3(2., .2, .12) * heat * smoothstep(.12, .0, abs(e)) * .8;
-          float a = smoothstep(.98, .8, r + w * .25) * (.78 + .22 * smoothstep(.0, .4, open + heat));
-          c += vec3(1.8, .12, .1) * heat * smoothstep(.16, .0, abs(r - .84)); 
+          float a = smoothstep(.98, .8, r + w * .25);
+          c += vec3(1.8, .12, .1) * heat * heat * smoothstep(.1, .0, abs(r - .86)) * .7;
           gl_FragColor = vec4(c * a, a);
         }`,
     }),
@@ -105,8 +147,8 @@ export function jaws(s: Shared) {
   lips.position.y = 1.5;
   lips.renderOrder = 1;
   const teeth = new InstancedMesh(
-    horn([v3(0, -30, 0), v3(16, 70, 0), v3(6, 160, 0), v3(-34, TALL, 0)], 21, 14),
-    solid({ color: '#e2cda6', roughness: 0.32, normalMap: s.once('rock', rock).normalMap }),
+    tusk([v3(0, -30, 0), v3(16, 70, 0), v3(6, 160, 0), v3(-34, TALL, 0)], 21, 18, '#c9ad7c', 0.62),
+    s.once('teeth', () => stuff(s)),
     TEETH,
   );
   teeth.instanceMatrix.setUsage(DynamicDrawUsage);
@@ -151,13 +193,14 @@ export function jaws(s: Shared) {
 /** Raw nerve, with veins along it. */
 const flesh = (s: Shared) =>
   s.once('feeler', () => {
-    const map = painted(64, 256, (c) => {
-      c.fillStyle = '#b01c3c';
+    const map = painted(256, 1024, (c) => {
+      c.scale(4, 4);
+      c.fillStyle = '#7c1422';
       c.fillRect(0, 0, 64, 256);
-      for (let i = 0; i < 46; i++) {
+      for (let i = 0; i < 130; i++) {
         const y = r(i) * 256;
-        c.strokeStyle = ['#7a0a26', '#e0607a', '#5a0620', '#ff9aa4'][i % 4];
-        c.lineWidth = 1 + r(i + 5) * 4;
+        c.strokeStyle = ['#5a0a18', '#a83c48', '#3c0614', '#c06a66'][i % 4];
+        c.lineWidth = 0.4 + r(i + 5) ** 2 * 3.4;
         c.beginPath();
         c.moveTo(-2, y);
         c.bezierCurveTo(20, y + 14 * r(i + 2), 44, y - 14 * r(i + 3), 66, y);
@@ -165,7 +208,7 @@ const flesh = (s: Shared) =>
       }
       c.lineWidth = 3;
       for (let i = 0; i < 5; i++) {
-        c.strokeStyle = i % 2 ? '#3c0a4a' : '#ffd2b8';
+        c.strokeStyle = i % 2 ? '#2c0a30' : '#c98f78';
         c.beginPath();
         c.moveTo(6 + i * 13, 0);
         c.bezierCurveTo(16 + i * 13, 80, i * 13 - 6, 170, 6 + i * 13, 256);
@@ -173,7 +216,7 @@ const flesh = (s: Shared) =>
       }
     });
     map.wrapS = map.wrapT = RepeatWrapping;
-    return new MeshStandardMaterial({ map, roughness: 0.2 });
+    return new MeshStandardMaterial({ map, bumpMap: map, bumpScale: 5, roughness: 0.24 });
   });
 
 const LONG = 54,

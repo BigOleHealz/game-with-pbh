@@ -8,6 +8,7 @@ import {
   InstancedMesh,
   Matrix4,
   Mesh,
+  MeshBasicMaterial,
   Object3D,
   PlaneGeometry,
   Quaternion,
@@ -63,6 +64,13 @@ export function horn(points: Vector3[], thick: number, seg = 22) {
   g.setIndex(ix);
   g.computeVertexNormals();
   return g.toNonIndexed();
+}
+
+/** Casts the shadow of something with many more triangles, and is never seen itself. */
+export function shade(g: BufferGeometry) {
+  const m = new Mesh(g, new MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
+  m.castShadow = true;
+  return m;
 }
 
 /** Many copies of one shape, one at each of `where`. */

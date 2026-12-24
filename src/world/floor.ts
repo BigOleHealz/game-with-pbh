@@ -1,0 +1,122 @@
+// The floor of an arena: wet stone that mirrors the scene, takes blood, and is worn and pitted up close.
+import { Color, MeshStandardMaterial } from 'three';
+import { keep, NOISE, type Rock, type Shared } from './materials.ts';
+import { detailMap, HAZE, LAMPS } from './stuff.ts';
+
+/** The strip of floor that keeps blood, from the back of the arena to the front. */
+export const FIELD = { back: -170, front: 330 };
+
+/** The floor the fight happens on: wet, mirroring, and stained by whatever has bled on it. */
+export function floorMaterial(s: Shared, tex: Rock, mirror: number, ripple: string, color: string, rain = 0) {
+  const m = new MeshStandardMaterial({ ...tex, color, metalness: 0, roughness: 0.8 });
+  m.normalScale.set(1.1, 1.1);
+  m.onBeforeCompile = (q) => {
+    Object.assign(q.uniforms, {
+      time: s.time,
+      mirrorPic: s.mirror,
+      mirrorAt: s.mirrorAt,
+      stains: s.stains,
+      reach: s.reach,
+      feet: s.feet,
+      soles: s.soles,
+      spill: s.spill,
+      shine: { value: mirror },
+      ripple: { value: new Color(ripple) },
+      detail: detailMap(),
+      rain: { value: rain },
+    });
+    q.vertexShader = q.vertexShader
+      .replace(
+        '#include <common>',
+        '#include <common>\nuniform mat4 mirrorAt; varying vec4 vMirror; varying vec3 vAt;',
+      )
+      .replace(
+        '#include <project_vertex>',
+        `#include <project_vertex>
+        vAt = (modelMatrix * vec4(transformed, 1.)).xyz; vMirror = mirrorAt * vec4(vAt, 1.);`,
+      );
+    q.fragmentShader = keep(q.fragmentShader, 0.6)
+      .replace('#include <lights_fragment_begin>', `#define SOFT\n${LAMPS}`)
+      .replace(
+        '#include <common>',
+        `#include <common>
+        uniform highp sampler2DArray detail; uniform float rain;
+        uniform sampler2D mirrorPic, stains; uniform float time, reach, shine, spill; uniform vec2 feet[2], soles[4]; uniform vec3 ripple;
+        varying vec4 vMirror; varying vec3 vAt; float wet, rings, gash, flood, shade; vec2 grain, drops;
+        ${NOISE}
+        vec2 pool(vec2 p) { return vec2(p.x / reach * .5 + .5, (p.y - (${FIELD.back}.)) / ${FIELD.front - FIELD.back}.); }
+        float deep(vec2 u) { return texture2D(stains, u).r; }
+        // rings where raindrops land, one at a time in each cell
+        vec2 patter(vec2 p) {
+          vec2 c = floor(p), f = fract(p) - .5; float at = time * 1.6 + h2(c) * 7., age = fract(at);
+          f -= (vec2(h2(c + floor(at) + 3.1), h2(c + floor(at) + 8.7)) - .5) * .5;
+          float r = length(f); return f / (r + .01) * sin((r - age * .42) * 60.) * smoothstep(.07, .0, abs(r - age * .42)) * (1. - age) * smoothstep(.5, .4, r);
+        }`,
+      )
+      .replace(
+        '#include <map_fragment>',
+        `#include <map_fragment>
+        // what the stone looks like from up close, which the big picture has no room for
+        vec4 d1 = texture(detail, vec3(vAt.xz * .0071, 0.)), d2 = texture(detail, vec3(vAt.zx * .031 + .3, 0.));
+        grain = (d1.xy + d2.yx - 1.) * 1.7; float high = d1.z * .55 + d2.z * .45;
+        diffuseColor.rgb *= mix(.55, 1.42, high) * mix(.8, 1.15, d1.w);
+        diffuseColor.a = clamp(diffuseColor.a + (.42 - high) * .9, 0., 1.);
+        drops = rain > 0. ? (patter(vAt.xz * .021) + patter(vAt.xz * .034 + 5.3)) * rain : vec2(0.);
+        // spilled blood fills the low places first, and laps in over the back edge
+        float low = diffuseColor.a * .5 + n2(vAt.xz * .006) * .35 + n2(vAt.xz * .021) * .15 + .3 * smoothstep(-120., -430., vAt.z);
+        flood = smoothstep(.0, .05, low - 1.04 + spill * .66);
+        wet = clamp(diffuseColor.a * .85 + .15, 0., 1.);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.34, .0, .016), flood * .94);
+        wet = max(wet, flood);
+        // blood lies as deep as what has fallen there, and seeps further along the joints of the stones
+        vec2 su = pool(vAt.xz); vec2 in01 = step(vec2(0.), su) * step(su, vec2(1.));
+        float deepness = deep(su) * in01.x * in01.y, level = deepness + (n2(vAt.xz * .11) - .5) * .06 + (diffuseColor.a - .4) * .05;
+        gash = smoothstep(.17, .2, level);
+        diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.2, .0, .007), vec3(.045, .0, .003), smoothstep(.2, .9, level)), gash * .97);
+        wet = max(wet, gash);
+        rings = 0.; float under = 0.;
+        for (int i = 0; i < 2; i++) {
+          vec2 e = vAt.xz - vec2(feet[i].x, 0.); float r = length(e);
+          rings += sin(r * .17 - time * 7.) * smoothstep(170., 30., r) * smoothstep(10., 40., r) * feet[i].y;
+          under = max(under, exp(-dot(e * vec2(.0125, .026), e * vec2(.0125, .026))) * feet[i].y);
+        }
+        under *= .7;
+        // where a foot touches down the floor is darkest
+        for (int i = 0; i < 4; i++) {
+          vec2 e = (vAt.xz - vec2(soles[i].x, 4.)) * vec2(.036, .06);
+          under = max(under, exp(-dot(e, e)) * soles[i].y);
+        }
+        shade = 1. - under * .85;
+        diffuseColor.rgb *= shade;`,
+      )
+      .replace(
+        '#include <roughnessmap_fragment>',
+        'float roughnessFactor = mix(mix(.82, .16, wet), .09, gash);',
+      )
+      .replace(
+        '#include <normal_fragment_maps>',
+        `#include <normal_fragment_maps>
+        normal = normalize(normal + (viewMatrix * vec4(grain.x, 0., grain.y, 0.)).xyz * .8);
+        normal = normalize(mix(normal, nonPerturbedNormal, wet * .82));
+        if (gash > .01) {
+          // its surface curves down to the edge, like that of any drop
+          vec2 e = vec2(1.6, 0.);
+          vec2 slope = vec2(deep(pool(vAt.xz + e.xy)) - deep(pool(vAt.xz - e.xy)), deep(pool(vAt.xz + e.yx)) - deep(pool(vAt.xz - e.yx)));
+          float rim = gash * smoothstep(.95, .25, level);
+          normal = normalize(normal - (viewMatrix * vec4(slope.x, 0., slope.y, 0.)).xyz * 2.4 * rim);
+        }`,
+      )
+      .replace(
+        '#include <opaque_fragment>',
+        `vec2 wob = (normal.xy - nonPerturbedNormal.xy) * .09 + vec2(n2(vAt.xz * .03 + time * .4) - .5, rings * .5) * .014 * wet + drops * .02 * wet;
+        vec3 seen = texture2D(mirrorPic, vMirror.xy / vMirror.w + wob).rgb;
+        float glance = pow(1. - clamp(dot(nonPerturbedNormal, geometryViewDir), 0., 1.), 2.5);
+        seen = mix(seen, seen * vec3(1., .25, .3), max(gash, flood) * .7);
+        outgoingLight = mix(outgoingLight, seen * (.35 + .45 * shade), clamp(shine * (.05 + wet * .95) * (.3 + glance), 0., .8) * (1. - gash * .3));
+        outgoingLight += ripple * smoothstep(.75, 1., rings) * .16 * wet;
+        #include <opaque_fragment>`,
+      )
+      .replace('#include <fog_fragment>', HAZE.replaceAll('vW', 'vAt'));
+  };
+  return m;
+}

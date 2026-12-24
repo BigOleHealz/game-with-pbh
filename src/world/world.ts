@@ -10,6 +10,7 @@ import {
   PerspectiveCamera,
   Plane,
   PointLight,
+  Quaternion,
   PMREMGenerator,
   Scene,
   SkinnedMesh,
@@ -63,11 +64,18 @@ export class World {
   private kept: Object3D[] = [];
   /** What shiny things reflect in each arena. */
   private around = new Map<Backdrop, Texture>();
+  /** What the scenery reflects, which is the arena itself. */
+  private within = new Map<Stage, Texture>();
   /** Lights up whoever is near a hit. */
   private hit = new PointLight('#ffb09a', 0, 900, 1.3);
   private pic = new WebGLRenderTarget(1, 1, { samples: 4, colorSpace: 'srgb' });
   private mirror = new WebGLRenderTarget(1, 1, { colorSpace: 'srgb' });
   private under = new PerspectiveCamera();
+  private nothing = new Scene();
+  private speck = new WebGLRenderTarget(1, 1, { depthBuffer: false });
+  /** Which of the sky and the reflection is drawn next, and where the camera was when each was last drawn. */
+  private turn = 0;
+  private drawnFrom = [0, 1].map(() => ({ at: new Vector3(1e9), way: new Quaternion() }));
   private cast: { view: FighterView; body: FighterBody }[] = [];
   private gore = new GoreView(this.shared);
   private pools = new Pools(this.shared);
@@ -84,9 +92,20 @@ export class World {
     screen.gl = this.gl;
     this.gl.setPixelRatio(1);
     this.gl.setClearColor(0, 0);
+    // near to far, whatever things are made of: the scenery costs more to light than to switch to
+    this.gl.setOpaqueSort(
+      (a, b) => a.groupOrder - b.groupOrder || a.renderOrder - b.renderOrder || a.z - b.z || a.id - b.id,
+    );
     this.gl.shadowMap.enabled = true;
     this.gl.shadowMap.autoUpdate = false; // the reflection and the main picture share one set of shadows
     this.gl.shadowMap.type = PCFShadowMap;
+    const { shadowMap } = this.gl,
+      cast = shadowMap.render;
+    // see `shadows`
+    shadowMap.render = (lights, of, from) => {
+      if (of === this.nothing) cast.call(shadowMap, [this.eye, this.key], this.scene, from);
+      else cast.call(shadowMap, lights, of, from);
+    };
     this.post = new Post(this.gl);
     const { scene, eye, key, shared } = this;
     shared.mirror.value = this.mirror.texture;
@@ -120,38 +139,45 @@ export class World {
     key.shadow.radius = 2.5;
     this.dome = new Mesh(new SphereGeometry(13000, 32, 24), domeMaterial(shared));
     this.dome.frustumCulled = false;
-    this.dome.renderOrder = -10;
+    this.dome.renderOrder = 0.9; // last of all solid things, so that it is only worked out where it shows
     scene.add(this.dome, eye, eye.target, key, key.target, this.ambient);
     scene.add(this.hit, this.back.mesh, this.front.mesh, this.props.root, this.gore.object);
   }
 
   /** Soft light and glints from all around, so that nothing looks like it is in a void. */
-  private environment({ below, above, back, front }: Lighting['around']) {
+  private environment(light: Lighting['around']) {
     const s = new Scene(),
-      rgb = (c: number[]) => `vec3(${c.map((v) => v.toFixed(3)).join(', ')})`,
       gen = new PMREMGenerator(this.gl);
-    s.add(
-      new Mesh(
-        new SphereGeometry(10, 32, 16),
-        new ShaderMaterial({
-          side: 1,
-          vertexShader: `varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
-          fragmentShader: `varying vec3 d; void main(){ vec3 n = normalize(d);
+    s.add(this.surround(light, 10));
+    const { texture } = gen.fromScene(s, 0.02);
+    gen.dispose();
+    return texture;
+  }
+  private surround({ below, above, back, front }: Lighting['around'], size: number) {
+    const rgb = (c: number[]) => `vec3(${c.map((v) => v.toFixed(3)).join(', ')})`;
+    return new Mesh(
+      new SphereGeometry(size, 32, 16),
+      new ShaderMaterial({
+        side: 1,
+        vertexShader: `varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
+        fragmentShader: `varying vec3 d; void main(){ vec3 n = normalize(d);
             vec3 c = mix(${rgb(below)}, ${rgb(above)}, smoothstep(-.3, .6, n.y));
             c += ${rgb(back)} * smoothstep(.8, .98, dot(n, normalize(vec3(0., .35, -1.))));
             c += ${rgb(front)} * smoothstep(.86, .97, dot(n, normalize(vec3(-.6, .75, .8))));
             gl_FragColor = vec4(c, 1.); }`,
-        }),
-      ),
+      }),
     );
-    const { texture } = gen.fromScene(s, 0.02);
-    gen.dispose();
-    return texture;
   }
 
   setStage(stage: Stage) {
     if (this.stage) this.scene.remove(this.stage.root);
     this.stage = stage;
+    this.redraw();
+    // after the blood and the fighters, so that what they cover is never worked out
+    stage.root.traverse((o) => {
+      const { material: m } = o as Mesh;
+      if (m && !o.renderOrder && ![m].flat().some((q) => q.transparent)) o.renderOrder = 0.1;
+    });
     this.scene.add(stage.root);
     const { color, density } = stage.art.fog,
       { shared } = this;
@@ -161,7 +187,25 @@ export class World {
     shared.reach.value = stage.def.half + 200;
     this.pools.resize();
     this.post.setSky(stage.art);
+    shared.damp.value = stage.art.damp;
     this.relight(stage.art);
+    if (!this.within.has(stage)) this.within.set(stage, this.look(stage));
+    for (const m of shared.scenery) m.envMap = this.within.get(stage)!;
+  }
+
+  /** The arena as seen from the middle of it, for its own metal and wet stone to reflect. */
+  private look(stage: Stage) {
+    const s = new Scene(),
+      gen = new PMREMGenerator(this.gl),
+      far = this.surround(stage.art.light.around, 11000);
+    s.fog = this.scene.fog;
+    s.add(far, stage.root);
+    const { texture } = gen.fromScene(s, 0.01, 20, 14000, { size: 128, position: new Vector3(0, 260, 60) });
+    gen.dispose();
+    this.scene.add(stage.root);
+    far.geometry.dispose();
+    far.material.dispose();
+    return texture;
   }
 
   private relight(art: Backdrop) {
@@ -236,11 +280,32 @@ export class World {
     this.hit.intensity = Math.min(1.6, power) * 5200;
   }
 
+  /** Draw the shadows, before any picture. In the middle of one, the graphics card would have to put aside all that it
+   *  has of it and fetch it again, which takes about 2 ms. three.js only draws shadows as part of a picture, so this
+   *  asks for a picture of nothing. */
+  private shadows(lens: PerspectiveCamera) {
+    const { gl, scene } = this;
+    scene.updateMatrixWorld();
+    for (const { body } of this.cast) body.casting(true);
+    this.gore.detail(false);
+    gl.shadowMap.needsUpdate = true;
+    gl.setRenderTarget(this.speck);
+    gl.render(this.nothing, lens);
+    for (const { body } of this.cast) body.casting(false);
+    this.gore.detail(true);
+  }
+
+  /** The sky and the reflection are out of date. */
+  private redraw() {
+    for (const { at } of this.drawnFrom) at.setScalar(1e9);
+  }
+
   resize(w: number, h: number) {
     this.gl.setSize(w, h, false);
     this.pic.setSize(w, h);
-    this.mirror.setSize(Math.round(w * 0.42), Math.round(h * 0.42));
+    this.mirror.setSize(Math.round(w * 0.36), Math.round(h * 0.36));
     this.post.resize(w, h);
+    this.redraw();
     for (const s of [this.back, this.front]) s.resize(w, h);
   }
 
@@ -304,10 +369,20 @@ export class World {
     key.color.set(stage.art.light.key[0]).lerp(own, p.wash * 0.3);
     eye.color.set(stage.art.light.back[0]).lerp(own, p.wash * 0.85);
     scene.environmentIntensity = 0.42 * dim;
+    for (const m of shared.scenery) m.envMapIntensity = 0.75 * dim;
     this.dome.position.copy(lens.position);
 
-    this.post.paintSky(p, lens);
-    this.reflect(lens, stage);
+    // the sky and the reflection take turns, since both know where they were seen from. A cut needs both.
+    this.turn = 1 - this.turn;
+    this.shadows(lens);
+    this.drawnFrom.forEach((was, i) => {
+      if (i !== this.turn && was.at.distanceTo(lens.position) < 60 && was.way.angleTo(lens.quaternion) < 0.05)
+        return;
+      was.at.copy(lens.position);
+      was.way.copy(lens.quaternion);
+      if (i) this.reflect(lens, stage);
+      else this.post.paintSky(p, lens);
+    });
     gl.setRenderTarget(this.pic);
     gl.render(scene, lens);
     this.post.render(this.pic.texture as Texture, p);
@@ -343,12 +418,13 @@ export class World {
     m[14] = c.w;
     under.projectionMatrixInverse.copy(under.projectionMatrix).invert();
     for (const o of stage.scenery.unreflected) o.visible = false;
+    shared.dim.value = true;
     for (const { body } of this.cast) body.outline(false);
     this.gore.detail(false);
-    gl.shadowMap.needsUpdate = true;
     gl.setRenderTarget(this.mirror);
     gl.render(scene, under);
     for (const o of stage.scenery.unreflected) o.visible = true;
+    shared.dim.value = false;
     for (const { body } of this.cast) body.outline(true);
     this.gore.detail(true);
   }

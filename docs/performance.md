@@ -64,4 +64,8 @@ The game is ready to play 1.4 seconds after opening it from this computer.
 - There is one renderer (`src/world/screen.ts`). Portraits and severed parts are drawn with it too, because a second one would keep its own copy of every texture.
 - Blood mist looks its clouds up in a small texture. Up to 64 puffs overlap, so anything worked out per pixel there costs a lot in an ultimate.
 - `World.setCast` gives fighters an empty bounding sphere. Otherwise three.js walks through every corner of a fighter the first time it shows one of their meshes, in the middle of the fight.
+- What covers other things is drawn first: blood and fighters, then the scenery (`World.setStage`), then the floor. In the worst fights, lighting surfaces that blood then covered took over 1 ms.
+- The sky and the floor's reflection take turns, one each frame, and are both redrawn when the camera cuts (`World.drawnFrom`).
+- Shadows are drawn before any picture, and from the simpler fighters (`World.shadows`).
+- Scenery and the floor add up the lamps in a cheaper way than three.js does (`LAMPS` in `src/world/stuff.ts`).
 - `World.warm` prepares shaders before the first fight. Anything new that first turns up in the middle of a fight belongs there too.

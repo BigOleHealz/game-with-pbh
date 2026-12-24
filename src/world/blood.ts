@@ -29,7 +29,8 @@ import {
   type WebGLRenderer,
 } from 'three';
 import type { Stain } from '../fx.ts';
-import { FIELD, NOISE, see, type Shared } from './materials.ts';
+import { FIELD } from './floor.ts';
+import { NOISE, see, type Shared } from './materials.ts';
 
 /** Run something that draws into its own picture, and leave the renderer as it was. */
 function aside(gl: WebGLRenderer, to: WebGLRenderTarget, wipe: boolean, draw?: () => void) {
@@ -146,11 +147,21 @@ const known = new WeakMap<BufferGeometry, Faces>();
 function facesOf(g: BufferGeometry): Faces {
   let f = known.get(g);
   if (!f) {
-    const q = g.index ? g.toNonIndexed() : g,
-      n = q.attributes.position.count,
-      get = (a: { getComponent(i: number, k: number): number }) =>
-        Float32Array.from({ length: n * 3 }, (_, i) => a.getComponent((i / 3) | 0, i % 3));
-    known.set(g, (f = { at: get(q.attributes.position), normal: get(q.attributes.normal) }));
+    const { position, normal } = g.attributes,
+      ix = g.index?.array,
+      n = ix ? ix.length : position.count,
+      at = new Float32Array(n * 3),
+      to = new Float32Array(n * 3);
+    for (let i = 0, o = 0; i < n; i++, o += 3) {
+      const v = ix ? ix[i] : i;
+      at[o] = position.getX(v);
+      at[o + 1] = position.getY(v);
+      at[o + 2] = position.getZ(v);
+      to[o] = normal.getX(v);
+      to[o + 1] = normal.getY(v);
+      to[o + 2] = normal.getZ(v);
+    }
+    known.set(g, (f = { at, normal: to }));
   }
   return f;
 }
