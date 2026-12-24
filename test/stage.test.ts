@@ -82,20 +82,22 @@ test('a hazard can win a round for the other fighter', () => {
     s.f[0].x = -90;
     s.f[1].x = 90;
     s.f[loser].hp = 3;
-    s.f[loser ? 0 : 1].hp = 4; // both would die; the healthier one is left standing
+    s.f[loser ? 0 : 1].hp = 100;
     burst(s);
     assert.equal(s.phase, 'ko');
     assert.equal(s.winner, loser ? 0 : 1);
   }
 });
 
-test('a hazard that kills both fighters on equal health replays the round', () => {
+test('a hazard that kills both fighters goes to sudden death, whatever health they had', () => {
   const s = fight(stage({ hazards: [geyser] }));
   s.f[0].x = -90;
   s.f[1].x = 90;
-  s.f[0].hp = s.f[1].hp = 3;
+  s.f[0].hp = 3;
+  s.f[1].hp = 4;
   until(s, () => s.phase === 'intro');
-  assert.deepEqual(s.f.map((f) => [f.hp, f.wins]), [[100, 0], [100, 0]]);
+  assert.ok(s.sudden);
+  assert.deepEqual(s.f.map((f) => f.wins), [0, 0]);
   assert.equal(s.round, 1);
 });
 

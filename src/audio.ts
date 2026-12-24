@@ -410,6 +410,12 @@ export class Sound {
     for (const f of [82, 123, 197, 311]) this.tone('triangle', [f, f * 0.97], 0.35, 2.2);
     this.hiss('lowpass', 900, 100, 1, 0.4, 0.5);
   }
+  /** A second gone at the end of the clock. Higher and harder for the last three. */
+  tick(n: number) {
+    const late = n <= 3;
+    this.tone('square', late ? [1500, 900] : [900, 600], late ? 0.16 : 0.09, 0.06);
+    this.tone('sine', [110, 45], late ? 0.7 : 0.45, 0.16);
+  }
   ui() {
     this.tone('square', [500, 900], 0.08, 0.08);
   }

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { AI } from '../src/ai.ts';
-import { noInput, Sim, type Input } from '../src/sim.ts';
+import { noInput, Sim, type Input, ROUND_TIME, SUDDEN } from '../src/sim.ts';
 
 const fight = (s: Sim) => { while (s.phase === 'intro') s.step([noInput(), noInput()]); };
 const press = (s: Sim, p: Partial<Input>, n = 60) => { s.step([{ ...noInput(), ...p }, noInput()]); for (let i = 0; i < n; i++) s.step([noInput(), noInput()]); };
@@ -63,20 +63,49 @@ test('hits on the same frame trade, whichever side each player is on', () => {
   }
 });
 
-test('a double knockout gives the round to one side only, and either side can get it', () => {
-  const winners = new Set<number>();
-  for (let seed = 1; seed <= 20; seed++) {
-    const s = new Sim('gozan', 'gozan', seed); fight(s);
-    s.f[0].x = -70; s.f[1].x = 70;
-    s.f[0].hp = s.f[1].hp = 1;
-    s.step([{ ...noInput(), press: 'lp' }, { ...noInput(), press: 'lp' }]);
-    for (let i = 0; i < 12; i++) s.step([noInput(), noInput()]);
-    assert.equal(s.phase, 'ko');
-    assert.equal(s.f[0].wins + s.f[1].wins, 1);
-    assert.ok(s.f[s.winner].hp > 0);
-    winners.add(s.winner);
+test('a double knockout wins the round for nobody, and goes to sudden death', () => {
+  const s = new Sim('gozan', 'gozan'); fight(s);
+  s.f[0].x = -70; s.f[1].x = 70;
+  s.f[0].hp = s.f[1].hp = 1;
+  s.step([{ ...noInput(), press: 'lp' }, { ...noInput(), press: 'lp' }]);
+  for (let i = 0; i < 12; i++) s.step([noInput(), noInput()]);
+  assert.equal(s.phase, 'ko');
+  assert.deepEqual(s.f.map((f) => [f.st, f.wins]), [['dead', 0], ['dead', 0]]);
+  while (s.phase === 'ko') s.step([noInput(), noInput()]);
+  assert.ok(s.sudden);
+  assert.equal(s.round, 1);
+  assert.equal(s.clock, SUDDEN.time);
+  assert.deepEqual(s.f.map((f) => f.hp), [SUDDEN.hp, SUDDEN.hp]);
+});
+
+test('time out on equal health goes to sudden death, the first hit wins it, and the next round is normal', () => {
+  const s = new Sim('vesna', 'vesna'); fight(s);
+  const idle = () => s.step([noInput(), noInput()]);
+  s.clock = 1;
+  idle();
+  assert.equal(s.phase, 'ko');
+  while ((s.phase as string) !== 'fight') idle();
+  assert.ok(s.sudden);
+  s.f[0].x = -70; s.f[1].x = 70;
+  s.step([{ ...noInput(), press: 'lp' }, noInput()]);
+  for (let i = 0; i < 30; i++) idle();
+  assert.deepEqual(s.f.map((f) => f.wins), [1, 0]);
+  while ((s.phase as string) !== 'intro') idle();
+  assert.equal(s.sudden, false);
+  assert.equal(s.round, 2);
+  assert.equal(s.clock, ROUND_TIME);
+  assert.deepEqual(s.f.map((f) => f.hp), [100, 100]);
+});
+
+test('the last ten seconds tick, once each', () => {
+  const s = new Sim('vesna', 'vesna'); fight(s);
+  s.clock = 12 * 60;
+  const ticks: number[] = [];
+  for (let i = 0; i < 12 * 60; i++) {
+    s.step([noInput(), noInput()]);
+    for (const e of s.ev.splice(0)) if (e.e === 'tick') ticks.push(e.n);
   }
-  assert.equal(winners.size, 2);
+  assert.deepEqual(ticks, [10, 9, 8, 7, 6, 5, 4, 3, 2, 1]);
 });
 
 test('an ultimate beats a normal hit landing on the same frame', () => {

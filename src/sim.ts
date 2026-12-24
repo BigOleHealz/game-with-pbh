@@ -171,6 +171,10 @@ export type Ev =
   | { e: 'land' | 'jump' | 'slam' | 'dash'; x: number; dir: number }
   | { e: 'round'; n: number }
   | { e: 'fight' | 'ko' | 'finishThem' }
+  /** Nobody won the round: a double knockout, or time ran out on equal health. Sudden death follows. */
+  | { e: 'draw' }
+  /** A second ticked off the end of the clock, with `n` left. */
+  | { e: 'tick'; n: number }
   | { e: 'finisherStart'; who: 0 | 1 }
   | { e: 'lift'; who: 0 | 1; x: number }
   | { e: 'hurl'; who: 0 | 1; x: number; y: number; slam: boolean }
@@ -191,6 +195,12 @@ export type Ev =
   | { e: 'win'; who: 0 | 1; perfect: boolean; gore: boolean };
 
 const HP = 100;
+/** Ticks on the clock at the start of a round. */
+export const ROUND_TIME = 60 * 60;
+/** A drawn round is settled with one point of health each, so the first clean hit wins it. */
+export const SUDDEN = { hp: 1, time: 15 * 60 };
+/** The clock counts aloud from this many seconds. */
+export const COUNTDOWN = 10;
 /** Ticks an attack or a jump pressed too early is remembered. */
 const BUFFER = 9;
 /** A combo without an ultimate ends at this many hits or this much health: the victim is knocked away
@@ -254,7 +264,11 @@ export class Sim {
   phase: Phase = 'intro';
   pt = 0;
   round = 1;
-  clock = 99 * 60;
+  clock = ROUND_TIME;
+  /** This round is a sudden death. */
+  sudden = false;
+  /** Nobody won the round that just ended. */
+  drawn = false;
   hitstop = 0;
   freeze = 0;
   winner: 0 | 1 = 0;
@@ -332,12 +346,14 @@ export class Sim {
       Object.assign(f, this.mk(f.id, f.ch), { wins: f.wins, meter: f.meter });
       f.x = f.id ? 210 : -210;
       f.face = f.id ? -1 : 1;
+      if (this.sudden) f.hp = f.lag = SUDDEN.hp;
     }
+    this.drawn = false;
     this.arena.reset();
     this.proj = [];
     this.phase = 'intro';
     this.pt = 0;
-    this.clock = 99 * 60;
+    this.clock = this.sudden ? SUDDEN.time : ROUND_TIME;
     this.hitstop = this.freeze = 0;
     this.ev.push({ e: 'round', n: this.round });
   }
@@ -427,16 +443,34 @@ export class Sim {
     if (fighting) this.judge();
   }
 
-  /** Ends the round if someone is out of health. A double knockout goes to one side by chance. */
+  /** Ends the round if someone is out of health. Nobody wins a double knockout. */
   private judge() {
     const out = this.f.filter((f) => f.hp <= 0);
     if (!out.length || this.phase !== 'fight') return;
-    let loser = out[0];
-    if (out.length > 1) {
-      loser = out[this.rnd() < 0.5 ? 0 : 1];
-      this.f[other(loser.id)].hp = 0.5;
+    if (out.length === 1) {
+      this.kill(out[0], false);
+      return;
     }
-    this.kill(loser, false);
+    this.draw();
+    this.hitstop = Math.max(this.hitstop, hitFeel('kill').stop);
+    this.ev.push({ e: 'ko' });
+    for (const v of out) {
+      this.set(v, 'dead');
+      v.vx = -v.face * 3;
+      // squashed under something heavy
+      if (v.flat) {
+        v.y = v.vx = v.vy = 0;
+        this.ev.push({ e: 'crush', vic: v.id, x: v.x });
+      }
+    }
+  }
+
+  private draw() {
+    this.phase = 'ko';
+    this.pt = 0;
+    this.proj = [];
+    this.drawn = true;
+    this.ev.push({ e: 'draw' });
   }
 
   private flow() {
@@ -447,9 +481,11 @@ export class Sim {
       this.ev.push({ e: 'fight' });
     } else if (this.phase === 'fight') {
       this.clock--;
+      if (this.clock > 0 && this.clock <= COUNTDOWN * 60 && this.clock % 60 === 0)
+        this.ev.push({ e: 'tick', n: this.clock / 60 });
       if (this.clock <= 0) {
         if (a.hp === b.hp) {
-          this.startRound();
+          this.draw();
           return;
         }
         const l = a.hp < b.hp ? a : b;
@@ -459,9 +495,10 @@ export class Sim {
     } else if (this.phase === 'dizzy') {
       if (this.pt > 420) this.collapse(this.f[other(this.winner)]);
     } else if (this.phase === 'ko' && this.pt > 170) {
-      if (this.f[this.winner].wins >= 2) this.finish(this.f[other(this.winner)].flat);
+      if (!this.drawn && this.f[this.winner].wins >= 2) this.finish(this.f[other(this.winner)].flat);
       else {
-        this.round++;
+        this.sudden = this.drawn;
+        if (!this.drawn) this.round++;
         this.startRound();
       }
     }
@@ -1212,8 +1249,8 @@ export class Sim {
       }
     }
     // a powered-up special doesn't pay for the next one
-    if (a.mv !== 'super' && !a.amp) a.meter = Math.min(100, a.meter + d * 1.7);
-    v.meter = Math.min(100, v.meter + d * 1.1);
+    if (a.mv !== 'super' && !a.amp) a.meter = Math.min(100, a.meter + d * 1.4);
+    v.meter = Math.min(100, v.meter + d * 0.9);
     // ordinary hits are judged together in contact(); an ultimate has the opponent to itself
     if (sup && v.hp <= 0 && this.phase === 'fight') this.kill(v, true);
     return d;
@@ -1594,13 +1631,9 @@ export class Sim {
       const h = hits[v.id];
       return h ? [{ v, h, dmg: h.spec.dmg * CHARS[v.ch].dmgTaken }] : [];
     });
-    // One burst can catch both. Whoever had less health falls first, and a dead heat replays the round.
-    if (hurt.length === 2 && a.hp === b.hp && hurt.every((q) => q.dmg >= q.v.hp)) {
-      this.startRound();
-      return;
-    }
-    hurt.sort((p, q) => p.v.hp - q.v.hp);
-    for (const { v, h, dmg } of hurt) if (this.phase === 'fight') this.burn(v, h, dmg);
+    // one burst can catch both, so judge once both have been hurt
+    for (const { v, h, dmg } of hurt) this.burn(v, h, dmg);
+    this.judge();
   }
 
   /** A stage hazard hurts a fighter. Nobody gets combo or meter credit for it. */
@@ -1623,7 +1656,6 @@ export class Sim {
     v.vx = dir * h.kb;
     v.y = Math.min(v.y, -2);
     v.hp = Math.max(0, v.hp - dmg);
-    if (v.hp <= 0) this.kill(v, false);
   }
 
   private push() {
