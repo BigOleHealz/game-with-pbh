@@ -10,6 +10,7 @@ import {
   bindKey,
   bindPad,
   CHANNELS,
+  DIFFICULTIES,
   LEVELS,
   MAX_VOLUME,
   QUALITIES,
@@ -67,7 +68,7 @@ export function items(game: Game): Item[] {
   if (game.page === 'moves') return [];
   if (game.screen === 'title')
     return [
-      { name: 'FIGHT THE CPU', go: (pad) => choose(game, '1p', pad) },
+      cpuFight(game),
       { name: 'TWO PLAYERS', go: (pad) => choose(game, '2p', pad) },
       { name: 'WATCH A SLAUGHTER', go: () => choose(game, 'demo') },
       { name: 'SETTINGS', go: () => open(game, 'settings') },
@@ -87,6 +88,16 @@ export function items(game: Game): Item[] {
     { name: 'CHANGE FIGHTERS', go: () => reselect(game) },
     home,
   ];
+}
+
+/** A solo fight. Left and right on the line set how hard the CPU is. */
+function cpuFight(game: Game): Item {
+  const level = option('', DIFFICULTIES, settings.cpu, (v) => (settings.cpu = v));
+  return {
+    name: `FIGHT THE CPU  ◀ ${settings.cpu.toUpperCase()} ▶`,
+    go: (pad) => choose(game, '1p', pad),
+    turn: level.turn,
+  };
 }
 
 /** A line that steps through a list of values. Choosing it wraps round; left and right stop at the ends. */
