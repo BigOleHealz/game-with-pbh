@@ -33,15 +33,15 @@ Your browser opens on the title screen. Chrome is the best bet for frame rate.
 - **Boulders:** stand at one and press light + heavy to lift it. Any attack then throws it, or slams it down up close. Block it for a quarter of the damage, duck under a throw, or hit the carrier to make them drop it. If it kills, it flattens.
 - **Throws:** light + kick up close, and hold back to throw them behind you. A throw goes straight through a block, but loses to jumps and light attacks. Grabbed? Press light + kick at once to break free.
 - **Wall smashes:** throw someone hard into either end of the arena (a rush, a sweep or a boulder will do it) and they stick to the wall, open to one more hit. After a throw the wall hurts, but there is no extra hit.
-- **Hazards:** the blood lake has a mouth in the middle of the floor. When it opens and 危 appears, get out before it bites. It hurts both players the same, can't be blocked, and can be switched off on the arena screen with up or down. Between bites, the giant eye picks the spot halfway between the fighters, stares at it, and burns it.
+- **Hazards:** the blood lake has a mouth in the middle of the floor. When it opens and glows, get out before it bites. It hurts both players the same, can't be blocked, and can be switched off on the arena screen with up or down. Between bites, the giant eye picks the spot halfway between the fighters, stares at it, and burns it.
 - **Gates:** a wooden gate stands behind each player. Send someone flying into it twice, or throw a boulder at it once, and it comes down in pieces. It is back 25 seconds later.
 - **Rising blood:** the lake reddens and rises with every bit of damage done in a match, until it covers the floor. The eye turns to look at the worst hits.
 - Down + heavy launches, down + kick sweeps.
 - **Chains:** any attack that connects goes straight into a stronger one: light, kick, heavy, special, ultra. Up to three lights in a row. Press the next button early and it waits its turn.
 - **Air combos:** when a launcher hits, hold up to jump after them, then light, kick, heavy. The heavy slams them into the floor and they bounce, so there is time for more.
 - Light, heavy and kick are different attacks in the air. The harder the attack, the longer you are open if it misses.
-- **Counter hits:** hit someone while they wind up or swing and it does 20% more damage and stuns for longer. You will see COUNTER! and hear a rising note.
-- **Finisher:** when END THEM appears, get close and press heavy.
+- **Counter hits:** hit someone while they wind up or swing and it does 20% more damage and stuns for longer. You will see a blue flash and hear a rising note.
+- **Finisher:** when END THEM appears, get close and press heavy. Every control is in the pause menu's move list.
 - **Settings** also has volume for master, music, effects and voices, graphics quality (automatic or fixed), and new keys and controller buttons for each player. Choices are saved in the browser, and **Reset to defaults** clears them.
 - `P` or `Esc` pauses, for the move list, settings, restart and quit. `M` mutes.
 - Two attacks pressed on the same frame: the stronger one comes out (ultra, special, heavy, kick, light).
@@ -100,11 +100,11 @@ TypeScript, Vite and three.js, with no asset files. All art, animation, sound an
 | `src/looks/` | Each fighter's colours, poses and drawing |
 | `src/fighterView.ts`, `src/rig.ts`, `src/poses.ts` | What all fighters share: skeleton, cel shading, hair and cloth physics |
 | `src/impact.ts` | How hard each kind of hit lands: pause, shake, gore, sparks and rumble, in one table |
-| `src/fx.ts` | Blood, dismemberment, sparks, manga lettering |
+| `src/fx.ts` | Blood, dismemberment, sparks |
 | `src/gore.ts`, `src/goreArt.ts` | Organs, bones, severed parts and intestines: how they move (no drawing), and how they look |
 | `src/post.ts` | Full-screen shaders: the sky, feedback trails, kaleidoscope, bloom, impact frames |
 | `src/stage.ts`, `src/backdrops.ts`, `src/lake.ts` | Builds the current arena, the list of arena scenery, and the scenery of the blood lake |
-| `src/hud.ts` | Interface |
+| `src/hud.ts` | What shows during a fight: slim bars, round marks, the clock, and one callout of a second at most. Keep words off the gore: how-tos go in the pause menu's move list |
 | `src/foley.ts` | The raw sounds: bones, wet meat, steel, stone. Each is built from noise and sine waves, in several takes |
 | `src/audio.ts` | Which of those sounds each hit is made of, plus the music and volumes |
 
