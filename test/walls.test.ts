@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { AI } from '../src/ai.ts';
-import { CHARS, ROSTER, type CharId } from '../src/moves.ts';
+import { CHARS, BOSS, ROSTER, type CharId } from '../src/moves.ts';
 import { noInput, Sim, SPLAT, type Ev, type Input } from '../src/sim.ts';
 import { STAGES } from '../src/stages.ts';
+
+/** The boss of the ladder has to work like everyone else. */
+const ALL = [...ROSTER, BOSS];
 
 /** A round under way with fighter 0 attacking towards the wall on side `dir`, `gap` from a victim `off` it. */
 function setup(dir: 1 | -1, off = 60, gap = 150, a: CharId = 'vesna', b: CharId = 'gozan') {
@@ -24,7 +27,7 @@ function setup(dir: 1 | -1, off = 60, gap = 150, a: CharId = 'vesna', b: CharId 
 const splats = (ev: Ev[]) => ev.filter((e) => e.e === 'splat').length;
 
 test('everyone can launch someone into either wall and land exactly one more hit', () => {
-  for (const id of ROSTER)
+  for (const id of ALL)
     for (const dir of [1, -1] as const) {
       const { f, v, seen, step, until, toward } = setup(dir, 200, 150, id);
       step({ ...toward, press: 'sp' }); // the rush
@@ -90,7 +93,7 @@ test('the lake hazards are as far from one player as the other, warn for over a 
 });
 
 test('there is time to walk out of the lake hazard once it warns, for everyone', () => {
-  for (const id of ROSTER) {
+  for (const id of ALL) {
     const s = new Sim(id, id), now = () => s.arena.hazards[0].st;
     while (now() !== 'warn') s.step([noInput(), noInput()]);
     s.f[0].x = -5; s.f[1].x = 700;
@@ -100,7 +103,7 @@ test('there is time to walk out of the lake hazard once it warns, for everyone',
 });
 
 test('there is time to walk out of the stare of the eye, for everyone', () => {
-  for (const id of ROSTER) {
+  for (const id of ALL) {
     const s = new Sim(id, id), eye = s.arena.hazards[1], now = () => eye.st;
     while (now() === 'rest') { s.step([noInput(), noInput()]); s.f[0].x = 395; s.f[1].x = 405; }
     assert.ok(Math.abs(eye.x - 400) < 1, 'it aims at the middle of them');

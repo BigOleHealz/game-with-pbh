@@ -196,6 +196,7 @@ Nothing in `src/fighters` depends on this file, so the drawing can change comple
 ## 3. Add them to the roster
 
 - `src/moves.ts`: import `nova` and add it to `roster`. This sets the order on fighter select, which makes room by itself.
+- `src/endings.ts`: what becomes of them after they win the arcade ladder, as three short lines and the props around them. A test fails without one. The ladder itself needs nothing.
 - `src/voices.ts`: add a voice to `VOICES`: how their throat sounds, their name, their three finishers and at least one line of their own. Lines are spelled in the sounds listed in `src/voice.ts`, with 1 or 2 after the vowels to stress. Don't imitate a real person. The build fails if you forget.
 - `src/looks/index.ts`: import the look and add it to `LOOKS`. The build fails if you forget.
 

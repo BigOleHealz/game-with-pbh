@@ -7,8 +7,9 @@ import { settings } from './settings.ts';
 import type { State } from './sim.ts';
 import { shown } from './shown.ts';
 import { reel, type Reel } from './cinema.ts';
+import { endingOf } from './endings.ts';
 import { between, rope, snore, type Prop } from './ultimates/show.ts';
-import { arena, pauseMenu, results, select, title } from './screens.ts';
+import { arena, ending, ladder, pauseMenu, results, select, title } from './screens.ts';
 import { practice } from './trainingView.ts';
 
 export const $ = (id: string) => document.getElementById(id) as HTMLCanvasElement;
@@ -118,7 +119,11 @@ export function render(game: Game) {
     props(game, c, r);
     fx.drawBits(c);
   });
-  world.set([...(r?.cut.set?.(scene(game, r)) ?? []), ...game.antics.placed]);
+  world.set([
+    ...(r?.cut.set?.(scene(game, r)) ?? []),
+    ...(game.screen === 'ending' ? endingOf(s.f[0].ch).set(game.tale.n) : []),
+    ...game.antics.placed,
+  ]);
   world.bleed(fx, game.scale * cam.z, !game.xray);
   world.render(
     cam,
@@ -146,6 +151,8 @@ export function render(game: Game) {
     if (game.paused) pauseMenu(game, h);
   } else if (game.screen === 'title') title(game, h);
   else if (game.screen === 'arena') arena(game, h);
+  else if (game.screen === 'ladder') ladder(game, h);
+  else if (game.screen === 'ending') ending(game, h);
   else select(game, h);
   if (game.showInput) overlay(game, h);
   // some browsers only unlock audio on a click or key press, never on a controller button

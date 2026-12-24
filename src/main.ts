@@ -7,13 +7,15 @@ import { Camera, H, W, type Aim } from './camera.ts';
 import { FighterView } from './fighterView.ts';
 import { STUFF, duckFor } from './blow.ts';
 import { frame, reel, type Reel } from './cinema.ts';
+import { endingOf, LINES_AT, OVER } from './endings.ts';
 import { Fx, type Drop } from './fx.ts';
 import { Hud } from './hud.ts';
 import { blockFeel, hitFeel, impactFrames, type Feel } from './impact.ts';
 import { clearQueue, held, listen, pressed, readPads, readPlayer, rumble, type Pad } from './input.ts';
 import { LOOKS } from './looks/index.ts';
+import { arenaOf, foe as nextFoe, levelOf, type Run } from './ladder.ts';
 import { closeAll, key, padPress, rival, type ArenaPick, type Page, type Pick } from './menus.ts';
-import { CHARS, ROSTER, type CharId } from './moves.ts';
+import { BOSS, CHARS, ROSTER, type CharId } from './moves.ts';
 import { tension } from './music.ts';
 import type { PostState } from './post.ts';
 import { $, mk, render } from './render.ts';
@@ -34,9 +36,9 @@ const params = new URLSearchParams(location.search);
 const STEP = 1000 / 60,
   /** How fast the game runs in slow motion. */
   SLOW = 0.38;
-type Screen = 'title' | 'select' | 'arena' | 'fight';
+type Screen = 'title' | 'select' | 'arena' | 'ladder' | 'fight' | 'ending';
 /** The menu music builds up towards the fight. */
-const MENU = { title: 0.26, select: 0.4, arena: 0.6 };
+const MENU = { title: 0.26, select: 0.4, arena: 0.6, ladder: 0.6, ending: 0.26 };
 
 interface Scene {
   who: 0 | 1;
@@ -94,6 +96,11 @@ export class Game {
   /** A solo fight against a dummy, for practice. */
   practicing = false;
   training = new Training();
+  /** The ladder was chosen on the title, and the climb once it is under way. */
+  climbing = false;
+  run: Run | null = null;
+  /** Ticks into the ending on screen, and how many of its lines are up. */
+  tale = { n: 0, lines: 0 };
   /** Counts down after each player's last press, to light up their name on the select screen. */
   lit = [0, 0];
   /** Reduced flashing. */
@@ -261,7 +268,7 @@ export class Game {
     this.prizes = [];
   }
   private opponent(mode: Mode) {
-    return new AI(1, mode === '1p' ? CPU[settings.cpu] : 0.5);
+    return new AI(1, mode !== '1p' ? 0.5 : this.run ? levelOf(this.run) : CPU[settings.cpu]);
   }
   /** Whether what is on screen is a practice fight, and not the demo behind a menu. */
   get inPractice() {
@@ -941,6 +948,10 @@ export class Game {
     const u = this.ultimate(),
       s = this.sim,
       close = this.closeUp();
+    if (this.screen === 'ending') {
+      const [a, b] = this.views;
+      return frame(endingOf(s.f[0].ch).shots, this.tale.n, a, b, [s.f[0].x, s.f[0].x], 1);
+    }
     if (close || this.xray) {
       const was = this.xray;
       this.xray = !!close;
@@ -1040,6 +1051,8 @@ export class Game {
   }
 
   inputs(): [Input, Input] {
+    // on the ladder they only size each other up
+    if (this.screen === 'ladder') return [noInput(), noInput()];
     if (this.mode === 'demo') return [this.ais[0].think(this.sim), this.ais[1].think(this.sim)];
     if (this.mode === '1p')
       return [
@@ -1067,6 +1080,7 @@ export class Game {
       if (e.e === 'win') this.prizes = this.awards.give(s, this.antics.done);
     }
     if (!frozen) this.awards.tick(s);
+    if (this.run && this.screen === 'fight' && s.phase !== 'end') this.run.ticks++;
     if (this.inPractice) this.training.after(s);
     const [v, w] = this.views;
     v.talk = this.speaker.mouth(0);
@@ -1103,8 +1117,10 @@ export class Game {
     // the prizes are nailed up one by one
     if (this.screen === 'fight' && s.phase === 'end' && this.prizes[PRIZE_AT.indexOf(s.pt)]) this.snd.nail();
     this.hud.update(this.slow > 0 ? 1 / SLOW : 1);
-    if (this.screen !== 'fight' && s.phase === 'end' && s.pt > 150) {
+    if (this.screen === 'ending') this.tell();
+    else if (this.screen !== 'fight' && s.phase === 'end' && s.pt > 150) {
       if (this.screen === 'arena') this.preview();
+      else if (this.screen === 'ladder') this.toLadder(true);
       else {
         const a = ROSTER[Math.floor(Math.random() * ROSTER.length)];
         this.start(a, rival(a), 'demo');
@@ -1236,7 +1252,8 @@ export class Game {
     this.begin(a.ch, b.ch, this.mode);
   }
   home() {
-    this.practicing = this.paused = false;
+    this.practicing = this.paused = this.climbing = false;
+    this.run = null;
     closeAll(this);
     this.speaker.hush();
     this.screen = 'title';
@@ -1253,6 +1270,67 @@ export class Game {
     this.start(p, b === 'random' ? rival(p) : b, 'demo');
     this.sim.ev.length = 0;
     this.mode = mode;
+  }
+
+  /** The screen between the fights of the ladder, with the two of them waiting behind it. */
+  toLadder(quiet = false) {
+    const run = this.run!,
+      { mode } = this;
+    this.speaker.hush();
+    this.stageId = arenaOf(run);
+    this.start(run.you, nextFoe(run), 'demo');
+    this.sim.ev.length = this.sim.arena.hazards.length = 0;
+    this.mode = mode;
+    if (quiet) return;
+    closeAll(this);
+    this.screen = 'ladder';
+    this.speaker.boast(1, nextFoe(run), 0.5);
+  }
+  /** The next fight of the ladder, or the same one again. */
+  climb() {
+    const run = this.run!;
+    this.begin(run.you, nextFoe(run), '1p', arenaOf(run));
+  }
+  /** What the winner of the ladder does with the rest of their life. */
+  toEnding() {
+    const ch = this.run!.you,
+      { mode } = this;
+    this.speaker.hush();
+    this.stageId = endingOf(ch).arena;
+    this.start(ch, BOSS, 'demo');
+    this.mode = mode;
+    const s = this.sim,
+      [f, v] = s.f;
+    s.ev.length = 0;
+    s.phase = 'end';
+    s.pt = 0;
+    s.winner = 0;
+    f.st = 'win';
+    f.t = f.x = 0;
+    f.face = 1;
+    v.x = 300;
+    v.hidden = true;
+    this.snap();
+    this.tale = { n: 0, lines: 0 };
+    closeAll(this);
+    this.screen = 'ending';
+  }
+  private tell() {
+    const { tale } = this,
+      { sounds = [], every } = endingOf(this.sim.f[0].ch);
+    tale.n++;
+    if (tale.n === LINES_AT[tale.lines]) this.nextLine();
+    for (const [at, s] of sounds) if (at === tale.n) this.snd.antic(s);
+    if (every && tale.n < OVER && tale.n % every[0] === 0) this.snd.antic(every[1]);
+  }
+  /** Bring up the next line of the ending. Returns whether there was one. */
+  nextLine() {
+    const { tale } = this;
+    if (tale.lines === LINES_AT.length) return false;
+    // the scene keeps up with whoever reads fast
+    tale.n = Math.max(tale.n, LINES_AT[tale.lines++]);
+    this.snd.nail();
+    return true;
   }
 
   /** Players whose controller is gone. */
