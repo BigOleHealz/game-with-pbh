@@ -1,7 +1,7 @@
 import type { Move, MoveId } from '../moves.ts';
 
 /** Bare-knuckle moves shared by the fighters who carry no weapon. Each changes the ones that make them different. */
-export const brawler: Record<MoveId, Move> = {
+export const brawler: Record<Exclude<MoveId, 'dsp' | 'bsp'>, Move> = {
   lp: { s: 5, a: 3, r: 10, dmg: 4.5, box: [30, -260, 140, 65], kb: 5, hs: 16, gore: 1, kind: 'blunt' },
   hp: {
     s: 13,

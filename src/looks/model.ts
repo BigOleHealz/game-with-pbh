@@ -14,7 +14,8 @@ export interface ModelLook {
   /** rim, glow and glow2 light the fighter. a dyes the second player's clothes. */
   pal: [Partial<Palette>, Partial<Palette>];
   poses?: Record<string, Pose>;
-  attacks?: Partial<Record<MoveId, Atk>>;
+  /** The down and back specials are each fighter's own. */
+  attacks: Partial<Record<MoveId, Atk>> & Record<'dsp' | 'bsp', Atk>;
   throws: Record<'fwd' | 'back', Grapple>;
   finisher: Look['finisher'];
   drawShot: Look['drawShot'];
@@ -36,7 +37,7 @@ export const brawler: Record<string, Pose> = {
   win: [-8, -16, -24, 60, 160, 178, -16, -14, 16, 2, 0, 0],
   dead: [-4, -30, 165, 150, -60, -90, 6, -30, 28, 4, -89, 0],
 };
-export const strikes: Record<MoveId, Atk> = {
+export const strikes: Record<Exclude<MoveId, 'dsp' | 'bsp'>, Atk> = {
   lp: {
     wind: [6, 0, -20, 110, 50, 120, -26, -50, 30, -12, 0, 0],
     hit: [26, -8, 88, 90, 30, 126, -36, -54, 48, 0, 0, 0],
@@ -48,6 +49,7 @@ export const strikes: Record<MoveId, Atk> = {
   lk: {
     wind: [-8, 0, 20, 110, 30, 110, 92, -20, -8, -24, 0, 0],
     hit: [-30, 14, -10, 80, 10, 90, 106, 98, -6, -16, 0, 0],
+    still: true,
   },
   cl: {
     wind: [26, -8, -10, 95, 40, 118, ...CROUCH, 0, 0],
@@ -60,6 +62,7 @@ export const strikes: Record<MoveId, Atk> = {
   clk: {
     wind: [30, -10, 45, 110, 20, 104, ...CROUCH, 0, 0],
     hit: [-30, 16, -30, 10, -60, -10, 72, 78, 62, -84, 0, 0],
+    still: true,
   },
   alp: {
     wind: [0, 0, -30, 110, 50, 120, 24, -62, 76, -44, 0, 0],
@@ -68,6 +71,7 @@ export const strikes: Record<MoveId, Atk> = {
   alk: {
     wind: [-10, 0, 30, 120, 40, 110, 88, -40, 60, -70, 0, 0],
     hit: [-24, 12, -20, 60, 20, 90, 74, 66, 40, -86, 0, 0],
+    still: true,
   },
   ahp: {
     wind: [-12, 0, 160, 200, 60, 130, 30, -60, 80, -50, 0, 0],

@@ -1,6 +1,6 @@
 // How hard each hit lands. Its pause, shake, gore, sparks and rumble are all set here, so the steps between
 // a jab and a killing blow stay clear. The fight rules use only `stop`. Sounds are in audio.ts.
-import type { MoveId } from './moves.ts';
+import { isSpecial, type MoveId } from './moves.ts';
 
 /** From weakest to strongest. A counter hit is one of these with COUNTER on top. */
 export const POWERS = ['light', 'heavy', 'special', 'kill'] as const;
@@ -63,6 +63,6 @@ export function impactFrames(p: Power, counter = false): number[] {
 export const COUNTER_HIT = { dmg: 1.2, stun: 6 };
 
 export function powerOf(mv: MoveId): Power {
-  if (mv === 'sp' || mv === 'fsp' || mv === 'super') return 'special';
+  if (isSpecial(mv) || mv === 'super') return 'special';
   return mv === 'hp' || mv === 'chp' || mv === 'ahp' ? 'heavy' : 'light';
 }

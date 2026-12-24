@@ -1,11 +1,21 @@
+import { CHARS, type Trait } from './moves.ts';
 import type { FighterView } from './fighterView.ts';
-import type { Fighter, Sim } from './sim.ts';
+import { AMP, type Fighter, type Sim } from './sim.ts';
 type C2 = CanvasRenderingContext2D;
 const LAT = 'Impact,"Haettenschweiler","Arial Narrow Bold","Anton",sans-serif',
   JP = '"Hiragino Mincho ProN","Hiragino Mincho StdN","Yu Mincho","Noto Serif CJK JP",serif';
 
 /** Ticks a callout may stay: never more than a second. */
 const MAX_CALL = 60;
+/** The colour of a mark of what only one fighter has. */
+const MARKS: Record<Trait['kind'], string> = {
+  wounds: '#ff1f4b',
+  plates: '#b9b2cc',
+  ammo: '#ff9a3a',
+  count: '#ffffff',
+  temper: '#ff5a1f',
+  drowsy: '#b48aff',
+};
 
 export function text(
   c: C2,
@@ -154,7 +164,19 @@ export class Hud {
       c.fill();
       c.stroke();
     }
-    // super meter
+    // marks of what only this fighter has
+    const { kind, max } = CHARS[f.ch].trait;
+    for (let i = 0; i < max; i++) {
+      const on = f.pips > i;
+      c.fillStyle = on ? MARKS[kind] : '#1c0a26';
+      c.strokeStyle = on ? '#fff' : 'rgba(255,255,255,.5)';
+      c.lineWidth = 1.5;
+      c.beginPath();
+      c.arc(X(0.86 - i * 0.035), y + H + 13, on && f.pips === max ? 5 + Math.sin(t * 0.25) : 4.5, 0, 7);
+      c.fill();
+      c.stroke();
+    }
+    // super meter, in thirds: each powers up a special
     const mx = x0,
       my = 704,
       mw = 300,
@@ -184,6 +206,8 @@ export class Hud {
     c.lineTo(mx + d * mm, my + 6);
     c.lineTo(mx, my + 6);
     c.fill();
+    c.fillStyle = '#0a0014';
+    for (let k = AMP; k < 99; k += AMP) c.fillRect(mx + (d * mw * k) / 100 - 1, my, 2, 6);
   }
 
   draw(c: C2, s: Sim, t: number) {

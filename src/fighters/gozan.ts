@@ -8,7 +8,7 @@ export const gozan: CharDef = {
   jump: 18,
   half: 46,
   height: 330,
-  dmgTaken: 0.614,
+  dmgTaken: 0.663,
   moves: {
     lp: { s: 6, a: 3, r: 10, dmg: 5, box: [30, -270, 145, 70], kb: 6, hs: 16, gore: 1, kind: 'blunt' },
     hp: {
@@ -103,6 +103,7 @@ export const gozan: CharDef = {
       land: 12,
     },
     sp: {
+      name: 'PIT WAVE',
       s: 20,
       a: 2,
       r: 24,
@@ -117,6 +118,8 @@ export const gozan: CharDef = {
       lvl: 'low',
     },
     fsp: {
+      name: 'BULL CHARGE',
+      armor: true,
       s: 14,
       a: 14,
       r: 22,
@@ -128,6 +131,38 @@ export const gozan: CharDef = {
       kind: 'blunt',
       adv: 17,
       kd: true,
+    },
+    // a stamp that shakes the floor on both sides
+    dsp: {
+      name: 'GRAVE STOMP',
+      s: 19,
+      a: 4,
+      r: 25,
+      dmg: 9,
+      box: [-240, -50, 480, 50],
+      kb: 7,
+      hs: 26,
+      gore: 2,
+      kind: 'blunt',
+      kd: true,
+      lvl: 'low',
+    },
+    // slow enough to see coming, and no block will stop it
+    bsp: {
+      name: 'SKULL SPLITTER',
+      s: 32,
+      a: 4,
+      r: 27,
+      dmg: 16,
+      box: [10, -330, 170, 300],
+      kb: 8,
+      hs: 34,
+      gore: 6,
+      kind: 'blunt',
+      kd: true,
+      lvl: 'crush',
+      armor: true,
+      adv: 5,
     },
     super: {
       s: 8,
@@ -141,6 +176,19 @@ export const gozan: CharDef = {
       kind: 'blunt',
       adv: 21,
     },
+  },
+  amped: {
+    sp: { dmg: 14, up: 17, proj: { y: 0, speed: 15, box: [-50, -140, 100, 140], hitY: -100 } },
+    fsp: { dmg: 19, adv: 22, gore: 6 },
+    dsp: { dmg: 12, box: [-380, -60, 760, 60], up: 15, gore: 4 },
+    bsp: { dmg: 23, adv: 11, gore: 7 },
+  },
+  trait: {
+    kind: 'plates',
+    name: 'ASH HIDE',
+    tip: 'BULL CHARGE AND SKULL SPLITTER SHRUG OFF A HIT FOR EACH PLATE. THEY GROW BACK',
+    max: 3,
+    every: 300,
   },
   combos: {
     easy: ['lp', 'lk', 'hp'],
