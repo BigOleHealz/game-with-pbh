@@ -7,9 +7,14 @@
     "dev": "vite --open",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "node --test test/*.test.ts"
+    "test": "node --test --experimental-test-coverage --test-coverage-include=src/sim.ts --test-coverage-include=src/moves.ts --test-coverage-include=src/ai.ts --test-coverage-lines=90 --test-coverage-functions=90 test/*.test.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.test.json",
+    "test:smoke": "playwright test",
+    "ci": "npm run typecheck && npm test && npm run build && npm run test:smoke"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^24.19.5",
     "typescript": "^7.1.2",
     "vite": "^8.4.5"
   }

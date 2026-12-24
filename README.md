@@ -51,3 +51,7 @@ TypeScript and Vite, with no runtime dependencies and no asset files. All art, a
 | `src/stage.ts`, `src/hud.ts`, `src/audio.ts` | Background, interface, synthesised sound |
 
 `npm test` runs the fight logic tests. `npm run build` type-checks and builds to `dist/`. Adding `?debug` to the URL exposes `g` (the game) and `sheet(frames, every)` in the console.
+
+`npm run ci` runs everything GitHub Actions runs on each push and pull request: type checks, tests, the build and a browser smoke test that starts a fight (first time only: `npx playwright install chromium`, or set `PW_CHANNEL=chrome` to use your own Chrome).
+
+New or changed fight rules come with their own tests in `test/`. `npm test` fails if line or function coverage of `sim.ts`, `moves.ts` and `ai.ts` drops below 90%.
