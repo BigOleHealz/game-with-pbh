@@ -5,7 +5,10 @@ import { KINDS } from '../src/gore.ts';
 import { shown } from '../src/shown.ts';
 import { organs } from '../src/world/organs.ts';
 
-const all = organs();
+const all = organs(),
+  rough = organs(true),
+  /** Those for up close and those for further away. */
+  both = [...Object.entries(all), ...Object.entries(rough).map(([k, g]) => [`rough ${k}`, g] as const)];
 
 test('every kind of loose piece has a shape', () => {
   for (const k of Object.keys(KINDS)) assert.equal(k in all, k !== 'body', k);
@@ -82,7 +85,7 @@ test('what a scene holds up stays where the scene drew it', () => {
 });
 
 test('organs are closed, so that they are solid from every side', () => {
-  for (const [name, g] of Object.entries(all)) {
+  for (const [name, g] of both) {
     const p = g.attributes.position,
       ix = g.index!.array,
       // corners at the same place are the same corner
@@ -105,7 +108,7 @@ test('organs are closed, so that they are solid from every side', () => {
 
 test('the outside of an organ is its outside', () => {
   const [a, b, c] = [new Vector3(), new Vector3(), new Vector3()];
-  for (const [name, g] of Object.entries(all)) {
+  for (const [name, g] of both) {
     const p = g.attributes.position,
       n = g.attributes.normal,
       ix = g.index!.array;
@@ -122,7 +125,7 @@ test('the outside of an organ is its outside', () => {
     assert.ok(volume > 0, `${name} is inside out`);
     const area = wrong / 2;
     assert.ok(
-      area < 0.02 * volume ** (2 / 3) * 6,
+      area < (name.startsWith('rough') ? 0.03 : 0.02) * volume ** (2 / 3) * 6,
       `${name}: ${area.toFixed(1)} of its surface is lit from the wrong side`,
     );
   }
@@ -131,4 +134,16 @@ test('the outside of an organ is its outside', () => {
 test('the full number of organs is cheap enough to draw', () => {
   const each = Object.values(all).map((g) => g.index!.count / 3);
   assert.ok(Math.max(...each) < 4500, `${Math.max(...each)} triangles in the largest`);
+});
+
+test('rough organs are much cheaper, and as large as the others', () => {
+  const sum = (o: typeof all) => Object.values(o).reduce((n, g) => n + g.index!.count / 3, 0);
+  assert.ok(sum(rough) < 0.5 * sum(all), `${sum(rough)} triangles against ${sum(all)}`);
+  for (const [k, g] of Object.entries(rough)) {
+    const [a, b] = [g, all[k as keyof typeof all]].map((q) => {
+      q.computeBoundingSphere();
+      return q.boundingSphere!.radius;
+    });
+    assert.ok(Math.abs(a / b - 1) < 0.1, `${k} changes size from ${b.toFixed(1)} to ${a.toFixed(1)}`);
+  }
 });
