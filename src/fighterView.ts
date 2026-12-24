@@ -1,7 +1,7 @@
 // Turns sim state into a posed, inked, cel-shaded character with cloth and hair physics.
 // What is particular to each fighter comes from their Look, in src/looks.
 import { LOOKS } from './looks/index.ts';
-import { CHARS, type CharId } from './moves.ts';
+import { CHARS, isSpecial, moveOf, type CharId } from './moves.ts';
 import { HEAVE, mix, PINNED, wrestle, type Pose } from './poses.ts';
 import {
   clamp,
@@ -71,7 +71,7 @@ export class FighterView {
       t = this.time;
     if (f.st === 'finish') return this.look.finisher(s.pt);
     if (f.st === 'attack' && f.mv) {
-      const m = CHARS[this.ch].moves[f.mv],
+      const m = moveOf(this.ch, f.mv, f.amp),
         a = A[f.mv];
       if (f.lock) {
         const { every, hits, end } = CHARS[this.ch].ultra,
@@ -81,7 +81,9 @@ export class FighterView {
       }
       if (f.t < m.s - 2) return [a.wind, 0.45];
       if (f.t < m.s + m.a) return [a.hit, 0.62];
-      if (f.t < m.s + m.a + m.r * 0.45) return [a.follow ?? a.hit, 0.35];
+      const caught = m.parry && f.landed;
+      if (f.t < m.s + m.a + m.r * (caught ? 0.7 : 0.45))
+        return m.parry && !f.landed ? [a.hit, 0.35] : [a.follow ?? a.hit, caught ? 0.8 : 0.35];
       return [f.y < 0 ? P.jump : P.idle, 0.2];
     }
     if (f.st === 'throw') {
@@ -97,6 +99,10 @@ export class FighterView {
     if (f.st === 'hurl') return f.t < HURL.at - 1 ? [HEAVE.wind, 0.35] : [HEAVE.hurl, 0.5];
     if (f.st === 'smash') return f.t < SMASH.from ? [HEAVE.wind, 0.35] : [HEAVE.smash, 0.45];
     if (f.st === 'carry' && !f.vx) return [HEAVE.carry, 0.3];
+    if (f.st === 'asleep') {
+      const nod = Math.sin(t * 0.07);
+      return [P.dizzy.map((v, i) => v + (i === 0 ? 10 + nod * 5 : i === 1 ? 14 + nod * 10 : 0)), 0.12];
+    }
     const breathe = Math.sin(t * 0.08);
     if (f.st === 'walk' || f.st === 'carry') {
       const p = f.phase,
@@ -191,6 +197,7 @@ export class FighterView {
         : f.st === 'hurt' ||
             f.st === 'launched' ||
             f.st === 'splat' ||
+            f.st === 'asleep' ||
             f.st === 'held' ||
             f.st === 'dizzy' ||
             f.st === 'down'
@@ -203,20 +210,32 @@ export class FighterView {
               f.mv === 'super'
             ? 'rage'
             : 'cool';
-    this.aura += ((f.mv === 'super' || f.st === 'finish' ? 1 : f.meter >= 100 ? 0.45 : 0) - this.aura) * 0.1;
+    this.aura +=
+      ((f.mv === 'super' || f.st === 'finish'
+        ? 1
+        : f.amp
+          ? 0.9
+          : this.guarded(f)
+            ? 0.6
+            : f.meter >= 100
+              ? 0.45
+              : 0) -
+        this.aura) *
+      0.1;
     this.shadow = clamp(1 + f.y / 500);
     this.solve(f);
-    const a = f.st === 'attack' && f.mv ? CHARS[this.ch].moves[f.mv] : null;
+    const a = f.st === 'attack' && f.mv ? moveOf(this.ch, f.mv, f.amp) : null;
     const swing = this.look.finisherTrail;
     const on =
-      (!!a &&
-        f.mv !== 'lk' &&
-        f.mv !== 'clk' &&
-        f.mv !== 'alk' &&
-        (f.lock > 0 || (f.t > a.s * 0.55 && f.t < a.s + a.a + 5))) ||
+      (!!a && !this.look.attacks[f.mv!].still && (f.lock > 0 || (f.t > a.s * 0.55 && f.t < a.s + a.a + 5))) ||
       (f.st === 'finish' && !!swing && s.pt > swing[0] && s.pt < swing[1]);
     this.trail.push({ ...this.look.trail(this.j), on });
     if (this.trail.length > 9) this.trail.shift();
+  }
+
+  /** In the middle of an armored move, with a plate left to take a hit. */
+  private guarded(f: Fighter) {
+    return f.st === 'attack' && isSpecial(f.mv) && !!moveOf(this.ch, f.mv).armor && f.pips > 0;
   }
 
   /** Bend the arms to where a throw's hands should be, and bring the victim along if they fall short.

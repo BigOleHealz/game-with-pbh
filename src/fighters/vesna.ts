@@ -8,7 +8,7 @@ export const vesna: CharDef = {
   jump: 19,
   half: 32,
   height: 300,
-  dmgTaken: 0.787,
+  dmgTaken: 0.77,
   moves: {
     lp: { s: 5, a: 3, r: 10, dmg: 4, box: [30, -250, 145, 60], kb: 5, hs: 16, gore: 1, kind: 'slash' },
     hp: {
@@ -103,6 +103,7 @@ export const vesna: CharDef = {
       land: 12,
     },
     sp: {
+      name: 'CRESCENT MOON',
       s: 16,
       a: 2,
       r: 22,
@@ -115,6 +116,7 @@ export const vesna: CharDef = {
       proj: { y: -170, speed: 14, box: [-25, -80, 50, 150] },
     },
     fsp: {
+      name: 'GUILLOTINE RUSH',
       s: 11,
       a: 12,
       r: 20,
@@ -126,6 +128,34 @@ export const vesna: CharDef = {
       kind: 'slash',
       adv: 22,
       kd: true,
+    },
+    // out of sight, and back behind them
+    dsp: {
+      name: 'PETAL STEP',
+      s: 25,
+      a: 5,
+      r: 21,
+      dmg: 9,
+      box: [0, -300, 165, 270],
+      kb: 9,
+      hs: 24,
+      gore: 3,
+      kind: 'slash',
+      blink: 115,
+      ghost: [10, 22],
+    },
+    // sheathes the sword, and every cut opens
+    bsp: {
+      name: 'EXSANGUINATE',
+      s: 14,
+      a: 4,
+      r: 25,
+      dmg: 5,
+      box: [0, -290, 215, 260],
+      kb: 8,
+      hs: 27,
+      gore: 5,
+      kind: 'slash',
     },
     super: {
       s: 6,
@@ -140,10 +170,25 @@ export const vesna: CharDef = {
       adv: 26,
     },
   },
+  amped: {
+    sp: { dmg: 12, up: 14, proj: { y: -170, speed: 21, box: [-25, -100, 60, 190] } },
+    fsp: { dmg: 18, adv: 27, gore: 6 },
+    dsp: { dmg: 12, up: 16, gore: 5 },
+    bsp: { dmg: 10, box: [0, -300, 330, 290], gore: 7 },
+  },
+  trait: {
+    kind: 'wounds',
+    name: 'OPEN WOUNDS',
+    tip: 'HEAVIES AND SWORD SPECIALS LEAVE CUTS. EXSANGUINATE OPENS THEM ALL',
+    max: 3,
+    from: { hp: 1, chp: 1, ahp: 1, sp: 1, fsp: 1, dsp: 1 },
+    spend: 'bsp',
+    worth: 4,
+  },
   combos: {
     easy: ['lp', 'lk', 'hp'],
     medium: ['chp', 'jump', 'alp', 'alk', 'ahp'],
-    hard: ['lp', 'lk', 'chp', 'jump', 'alp', 'alk', 'ahp', 'chp', 'fsp'],
+    hard: ['lp', 'lk', 'chp', 'jump', 'alp', 'alk', 'ahp', 'chp', 'bsp'],
   },
   throws: {
     fwd: {

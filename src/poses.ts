@@ -2,7 +2,13 @@
  *  [lean, head, uArm1, fArm1, uArm2, fArm2, thigh1, shin1, thigh2, shin2, bodyRot, weapon] — 1 is the near side. */
 export type Pose = number[];
 /** Wind-up, contact, and an optional follow-through. */
-export type Atk = { wind: Pose; hit: Pose; follow?: Pose };
+export type Atk = {
+  wind: Pose;
+  hit: Pose;
+  follow?: Pose;
+  /** No streak behind the hands: kicks, and anything that isn't a swing. */
+  still?: boolean;
+};
 
 /** Both legs folded, for crouching poses. */
 export const CROUCH = [85, -30, 40, -78];

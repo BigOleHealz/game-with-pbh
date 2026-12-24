@@ -54,7 +54,7 @@ test('the core rules name no fighter', () => {
 for (const id of ROSTER)
   test(`${id}'s data makes sense`, () => {
     const { moves, ultra, finisher } = CHARS[id];
-    for (const [k, m] of Object.entries(moves)) assert.ok(m.proj ? m.proj.speed > 0 && !k.startsWith('a') && k !== 'super' : m.box[2] > 0 && m.box[3] > 0, k);
+    for (const [k, m] of Object.entries(moves)) assert.ok(m.proj ? (m.proj.speed > 0 || m.proj.life) && !k.startsWith('a') && k !== 'super' : m.rest || (m.box[2] > 0 && m.box[3] > 0), k);
     assert.ok(ultra.end > ultra.every * ultra.hits, 'the last blow comes after the other hits');
     for (const b of finisher.beats) assert.ok(('at' in b ? b.at : b.to) < finisher.kill.at, `${b.do} is over before the kill`);
     assert.ok(finisher.end > finisher.kill.at);

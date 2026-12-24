@@ -23,6 +23,7 @@ test('of attacks pressed on the same frame the stronger wins, in any order and o
   for (const [n, weak] of rank.entries())
     for (const strong of rank.slice(n + 1)) {
       if (weak[2] === 'lp' && (strong[2] === 'hp' || strong[2] === 'lk')) continue; // together these lift or throw
+      if (weak[2] === 'hp' && strong[2] === 'sp') continue; // and these power up a special
       for (const [a, b] of [[weak, strong], [strong, weak]]) {
         clearQueue();
         frame(a[0], b[0]);
@@ -102,4 +103,23 @@ test('light and kick together, or a few frames apart, throw on either device', (
   clearQueue(); // heavy and kick make nothing
   frame('KeyG', 'KeyH');
   assert.deepEqual([step().press, step().press], ['hp', null]);
+});
+
+test('heavy and special together are a powered-up special, in any order and on any device', () => {
+  for (const [a, b] of [['KeyG', 'KeyR'], ['KeyR', 'KeyG']]) {
+    clearQueue();
+    frame(a, b);
+    assert.deepEqual([step().press, step().press], ['ex', null]);
+  }
+  for (const [a, b] of [[3, 1], [1, 3]]) {
+    clearQueue();
+    frame(); queuePad(a, 0, 0); queuePad(b, 0, 0);
+    assert.deepEqual([step().press, step().press], ['ex', null]);
+    clearQueue();
+    frame(); queuePad(a, 0, 0); frame(); queuePad(b, 0, 40);
+    assert.equal([step().press, step().press][1], 'ex');
+    clearQueue();
+    frame(); queuePad(a, 0, 0); frame(); queuePad(b, 0, 200);
+    assert.notEqual([step().press, step().press][1], 'ex');
+  }
 });

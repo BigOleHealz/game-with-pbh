@@ -10,14 +10,14 @@ Copy whichever existing fighter is closer: `vesna.ts` is fast with long reach, `
 
 Distances are in pixels with the fighter's feet at 0, and up is negative. Times are in frames, 60 to a second.
 
-**Moves.** All twelve are needed:
+**Moves.** All fourteen are needed:
 
 | Move | Input |
 |---|---|
 | `lp`, `hp`, `lk` | light, heavy, kick |
 | `cl`, `chp`, `clk` | the same while crouching. `chp` should launch (`up`), `clk` should sweep (`kd`, `lvl: 'low'`) |
 | `alp`, `alk`, `ahp` | light, kick and heavy while jumping. `land` is how long a miss leaves them open on landing. Give `ahp` a `spike` so that it drives an airborne opponent into the floor and bounces them |
-| `sp`, `fsp` | special, and special while holding forward |
+| `sp`, `fsp`, `dsp`, `bsp` | special with no direction, and while holding forward, down or back. Each needs a `name` for the move list |
 | `super` | the lunge that starts the ultimate |
 
 **Projectiles.** Give a move a `proj` and it fires instead of hitting with its own `box`:
@@ -26,7 +26,34 @@ Distances are in pixels with the fighter's feet at 0, and up is negative. Times 
 proj: { y: -170, speed: 14, box: [-25, -80, 50, 150] }
 ```
 
-It works on any move except the air attacks and `super`. When `sp` fires, a fighter can only have one shot out, and pressing special again does `fsp`. The CPU uses `sp` from far away, so a projectile there suits it best.
+It works on any move except the air attacks and `super`. When `sp` fires, a fighter can only have one shot out, and pressing special again does `fsp`. A shot can also be a lob (`vy` and `g`), a trap (`speed: 0`, with `at`, `arm` and `life`) or a short-lived cloud (`life`).
+
+**Specials.** Give all four a different use, so that no one of them is always the best choice. `test/specials.test.ts` checks that none beats another at everything. These fields make them special, and work for any fighter:
+
+| Field | What it does |
+|---|---|
+| `lvl: 'crush'` | can't be blocked |
+| `pull` | drags them in instead of pushing them away |
+| `blink` | vanishes, and comes back behind them |
+| `ghost`, `duck` | can't be touched, or slides under high attacks |
+| `armor` | takes a hit and keeps going, for a fighter with the `plates` trait |
+| `parry` | waits to be struck, then hits back |
+| `rest` | hits nobody, and gives back meter or health |
+
+The CPU picks one by its fields and the distance (`suits` in `src/ai.ts`), so it can use a new fighter's specials without being told about them.
+
+**Powered-up specials.** `amped` says what changes in each special when it is powered up for a third of the meter. Anything left out stays the same:
+
+```ts
+amped: {
+  sp: { dmg: 14, kd: true },
+  fsp: { dmg: 18, adv: 24 },
+  dsp: { ghost: [1, 16] },
+  bsp: { hs: 44 },
+}
+```
+
+**Signature mechanic.** `trait` is the one thing this fighter has that others don't, shown as marks under the health bar. There are six kinds: `wounds`, `plates`, `ammo`, `count`, `temper` and `drowsy`. `Trait` in `src/moves.ts` explains each one. Its `tip` is a line in the pause menu's move list. A new kind needs its rule in `src/sim.ts`, a colour in `src/hud.ts`, and a reaction in `src/main.ts`.
 
 **Combos.** Three lists of moves, `easy` (three hits), `medium` (starts with a launcher) and `hard`. `'jump'` means holding up after the launcher hits. The CPU plays them, and `npm test` checks that every one works on every fighter, in the middle and in both corners.
 
@@ -98,7 +125,8 @@ If a finisher needs something new, add a kind of beat to `Beat` in `src/moves.ts
 This is the drawing: proportions, colours, poses, and a function for each body part. Copy a fighter again and change it piece by piece. `Look` in `src/rig.ts` lists every part.
 
 - **Colours** (`pal`) come in two sets. The second is used when both players pick the same fighter. A name ending in `S` is the shaded version of that colour.
-- **Poses** are lists of angles, explained at the top of `src/poses.ts`. `attacks` needs a wind-up and a hit for each of the twelve moves.
+- **Poses** are lists of angles, explained at the top of `src/poses.ts`. `attacks` needs a wind-up and a hit for each of the fourteen moves.
+- **`drawShot`** draws every projectile. It is given the shot, so a fighter with several can tell them apart by `shot.mv`.
 - **`throws`** has the thrower's poses, and what their hands hold (`neck`, `waist` or `foot`) on which frames. While they hold something the arms bend to reach it by themselves, on drawn and 3D fighters alike.
 - **`finisher(t)`** gives the pose for each frame, so its times should match the beats in step 1.
 - **`drawHead`** is also the portrait on fighter select and in the ultimate cut-in.
@@ -128,4 +156,4 @@ To add one, export a textured GLB from Meshy in the A-pose (no rigging needed), 
 /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P tools/rig-model.py -- character.glb models/nova.glb
 ```
 
-Then add `nova` to `src/fighters` and the roster as above, and to `MODELS` in `src/looks/models.ts`.
+Then add `nova` to `src/fighters` and the roster as above, and to `MODELS` in `src/looks/models.ts`. The shared poses cover everything but the down and back specials, so give it `dsp` and `bsp` in `attacks`.
