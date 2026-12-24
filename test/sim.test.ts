@@ -90,7 +90,7 @@ test('time out on equal health goes to sudden death, the first hit wins it, and 
   s.step([{ ...noInput(), press: 'lp' }, noInput()]);
   for (let i = 0; i < 30; i++) idle();
   assert.deepEqual(s.f.map((f) => f.wins), [1, 0]);
-  while (s.phase !== 'intro') idle();
+  while ((s.phase as string) !== 'intro') idle();
   assert.equal(s.sudden, false);
   assert.equal(s.round, 2);
   assert.equal(s.clock, ROUND_TIME);
