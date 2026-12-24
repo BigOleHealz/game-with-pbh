@@ -1,6 +1,7 @@
 // How fighters act: what their faces show, how a blow is thrown with weight, and their little performances.
 // Nothing here affects the rules of a fight.
 import type { Fighter, Phase, Sim } from './sim.ts';
+import type { Gait } from './footwork.ts';
 import type { Shape } from './hands.ts';
 import type { Atk, Pose } from './poses.ts';
 
@@ -90,6 +91,9 @@ export interface Acting {
   loss: Act;
   /** Beaten but still on their feet, waiting for the end. */
   beg: Pose;
+  /** How they walk. With one, their feet stay where they are put and they jump, turn and fall as src/motion.ts and
+   *  src/footwork.ts have it. */
+  gait?: Gait;
 }
 
 /** The beat of an act on frame n, or nothing once it is over. */
@@ -113,6 +117,8 @@ interface Timing {
   rest?: unknown;
   duck?: number;
 }
+/** Frames before contact at which the legs and hips of a blow set off. The shoulders and the arm follow. */
+export const LEAD = 4;
 /** The pose of a blow on frame t, or nothing once the arm is on its way back. Heavy ones coil further and further,
  *  cross the whole distance in the last two frames, and then carry on past the target. */
 export function strike(t: number, m: Timing, a: Atk, from: Pose, big: boolean): [Pose, number] | null {
@@ -125,6 +131,8 @@ export function strike(t: number, m: Timing, a: Atk, from: Pose, big: boolean): 
     if (plain) return [a.wind, 0.45];
     // strength being held back
     if (k > 0.55) coil[2] += (t % 2 ? 1.6 : -1.6) * k;
+    // it starts from the floor: the legs drive before the arm comes round
+    if (t >= m.s - LEAD) for (let i = 6; i < 10; i++) coil[i] = a.hit[i];
     return [coil, 0.34];
   }
   if (t < m.s + m.a) return [a.hit, big ? 0.8 : 0.62];

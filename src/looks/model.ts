@@ -187,6 +187,8 @@ export function modelLook(m: Puppet, d: ModelLook): Look {
     tint: v.pal.a,
     ink: 1.3,
     hands: v.hands,
+    feet: v.footing?.feet,
+    about: v.about,
     mood: v.mood,
     smear: v.smear,
     tick: v.time,

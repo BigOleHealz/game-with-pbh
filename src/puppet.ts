@@ -27,6 +27,7 @@ import {
 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { Face, Twist } from './acting.ts';
+import type { Foot } from './footwork.ts';
 import type { Hold } from './hands.ts';
 import type { Pose } from './poses.ts';
 import { REAL } from './post.ts';
@@ -396,6 +397,10 @@ export interface Shot3 {
   aura: number;
   /** What the near and far hands hold: a place in the world (y down), and how firmly from 0 to 1. */
   hands?: { x: number; y: number; z: number; k: number }[];
+  /** Where the near and far feet stand, as src/footwork.ts has it. */
+  feet?: readonly Foot[];
+  /** How much of a turn from facing the other way is still to come: 1 is all of it. */
+  about?: number;
 }
 /** One fighter's figure, for a three.js scene. Leave `object` at the root, without a transform of its own. */
 export interface Actor {
@@ -1035,8 +1040,14 @@ export class Puppet {
       s = o.face,
       near = s > 0 ? 'R' : 'L',
       far = s > 0 ? 'L' : 'R';
-    const facing = (turn: number) => rot(Y, s * (90 - turn)),
-      all = rot(Z, -s * p[10]),
+    // turning round goes past the viewer: the limbs swing through half a circle, but the body, which is turned towards
+    // the viewer already, through less
+    const about = o.about ?? 0,
+      round = rot(Y, -s * 180 * about),
+      yaw = (turn: number) => rot(Y, s * (90 - turn) * (1 - 2 * about)),
+      back = round.clone().invert(),
+      facing = (turn: number) => chain(back, yaw(turn)),
+      all = chain(rot(Z, -s * p[10]), round),
       lean = (k: number) => rot(Z, -s * p[0] * k);
     // swinging one arm forward brings that shoulder with it
     const swing = clamp((p[2] - p[4]) * 0.2, -26, 34),
@@ -1065,25 +1076,28 @@ export class Puppet {
     this.expression(o, headQ);
 
     const still = new Quaternion();
-    /** Turns that bring a hand to where it holds someone. The elbow stays on the side the pose has it. */
+    /** Turns that bring a hand to where it holds someone, or a foot to where it stands. The elbow stays on the side
+     *  the pose has it, and the knee to the front. */
     const reach = (
-      n: string,
+      [up, lo, end]: string[],
       to: { x: number; y: number; z: number; k: number },
       a: number,
       b: number,
       from: string,
       out: number,
+      bias: number,
     ) => {
       const upper = DOWN.clone().applyQuaternion(chain(all, rot(Z, s * a), rot(X, out))),
         fore = DOWN.clone().applyQuaternion(chain(all, rot(Z, s * b), rot(X, out * 0.4))),
-        shoulder = this.follow(from, 'uarm' + n),
-        ua = this.length('uarm' + n, 'farm' + n),
-        fa = this.length('farm' + n, 'palm' + n),
+        shoulder = this.follow(from, up),
+        ua = this.length(up, lo),
+        fa = this.length(lo, end),
         way = new Vector3(to.x, -to.y, to.z).sub(shoulder),
         len = Math.max(Math.abs(ua - fa) + 4, Math.min(ua + fa - 1, way.length()));
       way.normalize();
       const along = (ua * ua + len * len - fa * fa) / (2 * len),
-        side = upper.clone().addScaledVector(way, -upper.dot(way)).normalize(),
+        pole = upper.clone().addScaledVector(new Vector3(s, 0, 0.35).applyQuaternion(round), bias),
+        side = pole.addScaledVector(way, -pole.dot(way)).normalize(),
         elbow = way
           .clone()
           .multiplyScalar(along)
@@ -1107,7 +1121,17 @@ export class Puppet {
       hand?: { x: number; y: number; z: number; k: number },
     ) => {
       const twist = facing(turn),
-        [fixA, fixB] = hand?.k ? reach(n, hand, a, b, from, out) : [still, still];
+        [fixA, fixB] = hand?.k
+          ? reach(
+              [up + n, lo + n, (end === 'hand' ? 'palm' : end) + n],
+              hand,
+              a,
+              b,
+              from,
+              out,
+              end === 'hand' ? 0 : 0.3,
+            )
+          : [still, still];
       const top = chain(fixA, all, rot(Z, s * a), rot(X, out), twist, this.hang(up + n, lo + n));
       this.place(up + n, this.follow(from, up + n), top);
       const q = chain(fixB, all, rot(Z, s * b), rot(X, out * 0.4), twist, this.hang(lo + n, end + n));
@@ -1132,16 +1156,32 @@ export class Puppet {
       [near, 6, -1],
       [far, 8, 1],
     ] as const) {
-      const turn = (o.turn - w.hips * 0.7) * 0.8;
-      const [top, q] = limb(n, 'thigh', 'shin', 'foot', p[i], p[i + 1], 'pelvis', z * 5, turn);
+      const turn = (o.turn - w.hips * 0.7) * 0.8,
+        foot = o.feet?.[i === 6 ? 0 : 1],
+        stood = foot?.k ? this.stood(n, foot, yaw(o.turn * 0.8), yaw(turn)) : null;
+      const [top, q] = limb(n, 'thigh', 'shin', 'foot', p[i], p[i + 1], 'pelvis', z * 5, turn, stood?.at);
       this.shareOut('thigh' + n, 'shin' + n, hipQ, top);
       this.place('knee' + n, this.follow('thigh' + n, 'shin' + n), top.clone().slerp(q, 0.5));
       // feet lie flat as they near the ground
       const at = this.follow('shin' + n, 'foot' + n),
         flat = clamp(1 - (at.y - 16) / 40) * (Math.abs(p[10]) > 30 ? 0 : 1);
-      const loose = chain(q, this.hang('shin' + n, 'foot' + n).invert());
-      this.place('foot' + n, at, loose.slerp(facing(turn), flat));
+      const loose = chain(q, this.hang('shin' + n, 'foot' + n).invert()).slerp(yaw(turn), flat);
+      this.place('foot' + n, at, stood ? loose.slerp(stood.q, foot!.k) : loose);
     }
+  }
+
+  /** The place and direction of a foot on the floor. It is put down at `flat`, and turns with the hips and tips over on
+   *  its ball, or on its heel, without either of those sliding. */
+  private stood(n: string, f: Foot, flat: Quaternion, turned: Quaternion) {
+    const { x, y } = this.rest['foot' + n],
+      k = this.scale,
+      high = (y + 0.95) * k,
+      pivot = new Vector3(Math.sign(x) * 0.02 * k, -high, (f.pitch < 0 ? -0.05 : 0.145) * k),
+      q = chain(turned, rot(X, f.pitch)),
+      at = new Vector3(f.x, high + f.up, f.z)
+        .add(pivot.clone().applyQuaternion(flat))
+        .sub(pivot.applyQuaternion(q));
+    return { at: { x: at.x, y: -at.y, z: at.z, k: f.k }, q };
   }
 
   /** How far each lid turns, as parts of the way that would shut the eye. */

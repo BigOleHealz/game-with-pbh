@@ -5,6 +5,7 @@ import {
   blend,
   FACES,
   feeling,
+  LEAD,
   looped,
   spring,
   strike,
@@ -16,11 +17,13 @@ import {
   type Sway,
   type Twist,
 } from './acting.ts';
+import { ankle, bend, Footwork, type Spot } from './footwork.ts';
 import { closed, HANDS, mixed, type Hold } from './hands.ts';
 import { powerOf } from './impact.ts';
 import { LOOKS } from './looks/index.ts';
 import { CHARS, isSpecial, moveOf, type CharId, type Move } from './moves.ts';
-import { HEAVE, mix, PINNED, TUCK, wrestle, type Pose } from './poses.ts';
+import { clear, leap, prop, Recoil, tumble } from './motion.ts';
+import { HEAVE, mix, PINNED, SAGGING, TUCK, wrestle, type Pose } from './poses.ts';
 import {
   clamp,
   hash,
@@ -75,6 +78,9 @@ const LIMP: Record<Expr, number> = {
   yawn: 0.8,
 };
 
+/** From the ankle to the floor, on a drawing of a standing foot. */
+const ANKLE = 13;
+
 export class FighterView {
   ch: CharId;
   look: Look;
@@ -118,6 +124,22 @@ export class FighterView {
     roll: { x: 0, v: 0 },
   };
   private spun = 1;
+  /** Where their feet are, for whoever has a walk of their own. */
+  readonly footing?: Footwork;
+  /** How much of a turn to the other side is still to come, from 1 to 0. */
+  about = 0;
+  private turning = { t: 0, n: 0 };
+  private recoil = new Recoil();
+  /** The pose before blows, feet and the floor have had their say. */
+  private body: Pose;
+  /** How high the hips are above the floor, once that is known better than the pose does. */
+  private hips?: number;
+  /** How far the lowest part of the pose is below the hips. */
+  private low = 0;
+  private sunk = 0;
+  /** How high somebody bounces who has just hit the floor, and since when. */
+  private thud = { by: 0, t: 99 };
+  private before = { st: 'idle', y: 0, vy: 0, vx: 0 };
   private lungs = Math.random() * 9;
   /** Frames spent standing with nobody near. */
   private bored = 0;
@@ -155,6 +177,9 @@ export class FighterView {
     this.pal = this.look.pal[alt ? 1 : 0];
     this.pose = [...this.look.poses.idle];
     this.last = [...this.pose];
+    this.body = [...this.pose];
+    const { gait } = this.look.acting;
+    if (gait) this.footing = new Footwork(gait);
     ({ back: this.back, scarf: this.scarf, tails: this.tails } = this.look.chains());
   }
 
@@ -207,6 +232,13 @@ export class FighterView {
     if (f.st === 'part') return [P.hurt, 0.4];
     if (f.st === 'roll') return f.rot ? [TUCK, 0.5] : [P.crouch, 0.4];
     if (f.st === 'land') return [P.crouch, f.stun > 3 ? 0.4 : 0.25];
+    if (this.footing) {
+      const ahead = Math.sign(Math.round(f.vx * f.face));
+      if (f.st === 'jump') return [leap(P.jump, f.t, f.vy, ahead), f.t < 5 ? 0.42 : 0.2];
+      if (f.st === 'launched') return [tumble(P.launched, f.vx, f.vy, f.face), 0.26];
+      if (f.st === 'dash') return this.dash(f, ahead);
+      if (f.st === 'splat' && f.t > 9) return [SAGGING, 0.07];
+    }
     if (f.flat && f.st === 'dead') return [HEAVE.flat, 1];
     const turn = this.perform(f, s);
     if (turn) return turn;
@@ -227,6 +259,7 @@ export class FighterView {
       };
     this.lungs += breath.speed * (1 + worn);
     const breathe = Math.sin(this.lungs);
+    if (f.st === 'walk' && this.footing) return [this.stroll(f, sag), 0.24];
     if (f.st === 'walk' || f.st === 'carry') {
       const p = f.phase,
         q = [...(f.st === 'carry' ? HEAVE.carry : P.walk)];
@@ -277,9 +310,12 @@ export class FighterView {
       const { at, force } = this.blow,
         // folded round a fist in the belly, or the head thrown back
         to =
-          at === 'mid'
-            ? [38, 16, 58, 116, 46, 106, ...P.hurt.slice(6)]
-            : P.hurt.map((v, i) => v + (at === 'high' ? ([-6, -20][i] ?? 0) : ([30, 22][i] ?? 0)));
+          this.footing && f.vx * f.face > 1
+            ? // struck in the back
+              [20, -44, -36, -4, -54, -18, ...P.hurt.slice(6)]
+            : at === 'mid'
+              ? [38, 16, 58, 116, 46, 106, ...P.hurt.slice(6)]
+              : P.hurt.map((v, i) => v + (at === 'high' ? ([-6, -20][i] ?? 0) : ([30, 22][i] ?? 0)));
       q.splice(0, 12, ...mix(P.idle, to, Math.min(1.12, 0.7 + force * 0.6)));
     }
     if (f.st === 'hurt' && f.low) {
@@ -308,6 +344,49 @@ export class FighterView {
     return [q, rate];
   }
 
+  /** Walking, from the hips up. The feet see to themselves. */
+  private stroll(f: Fighter, sag: (q: Pose) => void): Pose {
+    const { idle, walk } = this.look.poses,
+      { arms, nod } = this.look.acting.gait!,
+      p = this.footing!.beat * Math.PI * 2,
+      back = f.vx * f.face < 0,
+      // the near arm goes forward with the far leg
+      swing = Math.cos(p - 0.35) * arms,
+      q = [...walk.slice(0, 6), ...idle.slice(6)];
+    if (back) q[0] -= 7;
+    q[0] += Math.cos(p * 2 - 0.5) * nod * 0.6;
+    q[1] -= Math.cos(p * 2 - 1.1) * nod;
+    q[2] -= swing;
+    q[3] -= swing * 0.7;
+    q[4] += swing;
+    q[5] += swing * 0.7;
+    sag(q);
+    return q;
+  }
+  /** Forwards they throw their weight ahead of their feet. Backwards they hop away with their guard up. */
+  private dash(f: Fighter, ahead: number): [Pose, number] {
+    const { idle, dash, block } = this.look.poses;
+    if (f.t > 10) return [idle, 0.22];
+    return ahead < 0
+      ? [
+          [-15, 12, ...block.slice(2, 6).map((v, i) => v + (idle[i + 2] - v) * 0.6), 20, -16, 44, 4, 0, 0],
+          0.4,
+        ]
+      : [
+          [
+            f.t < 6 ? 30 : 22,
+            -20,
+            ...dash.slice(2, 6).map((v, i) => v + (idle[i + 2] - v) * 0.45),
+            -34,
+            -52,
+            50,
+            -8,
+            0,
+            0,
+          ],
+          0.4,
+        ];
+  }
   /** Idling, gloating or beaten: what this fighter does with the time. */
   private perform(f: Fighter, s: Sim): [Pose, number] | null {
     const { breath, fidget, win, again, loss } = this.look.acting,
@@ -415,6 +494,8 @@ export class FighterView {
       quiet = s.phase === 'fight' && f.st === 'idle' && foe.st !== 'attack' && Math.abs(foe.x - f.x) > 250;
     this.bored = quiet && !s.proj.length ? this.bored + 1 : 0;
     this.guise = undefined;
+    this.arrive(f, s);
+    this.pose = this.body;
     const [t, k] = this.target(f, s);
     // let go of upside down, they go on turning the shorter way. Swung face down, they landed facing away
     if (!f.rot) {
@@ -433,6 +514,7 @@ export class FighterView {
     this.weigh(f);
     this.wind(f, t, k);
     if (f.rot) this.pose[10] = f.rot;
+    this.body = this.pose;
     this.face = f.face;
     // health handed back or cut between rounds, or taken when time runs out, is not an injury
     if (s.phase !== 'intro' && s.clock > 0) this.wounds.lost += clamp(this.hp - f.hp, 0, 100);
@@ -457,6 +539,7 @@ export class FighterView {
     this.shadow = clamp(1 + f.y / 500);
     if (this.j) this.been.push(this.j);
     if (this.been.length > 2) this.been.shift();
+    if (this.footing) this.settle(f, s, t);
     this.solve(f);
     const a = f.st === 'attack' && f.mv ? moveOf(this.ch, f.mv, f.amp) : null;
     const swing = this.look.finisherTrail;
@@ -465,6 +548,157 @@ export class FighterView {
       (f.st === 'finish' && !!swing && s.pt > swing[0] && s.pt < swing[1]);
     this.trail.push({ ...this.look.trail(this.j), on });
     if (this.trail.length > 9) this.trail.shift();
+  }
+
+  /** What has just happened to them: turned round, landed, or hit the floor. */
+  private arrive(f: Fighter, s: Sim) {
+    const { before, recoil, footing } = this;
+    this.thud.t++;
+    if (footing) {
+      const free = ['idle', 'walk', 'crouch', 'land', 'dash', 'block', 'attack', 'grab', 'part'].includes(
+        f.st,
+      );
+      if (f.face !== this.face && free && f.y >= 0 && !this.act(f, s)) {
+        // the arm and leg that were near the viewer are now the far ones, and stay where they are for the moment
+        const other = (p: Pose) => [p[0], p[1], p[4], p[5], p[2], p[3], p[8], p[9], p[6], p[7], p[10], p[11]];
+        this.body = other(this.body);
+        this.last = other(this.last);
+        this.grasp.reverse();
+        footing.swap();
+        recoil.swap();
+        this.turning = { t: 0, n: 9 };
+      } else if (f.face !== this.face) {
+        this.turning.n = 0;
+        if (!free) footing.lose();
+      }
+      const turn = this.turning;
+      if (turn.t < turn.n) turn.t++;
+      // an attack doesn't wait until they have come round
+      if (f.st === 'attack') turn.t = Math.min(turn.n, turn.t + 2);
+      const k = turn.n ? 1 - turn.t / turn.n : 0;
+      this.about = k * k * (3 - 2 * k);
+      if (before.y < 0 && f.y >= 0) {
+        const speed = Math.abs(before.vy);
+        if (f.st === 'down' || f.st === 'dead') {
+          recoil.drop(speed);
+          this.thud = { by: Math.min(30, speed * 1.7), t: 0 };
+        } else if (!f.rot) recoil.dip.v += Math.min(13, 2 + speed * 0.62);
+      }
+      if (f.st === 'splat' && before.st !== 'splat') recoil.drop(Math.abs(before.vx) * 1.6);
+      if (s.phase === 'intro' && s.pt < 2) recoil.clear();
+    }
+    this.before = { st: f.st, y: f.y, vy: f.vy, vx: f.vx };
+  }
+
+  /** On top of the pose: what a blow did to them, the floor and walls, and feet that stay where they were put. */
+  private settle(f: Fighter, s: Sim, to: Pose) {
+    const { recoil, look } = this,
+      { dim: D, poses } = look,
+      footing = this.footing!,
+      act = this.act(f, s),
+      scene = !!act || ['held', 'finish'].includes(f.st);
+    recoil.step();
+    if (scene) recoil.clear();
+    let p = f.rot || scene ? [...this.body] : recoil.on(this.body);
+    const lying = f.st === 'down' || f.st === 'dead';
+    if (lying && !f.flat && !scene)
+      p = prop(p, s.arena.def.half + f.x * f.face - 12, D.torso + D.neck + D.head);
+    this.pose = p;
+    this.hips = undefined;
+    this.solve(f);
+    if (lying && !f.flat) {
+      for (const [i, at] of [
+        [2, this.j.s1],
+        [4, this.j.s2],
+      ] as const)
+        [p[i], p[i + 1]] = clear(p[i], p[i + 1], -at.y, [D.ua, D.fa], p[10]);
+    }
+
+    const upright = !f.rot && Math.abs(p[10]) < 22 && Math.abs(to[10]) < 22 && !scene && !lying,
+      m = f.st === 'attack' && f.mv ? moveOf(this.ch, f.mv, f.amp) : null,
+      hit = m && look.attacks[f.mv!],
+      on = upright && f.y >= 0 && !['launched', 'splat', 'roll'].includes(f.st),
+      walk = f.st === 'walk' && f.vx ? (f.vx * f.face > 0 ? 1 : -1) : 0,
+      // the hips move over the feet, not with them
+      hipX = f.x + (this.lunge + recoil.give.x) * f.face,
+      stance = (q: Pose) => {
+        const at = [6, 8].map((i, n) => ({
+            x: look.hips[n] + Math.sin(q[i] * rad) * D.thigh + Math.sin(q[i + 1] * rad) * D.shin,
+            y: 4 + Math.cos(q[i] * rad) * D.thigh + Math.cos(q[i + 1] * rad) * D.shin + ANKLE,
+          })),
+          top = Math.max(at[0].y, at[1].y);
+        return at.map(({ x, y }) => ({ x: f.x + x * f.face, up: top - y })) as [Spot, Spot];
+      },
+      still = m && hit!.still && f.t < m.s + m.a + m.r * 0.3,
+      stretch = (i: number) =>
+        Math.abs(hit!.hit[i] - poses.idle[i]) + Math.abs(hit!.hit[i + 1] - poses.idle[i + 1]);
+    footing.update({
+      x: f.x,
+      vx: f.vx,
+      face: f.face,
+      keep: walk ? 1 : f.st === 'dash' ? 0.9 : ['hurt', 'block', 'part'].includes(f.st) ? 0.86 : 0.8,
+      on: on || (f.st === 'jump' && f.t < 3 && f.vy < 0),
+      walk,
+      want: stance(to),
+      now: [this.j.f1, this.j.f2].map(({ x, y }) => ({ x, up: -y - ANKLE })) as [Spot, Spot],
+      busy: still && f.t > 1 ? (stretch(6) > stretch(8) ? 0 : 1) : undefined,
+      quick: m
+        ? f.t < m.s
+          ? Math.max(3, m.s - f.t)
+          : 9
+        : f.st === 'dash'
+          ? 7
+          : f.st === 'hurt'
+            ? 6
+            : f.st === 'crouch'
+              ? 5
+              : 8,
+      hurry: !!m || f.st === 'dash',
+      slack: f.st === 'block' ? 34 : f.st === 'hurt' ? 20 : m ? 9 : 13,
+      drag: f.st === 'block' ? 0.75 : f.st === 'dash' || f.st === 'jump' ? 0 : f.st === 'hurt' ? 0.25 : 0,
+    });
+
+    const held = footing.feet.some((q) => q.k > 0.02);
+    if (!held) {
+      this.sunk = 0;
+      // thrown on the floor hard enough, they come off it once more
+      const { by, t } = this.thud;
+      if (lying && t < 16)
+        this.hips = this.low + by * Math.max(0, Math.sin((t / 11) * Math.PI)) * (t < 11 ? 1 : 0.25);
+      return;
+    }
+    // the hips come down as far as the legs need to reach the floor, and as far as the blow or the landing sends them
+    const { gait } = look.acting,
+      bob = footing.pace * gait!.bob * (0.5 + 0.5 * Math.cos(footing.beat * Math.PI * 4 - 0.5)),
+      long = (D.thigh + D.shin) * 0.995;
+    let top = f.y < 0 ? 1e9 : this.low - bob - recoil.dip.x;
+    footing.feet.forEach((q, i) => {
+      if (q.k < 0.5) return;
+      // a shin can only lean so far over a foot before its heel has to come up
+      const shin = -p[7 + i * 2],
+        far = Math.abs(q.x - hipX - look.hips[i] * f.face) - 78,
+        roll = footing.roll(i),
+        heel = footing.down(i)
+          ? Math.max(roll, (shin - 34) * 0.95, q.x * f.face < hipX * f.face ? far * 0.8 : 0)
+          : roll;
+      q.pitch += (clamp(heel, -24, 62) - q.pitch) * (walk ? 0.6 : 0.4);
+      const at = ankle(q, f.face),
+        dx = at.x - hipX - look.hips[i] * f.face;
+      if (footing.down(i) || walk)
+        top = Math.min(top, Math.sqrt(Math.max(60 ** 2, long ** 2 - dx * dx)) + at.up + ANKLE + 10);
+    });
+    if (f.y >= 0) {
+      const sink = this.low - top;
+      this.sunk += (sink - this.sunk) * (sink > this.sunk ? 0.7 : 0.4);
+      this.hips = this.low - this.sunk;
+    } else this.hips = this.low - f.y - f.lift - (this.sunk *= 0.6);
+    footing.feet.forEach((q, i) => {
+      const at = ankle(q, f.face),
+        [a, b] = bend((at.x - hipX) * f.face - look.hips[i], this.hips! - 4 - ANKLE - at.up, D.thigh, D.shin),
+        n = 6 + i * 2;
+      p[n] += (a - p[n]) * q.k;
+      p[n + 1] += (b - p[n + 1]) * q.k;
+    });
   }
 
   /** How much of their speed the limbs keep from one frame to the next. None while a blow lands or someone holds them. */
@@ -489,6 +723,19 @@ export class FighterView {
       to.hips += w * 4;
       to.chest -= w * 3;
       to.roll += w * 1.2;
+    }
+    const { gait } = this.look.acting,
+      m = f.st === 'attack' && f.mv ? moveOf(this.ch, f.mv, f.amp) : null;
+    if (gait && f.st === 'walk') {
+      const p = this.footing!.beat * Math.PI * 2;
+      to.hips += Math.cos(p) * gait.turn;
+      to.chest -= Math.cos(p - 0.4) * gait.turn;
+      to.roll += Math.sin(p - 0.3) * gait.tip;
+    }
+    // a blow starts from the hips. The shoulders are still wound up when they go
+    if (m && !m.rest && !m.parry && f.t >= m.s - LEAD && f.t < m.s - 1) {
+      to.hips = wring(this.look.attacks[f.mv!].hit, this.look.poses.idle).hips;
+      hips.v += (to.hips - hips.x) * 0.22;
     }
     spring(hips, to.hips, quick ? 0.75 : 0.24, quick ? 0.8 : 0.68);
     spring(chest, to.chest, quick ? 0.55 : 0.16, quick ? 0.84 : 0.74);
@@ -569,6 +816,7 @@ export class FighterView {
         const at = n * 2 + 2 + i,
           turn = a / rad - p[at];
         p[at] += (turn - 360 * Math.round(turn / 360)) * h.k;
+        this.body[at] = p[at];
       });
     });
     if (any || touched) this.solve(f);
@@ -608,21 +856,56 @@ export class FighterView {
     this.wounds.splash({ x, y, z, r: 3 + r }, this.j);
     return true;
   }
-  wound(b: Blow) {
+  wound(b: Blow, from?: FighterView) {
     this.wounds.strike(b, this.j);
     this.sting = 0;
     this.blow = {
       at: b.y < this.j.chest.y + 6 ? 'high' : b.y < this.j.hip.y + 10 ? 'mid' : 'low',
       force: b.force,
     };
-    // the blow spins whatever it hit, one way and then the other
-    this.spun = -this.spun;
+    // the blow spins whatever it hit: away from the arm or leg it came with, or else one way and then the other
+    const way = from?.swing(b.x, b.y);
+    this.spun = way?.side ?? -this.spun;
     const by = this.spun * Math.min(1.6, 0.5 + b.force),
       { hips, chest, head, roll } = this.sway;
     if (this.blow.at === 'high') head.v += by * 13;
     if (this.blow.at === 'low') hips.v += by * 9;
     else chest.v += by * 9;
     roll.v += by * 3;
+    this.shove(b, way);
+  }
+  /** A push that leaves no mark, like a blow on a raised guard. */
+  shove({ x, y, dir, force }: Pick<Blow, 'x' | 'y' | 'dir' | 'force'>, way = { x: dir, y: 0 }) {
+    if (!this.footing) return;
+    const { hip, chest } = this.j;
+    this.recoil.push({
+      ahead: (Math.abs(way.x) < 0.3 ? 0.3 * dir : way.x) * this.face,
+      up: -way.y,
+      force: 0.35 + force * 0.85,
+      at: clamp((hip.y - y) / Math.max(40, hip.y - chest.y), -1, 1.5),
+    });
+  }
+  /** The way a hand or foot of theirs is moving that has just reached a place, and which side of the body it is on. */
+  private swing(x: number, y: number) {
+    const was = this.been[0];
+    if (!was) return;
+    let best: { x: number; y: number; side: number } | undefined,
+      near = 150;
+    for (const [key, side] of [
+      ['h1', 1],
+      ['h2', -1],
+      ['f1', 1],
+      ['f2', -1],
+    ] as const) {
+      const at = this.j[key],
+        [dx, dy] = [at.x - was[key].x, at.y - was[key].y],
+        speed = Math.hypot(dx, dy),
+        far = Math.hypot(at.x - x, at.y - y);
+      if (speed < 14 || speed > 400 || far > near) continue;
+      near = far;
+      best = { x: dx / speed, y: dy / speed, side: side * this.face };
+    }
+    return best;
   }
 
   private solve(f: Fighter) {
@@ -687,15 +970,17 @@ export class FighterView {
       const q = j[key],
         x = q.x * c - q.y * n,
         y = q.x * n + q.y * c;
-      j[key] = { x: f.x + (x + this.lunge) * s, y };
+      j[key] = { x: f.x + (x + this.lunge + this.recoil.give.x) * s, y };
       const r = rad2[key];
       if (r) low = Math.max(low, y + r);
     }
-    const seen = new Set<Pt>();
+    const seen = new Set<Pt>(),
+      height = this.hips === undefined ? low - f.y - f.lift : this.hips;
+    this.low = low;
     for (const q of Object.values(j))
       if (!seen.has(q)) {
         seen.add(q);
-        q.y += f.y + f.lift - low;
+        q.y -= height;
       }
     this.headRot = (p[0] * 0.45 + p[1] * 0.8 + p[10]) * rad;
     this.j = j;
