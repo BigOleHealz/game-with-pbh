@@ -1,9 +1,76 @@
-// Everything is synthesised; there are no audio files.
+// Plays the sounds of foley.ts in layers, and the music. Everything is synthesised; there are no audio files.
+import { FOLEY, RATE, render, takesOf, type Foley } from './foley.ts';
 import { MAX_VOLUME, save, settings, type Channel } from './settings.ts';
 import type { Power } from './impact.ts';
 import { STAGES, type Music } from './stages.ts';
 
 type Note = [number, number];
+/** A sound, how loud, and how many seconds after the hit. */
+export type Layer = [sound: Foley, volume: number, after?: number];
+
+const BLUNT: Record<Power, Layer[]> = {
+  light: [
+    ['smack', 0.8],
+    ['wet', 0.2, 0.01],
+  ],
+  heavy: [
+    ['smack', 0.6],
+    ['thud', 0.85],
+    ['crack', 0.6, 0.012],
+    ['wet', 0.35, 0.03],
+  ],
+  special: [
+    ['smack', 0.65],
+    ['thud', 1],
+    ['sub', 0.7],
+    ['crack', 0.8, 0.012],
+    ['wet', 0.5, 0.03],
+  ],
+  kill: [
+    ['smack', 0.7],
+    ['thud', 1],
+    ['sub', 1],
+    ['crunch', 1, 0.03],
+    ['splat', 0.7, 0.07],
+  ],
+};
+const BLADE: Record<Power, Layer[]> = {
+  light: [
+    ['slice', 0.75],
+    ['wet', 0.42, 0.015],
+  ],
+  heavy: [
+    ['cleave', 0.75],
+    ['thud', 0.5],
+    ['wet', 0.6, 0.03],
+  ],
+  special: [
+    ['cleave', 0.85],
+    ['thud', 0.75],
+    ['sub', 0.6],
+    ['wet', 0.75, 0.03],
+    ['crack', 0.45, 0.04],
+  ],
+  kill: [
+    ['cleave', 1],
+    ['thud', 0.8],
+    ['sub', 0.95],
+    ['splat', 0.95, 0.04],
+    ['crunch', 0.6, 0.06],
+  ],
+};
+/** Each step up keeps what the one below has and adds something of its own, so that you can hear which it
+ *  was: a slap, then a thump with a crack in it, then a deep drop, then a skull caving in. */
+export const hitLayers = (slash: boolean, power: Power): Layer[] => (slash ? BLADE : BLUNT)[power];
+export const blockLayers = (power: Power): Layer[] =>
+  power === 'light'
+    ? [['clink', 0.75]]
+    : [
+        ['clang', 0.6],
+        ['clink', 0.25],
+        ['thud', 0.4],
+      ];
+
 export class Sound {
   ctx: AudioContext | null = null;
   private out!: GainNode;
@@ -15,19 +82,63 @@ export class Sound {
   private duck!: GainNode;
   private noise!: AudioBuffer;
   private dist!: WaveShaperNode;
+  private takes = new Map<string, AudioBuffer>();
+  /** The take of each sound that played last, when it started and how loud. */
+  private last = new Map<Foley, { take: number; at: number; v: number }>();
+  /** The latest duck: how low, when it began, and when the music is back to full. */
+  private ducked = { to: 1, at: 0, end: 0 };
+  /** When sound was first asked for. */
+  private asked = 0;
   private next = 0;
   private step = 0;
   heat = 0;
   track: Music = STAGES.lake.music;
+  /** Make the sounds ahead of time, one every few milliseconds so that nothing stutters. */
+  warm() {
+    const todo = FOLEY.flatMap((s) => Array.from({ length: takesOf(s) }, (_, n) => [s, n] as const)),
+      next = () => {
+        const one = todo.shift();
+        if (!one) return;
+        this.take(...one);
+        setTimeout(next, 8);
+      };
+    setTimeout(next, 8);
+  }
+  private take(s: Foley, n: number) {
+    const id = `${s}${n}`;
+    let b = this.takes.get(id);
+    if (!b) {
+      const d = render(s, n);
+      b = new AudioBuffer({ length: d.length, sampleRate: RATE });
+      b.copyToChannel(d, 0);
+      this.takes.set(id, b);
+    }
+    return b;
+  }
+  /** Turn sound on. Browsers refuse until the player has done something, so this is called on every click,
+   *  key and controller press, and picks up again after the system has paused the sound. */
   start() {
+    if (this.on) return;
     if (this.ctx) {
-      void this.ctx.resume();
+      this.ctx.resume().catch(() => {});
       return;
     }
+    this.asked = performance.now();
     const c = (this.ctx = new AudioContext());
     const comp = c.createDynamicsCompressor();
     comp.threshold.value = -14;
-    comp.connect(c.destination);
+    // the compressor is a moment late for sudden peaks, so round those off instead of letting them crackle
+    const half = c.createGain(),
+      round = c.createWaveShaper(),
+      soft = new Float32Array(1025);
+    half.gain.value = 0.5; // the curve covers -1 to 1, and peaks reach nearly 2
+    for (let i = 0; i < 1025; i++) {
+      const x = (i / 512 - 1) * 2,
+        over = Math.max(0, Math.abs(x) - 0.6);
+      soft[i] = Math.sign(x) * (Math.min(0.6, Math.abs(x)) + 0.38 * Math.tanh(over / 0.38));
+    }
+    round.curve = soft;
+    comp.connect(half).connect(round).connect(c.destination);
     this.out = c.createGain();
     this.out.connect(comp);
     this.mus = c.createGain();
@@ -49,6 +160,10 @@ export class Sound {
   }
   get on() {
     return this.ctx?.state === 'running';
+  }
+  /** The browser was asked for sound and hasn't given it. */
+  get refused() {
+    return !!this.ctx && !this.on && performance.now() - this.asked > 500;
   }
   get muted() {
     return settings.muted;
@@ -114,75 +229,54 @@ export class Sound {
     o.start(t);
     o.stop(t + d);
   }
+  /** Play layers together. Each one is a different take from last time, at a slightly different pitch and
+   *  volume, so the same hit never sounds the same twice. */
+  private play(layers: Layer[]) {
+    const c = this.ctx;
+    if (!c || !this.on) return;
+    for (const [s, vol, after = 0] of layers) {
+      const at = c.currentTime + after,
+        was = this.last.get(s);
+      // one event often sets off another; the same sound twice at once is only louder
+      if (was && Math.abs(at - was.at) < 0.03 && was.v >= vol) continue;
+      const n = takesOf(s),
+        take = was ? (was.take + 1 + Math.floor(Math.random() * (n - 1))) % n : Math.floor(Math.random() * n),
+        src = c.createBufferSource(),
+        g = c.createGain();
+      this.last.set(s, { take, at, v: vol });
+      src.buffer = this.take(s, take);
+      src.playbackRate.value = 0.93 + Math.random() * 0.14;
+      g.gain.value = vol * (0.88 + Math.random() * 0.12);
+      src.connect(g).connect(this.sfx);
+      src.start(at);
+    }
+  }
   whoosh(h: boolean) {
-    this.hiss('bandpass', h ? 500 : 900, h ? 2600 : 3800, 1.4, h ? 0.4 : 0.22, h ? 0.24 : 0.13);
+    this.play([h ? ['heave', 0.4] : ['whoosh', 0.2]]);
   }
   squelch(v = 0.5) {
-    const t = this.ctx?.currentTime ?? 0;
-    for (let i = 0; i < 4; i++)
-      this.hiss(
-        'bandpass',
-        300 + Math.random() * 700,
-        160 + Math.random() * 300,
-        7,
-        v * 2.4,
-        0.07 + Math.random() * 0.09,
-        t + i * 0.04,
-      );
+    this.play([['wet', v]]);
   }
-  /** Drop the music to `to` of its volume, then let it back over `back` seconds. */
+  /** Drop the music to `to` of its volume, then let it back over `back` seconds. A smaller hit during a
+   *  bigger one's duck doesn't bring the music back early. */
   private dip(to: number, back: number) {
     if (!this.ctx || !this.on) return;
     const t = this.ctx.currentTime,
-      { gain } = this.duck;
+      { gain } = this.duck,
+      now = gain.value,
+      was = this.ducked;
+    if (t - was.at < 0.03) to = Math.min(to, was.to); // several at once: the deepest counts
+    this.ducked = { to, at: t, end: Math.max(was.end, t + back) };
     gain.cancelScheduledValues(t);
-    gain.setValueAtTime(to, t);
-    gain.linearRampToValueAtTime(1, t + back);
+    gain.setValueAtTime(now, t);
+    gain.linearRampToValueAtTime(Math.min(now, to), t + 0.015); // a sudden jump would click
+    gain.linearRampToValueAtTime(1, this.ducked.end);
   }
-  /** Bones going: `n` dry cracks close together. */
-  private snap(n: number, v: number, after = 0) {
-    const t = (this.ctx?.currentTime ?? 0) + after;
-    for (let i = 0; i < n; i++)
-      this.hiss(
-        'bandpass',
-        1500 + Math.random() * 1600,
-        500,
-        3,
-        v,
-        0.035,
-        t + i * (0.022 + Math.random() * 0.02),
-      );
-  }
-  /** Each step up keeps what the one below has and adds something of its own, so that you can hear which it
-   *  was: a slap, then a thump with a crack in it, then a deep drop, then a skull caving in. */
   hit(slash: boolean, power: Power, counter = false) {
-    const k = 0.93 + Math.random() * 0.14; // no two alike
-    if (power === 'light') {
-      this.tone('sine', [250 * k, 70], 0.5, 0.1);
-      this.hiss('lowpass', 2600 * k, 400, 1, 0.5, 0.07);
-      this.squelch(0.22);
-    } else {
-      this.tone('sine', [165 * k, 36], 1, 0.32);
-      this.hiss('lowpass', 3400 * k, 180, 1, 0.9, 0.2);
-      this.snap(2, 1.2);
-      this.squelch(0.7);
-    }
-    if (power === 'special' || power === 'kill') {
-      this.tone('sine', [88 * k, 24], 1.3, 0.6);
-      this.tone('sawtooth', [420 * k, 45], 0.2, 0.3);
-      this.dip(0.45, 0.5);
-    }
-    if (power === 'kill') {
-      this.snap(7, 2, 0.05);
-      this.hiss('lowpass', 900, 60, 1, 1.2, 0.7);
-      this.tone('sine', [58, 20], 1.4, 1.2);
-      this.dip(0.08, 1.6);
-    }
-    if (slash) {
-      const long = power === 'light' ? 0.12 : 0.24;
-      this.hiss('highpass', 3000, 8500, 2, 0.4, long);
-      this.tone('sawtooth', [2600 * k, 900], 0.06, long);
-    }
+    this.play(hitLayers(slash, power));
+    if (power === 'heavy') this.dip(0.7, 0.25);
+    if (power === 'special') this.dip(0.4, 0.6);
+    if (power === 'kill') this.dip(0.08, 1.6);
     if (counter) {
       // the only hit with notes that go up
       this.tone('square', [520, 1560], 0.16, 0.16);
@@ -191,38 +285,117 @@ export class Sound {
       if (power !== 'kill') this.dip(0.3, 0.6);
     }
   }
-  /** Stone breaking. */
-  crash() {
-    this.tone('sine', [95, 28], 1.2, 0.5);
-    this.hiss('lowpass', 2600, 120, 1, 1.1, 0.45);
-    const t = this.ctx?.currentTime ?? 0;
-    for (let i = 0; i < 9; i++)
-      this.hiss('bandpass', 700 + Math.random() * 1800, 300, 5, 1.1, 0.06, t + 0.05 + i * 0.045);
+  /** Metal, and nothing wet. Heavier hits ring lower, with a thud behind them. */
+  block(power: Power) {
+    this.play(blockLayers(power));
+  }
+  /** A body thrown into something solid that holds. */
+  knock() {
+    this.play([
+      ['knock', 0.8],
+      ['smack', 0.4],
+    ]);
+  }
+  /** Stone breaking, or landing hard. */
+  crash(v = 0.9) {
+    this.play([
+      ['shatter', v],
+      ['sub', v * 0.6],
+    ]);
+    this.dip(0.4, 0.7);
   }
   /** Stone dragged off the floor. */
   scrape() {
-    this.hiss('bandpass', 220, 620, 3, 1.1, 0.4);
-    this.tone('sawtooth', [48, 85], 0.25, 0.4);
+    this.play([['drag', 0.7]]);
   }
-  /** Metal, and nothing wet. Heavier hits ring lower, with a thud behind them. */
-  block(power: Power) {
-    const big = power !== 'light',
-      k = (big ? 0.62 : 1) * (0.96 + Math.random() * 0.08);
-    this.tone('square', [1500 * k, 700 * k], 0.14, 0.12);
-    this.tone('triangle', [2900 * k, 2300 * k], 0.24, big ? 0.45 : 0.25);
-    this.hiss('highpass', 4000, 2000, 1, 0.25, 0.08);
-    if (big) this.tone('sine', [130, 55], 0.8, 0.2);
+  /** Something heavy leaves a fighter's hands. */
+  hurl() {
+    this.play([
+      ['heave', 0.7],
+      ['grab', 0.4],
+    ]);
+  }
+  /** Hands close on someone to throw them. */
+  grab() {
+    this.play([
+      ['grab', 0.9],
+      ['smack', 0.35],
+    ]);
+  }
+  /** A body hits the floor. */
+  fall() {
+    this.play([['fall', 0.75]]);
+  }
+  /** Thrown into the wall hard enough to stick to it. */
+  splat() {
+    this.play([
+      ['knock', 0.9],
+      ['fall', 0.8],
+      ['crunch', 0.7, 0.03],
+      ['splat', 0.8, 0.06],
+    ]);
+    this.dip(0.3, 0.8);
+  }
+  /** A mouth of rock shutting on someone. */
+  bite() {
+    this.play([
+      ['shatter', 0.6],
+      ['crunch', 0.8],
+      ['splat', 0.6, 0.05],
+    ]);
+  }
+  /** Meat and bone under strain. */
+  strain() {
+    this.play([
+      ['wet', 0.7],
+      ['crack', 0.5, 0.02],
+    ]);
+  }
+  /** One of the many cuts of a finisher. */
+  cut() {
+    this.play([
+      ['slice', 0.6],
+      ['wet', 0.5, 0.02],
+    ]);
   }
   boom() {
-    this.tone('sine', [130, 24], 1.3, 1.1);
-    this.hiss('lowpass', 1800, 60, 1, 1, 0.9);
-    this.squelch(1);
+    this.play([
+      ['sub', 1],
+      ['thud', 0.9],
+      ['splat', 0.5],
+    ]);
   }
+  /** A lot of blood at once. */
   gore() {
-    this.boom();
-    const t = this.ctx?.currentTime ?? 0;
-    for (let i = 0; i < 14; i++)
-      this.hiss('bandpass', 250 + Math.random() * 900, 120, 6, 1.2, 0.12, t + 0.1 + i * 0.07);
+    this.play([
+      ['sub', 0.9],
+      ['splat', 0.9, 0.02],
+      ['crunch', 0.5, 0.05],
+    ]);
+    this.dip(0.1, 1.6);
+  }
+  /** Someone comes apart: the joints go, the meat tears, and the pieces come down. */
+  dismember() {
+    this.play([
+      ['crunch', 1],
+      ['rip', 1, 0.03],
+      ['sub', 1, 0.05],
+      ['splat', 1, 0.5],
+      ['wet', 0.8, 0.95],
+      ['wet', 0.6, 1.25],
+      ['fall', 0.5, 1.1],
+    ]);
+    this.dip(0.05, 2.4);
+  }
+  /** Someone goes flat under a boulder. */
+  crush() {
+    this.play([
+      ['shatter', 0.9],
+      ['crunch', 1],
+      ['sub', 1],
+      ['splat', 1, 0.05],
+    ]);
+    this.dip(0.05, 2);
   }
   charge() {
     this.tone('sawtooth', [70, 900], 0.22, 0.95);
