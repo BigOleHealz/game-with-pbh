@@ -89,6 +89,20 @@ export class World {
     });
     eye.shadow.bias = -0.0006;
     eye.shadow.normalBias = 1.5;
+    // fighters shade themselves and each other from the front too: a hat over a face, a fist over a chest
+    key.castShadow = true;
+    key.shadow.mapSize.set(2048, 2048);
+    Object.assign(key.shadow.camera, {
+      left: -620,
+      right: 620,
+      top: 420,
+      bottom: -420,
+      near: 300,
+      far: 2400,
+    });
+    key.shadow.bias = -0.0005;
+    key.shadow.normalBias = 1.2;
+    key.shadow.radius = 2.5;
     this.dome = new Mesh(new SphereGeometry(13000, 32, 24), domeMaterial(shared));
     this.dome.frustumCulled = false;
     this.dome.renderOrder = -10;

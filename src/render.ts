@@ -8,6 +8,7 @@ import type { State } from './sim.ts';
 import { reel, type Reel } from './cinema.ts';
 import { between, rope, snore, type Prop } from './ultimates/show.ts';
 import { arena, pauseMenu, results, select, title } from './screens.ts';
+import { practice } from './trainingView.ts';
 
 export const $ = (id: string) => document.getElementById(id) as HTMLCanvasElement;
 export const mk = () => document.createElement('canvas');
@@ -133,7 +134,8 @@ export function render(game: Game) {
   h.clearRect(0, 0, W, H);
   game.fx.drawLens(h);
   if (game.screen === 'fight') {
-    game.hud.draw(h, s, game.t);
+    game.hud.draw(h, s, game.t, game.practicing);
+    if (game.practicing && !game.paused) practice(game, h);
     if (s.phase === 'end') results(game, h);
     if (game.paused) pauseMenu(game, h);
   } else if (game.screen === 'title') title(game, h);

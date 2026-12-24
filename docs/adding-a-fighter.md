@@ -202,3 +202,44 @@ To add one, export a textured GLB from Meshy in the A-pose (no rigging needed), 
 A model's face moves by its `features`: where the eyes, brow, mouth and chin are on the model at rest, in the model's own units. Measure them on a front view, then look at every expression close up. The eyes and mouth are pushed about from there, so a landmark that is off shows at once, and a resting face is never touched.
 
 Then add `nova` to `src/fighters` and the roster as above, and to `MODELS` in `src/looks/models.ts`. Their punches and kicks are in `src/looks/basics.ts`, where `fist: 0` opens the hands. The poses they share cover the other specials, but give it `dsp` and `bsp` in `attacks`.
+
+### Real skin, cloth, leather and metal
+
+Meshy exports only colours, so everything on a model shines the same. Two more steps work out what each part is made of and store it in the model. `src/surface.ts` then lights skin, hair, cloth, leather and metal each in their own way, adds pores and weave up close, and leaves out the ink outline and the print dots. A model without these steps keeps the inked look.
+
+1. Work out where each part of the texture is on the body (about 90 seconds). The first file is the original Meshy export:
+
+   ```bash
+   /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P tools/bake-surface.py -- character.glb models/nova.glb nova.npz
+   ```
+
+2. Say what the fighter wears in `models/nova.surface.json`. It describes a real person, so it stays in `models/` too:
+
+   ```json
+   {
+     "eyes": [0.035, 0.76],
+     "chin": 0.6,
+     "parts": [
+       { "kind": "skin", "colours": ["#d9a080", "#a86850"], "up": [0.5, 0.85], "side": [0, 0.12] },
+       { "kind": "denim", "colours": ["#22304a", "#55657f"], "up": [-0.9, 0.05] }
+     ]
+   }
+   ```
+
+   Each spot becomes the allowed `kind` with the nearest colour. The kinds are skin, hair, cotton, denim, suede, leather, metal, felt and silk. `up`, `side` (distance from the middle) and `front` limit where a kind may be, in the model's units: it is 1.9 tall and its middle is at 0. `eyes` is how far out and how high the eyes are.
+
+3. Paint it, with Python and `numpy`, `scipy` and `pillow`:
+
+   ```bash
+   python tools/paint-surface.py models/nova.glb nova.npz models/nova.surface.json check.png
+   ```
+
+   `check.png` shows every material in its own colour. If a part is wrong, change the zones or colours, rig the model again and repeat this step.
+
+What to look for before a fighter is done:
+
+- At fight distance the fighter stands out from every arena without an outline.
+- With the head filling the screen, skin has pores and a soft shine, and leather, cloth, metal and hair all look different.
+- The likeness, moves, wounds, second player colours and power-up glow are as before.
+- The same fighter on both sides holds 60 frames a second at 2560 x 1440.
+- Nothing from `models/`, and no picture of these fighters, is in the commit.

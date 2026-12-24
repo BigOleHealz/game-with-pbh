@@ -48,7 +48,7 @@ export function title(game: Game, h: C2) {
       w: 20,
     });
   drip(h, 'HEMOTRIP', 640, 235, 178, game.t);
-  list(game, h, 420);
+  list(game, h, 404, 50, 38);
   text(h, 'EXTREME CARTOON GORE, FLASHING LIGHTS', 640, 640, 24, '#e9c9ff', { al: 'center', skew: 0 });
   hints(h, [
     [k.move, 'CHOOSE'],
@@ -172,7 +172,8 @@ function tile(game: Game, h: C2, p: Pick, x: number, y: number, w: number, t: nu
 }
 function who(game: Game, i: 0 | 1) {
   if (game.mode === 'demo') return `CPU ${i + 1}`;
-  return i && game.mode === '1p' ? 'CPU' : `P${i + 1}`;
+  if (i && game.mode === '1p') return game.practicing ? 'DUMMY' : 'CPU';
+  return `P${i + 1}`;
 }
 
 /** One side of fighter select: who that player has, large, and what to press. */
@@ -206,7 +207,8 @@ function panel(game: Game, h: C2, i: 0 | 1) {
   h.lineWidth = ready ? 9 : 5;
   h.strokeStyle = here ? P_COL[i] : '#8b7f9c';
   h.stroke(box);
-  const name = i && game.mode === '1p' ? `${settings.cpu.toUpperCase()} CPU` : who(game, i);
+  const name =
+    i && game.mode === '1p' && !game.practicing ? `${settings.cpu.toUpperCase()} CPU` : who(game, i);
   text(h, name, i ? 150 : -150, 30, 54 + game.lit[i], P_COL[i], { al: i ? 'right' : 'left' });
   if (ready) text(h, 'READY', 0, 366, 66, '#fff', { al: 'center', ink: '#c4002a' });
   if (here) {
@@ -314,8 +316,10 @@ export function pauseMenu(game: Game, h: C2) {
     return;
   }
   if (game.page) return page(game, h);
-  drip(h, 'PAUSED', 640, 130, 120, game.pausedFor / 16);
-  list(game, h, 280, 68);
+  drip(h, game.practicing ? 'TRAINING' : 'PAUSED', 640, 130, 120, game.pausedFor / 16);
+  // practice has more to choose from
+  if (game.practicing) list(game, h, 236, 52, 32);
+  else list(game, h, 280, 68);
   hints(h, [
     [k.move, 'CHOOSE'],
     [k.ok, 'SELECT'],
@@ -388,6 +392,7 @@ function moves(game: Game, h: C2) {
       [`LOW LIGHT: ${C.moves.cl.name}`, on((m) => `${m.d} + ${m.lp}`)],
       [`LAUNCHER: ${C.moves.chp.name}`, on((m) => `${m.d} + ${m.hp}`)],
       [`SWEEP: ${C.moves.clk.name}`, on((m) => `${m.d} + ${m.lk}`)],
+      ['AIR LIGHT, KICK, HEAVY', on((m) => `${m.u}, THEN ${m.lp}  ${m.lk}  ${m.hp}`)],
       ['THROW, OR ESCAPE ONE', on((m) => `${m.lp} + ${m.lk}`)],
       ['BACK THROW', on((m) => `BACK + ${m.lp} + ${m.lk}`)],
       ['LIFT SOMETHING, THEN SMASH IT', on((m) => `${m.lp} + ${m.hp}, THEN ANY ATTACK`)],
@@ -412,8 +417,8 @@ function moves(game: Game, h: C2) {
       [settings.found.includes(ch) ? C.endings.secret.name : '? ? ?', on((m) => `${m.d} + ${m.lk}`)],
       ...(feast ? ([[feast.name, on((m) => `${m.lp} + ${m.lk}`)]] as [string, string][]) : []),
     ],
-    TOP = 178,
-    STEP = 32.5,
+    TOP = 172,
+    STEP = 31,
     column = (rows: [string, string][], x: number, y: number, col: string) =>
       rows.forEach(([name, s], n) => {
         line(h, name, x, y + n * STEP, 24, col, { al: 'right', max: 285 });

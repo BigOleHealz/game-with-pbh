@@ -19,6 +19,7 @@ import { noInput, OMEN, Sim, SPLAT, type Ev, type Input } from './sim.ts';
 import { Speaker } from './speaker.ts';
 import { Stage } from './stage.ts';
 import { STAGES, type StageDef, type StageId } from './stages.ts';
+import { Training } from './training.ts';
 import type { Act, Angle, Cue, Show } from './ultimates/show.ts';
 import { World } from './world/world.ts';
 
@@ -83,6 +84,9 @@ export class Game {
   hazards = true;
   locked = [false, false];
   seats = new Seats();
+  /** A solo fight against a dummy, for practice. */
+  practicing = false;
+  training = new Training();
   /** Counts down after each player's last press, to light up their name on the select screen. */
   lit = [0, 0];
   /** Reduced flashing. */
@@ -206,7 +210,26 @@ export class Game {
     );
     this.views = [new FighterView(a, false), new FighterView(b, a === b)];
     this.world.setCast(this.views);
-    this.ais = [new AI(0, 0.6), new AI(1, mode === '1p' ? CPU[settings.cpu] : 0.5)];
+    this.ais = [new AI(0, 0.6), this.opponent(mode)];
+    this.snap();
+  }
+  private opponent(mode: Mode) {
+    return new AI(1, mode === '1p' ? CPU[settings.cpu] : 0.5);
+  }
+  /** Whether what is on screen is a practice fight, and not the demo behind a menu. */
+  get inPractice() {
+    return this.practicing && this.screen === 'fight';
+  }
+  /** Back to the starting places, at once. The blood and the battle damage stay. */
+  resetPractice() {
+    clearQueue();
+    this.training.reset(this.sim);
+    this.ais[1] = this.opponent('1p');
+    this.fx.clear();
+    this.hud.call = null;
+    this.struck = [];
+    this.slow = 0;
+    for (const i of [0, 1] as const) if (this.views[i].wounds.belly) this.gut(i);
     this.snap();
   }
   private setStage(def: StageDef) {
@@ -877,7 +900,11 @@ export class Game {
 
   inputs(): [Input, Input] {
     if (this.mode === 'demo') return [this.ais[0].think(this.sim), this.ais[1].think(this.sim)];
-    if (this.mode === '1p') return [readPlayer(this.seats, '1p', 0, this.pads), this.ais[1].think(this.sim)];
+    if (this.mode === '1p')
+      return [
+        readPlayer(this.seats, '1p', 0, this.pads),
+        this.inPractice ? this.training.input(this.sim, this.ais[1]) : this.ais[1].think(this.sim),
+      ];
     return [readPlayer(this.seats, '2p', 0, this.pads), readPlayer(this.seats, '2p', 1, this.pads)];
   }
   pads: Pad[] = [];
@@ -891,6 +918,7 @@ export class Game {
     s.step((this.inp = this.inputs()));
     const ev = s.ev.splice(0);
     for (const e of ev) if (this.screen === 'fight' || (e.e !== 'round' && e.e !== 'win')) this.on(e);
+    if (this.inPractice) this.training.after(s);
     const [v, w] = this.views;
     if (!frozen) {
       s.f.forEach((f, i) => this.views[i].update(f, s));
@@ -990,7 +1018,9 @@ export class Game {
     this.paused = false;
     closeAll(this);
     this.moveList = 0;
-    for (const e of this.sim.ev.splice(0)) this.on(e);
+    // practice starts at once, with no round to announce
+    if (this.practicing) this.resetPractice();
+    else for (const e of this.sim.ev.splice(0)) this.on(e);
   }
   /** The same fight from the top. */
   again() {
@@ -998,7 +1028,7 @@ export class Game {
     this.begin(a.ch, b.ch, this.mode);
   }
   home() {
-    this.paused = false;
+    this.practicing = this.paused = false;
     closeAll(this);
     this.speaker.hush();
     this.screen = 'title';
