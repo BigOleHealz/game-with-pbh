@@ -378,7 +378,12 @@ export class FighterView {
     c.restore();
   }
 
+  /** Everything, aura included. */
   draw(c: C2) {
+    this.drawAura(c);
+    this.drawBody(c);
+  }
+  drawAura(c: C2) {
     const { j, look, pal: P } = this;
     if (this.aura > 0.02) {
       c.save();
@@ -399,6 +404,9 @@ export class FighterView {
       }
       c.restore();
     }
+  }
+  drawBody(c: C2) {
+    const { j, look, pal: P } = this;
     if (look.drawBody) return look.drawBody(this, c);
     look.drawBack(this, c);
     this.paint(

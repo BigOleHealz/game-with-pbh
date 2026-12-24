@@ -214,7 +214,7 @@ export const NOISE = /* glsl */ `
 
 /** The floor the fight happens on: wet, mirroring, and stained by whatever has bled on it. */
 export function floorMaterial(s: Shared, tex: Rock, mirror: number, ripple: string) {
-  const m = new MeshStandardMaterial({ ...tex, metalness: 0, roughness: 0.8 });
+  const m = new MeshStandardMaterial({ ...tex, color: '#5f5a74', metalness: 0, roughness: 0.8 });
   m.normalScale.set(1.1, 1.1);
   m.onBeforeCompile = (q) => {
     Object.assign(q.uniforms, {
@@ -229,7 +229,10 @@ export function floorMaterial(s: Shared, tex: Rock, mirror: number, ripple: stri
       ripple: { value: new Color(ripple) },
     });
     q.vertexShader = q.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform mat4 mirrorAt; varying vec4 vMirror; varying vec3 vAt;')
+      .replace(
+        '#include <common>',
+        '#include <common>\nuniform mat4 mirrorAt; varying vec4 vMirror; varying vec3 vAt;',
+      )
       .replace(
         '#include <project_vertex>',
         `#include <project_vertex>
@@ -251,13 +254,15 @@ export function floorMaterial(s: Shared, tex: Rock, mirror: number, ripple: stri
         vec2 su = vec2((vAt.x + reach) / (2. * reach), 1. - (6. + stand.x * vAt.z / max(stand.y - vAt.z, 1.)) / 130.);
         vec4 st = su.y > 0. && su.y < 1. ? texture2D(stains, su) : vec4(0.);
         gash = st.a;
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.30, .0, .018), gash * .93);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.46, .0, .02), gash * .95);
         wet = max(wet, gash * .72);
-        rings = 0.;
+        rings = 0.; float under = 0.;
         for (int i = 0; i < 2; i++) {
           vec2 e = vAt.xz - vec2(feet[i].x, 0.); float r = length(e);
           rings += sin(r * .17 - time * 7.) * smoothstep(170., 30., r) * smoothstep(10., 40., r) * feet[i].y;
-        }`,
+          under = max(under, exp(-dot(e * vec2(.0125, .026), e * vec2(.0125, .026))) * feet[i].y);
+        }
+        diffuseColor.rgb *= 1. - under * .8;`,
       )
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(.82, .16, wet);')
       .replace(
@@ -271,7 +276,7 @@ export function floorMaterial(s: Shared, tex: Rock, mirror: number, ripple: stri
         vec3 seen = texture2D(mirrorPic, vMirror.xy / vMirror.w + wob).rgb;
         float glance = pow(1. - clamp(dot(nonPerturbedNormal, geometryViewDir), 0., 1.), 2.5);
         seen = mix(seen, seen * vec3(1., .25, .3), gash * .7);
-        outgoingLight = mix(outgoingLight, seen, clamp(shine * (.12 + wet * 1.05) * (.35 + glance), 0., .85));
+        outgoingLight = mix(outgoingLight, seen * .8, clamp(shine * (.05 + wet * .95) * (.3 + glance), 0., .8) * (1. - gash * .55));
         outgoingLight += ripple * smoothstep(.75, 1., rings) * .16 * wet;
         #include <opaque_fragment>`,
       );
@@ -329,7 +334,7 @@ export function domeMaterial(s: Shared) {
       uniform sampler2D sky; uniform vec3 fogColor; varying vec4 vSky; varying float vUp;
       void main() {
         vec3 c = texture2D(sky, vSky.xy / vSky.w * .5 + .5).rgb;
-        gl_FragColor = vec4(mix(c, fogColor, smoothstep(.09, -.01, vUp) * .8), 0.);
+        gl_FragColor = vec4(mix(c, fogColor, smoothstep(.13, -.01, vUp) * .92), 0.);
       }`,
   });
 }

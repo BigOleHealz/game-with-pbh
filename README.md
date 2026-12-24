@@ -49,7 +49,7 @@ Your browser opens on the title screen. Chrome is the best bet for frame rate.
 
 ## How it is built
 
-TypeScript and Vite, with no runtime dependencies and no asset files. All art, animation, sound and music is generated in code. `npm run format` formats `src` and `scripts` with Prettier.
+TypeScript, Vite and three.js, with no asset files. All art, animation, sound and music is generated in code. `npm run format` formats `src` and `scripts` with Prettier.
 
 | File | What it does |
 |---|---|
@@ -58,20 +58,21 @@ TypeScript and Vite, with no runtime dependencies and no asset files. All art, a
 | `src/overlay.ts` | The input overlay |
 | `src/menus.ts` | Title, character select, pause and results screens, and their keys |
 | `src/camera.ts`, `src/render.ts` | Camera movement, and drawing each frame |
+| `src/world/` | The 3D scene: lights, shadows, the mirror in the floor, materials, and how 2D drawings stand in it |
 | `src/sim.ts`, `src/moves.ts`, `src/ai.ts` | Fight rules, frame data and CPU player. No rendering, so it can be tested in Node |
 | `src/stages.ts`, `src/arena.ts` | Each arena as data, and the rules for its objects and hazards. No rendering here either |
 | `src/fighters/` | Each fighter's moves, projectile, ultimate and finisher, as data |
 | `src/looks/` | Each fighter's colours, poses and drawing |
 | `src/fighterView.ts`, `src/rig.ts`, `src/poses.ts` | What all fighters share: skeleton, cel shading, hair and cloth physics |
 | `src/fx.ts` | Blood, dismemberment, sparks, manga lettering |
-| `src/post.ts` | WebGL2 shaders: feedback trails, kaleidoscope, bloom, impact frames |
-| `src/stage.ts`, `src/backdrops.ts`, `src/lake.ts` | Draws the current arena, the list of arena art, and the art for the blood lake |
+| `src/post.ts` | Full-screen shaders: the sky, feedback trails, kaleidoscope, bloom, impact frames |
+| `src/stage.ts`, `src/backdrops.ts`, `src/lake.ts` | Builds the current arena, the list of arena scenery, and the scenery of the blood lake |
 | `src/hud.ts`, `src/audio.ts` | Interface, synthesised sound |
 
 ### Adding an arena
 
 1. Describe it in `src/stages.ts`: size, floor, light, music, objects and hazards.
-2. Draw it in a file of its own, like `src/lake.ts`, and list that in `src/backdrops.ts`. It needs a sky shader, some scenery layers, and one drawing for each kind of object and hazard it uses.
+2. Build it in a file of its own, like `src/lake.ts`, and list that in `src/backdrops.ts`. It needs a sky shader, 3D scenery, and one 3D model for each kind of object and hazard it uses. World units are the ones the fight rules use, with y up, the floor at 0 and the fight at z = 0.
 
 Objects break when fighters are thrown into them, and return on a timer. Give one `lift` numbers and fighters can pick it up and hit each other with it. Hazards warn, hurt anyone standing in them, then rest. Every round starts with the arena whole again, but the blood on the floor stays.
 

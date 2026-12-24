@@ -1,12 +1,9 @@
 // The 3D scene: one three.js renderer, the stage, the lights, the floor's reflection, and the fighters in it.
 import {
-  BasicShadowMap,
   Color,
   DirectionalLight,
   FogExp2,
-  Group,
   HemisphereLight,
-  Matrix4,
   Mesh,
   PCFShadowMap,
   PerspectiveCamera,
@@ -22,19 +19,16 @@ import {
   CanvasTexture,
   type Texture,
 } from 'three';
-import type { Camera } from '../camera.ts';
+import { Camera } from '../camera.ts';
 import type { FighterView } from '../fighterView.ts';
 import { Post, type PostState } from '../post.ts';
 import type { Stage } from '../stage.ts';
-import { FighterCard, Sheet } from './cards.ts';
+import { FighterBody, Sheet } from './cards.ts';
 import { domeMaterial, Shared } from './materials.ts';
 
-/** Sizes to pass to `World.light`, for a stage that wants another mood. */
-const KEY = v(-520, 760, 900),
-  EYE = v(-360, 1000, -820);
-function v(x: number, y: number, z: number) {
-  return new Vector3(x, y, z);
-}
+/** Where the lights are, relative to what the camera looks at. */
+const KEY = new Vector3(-520, 760, 900),
+  EYE = new Vector3(-360, 1000, -820);
 
 export class World {
   readonly gl: WebGLRenderer;
@@ -48,19 +42,25 @@ export class World {
   private dome: Mesh;
   private key = new DirectionalLight('#ffe9dc', 2.1);
   /** Light from the giant eye, which throws the shadows. */
-  private eye = new DirectionalLight('#ff5f86', 3.4);
+  private eye = new DirectionalLight('#ff6a80', 3.6);
   private pic = new WebGLRenderTarget(1, 1, { samples: 4, colorSpace: 'srgb' });
   private mirror = new WebGLRenderTarget(1, 1, { colorSpace: 'srgb' });
   private under = new PerspectiveCamera();
-  private cast: { view: FighterView; body: FighterCard }[] = [];
+  private cast: { view: FighterView; body: FighterBody }[] = [];
   private stains?: CanvasTexture;
 
   constructor(canvas: HTMLCanvasElement) {
-    this.gl = new WebGLRenderer({ canvas, alpha: false, antialias: false, powerPreference: 'high-performance' });
+    this.gl = new WebGLRenderer({
+      canvas,
+      alpha: false,
+      antialias: false,
+      powerPreference: 'high-performance',
+    });
     this.gl.setPixelRatio(1);
     this.gl.setClearColor(0, 0);
     this.gl.shadowMap.enabled = true;
-    this.gl.shadowMap.type = this.gl.capabilities.maxTextureSize > 8192 ? PCFShadowMap : BasicShadowMap;
+    this.gl.shadowMap.autoUpdate = false; // the reflection and the main picture share one set of shadows
+    this.gl.shadowMap.type = PCFShadowMap;
     this.post = new Post(this.gl);
     const { scene, eye, key, shared } = this;
     shared.mirror.value = this.mirror.texture;
@@ -68,15 +68,25 @@ export class World {
     shared.skyAt.value = this.post.skyAt;
     eye.castShadow = true;
     eye.shadow.mapSize.set(2048, 2048);
-    Object.assign(eye.shadow.camera, { left: -1150, right: 1150, top: 900, bottom: -700, near: 100, far: 3200 });
+    Object.assign(eye.shadow.camera, {
+      left: -1150,
+      right: 1150,
+      top: 900,
+      bottom: -700,
+      near: 100,
+      far: 3200,
+    });
     eye.shadow.bias = -0.0006;
     eye.shadow.normalBias = 1.5;
     this.dome = new Mesh(new SphereGeometry(13000, 32, 24), domeMaterial(shared));
     this.dome.frustumCulled = false;
     this.dome.renderOrder = -10;
-    scene.add(this.dome, eye, eye.target, key, key.target, new HemisphereLight('#8a62d8', '#7a1230', 1.5));
+    scene.add(this.dome, eye, eye.target, key, key.target, new HemisphereLight('#8a62d8', '#5a0c24', 0.75));
     scene.add(this.back.mesh, this.front.mesh);
     this.environment();
+    // where the camera stands at rest: height above the floor, distance from the fight line
+    const still = new Camera().eye.position;
+    shared.stand.value.set(still.y, still.z);
   }
 
   /** Soft light and glints from all around, so that nothing looks like it is in a void. */
@@ -98,7 +108,7 @@ export class World {
       ),
     );
     this.scene.environment = gen.fromScene(s, 0.02).texture;
-    this.scene.environmentIntensity = 0.7;
+    this.scene.environmentIntensity = 0.42;
     gen.dispose();
   }
 
@@ -120,8 +130,11 @@ export class World {
   }
 
   setCast(views: FighterView[]) {
-    for (const { body } of this.cast) this.scene.remove(body.object);
-    this.cast = views.map((view) => ({ view, body: new FighterCard(view) }));
+    for (const { body } of this.cast) {
+      this.scene.remove(body.object);
+      body.dispose();
+    }
+    this.cast = views.map((view) => ({ view, body: new FighterBody(view) }));
     this.scene.add(...this.cast.map((c) => c.body.object));
   }
 
@@ -130,17 +143,17 @@ export class World {
     this.pic.setSize(w, h);
     this.mirror.setSize(Math.round(w * 0.42), Math.round(h * 0.42));
     this.post.resize(w, h);
+    for (const s of [this.back, this.front]) s.resize(w, h);
   }
 
   /** `order` lists the fighters from back to front. `flat` fighters have been squashed onto the floor. */
-  render(cam: Camera, p: PostState, t: number, order: { i: number; flat: boolean }[], px: number) {
+  render(cam: Camera, p: PostState, order: { i: number; flat: boolean }[], px: number) {
     const { gl, scene, shared, eye, key } = this,
       { eye: lens } = cam,
       stage = this.stage!;
     shared.time.value = p.time;
     shared.gore.value = p.gore;
     this.stains!.needsUpdate = true;
-    cam.z && shared.stand.value.set(298, 1108);
     for (const { body } of this.cast) body.object.visible = false;
     order.forEach(({ i, flat }, n) => {
       const { view, body } = this.cast[i];
@@ -155,7 +168,7 @@ export class World {
     key.position.copy(KEY).add(key.target.position);
     const dim = 1 - p.cine * 1.1;
     key.intensity = 2.1 * (1 - p.cine * 0.5);
-    scene.environmentIntensity = 0.7 * dim;
+    scene.environmentIntensity = 0.42 * dim;
     this.dome.position.copy(lens.position);
 
     this.post.paintSky(p, lens);
@@ -169,12 +182,8 @@ export class World {
   private reflect(lens: PerspectiveCamera, stage: Stage) {
     const { under, gl, scene, shared } = this,
       flip = (q: Vector3) => q.setY(-q.y),
-      ahead = new Vector3(0, 0, -1).applyQuaternion(lens.quaternion),
-      up = new Vector3(0, 1, 0).applyQuaternion(lens.quaternion);
+      ahead = new Vector3(0, 0, -1).applyQuaternion(lens.quaternion);
     under.position.copy(flip(lens.position.clone()));
-    under.up.copy(up).setX(-up.x);
-    under.up.y = Math.abs(under.up.y);
-    under.up.copy(flip(up.clone())).negate();
     under.lookAt(under.position.clone().add(flip(ahead)));
     under.updateMatrixWorld();
     under.projectionMatrix.copy(lens.projectionMatrix);
@@ -199,11 +208,11 @@ export class World {
     m[14] = c.w;
     under.projectionMatrixInverse.copy(under.projectionMatrix).invert();
     for (const o of stage.scenery.unreflected) o.visible = false;
+    for (const { body } of this.cast) body.outline(false);
+    gl.shadowMap.needsUpdate = true;
     gl.setRenderTarget(this.mirror);
     gl.render(scene, under);
     for (const o of stage.scenery.unreflected) o.visible = true;
-    gl.shadowMap.autoUpdate = false; // the main picture reuses these shadows
-    queueMicrotask(() => (gl.shadowMap.autoUpdate = true));
+    for (const { body } of this.cast) body.outline(true);
   }
 }
-export { Group, Matrix4 };

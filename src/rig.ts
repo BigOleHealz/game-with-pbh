@@ -205,6 +205,8 @@ export interface Look {
   drawBody?(v: FighterView, c: C2): void;
   /** A new 3D figure of this fighter for a three.js scene. Only looks made from a model have one. */
   actor?(): Actor;
+  /** Pose that figure as this fighter is now. */
+  stand?(v: FighterView, a: Actor): void;
   // Parts, in the order they are drawn. Near limbs come last.
   drawBack(v: FighterView, c: C2): void;
   drawArm(v: FighterView, c: C2, s: Pt, e: Pt, h: Pt, seed: number, far: boolean): void;

@@ -8,24 +8,21 @@ import { clearQueue, held, listen, pressed, readPads, readPlayer, rumble, type P
 import { LOOKS } from './looks/index.ts';
 import { key, padPress, rival } from './menus.ts';
 import { CHARS, ROSTER, type CharId } from './moves.ts';
-import { Post, type PostState } from './post.ts';
+import type { PostState } from './post.ts';
 import { $, mk, render } from './render.ts';
 import { Seats, type Mode } from './seats.ts';
 import { noInput, Sim, type Ev, type Input } from './sim.ts';
 import { Stage } from './stage.ts';
 import { STAGES, type StageDef, type StageId } from './stages.ts';
+import { World } from './world/world.ts';
 
 const params = new URLSearchParams(location.search);
 const STEP = 1000 / 60;
 type Screen = 'title' | 'select' | 'fight';
 
 export class Game {
-  post = new Post($('gl'));
+  world = new World($('gl'));
   hudC = $('hud').getContext('2d')!;
-  scene = mk();
-  sc = this.scene.getContext('2d')!;
-  chars = mk();
-  cc = this.chars.getContext('2d')!;
   fx = new Fx();
   hud = new Hud();
   stageId: StageId = 'lake';
@@ -59,9 +56,6 @@ export class Game {
     time: 0,
     trip: 0.2,
     gore: 0,
-    horizon: 0.27,
-    camx: 0,
-    zoom: 1,
     kal: 0,
     cine: 0,
     blink: 0,
@@ -103,14 +97,15 @@ export class Game {
       this.stage.def,
     );
     this.views = [new FighterView(a, false), new FighterView(b, a === b)];
+    this.world.setCast(this.views);
     this.ais = [new AI(0, 0.6), new AI(1, mode === '1p' ? 0.42 : 0.5)];
     this.snap();
   }
   private setStage(def: StageDef) {
     if (this.stage?.def === def) return;
-    this.stage = new Stage(def);
-    this.post.setSky(this.stage.art.sky);
+    this.stage = new Stage(def, this.world.shared);
     this.fx.fit(def);
+    this.world.setStage(this.stage, this.fx.floor);
     this.snd.track = def.music;
   }
   snap() {
@@ -120,11 +115,7 @@ export class Game {
     });
   }
   resize() {
-    for (const c of [this.scene, this.chars]) {
-      c.width = W * this.scale;
-      c.height = H * this.scale;
-    }
-    this.post.resize(W * this.scale, H * this.scale);
+    this.world.resize(W * this.scale, H * this.scale);
     const h = $('hud'),
       d = Math.min(2, devicePixelRatio || 1);
     h.width = W * d;
@@ -401,7 +392,7 @@ export class Game {
     }
     const [a, b] = s.f,
       fin = s.phase === 'finisher' || s.phase === 'dizzy',
-      cx = this.cam.follow(s, this.t);
+      cx = this.cam.follow(s, this.t, this.calm);
     // mind-bending
     this.kalT = Math.max(0, this.kalT - 1);
     this.cineT = Math.max(0, this.cineT - 1);

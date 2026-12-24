@@ -2,7 +2,7 @@
 import type { FighterView } from '../fighterView.ts';
 import type { MoveId } from '../moves.ts';
 import { CROUCH, type Atk, type Pose } from '../poses.ts';
-import type { Puppet } from '../puppet.ts';
+import type { Puppet, Shot3 } from '../puppet.ts';
 import type { C2, Look, Palette } from '../rig.ts';
 
 /** What sets one model apart from another. Anything left out comes from the shared brawler below. */
@@ -134,6 +134,24 @@ export function modelLook(m: Puppet, d: ModelLook): Look {
     return c;
   }
 
+  const figure = (v: FighterView): Shot3 => ({
+    pose: v.pose,
+    face: v.face,
+    hip: v.j.hip,
+    mid: { x: (v.j.hip.x + v.j.chest.x) / 2, y: (v.j.hip.y + v.j.chest.y) / 2 },
+    half: 285,
+    density: 1,
+    dmg: Math.min(1, v.dmg * 0.9 + v.bloody * 0.4),
+    turn: 42,
+    headTurn: 42,
+    fist: LIMP[v.expr],
+    alt: v.pal === look.pal[1],
+    sleeve: d.sleeve,
+    rim: v.pal.rim,
+    tint: v.pal.a,
+    ink: 1.3,
+  });
+
   const look: Look = {
     dim: {
       thigh: m.length('thighR', 'shinR'),
@@ -166,28 +184,12 @@ export function modelLook(m: Puppet, d: ModelLook): Look {
       return { a: { x: j.h1.x + nx, y: j.h1.y + ny }, b: { x: j.h1.x - nx, y: j.h1.y - ny } };
     },
     actor: () => m.actor(),
+    stand: (v, a) => a.pose(figure(v)),
     drawBody(v, c) {
       const t = c.getTransform(),
-        density = Math.hypot(t.a, t.b),
-        half = 285,
-        mid = { x: (v.j.hip.x + v.j.chest.x) / 2, y: (v.j.hip.y + v.j.chest.y) / 2 };
-      const shot = m.render({
-        pose: v.pose,
-        face: v.face,
-        hip: v.j.hip,
-        mid,
-        half,
-        density,
-        dmg: Math.min(1, v.dmg * 0.9 + v.bloody * 0.4),
-        turn: 42,
-        headTurn: 42,
-        fist: LIMP[v.expr],
-        alt: v.pal === look.pal[1],
-        sleeve: d.sleeve,
-        rim: v.pal.rim,
-        tint: v.pal.a,
-        ink: 1.3,
-      });
+        o = { ...figure(v), density: Math.hypot(t.a, t.b) },
+        { half, mid } = o,
+        shot = m.render(o);
       c.drawImage(shot.image, 0, 0, shot.size, shot.size, mid.x - half, mid.y - half, half * 2, half * 2);
     },
     drawBack: nothing,

@@ -44,7 +44,7 @@ import {
   type Shared,
 } from './world/materials.ts';
 
-const FOG = '#8a1238';
+const FOG = '#4c0826';
 /** Top of the water, below the causeway. */
 const WATER = -46;
 
@@ -61,7 +61,11 @@ function gateGeometry() {
     s.quadraticCurveTo(0, y - rise * 0.35, w, y + rise);
     s.lineTo(w * 0.965, y + rise - h);
     s.quadraticCurveTo(0, y - rise * 0.35 - h, -w * 0.965, y + rise - h);
-    return new ExtrudeGeometry(s, { depth: deep, bevelEnabled: false, curveSegments: 14 }).translate(0, 0, -deep / 2);
+    return new ExtrudeGeometry(s, { depth: deep, bevelEnabled: false, curveSegments: 14 }).translate(
+      0,
+      0,
+      -deep / 2,
+    );
   };
   return merge([
     ...[-1, 1].flatMap((s) => [
@@ -114,7 +118,10 @@ function horn(points: Vector3[], thick: number, seg = 22) {
       k = thick * (1 - (i / seg) ** 2 * 0.93) * (1 + 0.1 * Math.sin(i * 2.1));
     for (let j = 0; j <= N; j++) {
       const a = (j / N) * Math.PI * 2,
-        q = f.normals[i].clone().multiplyScalar(Math.cos(a) * k).addScaledVector(f.binormals[i], Math.sin(a) * k * 0.7);
+        q = f.normals[i]
+          .clone()
+          .multiplyScalar(Math.cos(a) * k)
+          .addScaledVector(f.binormals[i], Math.sin(a) * k * 0.7);
       pos.push(p.x + q.x, p.y + q.y, p.z + q.z);
       uv.push(j / N, (i / seg) * 4);
       if (i < seg && j < N) {
@@ -131,18 +138,31 @@ function horn(points: Vector3[], thick: number, seg = 22) {
   return g.toNonIndexed();
 }
 
-/** A skull about 60 units across, looking along +z. */
-function skullGeometry() {
-  const dome = new SphereGeometry(30, 16, 12).scale(0.9, 0.95, 1.08);
-  return merge([
-    dome,
-    box(34, 22, 26).translate(0, -26, 12),
-    ...[-1, 1].map((s) => at(new SphereGeometry(10, 8, 6), s * 19, -10, 18)),
-    ...[-2, -1, 0, 1, 2].map((i) => box(5, 9, 4).translate(i * 6.4, -38, 24)),
-  ]);
+/** A skull about 60 units across, looking along +z, and the dark hollows in it. */
+function skull() {
+  const both = (f: (q: number) => BufferGeometry) => [-1, 1].map(f);
+  return {
+    bone: merge([
+      new SphereGeometry(30, 18, 14).scale(0.88, 0.92, 1.05),
+      new SphereGeometry(20, 14, 10).scale(1, 0.95, 0.9).translate(0, -18, 14),
+      ...both((q) => new SphereGeometry(9, 8, 6).scale(1, 0.7, 1).translate(q * 19, -13, 17)),
+      box(24, 13, 18).translate(0, -35, 17),
+      new TorusGeometry(15, 4, 6, 14, Math.PI).rotateX(Math.PI / 2 + 0.25).translate(0, -41, 10),
+    ]),
+    holes: merge([
+      ...both((q) => new SphereGeometry(8.5, 10, 8).scale(1, 1.05, 0.7).translate(q * 11, -5, 27)),
+      new SphereGeometry(4.5, 6, 5).scale(0.8, 1.3, 0.6).translate(0, -18, 32),
+      ...[-2, -1, 0, 1, 2].map((i) => box(1.4, 11, 2).translate(i * 4.4, -35, 25.8)),
+    ]),
+  };
 }
 
-function spread(g: BufferGeometry, m: MeshStandardMaterial | MeshBasicMaterial, where: Matrix4[], cast = false) {
+function spread(
+  g: BufferGeometry,
+  m: MeshStandardMaterial | MeshBasicMaterial,
+  where: Matrix4[],
+  cast = false,
+) {
   const q = new InstancedMesh(g, m, where.length);
   where.forEach((w, i) => q.setMatrixAt(i, w));
   q.castShadow = cast;
@@ -185,9 +205,9 @@ function charm() {
 function build(s: Shared): Scenery {
   const root = new Group(),
     stone = s.once('rock', rock),
-    wood = solid({ color: '#7d1420', roughness: 0.62, normalMap: stone.normalMap }),
-    dark = solid({ ...stone, color: '#6b5a86', roughness: 0.9 }),
-    bone = solid({ color: '#d9c4a6', roughness: 0.55, normalMap: stone.normalMap }),
+    wood = solid({ color: '#6a0e18', roughness: 0.62, normalMap: stone.normalMap }),
+    dark = solid({ ...stone, color: '#4a3d62', roughness: 0.9 }),
+    bone = solid({ color: '#a8927a', roughness: 0.55, normalMap: stone.normalMap }),
     iron = solid({ color: '#1b1522', roughness: 0.45, metalness: 0.7 }),
     glow = new MeshBasicMaterial({ color: new Color(2.4, 0.28, 0.42) }),
     paper = solid({ color: '#fff4e4', roughness: 0.9, side: DoubleSide, emissive: '#4a2030' }),
@@ -287,14 +307,10 @@ function build(s: Shared): Scenery {
     skulls.push(put(x - Math.sin(lean) * h, WATER + h + 22, z, 0.95, (r(i + 4) - 0.5) * 1.3, lean * 2));
   }
   add(spread(new CylinderGeometry(4, 6, 1, 7).translate(0, 0.5, 0), iron, poles));
-  add(spread(skullGeometry(), bone, skulls));
-  add(
-    spread(
-      merge([-1, 1].map((q) => new SphereGeometry(7.5, 8, 6).translate(q * 11, -4, 26))),
-      glow,
-      skulls,
-    ),
-  );
+  const head = skull();
+  add(spread(head.bone, bone, skulls));
+  add(spread(head.holes, solid({ color: '#0c0208', roughness: 1 }), skulls));
+  add(spread(merge([-1, 1].map((q) => new SphereGeometry(3, 8, 6).translate(q * 11, -5, 33))), glow, skulls));
 
   // fire bowls, a low rope with paper charms between them
   const bowlsAt = [-1230, -640, 640, 1230],
@@ -316,7 +332,15 @@ function build(s: Shared): Scenery {
         ),
         ...[0, 1, 2].map((i) => {
           const a = (i / 3) * Math.PI * 2 + 0.4;
-          return at(new CylinderGeometry(6, 8, 150, 7), Math.cos(a) * 34, 68, Math.sin(a) * 34, Math.sin(a) * -0.3, 0, Math.cos(a) * 0.3);
+          return at(
+            new CylinderGeometry(6, 8, 150, 7),
+            Math.cos(a) * 34,
+            68,
+            Math.sin(a) * 34,
+            Math.sin(a) * -0.3,
+            0,
+            Math.cos(a) * 0.3,
+          );
         }),
       ]),
       iron,
@@ -324,8 +348,14 @@ function build(s: Shared): Scenery {
       true,
     ),
   );
-  const flames = new InstancedMesh(new PlaneGeometry(1, 1).translate(0, 0.42, 0), fireMaterial(s), bowlsAt.length);
-  bowlsAt.forEach((x, i) => flames.setMatrixAt(i, new Matrix4().makeScale(150, 250, 150).setPosition(x, 150, BACK + 70)));
+  const flames = new InstancedMesh(
+    new PlaneGeometry(1, 1).translate(0, 0.42, 0),
+    fireMaterial(s),
+    bowlsAt.length,
+  );
+  bowlsAt.forEach((x, i) =>
+    flames.setMatrixAt(i, new Matrix4().makeScale(150, 250, 150).setPosition(x, 150, BACK + 70)),
+  );
   flames.frustumCulled = false;
   flames.renderOrder = 2;
   add(flames);
@@ -341,16 +371,32 @@ function build(s: Shared): Scenery {
   for (let i = -7; i <= 7; i++) {
     const x = i * 320 + 160;
     posts.push(put(x, 0, BACK + 26));
-    const c = new CatmullRomCurve3([v3(x, 104, 0), v3(x + 80, 76, 0), v3(x + 160, 68, 0), v3(x + 240, 76, 0), v3(x + 320, 104, 0)]);
+    const c = new CatmullRomCurve3([
+      v3(x, 104, 0),
+      v3(x + 80, 76, 0),
+      v3(x + 160, 68, 0),
+      v3(x + 240, 76, 0),
+      v3(x + 320, 104, 0),
+    ]);
     for (let k = 0; k < 12; k++) {
       const a = c.getPoint(k / 12),
         b = c.getPoint((k + 1) / 12);
-      lines.push(at(new CylinderGeometry(7.5, 7.5, a.distanceTo(b) + 3, 7), (a.x + b.x) / 2, (a.y + b.y) / 2, BACK + 26, 0, 0, 0).applyMatrix4(
-        new Matrix4()
-          .makeTranslation((a.x + b.x) / 2, (a.y + b.y) / 2, 0)
-          .multiply(new Matrix4().makeRotationZ(Math.atan2(b.y - a.y, b.x - a.x) - Math.PI / 2))
-          .multiply(new Matrix4().makeTranslation(-(a.x + b.x) / 2, -(a.y + b.y) / 2, 0)),
-      ));
+      lines.push(
+        at(
+          new CylinderGeometry(7.5, 7.5, a.distanceTo(b) + 3, 7),
+          (a.x + b.x) / 2,
+          (a.y + b.y) / 2,
+          BACK + 26,
+          0,
+          0,
+          0,
+        ).applyMatrix4(
+          new Matrix4()
+            .makeTranslation((a.x + b.x) / 2, (a.y + b.y) / 2, 0)
+            .multiply(new Matrix4().makeRotationZ(Math.atan2(b.y - a.y, b.x - a.x) - Math.PI / 2))
+            .multiply(new Matrix4().makeTranslation(-(a.x + b.x) / 2, -(a.y + b.y) / 2, 0)),
+        ),
+      );
       if (k % 3 === 1) tags.push(put(a.x, a.y - 5, BACK + 30, 1));
     }
   }
@@ -375,7 +421,7 @@ function build(s: Shared): Scenery {
     [-1700, 620, 0.5],
     [-3300, 1100, 0.65],
   ]) {
-    const m = new Mesh(new PlaneGeometry(9000, h), mistMaterial(s, FOG, a));
+    const m = new Mesh(new PlaneGeometry(9000, h), mistMaterial(s, '#7a1238', a));
     m.position.set(0, WATER + h / 2, z);
     m.renderOrder = 1;
     add(m);
@@ -383,7 +429,11 @@ function build(s: Shared): Scenery {
 
   // embers
   const E = 130,
-    ember = new InstancedMesh(new PlaneGeometry(5, 5), new MeshBasicMaterial({ color: new Color(2.6, 0.7, 0.2) }), E);
+    ember = new InstancedMesh(
+      new PlaneGeometry(5, 5),
+      new MeshBasicMaterial({ color: new Color(2.6, 0.7, 0.2) }),
+      E,
+    );
   ember.instanceMatrix.setUsage(DynamicDrawUsage);
   ember.frustumCulled = false;
   add(ember);
@@ -393,11 +443,17 @@ function build(s: Shared): Scenery {
     object: root,
     unreflected: [floor, water, ember],
     update(t) {
-      lamps.forEach((l, i) => (l.intensity = 620 + 130 * Math.sin(t * 0.31 + i * 2) + 90 * Math.sin(t * 0.83 + i)));
+      lamps.forEach(
+        (l, i) => (l.intensity = 620 + 130 * Math.sin(t * 0.31 + i * 2) + 90 * Math.sin(t * 0.83 + i)),
+      );
       for (let i = 0; i < N; i++) {
         const x = ((((r(i) * 4600 + t * (0.25 + r(i + 3) * 0.3)) % 4600) + 4600) % 4600) - 2300,
           z = -620 - r(i * 7 + 1) * 1900;
-        M.makeRotationZ(Math.sin(t * 0.02 + i) * 0.1).setPosition(x, WATER + 20 + Math.sin(t * 0.03 + i * 2) * 5, z);
+        M.makeRotationZ(Math.sin(t * 0.02 + i) * 0.1).setPosition(
+          x,
+          WATER + 20 + Math.sin(t * 0.03 + i * 2) * 5,
+          z,
+        );
         lantern.setMatrixAt(i, M);
       }
       lantern.instanceMatrix.needsUpdate = true;
@@ -436,7 +492,7 @@ function boulder(s: Shared): Prop<StageObject> {
         const y = 1 - (j + 0.5) / 11,
           e = Math.sqrt(1 - y * y),
           d = v.x * Math.cos(j * 2.4) * e + v.y * y + v.z * Math.sin(j * 2.4) * e;
-        if (d > 0.1) k = Math.min(k, (0.86 + r(j) * 0.14) / d);
+        if (d > 0.1) k = Math.min(k, (0.9 + r(j) * 0.1) / d);
       }
       v.multiplyScalar(62 * k);
       a.setXYZ(i, v.x, v.y, v.z);
@@ -461,7 +517,7 @@ function boulder(s: Shared): Prop<StageObject> {
   const ball = new Mesh(g, m),
     cord = new Mesh(
       s.once('cord', () => {
-        const q = new TorusGeometry(61, 8, 8, 40).rotateX(Math.PI / 2 - 0.1),
+        const q = new TorusGeometry(60, 6, 8, 40).rotateX(Math.PI / 2 - 0.1),
           uv = q.attributes.uv;
         for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 22, uv.getY(i) * 2);
         return q.translate(0, -8, 0);
@@ -470,9 +526,12 @@ function boulder(s: Shared): Prop<StageObject> {
     ),
     tags = new Mesh(
       s.once('tags', () =>
-        merge([-0.75, 0, 0.75, 2.4, 3.9].map((a) => charm().translate(0, -10, 68).rotateY(a))),
+        merge([-0.75, 0, 0.75, 2.4, 3.9].map((a) => charm().translate(0, -8, 67).rotateY(a))),
       ),
-      s.once('tagMat', () => new MeshStandardMaterial({ color: '#fff6ea', side: DoubleSide, roughness: 0.9 })),
+      s.once(
+        'tagMat',
+        () => new MeshStandardMaterial({ color: '#fff6ea', side: DoubleSide, roughness: 0.9 }),
+      ),
     );
   const eye = new Mesh(
     new SphereGeometry(22, 24, 16),
@@ -489,7 +548,12 @@ function boulder(s: Shared): Prop<StageObject> {
               c.lineWidth = 0.6 + r(i) * 1.4;
               c.beginPath();
               c.moveTo(64 + Math.cos(i) * 60, 64 + Math.sin(i) * 60);
-              c.quadraticCurveTo(64 + Math.cos(i + 0.3) * 42, 64 + Math.sin(i + 0.2) * 42, 64 + Math.cos(i) * 24, 64 + Math.sin(i) * 24);
+              c.quadraticCurveTo(
+                64 + Math.cos(i + 0.3) * 42,
+                64 + Math.sin(i + 0.2) * 42,
+                64 + Math.cos(i) * 24,
+                64 + Math.sin(i) * 24,
+              );
               c.stroke();
             }
             for (const [q, col] of [
@@ -568,7 +632,7 @@ vec3 sky(vec2 q){ // q: centred on the eye, y up
 export const lake: Backdrop = {
   sky: SKY,
   skyHeight: 0.235,
-  fog: { color: FOG, density: 0.00019 },
+  fog: { color: FOG, density: 0.00021 },
   build,
   objects: { boulder },
   hazards: {},
