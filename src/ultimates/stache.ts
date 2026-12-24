@@ -1,0 +1,238 @@
+// FIVE ROUND FUNERAL. A bell, a beating, a bell. In the fifth he goes in for the heart, and comes out with it.
+import type { MoveId, Ultra } from '../moves.ts';
+import { wrestle, type Atk, type Pose } from '../poses.ts';
+import { flurry, STANCE, type Cue, type Show } from './show.ts';
+
+const BELLS = [3, 25, 45, 65, 86],
+  JABS = [8, 12, 16, 20],
+  HOOKS = [31, 39],
+  KNEES = [51, 59],
+  ELBOWS = [71, 79],
+  THROUGH = 102,
+  RIP = 126;
+
+export const ultra: Ultra = {
+  name: 'FIVE ROUND FUNERAL',
+  room: [130, 290],
+  own: [
+    { at: 0, x: -104 },
+    { at: 24, x: -80 },
+    { at: 30, x: -50 },
+    { at: 44, x: -36 },
+    { at: 50, x: -24 },
+    { at: 64, x: -12 },
+    { at: 84, x: 8 },
+    { at: 90, x: -30 },
+    { at: 96, x: 40, y: -120 },
+    { at: THROUGH, x: 118, y: -12, slam: true },
+    { at: 108, x: 122 },
+    { at: 200, x: 122 },
+  ],
+  foe: [
+    { at: 0, x: 0 },
+    { at: 20, x: 26, rot: -4 },
+    { at: 30, x: 36 },
+    { at: 33, x: 44, y: -14, rot: 8 },
+    { at: 38, x: 46, rot: 2 },
+    { at: 41, x: 52, y: -18, rot: 10 },
+    { at: 46, x: 54 },
+    { at: 53, x: 58, y: -44, rot: 10 },
+    { at: 58, x: 58, y: 0, rot: 6 },
+    { at: 61, x: 60, y: -54, rot: 12 },
+    { at: 67, x: 64 },
+    { at: 73, x: 74, rot: -8 },
+    { at: 81, x: 88, rot: -14 },
+    { at: 92, x: 190, rot: -6 },
+    { at: THROUGH, x: 200, rot: -2 },
+    { at: 107, x: 218, y: -40, rot: 10 },
+    { at: 200, x: 218, y: -46, rot: 6 },
+  ],
+  hits: [
+    ...JABS.map((at) => ({ at, dmg: 1.25, y: -275, gore: 1, kind: 'blunt' as const, stop: 2 })),
+    ...HOOKS.map((at) => ({ at, dmg: 2.5, y: -185, gore: 3, kind: 'blunt' as const, stop: 5 })),
+    ...KNEES.map((at) => ({ at, dmg: 2.5, y: -190, gore: 3, kind: 'blunt' as const, stop: 5 })),
+    ...ELBOWS.map((at) => ({ at, dmg: 2.5, y: -280, gore: 3, kind: 'blunt' as const, stop: 5 })),
+    { at: THROUGH, dmg: 4, y: -220, gore: 6, kind: 'blunt', power: 'special', stop: 13 },
+  ],
+  end: { at: RIP, dmg: 16, y: -230, gore: 7, kind: 'blunt', vx: 9, vy: -13 },
+  fatal: {
+    own: [
+      { at: 0, x: 122 },
+      { at: 44, x: 122 },
+      { at: 58, x: 140 },
+    ],
+    foe: [
+      { at: 0, x: 218, y: -30, rot: 4 },
+      { at: 12, x: 226, y: 0, rot: -4 },
+      { at: 60, x: 232, y: 0, rot: -8 },
+    ],
+    hits: [],
+    kill: { at: 60, style: 'burst', stop: 14 },
+    end: 200,
+  },
+};
+
+const { clinch } = wrestle(STANCE),
+  knee: Pose = [-8, 6, 70, 100, 70, 100, 104, -34, -6, -18, 0, 0],
+  hook: Atk = {
+    wind: [10, -6, -50, 50, 60, 130, ...STANCE, 0, 0],
+    hit: [28, -14, 62, 104, 10, 120, -44, -56, 58, -4, 0, 0],
+  },
+  elbow: Atk = {
+    wind: [-14, -8, 60, 200, 60, 130, ...STANCE, 0, 0],
+    hit: [40, -10, 104, -40, 20, 110, -46, -58, 62, -4, 0, 0],
+  },
+  through: Pose = [40, -22, 92, 91, -50, 30, -50, -64, 70, 6, 0, 0],
+  dig: Pose = [30, -14, 90, 88, 86, 94, -46, -60, 62, 0, 0, 0],
+  /** Held up for everyone to see. */
+  trophy: Pose = [-14, -30, 158, 172, -50, 30, -20, -30, 28, -2, 0, 0],
+  look: Pose = [4, 6, 64, 142, -20, 40, -20, -30, 28, -2, 0, 0],
+  staring: Pose = [6, 34, 30, 60, 20, 50, -8, -26, 14, -12, 0, 0],
+  folded: Pose = [34, 20, 50, 70, 40, 60, 10, -14, -8, -30, 0, 0],
+  rocked: Pose = [-18, -34, -30, 10, -50, 0, 14, -14, -14, -34, 0, 0];
+
+const angles: Show['scene']['shots'] = [
+  { at: BELLS[0], zoom: 1.35, orbit: 0.3, on: 0.6, h: 240 },
+  { at: BELLS[1], zoom: 1.6, orbit: -0.34, on: 0.7, h: 190, rise: -50 },
+  { at: BELLS[2], zoom: 1.5, orbit: 0.4, on: 0.6, h: 200 },
+  { at: BELLS[3], zoom: 1.7, orbit: -0.3, on: 0.7, h: 260 },
+  { at: BELLS[4], zoom: 1.12, orbit: 0.16, on: 0.5, h: 200 },
+];
+
+export const show = (A: Record<MoveId, Atk>, P: Record<string, Pose>): Show => ({
+  dye: [0.42, 1.15, 0.62],
+  wash: 0.8,
+  kal: 0,
+  omen: { pose: [-12, -20, 60, 176, 60, 176, -24, -26, 28, 0, 0, 0], zoom: 1.7, h: 226, orbit: 0.3 },
+  scene: {
+    poses: [
+      ...flurry(JABS, [A.lp, { wind: A.lp.hit, hit: A.hp.hit }], 3, 2),
+      ...flurry(HOOKS, [hook], 5, 6),
+      [KNEES[0] - 2, clinch, 0.5],
+      [KNEES[0] + 4, knee, 0.75],
+      [KNEES[1] - 2, clinch, 0.6],
+      [KNEES[1] + 5, knee, 0.75],
+      ...flurry(ELBOWS, [elbow], 5, 6),
+      [94, P.crouch, 0.35],
+      [THROUGH - 2, A.sp.wind, 0.5],
+      [THROUGH + 5, through, 0.9],
+      [RIP - 4, dig, 0.2],
+      [RIP + 30, trophy, 0.6],
+    ],
+    foe: [
+      [28, rocked, 0.3],
+      [64, folded, 0.35],
+      [100, rocked, 0.25],
+      [200, [24, 34, 60, 96, 60, 90, 10, -16, -14, -40, 0, 0], 0.4],
+    ],
+    grips: [[46, 63, 'neck', 'both']],
+    shots: [
+      ...angles.map((a) => ({ ease: 0.03, ...a, cut: true })),
+      { at: THROUGH, zoom: 1.6, orbit: 0.42, on: 0.75, h: 215, ease: 0.2 },
+      { at: RIP - 2, zoom: 1.3, orbit: 0.2, on: 0.4, h: 230, ease: 0.3 },
+    ],
+    cues: [
+      ...BELLS.map((at, i): [number, (q: Cue) => void] => [at, (q) => q.snd.bell(i === 4 ? 3 : 1)]),
+      ...[...HOOKS, ...KNEES, ...ELBOWS].map((at, i): [number, (q: Cue) => void] => [
+        at,
+        (q) => {
+          q.shake(9 + i);
+          q.fx.gore.spill(
+            q.gut.x,
+            q.gut.y,
+            i > 3 ? q.dir : -q.dir,
+            1,
+            1,
+            i > 3 ? ['tooth', 'eye'] : ['meat'],
+          );
+          if (i === 3) q.hang();
+          q.wave(q.gut, 0.4);
+        },
+      ]),
+      [
+        THROUGH,
+        (q) => {
+          // out of the back
+          q.fx.burst(q.gut.x + q.dir * 40, q.gut.y - 20, q.dir, 380);
+          q.fx.blood(q.gut.x + q.dir * 30, q.gut.y - 20, q.dir, 60, 1.2);
+          q.fx.gore.spill(q.gut.x + q.dir * 40, q.gut.y - 20, q.dir, 4, 1.3, [
+            'spine',
+            'ribs',
+            'meat',
+            'lung',
+          ]);
+          q.snd.strain();
+          q.wave(q.gut, 1.5);
+          q.shake(22);
+        },
+      ],
+      [108, (q) => q.snd.hush(0.7)],
+      ...[111, 116, 121].map((at): [number, (q: Cue) => void] => [
+        at,
+        (q) => {
+          q.snd.strain();
+          q.fx.blood(q.gut.x, q.gut.y - 20, -q.dir, 14, 0.7, 2);
+          q.shake(6);
+        },
+      ]),
+      [RIP, (q) => q.hang()],
+    ],
+  },
+  fatal: {
+    poses: [
+      [12, trophy, 0.3],
+      [34, look, 0.2],
+      [50, [2, -4, 74, 128, -30, 40, -20, -30, 28, -2, 0, 0], 0.6],
+      [58, A.chp.wind, 0.5],
+      [100, A.chp.hit, 0.85],
+      [200, P.win, 0.08],
+    ],
+    foe: [[90, staring, 0.2]],
+    shots: [
+      { at: 0, zoom: 1.65, orbit: 0.32, on: 0.45, h: 250, ease: 0.1 },
+      { at: 50, zoom: 1.2, orbit: 0, on: 0.6, h: 220, ease: 0.2 },
+      { at: 100, zoom: 1.35, orbit: 0.34, on: 0.2, h: 210, rise: -80, ease: 0.03 },
+    ],
+    cues: [
+      ...[8, 18, 26].map((at): [number, (q: Cue) => void] => [at, (q) => q.snd.beat()]),
+      [
+        36,
+        (q) => {
+          const { x, y } = q.own.j.h1;
+          q.snd.strain();
+          q.snd.squelch(1);
+          for (const s of [1, -1]) {
+            q.fx.blood(x, y, s, 34, 0.8, 2.2);
+            q.fx.gore.spill(x, y, s, 2, 0.6, ['meat', 'strip']);
+          }
+          q.shake(12);
+        },
+      ],
+      [58, (q) => q.snd.bell(3)],
+    ],
+  },
+  // still beating
+  draw(c, { own, part, n, t }) {
+    if (!(part === 'scene' && n > RIP - 8) && !(part === 'fatal' && n < 36)) return;
+    const { h1 } = own.j,
+      k = 1.25 + 0.16 * Math.max(0, Math.sin(t * 0.32)) ** 4;
+    c.translate(h1.x, h1.y - 10);
+    c.scale(k, k);
+    c.lineJoin = 'round';
+    c.strokeStyle = '#1a0008';
+    c.lineWidth = 7;
+    const tubes = new Path2D('M-4,-14 L-10,-30 M5,-15 L6,-34 M10,-10 L22,-22'),
+      heart = new Path2D('M0,22 C-24,8 -24,-16 -6,-17 C0,-17 2,-12 4,-14 C20,-20 26,2 0,22 Z');
+    c.lineWidth = 13;
+    c.stroke(tubes);
+    c.strokeStyle = '#e8506a';
+    c.lineWidth = 7;
+    c.stroke(tubes);
+    c.strokeStyle = '#1a0008';
+    c.stroke(heart);
+    c.fillStyle = '#c4001f';
+    c.fill(heart);
+    c.fillStyle = '#ff7a8c';
+    c.fill(new Path2D('M-13,-6 Q-12,-13 -5,-12 Q-10,-8 -10,0 Z'));
+  },
+});

@@ -1,6 +1,6 @@
 # HEMOTRIP 血幻
 
-A one-on-one anime fighting game with Mortal Kombat levels of violence, set on a blood lake under a giant eye. It runs in the browser.
+A one-on-one anime fighting game with Mortal Kombat levels of violence, set on a blood lake under a giant eye and in a neon slaughterhouse above the clouds. It runs in the browser.
 
 Contains extreme cartoon gore and flashing lights, and the page says so before the game starts. **Settings**, on the title and pause menus, can reduce flashing effects and turn down or switch off screen shake and rumble.
 
@@ -31,12 +31,12 @@ Your browser opens on the title screen. Chrome is the best bet for frame rate.
 
 - Hold back to block. Crouch-block sweeps, stand to block jump attacks.
 - Double tap a direction to dash.
-- **Boulders:** stand at one and press light + heavy to lift it. Any attack then throws it, or slams it down up close. Block it for a quarter of the damage, duck under a throw, or hit the carrier to make them drop it. If it kills, it flattens.
+- **Things to throw:** stand at a boulder, a frozen hog or a drum of guts and press light + heavy to lift it. Hogs fly fastest, drums hit hardest. Any attack then throws it, or slams it down up close. Block it for a quarter of the damage, duck under a throw, or hit the carrier to make them drop it. If it kills, it flattens.
 - **Throws:** light + kick up close, and hold back to throw them behind you. A throw goes straight through a block, but loses to jumps and light attacks. Grabbed? Press light + kick at once to break free.
 - **Wall smashes:** throw someone hard into either end of the arena (a rush, a sweep or a boulder will do it) and they stick to the wall, open to one more hit. After a throw the wall hurts, but there is no extra hit.
-- **Hazards:** the blood lake has a mouth in the middle of the floor. When it opens and glows, get out before it bites. It hurts both players the same, can't be blocked, and can be switched off on the arena screen with up or down. Between bites, the giant eye picks the spot halfway between the fighters, stares at it, and burns it.
+- **Hazards:** the blood lake has a mouth in the middle of the floor. When it opens and glows, get out before it bites. It hurts both players the same, can't be blocked, and can be switched off on the arena screen with up or down. Between bites, the giant eye picks the spot halfway between the fighters, stares at it, and burns it. In the slaughterhouse, a saw comes out of each end and runs the whole floor, so jump them. In between, a cleaver the size of a door drops halfway between the fighters.
 - **Gates:** a wooden gate stands behind each player. Send someone flying into it twice, or throw a boulder at it once, and it comes down in pieces. It is back 25 seconds later.
-- **Rising blood:** the lake reddens and rises with every bit of damage done in a match, until it covers the floor. The eye turns to look at the worst hits.
+- **Rising blood:** the vats behind the slaughterhouse fill up, and the lake reddens and rises with every bit of damage done in a match, until it covers the floor. The eye turns to look at the worst hits.
 - **Battle damage:** every blow marks the spot where it lands. Clothes tear, skin bruises and splits, and ribs, bone and guts come out. Health returns each round, but wounds stay for the whole match.
 - Down + heavy launches, down + kick sweeps.
 - **Specials:** hold a direction and press special. There are no other stick motions to learn. Each fighter's four are listed below and in the pause menu's move list.
@@ -46,7 +46,7 @@ Your browser opens on the title screen. Chrome is the best bet for frame rate.
 - Light, heavy and kick are different attacks in the air. The harder the attack, the longer you are open if it misses.
 - **Counter hits:** hit someone while they wind up or swing and it does 20% more damage and stuns for longer. You will see a blue flash and hear a rising note.
 - **Rounds:** best of three, 60 seconds each, and the last ten count down aloud. If time runs out, more health wins. A double knockout or a dead heat goes to sudden death: one point of health each and 15 seconds, so the first clean hit takes it.
-- **Finisher:** when END THEM appears, get close and press heavy. Every control is in the pause menu's move list.
+- **Finisher:** when END THEM appears, get close and press heavy. In the slaughterhouse, light + kick hangs the loser on a hook under the cleaver instead. Every control is in the pause menu's move list.
 - **Settings** also has volume for master, music, effects and voices, graphics quality (automatic or fixed), and new keys and controller buttons for each player. Choices are saved in the browser, and **Reset to defaults** clears them.
 - `P` or `Esc` pauses, for the move list, settings, restart and quit. `M` mutes.
 - Two attacks pressed on the same frame: the stronger one comes out (ultra, special, heavy, kick, light), unless the two have a meaning together, as light + kick, light + heavy and heavy + special do.
@@ -120,7 +120,8 @@ TypeScript, Vite and three.js, with no asset files. All art, animation, sound an
 | `src/sim.ts`, `src/moves.ts`, `src/ai.ts` | Fight rules, frame data and CPU player. No rendering, so it can be tested in Node |
 | `src/combos.ts` | Plays a fighter's combos, for the CPU and the tests |
 | `src/stages.ts`, `src/arena.ts` | Each arena as data, and the rules for its objects and hazards. No rendering here either |
-| `src/fighters/` | Each fighter's moves, projectile, ultimate and finisher, as data |
+| `src/fighters/` | Each fighter's moves, projectile and finisher, as data |
+| `src/ultimates/` | Each fighter's ultimate from start to finish: what it does, and its poses, camera, sound, gore and props |
 | `src/looks/` | Each fighter's colours, poses and drawing |
 | `src/fighterView.ts`, `src/rig.ts`, `src/poses.ts` | What all fighters share: skeleton, cel shading, hair and cloth physics |
 | `src/impact.ts` | How hard each kind of hit lands: pause, shake, gore, sparks and rumble, in one table |
@@ -128,21 +129,23 @@ TypeScript, Vite and three.js, with no asset files. All art, animation, sound an
 | `src/gore.ts`, `src/goreArt.ts` | Organs, bones, severed parts and intestines: how they move (no drawing), and how they look |
 | `src/wounds.ts`, `src/scars.ts` | Wounds on the fighters themselves: where they were hit and how the match wears them down (no drawing), and how that looks on the 2D fighters. `src/puppet.ts` shows it on the 3D ones |
 | `src/post.ts` | Full-screen shaders: the sky, feedback trails, kaleidoscope, bloom, impact frames |
-| `src/stage.ts`, `src/backdrops.ts`, `src/lake.ts` | Builds the current arena, the list of arena scenery, and the scenery of the blood lake |
+| `src/stage.ts`, `src/backdrops.ts`, `src/lake.ts`, `src/abattoir.ts` | Builds the current arena, the list of arena scenery, and the scenery of the blood lake and the slaughterhouse. `src/world/shapes.ts` has the shapes they share |
 | `src/hud.ts` | What shows during a fight: slim bars, round marks, the clock, and one callout of a second at most. Keep words off the gore: how-tos go in the pause menu's move list |
 | `src/foley.ts` | The raw sounds: bones, wet meat, steel, stone. Each is built from noise and sine waves, in several takes |
 | `src/audio.ts` | Which of those sounds each hit is made of, plus the music and volumes |
 
 ### Adding an arena
 
-1. Describe it in `src/stages.ts`: size, floor, light, music, objects and hazards.
-2. Build it in a file of its own, like `src/lake.ts`, and list that in `src/backdrops.ts`. It needs a sky shader, 3D scenery, one 3D model for each kind of object and hazard it uses, and a wall for its ends. World units are the ones the fight rules use, with y up, the floor at 0 and the fight at z = 0.
+1. Describe it in `src/stages.ts`: size, music, objects, hazards and, if it has one, a finisher.
+2. Build it in a file of its own, like `src/lake.ts`, and list that in `src/backdrops.ts`. It needs a sky shader, lights, 3D scenery, one 3D model for each kind of object and hazard it uses, and a wall for its ends. World units are the ones the fight rules use, with y up, the floor at 0 and the fight at z = 0.
 
-Objects break when fighters are thrown into them, and return on a timer. Ones that can't be lifted are also knocked down by a thrown object. Give one `lift` numbers and fighters can pick it up and hit each other with it. Hazards warn, hurt anyone standing in them, then rest. Keep them as far from one player as from the other, or leave out `x` to have one strike midway between the fighters. If there are several, give them the same total time so that they never strike together (a test checks the lake's). Every round starts with the arena whole again, but the blood on the floor stays.
+Objects break when fighters are thrown into them, and return on a timer. Ones that can't be lifted are also knocked down by a thrown object. Give one `lift` numbers and fighters can pick it up and hit each other with it. Hazards warn, hurt anyone standing in them, then rest. Keep them as far from one player as from the other, or leave out `x` to have one strike midway between the fighters. Give one a `to` and it runs from `x` to there while it strikes; send a pair past each other to be fair. If there are several kinds, give them the same total time so that they never strike together (tests check this). Every round starts with the arena whole again, but the blood on the floor stays.
+
+An arena's `finisher` is started with light + kick during END THEM. It has to work for every fighter, so its beats use the poses that all of them share (`lift`, `hurl`, `win`), and `fly` moves the loser. The machinery that kills them is the backdrop's `finisher`.
 
 `npm test` runs the fight logic tests. `npm run build` type-checks and builds to `dist/`. Adding `?debug` to the URL exposes `g` (the game) and `sheet(frames, every)` in the console.
 
-`npm run balance` plays every pairing 4000 times, CPU against CPU, and prints win rates, round length, ultimates per round and the most used moves. With six fighters it takes about 90 seconds on 12 cores; run it after changing a move, with `-- --matches 500` for a quick look. It exits with an error if player 1 wins a mirror match less than 47% or more than 53% of the time, or if a fighter wins under 45% against another. `npm run balance -- --matches 500 --skill 0.42` changes the number of matches and the CPU level.
+`npm run balance` plays every pairing 4000 times, CPU against CPU, and prints win rates, round length, ultimates per round and the most used moves. With six fighters and two arenas it takes several minutes; run it after changing a move, with `-- --matches 500` for a quick look or `-- --stage lake` for one arena. It exits with an error if player 1 wins a mirror match less than 47% or more than 53% of the time, or if a fighter wins under 45% against another. `npm run balance -- --matches 500 --skill 0.42` changes the number of matches and the CPU level.
 
 `npm run ci` runs everything GitHub Actions runs on each push and pull request: type checks, tests, the build and a browser smoke test that starts a fight (first time only: `npx playwright install chromium`, or set `PW_CHANNEL=chrome` to use your own Chrome).
 

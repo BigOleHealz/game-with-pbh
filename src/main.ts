@@ -1,6 +1,6 @@
 import { AI } from './ai.ts';
 import { Sound } from './audio.ts';
-import { Camera, H, W } from './camera.ts';
+import { Camera, H, W, type Aim } from './camera.ts';
 import { FighterView } from './fighterView.ts';
 import { Fx } from './fx.ts';
 import { Hud } from './hud.ts';
@@ -13,9 +13,10 @@ import type { PostState } from './post.ts';
 import { $, mk, render } from './render.ts';
 import { Seats, type Mode } from './seats.ts';
 import { save, settings, type Action } from './settings.ts';
-import { noInput, Sim, SPLAT, type Ev, type Input } from './sim.ts';
+import { noInput, OMEN, Sim, SPLAT, type Ev, type Input } from './sim.ts';
 import { Stage } from './stage.ts';
 import { STAGES, type StageDef, type StageId } from './stages.ts';
+import type { Cue, Show } from './ultimates/show.ts';
 import { World } from './world/world.ts';
 
 const params = new URLSearchParams(location.search);
@@ -90,6 +91,8 @@ export class Game {
     glare: 0,
     kal: 0,
     cine: 0,
+    dye: [1, 1, 1],
+    wash: 0,
     blink: 0,
     look: [0, 0],
     ca: 0,
@@ -109,6 +112,8 @@ export class Game {
   shockAt = 0;
   kalT = 0;
   cineT = 0;
+  /** The last frame of an ultimate whose sounds and gore have been set off. */
+  private cued = 0;
   hot = 0;
   /** Watching frame times, to lower the resolution if that helps. */
   private adapt = {
@@ -164,7 +169,6 @@ export class Game {
     this.setStage(STAGES[this.stageId]);
     this.fx.clear(true);
     this.hud.call = null;
-    this.hud.cut = null;
     this.struck = [];
     this.p.gore = this.p.spill = this.spilt = this.p.shock = 0;
     this.imp = [];
@@ -315,7 +319,7 @@ export class Game {
         fx.sparks(e.x, e.y, e.dir, feel.sparks, ['#fff', '#ff5a78', '#ffe14a']);
         if (e.kind === 'slash')
           fx.slash(e.x, e.y, -0.5 * e.dir + (Math.random() - 0.5), 110 + g * 34, '#ff1f4b');
-        else fx.ring(e.x, e.y, 70 + g * 24, '#ffd0a0');
+        else if (big || !this.ultimate()) fx.ring(e.x, e.y, 70 + g * 24, '#ffd0a0');
         this.cam.shake = Math.max(this.cam.shake, feel.shake, g * 3);
         this.p.ca = Math.max(this.p.ca, 0.35 + g * 0.22);
         this.tripKick = Math.min(1, this.tripKick + 0.04 * g);
@@ -341,20 +345,19 @@ export class Game {
         break;
       }
       case 'superStart':
-        hud.cut = { v: this.views[e.who], t: 0, side: e.who ? -1 : 1 };
         hud.say(CHARS[sim.f[e.who].ch].ultra.name);
         snd.charge();
-        this.cineT = 70;
-        this.tripKick = 1;
-        this.kalT = 190;
+        this.cued = 0;
         this.flash(0.5, [1, 1, 1]);
         break;
       case 'superEnd':
+        this.cue('scene', CHARS[this.views[e.who].ch].ultra.end.at, e.who);
+        this.cued = 0;
         snd.gore();
         fx.mist(e.x, e.y, 12, 1.6);
         fx.gutSpill(e.x, e.y, Math.random() < 0.5 ? 1 : -1, 2);
         this.wave(e.x, e.y, 1.6);
-        this.slow = 46;
+        this.slow = 16;
         this.flash(0.6, [1, 0.1, 0.2]);
         break;
       case 'ko':
@@ -384,7 +387,10 @@ export class Game {
         fx.petals(sim.f[e.who].x, -200, 60);
         break;
       case 'blink': {
-        const n = 6;
+        // once is a shock. Again and again, it would only be a strobe
+        const busy = !!this.ultimate(),
+          n = busy ? 3 : 6;
+        for (const v of this.views) v.trail.length = 0;
         for (let i = 0; i < n; i++)
           fx.slash(
             e.x0 + (e.x1 - e.x0) * (i / n + 0.08),
@@ -394,7 +400,7 @@ export class Game {
             '#36f0ff',
             20,
           );
-        this.impact([1, 1]);
+        if (!busy) this.impact([1, 1]);
         snd.whoosh(true);
         snd.ching();
         break;
@@ -429,9 +435,9 @@ export class Game {
         this.wave(v.j.chest.x, v.j.chest.y, 2);
         this.shock(v.j.chest.x, 1, 40);
         this.tripKick = 1;
-        this.kalT = Math.max(this.kalT, 160);
+        if (!sim.fatal) this.kalT = Math.max(this.kalT, 160);
         this.views[e.vic ? 0 : 1].bloody = 1;
-        hud.say(sim.pt < 1000 ? sim.finale.name : 'OBLITERATED');
+        hud.say(sim.fatal ? 'OBLITERATED' : sim.finale.name);
         if (e.style === 'petals') fx.petals(v.j.hip.x, -200, 120);
         break;
       }
@@ -645,6 +651,81 @@ export class Game {
     }
   }
 
+  /** Whose ultimate is under way, from the announcement to the end of a killing. */
+  ultimate(): { who: 0 | 1; show: Show; part: 'omen' | 'scene' | 'fatal'; n: number } | null {
+    const s = this.sim,
+      f = s.fatal
+        ? s.f[s.winner]
+        : s.f.find((f) => f.lock > 0 || (f.mv === 'super' && !f.landed && (s.freeze > 0 || f.t < 12)));
+    if (!f) return null;
+    const { ultra: show } = this.views[f.id].look;
+    if (s.fatal) return { who: f.id, show, part: 'fatal', n: s.pt };
+    return f.lock
+      ? { who: f.id, show, part: 'scene', n: f.lock }
+      : { who: f.id, show, part: 'omen', n: OMEN - s.freeze };
+  }
+  /** Set off whatever an ultimate has planned for frame n. */
+  private cue(part: 'scene' | 'fatal', n: number, who: 0 | 1) {
+    const [own, foe] = who ? [this.views[1], this.views[0]] : this.views,
+      { hip, chest } = foe.j,
+      vic = who ? 0 : 1,
+      q: Cue = {
+        fx: this.fx,
+        snd: this.snd,
+        own,
+        foe,
+        gut: { x: (hip.x + chest.x) / 2, y: (hip.y + chest.y) / 2 },
+        dir: this.sim.mark.dir,
+        shake: (by) => (this.cam.shake = Math.max(this.cam.shake, by)),
+        wave: (at, power) => this.wave(at.x, at.y, power),
+        impact: (frames) => this.impact(frames),
+        flash: (power, colour) => this.flash(power, colour),
+        hang: () => this.gut(vic),
+        wound: (at, force, slash = false) => foe.wound({ ...at, dir: this.sim.mark.dir, force, slash }),
+      };
+    for (const [at, go] of own.look.ultra[part].cues) if (at === n) go(q);
+  }
+  /** Where an ultimate has the camera: on the attacker as it is announced, then back far enough for both
+   *  players to see the distance, then wherever the scene wants it. */
+  private aim(): Aim | null {
+    const u = this.ultimate(),
+      s = this.sim;
+    if (!u) return null;
+    const own = s.f[u.who],
+      foe = s.f[u.who ? 0 : 1],
+      dir = u.part === 'omen' ? own.face : s.mark.dir,
+      { omen } = u.show;
+    if (u.part === 'omen') {
+      const both = {
+        x: (own.x + foe.x) / 2,
+        zoom: Math.max(0.82, Math.min(1.24, 760 / (Math.abs(own.x - foe.x) + 330))),
+      };
+      return u.n < OMEN * 0.6
+        ? {
+            ...omen,
+            x: own.x + dir * 24,
+            orbit: dir * (omen.orbit ?? 0),
+            rise: -50,
+            roll: dir * -0.05,
+            cut: false,
+            ease: 0.2,
+          }
+        : { ...both, orbit: 0, rise: 0, roll: 0, cut: false, ease: 0.2 };
+    }
+    const { shots } = u.show[u.part],
+      a = shots.filter((a) => a.at <= u.n).at(-1) ?? shots[0];
+    return {
+      x: own.x + (foe.x - own.x) * (a.on ?? 0.5),
+      zoom: a.zoom,
+      h: a.h,
+      orbit: dir * (a.orbit ?? 0),
+      rise: a.rise ?? 0,
+      roll: dir * (a.roll ?? 0),
+      cut: !!a.cut && a.at === u.n,
+      ease: a.ease ?? 0.1,
+    };
+  }
+
   /** Pull a loop of guts out of a fighter's belly. It swings from them until they die or the round ends. */
   gut(who: 0 | 1) {
     const f = this.sim.f[who],
@@ -689,14 +770,23 @@ export class Game {
     s.step((this.inp = this.inputs()));
     const ev = s.ev.splice(0);
     for (const e of ev) if (this.screen === 'fight' || (e.e !== 'round' && e.e !== 'win')) this.on(e);
+    const [v, w] = this.views;
     if (!frozen) {
-      const [v, w] = this.views;
       s.f.forEach((f, i) => this.views[i].update(f, s));
-      v.hold(s.f[0], w);
-      w.hold(s.f[1], v);
+      v.hold(s.f[0], w, s);
+      w.hold(s.f[1], v, s);
       v.cloth();
       w.cloth();
-    }
+    } else if (s.freeze > 0)
+      // only whoever is about to strike moves
+      s.f.forEach((f, i) => {
+        if (f.mv !== 'super') return;
+        this.views[i].update(f, s);
+        this.views[i].cloth();
+      });
+    const ult = this.ultimate();
+    if (ult && ult.part !== 'omen' && ult.n !== this.cued && ult.n)
+      this.cue(ult.part, (this.cued = ult.n), ult.who);
     // open wounds drip, more the more there are
     for (const f of s.f) {
       const v = this.views[f.id ? 0 : 1];
@@ -715,7 +805,7 @@ export class Game {
     }
     const [a, b] = s.f,
       fin = s.phase === 'finisher' || s.phase === 'dizzy',
-      cx = this.cam.follow(s, this.t, this.calm);
+      cx = this.cam.follow(s, this.t, this.calm, this.aim());
     // mind-bending
     this.kalT = Math.max(0, this.kalT - 1);
     this.cineT = Math.max(0, this.cineT - 1);
@@ -723,8 +813,11 @@ export class Game {
     const m = this.calm ? 0.45 : 1;
     const base = 0.16 + p.gore * 0.2 + (this.screen !== 'fight' ? 0.12 : 0);
     p.trip += (Math.min(1, base + this.tripKick * 0.62) * m - p.trip) * 0.08;
-    p.kal += ((this.kalT > 0 ? 0.92 * m : 0) - p.kal) * 0.07;
-    p.cine += ((this.cineT > 0 ? 0.4 : 0) - p.cine) * 0.14;
+    p.kal += ((ult ? ult.show.kal * m : this.kalT > 0 ? 0.92 * m : 0) - p.kal) * 0.07;
+    p.cine += ((ult || this.cineT > 0 ? 0.4 : 0) - p.cine) * 0.14;
+    // the world turns the colour of whoever's ultimate this is
+    if (ult) p.dye = ult.show.dye;
+    p.wash += ((ult?.show.wash ?? 0) - p.wash) * 0.16;
     p.time = this.t / 60;
     p.ca *= 0.9;
     p.flash *= 0.8;

@@ -120,11 +120,13 @@ export const brawler: Record<Exclude<MoveId, 'dsp' | 'bsp'>, Move> = {
     kd: true,
   },
   super: {
-    s: 7,
-    a: 17,
-    r: 29,
+    s: 13,
+    a: 13,
+    r: 37,
     dmg: 4,
-    box: [-10, -310, 165, 310],
+    box: [-10, -100, 165, 100],
+    // low enough to jump over, unless they are already falling
+    caught: [-10, -310, 165, 310],
     kb: 6,
     hs: 30,
     gore: 3,

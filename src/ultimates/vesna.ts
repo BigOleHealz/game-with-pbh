@@ -1,0 +1,187 @@
+// WHITE FUNERAL. She is everywhere at once, and nothing seems to happen. Then she puts the sword away.
+import type { MoveId, Ultra } from '../moves.ts';
+import type { Atk, Pose } from '../poses.ts';
+import { between, flurry, LIMP, type Show } from './show.ts';
+
+/** Where she appears before each cut, and the frame. */
+const CUTS: [at: number, x: number, y: number][] = [
+  [26, -185, -110],
+  [35, 175, -250],
+  [43, -165, -240],
+  [50, 185, -30],
+  [56, -190, -150],
+  [61, 160, -290],
+  [66, -150, -20],
+];
+/** The angle each cut leaves behind, and how high on the body. */
+const LINES = [0.12, -0.5, 0.62, -0.95, 0.3, -0.18, 0.85, -0.7];
+const CLICK = 118;
+
+export const ultra: Ultra = {
+  name: 'WHITE FUNERAL',
+  room: [260, 300],
+  own: [
+    { at: 0, x: -112 },
+    { at: 11, x: -112 },
+    { at: 14, x: 190, blink: true },
+    ...CUTS.map(([at, x, y]) => ({ at: at - 3, x, y, blink: true })),
+    { at: 72, x: 8, y: -430, blink: true },
+    { at: 80, x: -70, y: 0, slam: true },
+    { at: 88, x: -70 },
+    { at: 91, x: 235, blink: true, away: true },
+    { at: 200, x: 235, away: true },
+  ],
+  foe: [
+    { at: 0, x: 0 },
+    { at: 14, x: 0 },
+    { at: 70, x: 0, y: -120, rot: -6 },
+    { at: 80, x: 0, y: -96, rot: 4 },
+    { at: CLICK, x: 0, y: -112, rot: 0 },
+  ],
+  hits: [
+    { at: 14, dmg: 4, y: -190, gore: 2, kind: 'slash', stop: 6 },
+    ...CUTS.map(([at], i) => ({
+      at,
+      dmg: 2,
+      y: -270 + ((i * 97) % 150),
+      gore: 1,
+      kind: 'slash' as const,
+      stop: 2,
+    })),
+    { at: 80, dmg: 6, y: -260, gore: 3, kind: 'slash', power: 'heavy', stop: 8 },
+  ],
+  end: { at: CLICK + 4, dmg: 16, y: -240, gore: 7, kind: 'slash', vx: 6, vy: -15 },
+  fatal: {
+    own: [{ at: 0, x: 235, away: true }],
+    foe: [
+      { at: 0, x: 0, y: -112 },
+      { at: 40, x: 0, y: -128 },
+    ],
+    hits: [],
+    kill: { at: 44, style: 'cubes', stop: 14 },
+    end: 190,
+  },
+};
+
+const kneel: Pose = [40, -14, 20, -28, 44, -10, 70, -16, -44, -70, 0, 262];
+const sheathe: Pose = [6, 10, -30, 20, 70, 96, 14, 0, -14, -14, 0, 236];
+const vigil: Pose = [2, 16, -22, 14, 40, 74, 10, 0, -10, -8, 0, 236];
+
+export const show = (A: Record<MoveId, Atk>, P: Record<string, Pose>): Show => ({
+  dye: [2.5, 2.7, 2.9],
+  wash: 0.88,
+  kal: 0,
+  omen: { pose: [4, 4, 62, 158, 30, 90, 22, -6, -22, -36, 0, 92], zoom: 1.95, h: 214, orbit: 0.3 },
+  scene: {
+    poses: [
+      [11, A.fsp.wind, 0.6],
+      [23, A.fsp.hit, 1],
+      ...flurry(
+        CUTS.map(([at]) => at),
+        [A.hp, A.lp, A.chp, A.ahp],
+        3,
+        3,
+      ),
+      [79, A.ahp.wind, 0.8],
+      [90, [66, 0, 40, 20, 50, 26, 86, -20, 0, -76, 0, 20], 0.8],
+      [98, kneel, 0.7],
+      [CLICK, sheathe, 0.07],
+      [CLICK + 60, vigil, 0.4],
+    ],
+    foe: [
+      [14, [-14, -30, -30, 30, -60, 5, 30, -2, -30, -45, 0, 40], 0.5],
+      [80, LIMP, 0.2],
+      [200, [-6, -34, -40, -24, 44, 30, 6, -10, -8, -20, 0, 10], 0.08],
+    ],
+    shots: [
+      { at: 0, zoom: 1.35, orbit: -0.25, on: 0.6 },
+      { at: 14, zoom: 1.2, orbit: 0.3, on: 1, h: 190, cut: true, ease: 0.05 },
+      { at: 43, zoom: 1.32, orbit: -0.32, on: 1, h: 230, cut: true, ease: 0.05 },
+      { at: 70, zoom: 0.98, orbit: 0, on: 1, h: 260, rise: -150, ease: 0.3 },
+      { at: 91, zoom: 1.34, orbit: 0.42, on: 0.4, h: 222, rise: -110, cut: true, ease: 0.025 },
+      { at: CLICK, zoom: 1.16, orbit: 0.2, on: 0.7, h: 225, ease: 0.4 },
+    ],
+    cues: [
+      [14, (q) => q.snd.cut()],
+      [
+        91,
+        (q) => {
+          q.snd.hush(0.9);
+          q.fx.petals(q.gut.x, -240, 70);
+        },
+      ],
+      [
+        CLICK,
+        (q) => {
+          q.snd.ching();
+          q.flash(0.7, [1, 1, 1]);
+          q.impact([1, 1]);
+        },
+      ],
+      [
+        CLICK + 4,
+        (q) => {
+          for (const [i, a] of LINES.entries()) {
+            const y = q.gut.y - 110 + i * 30;
+            q.fx.slash(q.gut.x, y, a, 240, i % 2 ? '#ff1f4b' : '#ffffff', 22);
+            q.fx.blood(q.gut.x, y, i % 2 ? 1 : -1, 14, 0.9, 1.6);
+            q.fx.gore.spill(q.gut.x, y, i % 2 ? 1 : -1, 2, 0.9, ['strip', 'meat']);
+            if (i % 3 === 1) q.wound({ x: q.gut.x, y }, 0.8, true);
+          }
+          q.hang();
+        },
+      ],
+    ],
+  },
+  fatal: {
+    poses: [
+      [100, vigil, 0.3],
+      [190, P.win, 0.06],
+    ],
+    foe: [[60, [-10, -40, -60, -50, 64, 54, 6, -10, -8, -20, 0, 10], 0.1]],
+    shots: [
+      { at: 0, zoom: 1.5, orbit: 0.3, on: 1, h: 270, rise: -60, ease: 0.06 },
+      { at: 44, zoom: 0.94, orbit: 0.1, on: 0.6, rise: 20, ease: 0.12 },
+    ],
+    cues: [
+      [12, (q) => q.snd.hush(0.8)],
+      ...[14, 20, 25, 29, 33, 36, 39, 42].map((at, i): [number, Show['fatal']['cues'][0][1]] => [
+        at,
+        (q) => {
+          q.fx.slash(q.gut.x, q.gut.y - 130 + i * 34, i % 2 ? 0.16 : -0.16, 170, '#ff1f4b', 40);
+          q.snd.cut();
+        },
+      ]),
+    ],
+  },
+  // every cut she has made hangs in the air as a line of light, until they open
+  draw(c, { foe, part, n }) {
+    if (part !== 'scene' || n < 14 || n > CLICK + 4) return;
+    const mid = between(foe.j.hip, foe.j.chest, 0.5),
+      made = [14, ...CUTS.map(([at]) => at)].filter((at) => at <= n);
+    c.save();
+    c.globalCompositeOperation = 'lighter';
+    made.forEach((at, i) => {
+      const y = mid.y - 100 + i * 26,
+        age = n - at,
+        L = 92 + 150 * Math.max(0, 1 - age / 9),
+        w = n >= CLICK ? 5 : 2.2 + 5 * Math.max(0, 1 - age / 8);
+      c.save();
+      c.translate(mid.x, y);
+      c.rotate(LINES[i]);
+      for (const [col, k] of [
+        [n >= CLICK ? '#ff1f4b' : '#36f0ff', 2.6],
+        ['#ffffff', 1],
+      ] as const) {
+        c.fillStyle = col;
+        c.beginPath();
+        c.moveTo(-L, 0);
+        c.quadraticCurveTo(0, -w * k, L, 0);
+        c.quadraticCurveTo(0, w * k, -L, 0);
+        c.fill();
+      }
+      c.restore();
+    });
+    c.restore();
+  },
+});

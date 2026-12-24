@@ -14,6 +14,9 @@ import {
   type Kind,
   type Move,
   type MoveId,
+  type Scene,
+  type Spot,
+  type Ultra,
 } from './moves.ts';
 import { STAGES, type StageDef } from './stages.ts';
 
@@ -168,7 +171,7 @@ export type Ev =
   | { e: 'whoosh'; ch: CharId; heavy: boolean }
   | { e: 'shoot'; ch: CharId; x: number; y: number; dir: number }
   | { e: 'superStart'; who: 0 | 1 }
-  | { e: 'superEnd'; x: number; y: number }
+  | { e: 'superEnd'; who: 0 | 1; x: number; y: number }
   | { e: 'land' | 'jump' | 'slam' | 'dash'; x: number; dir: number }
   | { e: 'round'; n: number }
   | { e: 'fight' | 'ko' | 'finishThem' }
@@ -212,6 +215,8 @@ const JUGGLE = 6;
 /** Thrown into the end of the arena this fast, a fighter sticks to the wall for a while. They can be hit
  *  once more before they get up. */
 export const SPLAT = { speed: 7, stick: 56, dmg: 6 };
+/** Ticks the fight holds its breath for when an ultimate begins. Time to see it coming, and to block or jump. */
+export const OMEN = 44;
 /** Being hit goes on in these. Reaching any other state ends the combo. */
 const REELING: State[] = ['hurt', 'launched', 'splat', 'held', 'asleep'];
 /** Meter to power up a special. Three of these are an ultimate. */
@@ -258,6 +263,23 @@ const FINISH_RANGE = 230;
 /** Feet stay this far off the floor while stuck to a wall. */
 const SPLAT_LOW = 34;
 const HOLDING: State[] = ['lift', 'carry', 'hurl', 'smash'];
+/** Where a scene has someone on frame n. */
+function glide(path: Spot[], n: number) {
+  const i = path.findIndex((p) => p.at > n),
+    b = path.at(i)!,
+    a = i > 0 ? path[i - 1] : b,
+    q = b === a ? 1 : (n - a.at) / (b.at - a.at),
+    k = b.blink ? 0 : b.slam ? q * q : q * q * (3 - 2 * q),
+    go = (from = 0, to = 0) => from + (to - from) * k;
+  return {
+    x: go(a.x, b.x),
+    y: go(a.y, b.y),
+    rot: go(a.rot, b.rot),
+    away: !!a.away,
+    /** They have just appeared here. */
+    blink: !!path.find((p) => p.at === n)?.blink,
+  };
+}
 const other = (i: 0 | 1): 0 | 1 => (i === 0 ? 1 : 0);
 
 export class Sim {
@@ -277,6 +299,10 @@ export class Sim {
   winner: 0 | 1 = 0;
   /** The finisher under way is the arena's, not the winner's own. */
   fed = false;
+  /** An ultimate has just killed, and is having its own ending. The phase is 'finisher'. */
+  fatal = false;
+  /** Where the current ultimate happens, which way it faces, and where both fighters were when it began. */
+  mark = { x: 0, dir: 1, from: [0, 0, 0] };
   seed: number;
   arena: Arena;
 
@@ -353,7 +379,7 @@ export class Sim {
       f.face = f.id ? -1 : 1;
       if (this.sudden) f.hp = f.lag = SUDDEN.hp;
     }
-    this.drawn = false;
+    this.drawn = this.fatal = this.fed = false;
     this.arena.reset();
     this.proj = [];
     this.phase = 'intro';
@@ -490,7 +516,9 @@ export class Sim {
       this.pt = 0;
       this.ev.push({ e: 'fight' });
     } else if (this.phase === 'fight') {
-      this.clock--;
+      // an ultimate is never cut short by the clock
+      if (!a.lock && !b.lock) this.clock--;
+      else return;
       if (this.clock > 0 && this.clock <= COUNTDOWN * 60 && this.clock % 60 === 0)
         this.ev.push({ e: 'tick', n: this.clock / 60 });
       if (this.clock <= 0) {
@@ -506,18 +534,21 @@ export class Sim {
       if (this.pt > 420) this.collapse(this.f[other(this.winner)]);
     } else if (this.phase === 'ko' && this.pt > 170) {
       if (!this.drawn && this.f[this.winner].wins >= 2) this.finish(this.f[other(this.winner)].flat);
-      else {
-        this.sudden = this.drawn;
-        if (!this.drawn) this.round++;
-        this.startRound();
-      }
+      else this.next();
     }
+  }
+
+  private next() {
+    this.sudden = this.drawn;
+    if (!this.drawn) this.round++;
+    this.startRound();
   }
 
   private finish(gore: boolean) {
     const w = this.f[this.winner];
     this.phase = 'end';
     this.pt = 0;
+    this.fatal = false;
     if (w.y >= 0) this.set(w, 'win');
     this.ev.push({ e: 'win', who: this.winner, perfect: w.hp >= HP, gore });
   }
@@ -540,12 +571,11 @@ export class Sim {
       this.crush(v);
       return;
     }
-    if (w.wins >= 2 && bySuper) {
+    if (bySuper) {
       this.phase = 'finisher';
-      this.pt = 1000; // straight to pieces
-      this.set(v, 'held');
-      this.ev.push({ e: 'dice', vic: v.id, style: 'burst' });
-      v.hidden = true;
+      this.pt = 0;
+      this.fatal = true;
+      this.mark.from = [w.x, v.x, v.y];
       return;
     }
     if (w.wins >= 2) {
@@ -917,7 +947,7 @@ export class Sim {
     f.face = o.x >= f.x ? 1 : -1;
     if (m === 'super') {
       f.meter = 0;
-      this.freeze = 62;
+      this.freeze = OMEN;
       this.ev.push({ e: 'superStart', who: f.id });
     } else this.ev.push({ e: 'whoosh', ch: f.ch, heavy: m !== 'lp' && m !== 'cl' });
     return true;
@@ -1031,6 +1061,7 @@ export class Sim {
       this.superLock(f);
       return;
     }
+    f.lift = f.lift > -3 ? 0 : f.lift * 0.75;
     this.flourish(f, m, v);
     const act = f.t >= m.s - 2 && f.t < m.s + m.a;
     f.vx = act && !f.landed ? f.face * (m.adv ?? 0) : f.vx * 0.72;
@@ -1076,63 +1107,76 @@ export class Sim {
     }
   }
 
-  /** Locked multi-hit part of a super. */
+  /** One tick of an ultimate that has connected. */
   private superLock(f: Fighter) {
     const v = this.f[other(f.id)],
-      u = CHARS[f.ch].ultra;
-    f.lock++;
+      u = CHARS[f.ch].ultra,
+      { end } = u,
+      n = ++f.lock;
     f.vx = 0;
-    v.x += (f.x + f.face * 105 - v.x) * 0.3;
-    v.y = v.y > -2 ? 0 : v.y * 0.75; // caught in the air
-    const n = f.lock;
-    if (n <= u.hits * u.every && n % u.every === 0) {
-      if (u.swap && n % (u.every * u.swap) === 0) {
-        const nx = this.arena.clamp(v.x + f.face * 105);
-        this.ev.push({ e: 'blink', x0: f.x, x1: nx, y: -160 });
-        f.x = nx;
-        f.face = f.face === 1 ? -1 : 1;
-        v.face = f.face === 1 ? -1 : 1;
-      }
-      this.damage(f, v, u.dmg, false);
-      this.ev.push({
+    this.act(u, n, f, v);
+    if (n < end.at) return;
+    f.lock = 0;
+    f.landed = true;
+    const m = this.move(f)!;
+    f.t = m.s + m.a;
+    this.damage(f, v, end.dmg, true);
+    const power = v.hp <= 0 ? 'kill' : 'special',
+      away = v.x >= f.x ? 1 : -1;
+    this.ev.push(
+      {
         e: 'hit',
         x: v.x,
-        y: -110 - this.rnd() * 140,
-        dir: f.face,
-        gore: 3,
-        kind: CHARS[f.ch].moves.super.kind,
+        y: end.y,
+        dir: away,
+        gore: end.gore,
+        kind: end.kind,
         vic: v.id,
-        dmg: Math.round(u.dmg),
-        power: 'light',
-      });
-      this.hitstop = 2;
+        dmg: end.dmg,
+        power,
+      },
+      { e: 'superEnd', who: f.id, x: v.x, y: end.y },
+    );
+    this.hitstop = hitFeel(power).stop;
+    if (this.phase !== 'fight') return;
+    this.set(v, 'launched');
+    v.y = Math.min(v.y, -10);
+    v.vy = end.vy;
+    v.vx = away * end.vx;
+    v.juggle = 9;
+  }
+
+  /** Put both fighters where frame n of a scene has them, and land its hits. */
+  private act(scene: Scene, n: number, f: Fighter, v: Fighter) {
+    const { x, dir, from } = this.mark,
+      // wide victims need more room
+      wide = 1 + (CHARS[v.ch].half - 32) / 90,
+      a = glide(scene.own, n),
+      b = glide(scene.foe, n),
+      // from wherever they were to where the scene starts
+      k = Math.min(1, n / 9),
+      ease = k * k * (3 - 2 * k),
+      to = (was: number, at: number) => was + (at - was) * ease,
+      was = f.x;
+    f.x = this.arena.clamp(to(from[0], x + dir * a.x * wide));
+    f.lift = a.y;
+    if (a.blink) this.ev.push({ e: 'blink', x0: was, x1: f.x, y: a.y - 160 });
+    if (!v.hidden && !v.flat) {
+      v.x = this.arena.clamp(to(from[1], x + dir * b.x * wide));
+      v.y = Math.min(0, to(from[2], b.y));
+      v.rot = b.rot;
     }
-    if (n === u.end) {
-      f.lock = 0;
-      f.landed = true;
-      const m = this.move(f)!;
-      f.t = m.s + m.a;
-      this.damage(f, v, u.endDmg, true);
-      this.ev.push({
-        e: 'hit',
-        x: v.x,
-        y: -190,
-        dir: f.face,
-        gore: 7,
-        kind: m.kind,
-        vic: v.id,
-        dmg: u.endDmg,
-        power: v.hp <= 0 ? 'kill' : 'special',
-      });
-      this.ev.push({ e: 'superEnd', x: v.x, y: -170 });
-      this.hitstop = hitFeel(v.hp <= 0 ? 'kill' : 'special').stop;
-      if (this.phase === 'fight') {
-        this.set(v, 'launched');
-        v.y = -10;
-        v.vy = -16;
-        v.vx = f.face * 13;
-        v.juggle = 9;
-      }
+    const side = v.x - f.x;
+    if (Math.abs(side) > 12) {
+      f.face = side > 0 !== a.away ? 1 : -1;
+      if (!v.rot && !a.away) v.face = side > 0 ? -1 : 1;
+    }
+    for (const h of scene.hits) {
+      if (h.at !== n) continue;
+      if (this.phase === 'fight') this.damage(f, v, h.dmg, false);
+      const { y, gore, kind, dmg, power = 'light' } = h;
+      this.ev.push({ e: 'hit', x: v.x, y, dir: side >= 0 ? 1 : -1, gore, kind, vic: v.id, dmg, power });
+      this.hitstop = h.stop ?? hitFeel(power).stop;
     }
   }
 
@@ -1321,7 +1365,7 @@ export class Sim {
     )
       return null;
     const v = this.f[other(f.id)];
-    const [bx, by, bw, bh] = m.box;
+    const [bx, by, bw, bh] = (v.reel && m.caught) || m.box;
     const x = f.face === 1 ? f.x + bx : f.x - bx - bw;
     if (!this.overlap(x, f.y + by, bw, bh, v)) return null;
     return {
@@ -1353,7 +1397,7 @@ export class Sim {
     dir: number,
     counter: boolean,
   ): boolean {
-    if (['down', 'getup', 'held', 'throw', 'dead'].includes(v.st) || v.hidden) return false;
+    if (['down', 'getup', 'held', 'throw', 'dead'].includes(v.st) || v.hidden || v.lock) return false;
     if (this.spent(v)) return false;
     const now = v.st === 'attack' ? this.move(v) : null;
     if (now?.ghost && v.t >= now.ghost[0] && v.t < now.ghost[1]) return false;
@@ -1411,6 +1455,14 @@ export class Sim {
       f.lock = 1;
       f.cut = v.reel ? Math.max(0.6, this.scale(f)) : 1;
       this.set(v, 'held');
+      const [behind, ahead] = CHARS[f.ch].ultra.room,
+        half = this.arena.def.half - 60,
+        [l, r] = f.face === 1 ? [behind, ahead] : [ahead, behind];
+      this.mark = {
+        x: Math.max(l - half, Math.min(half - r, v.x)),
+        dir: f.face,
+        from: [f.x, v.x, v.y],
+      };
       v.vy = 0;
       v.face = f.face === 1 ? -1 : 1;
       this.ev.push({
@@ -1724,10 +1776,13 @@ export class Sim {
       t = this.pt;
     w.t++;
     v.t++;
-    if (t >= 1000) {
-      // killed outright by a super
-      if (w.st === 'attack' && t > 1040) this.set(w, 'win');
-      if (t > 1170) this.finish(true);
+    if (this.fatal) {
+      const { fatal } = CHARS[w.ch].ultra;
+      this.act(fatal, t, w, v);
+      if (t === fatal.kill.at) this.unmake(v, fatal.kill);
+      if (t < fatal.end) return;
+      if (w.wins >= 2) this.finish(true);
+      else this.next();
       return;
     }
     const { beats, kill, end } = this.finale;
@@ -1738,6 +1793,20 @@ export class Sim {
       this.hitstop = kill.stop;
     }
     if (t === end) this.finish(true);
+  }
+
+  /** The end of whoever an ultimate killed. */
+  private unmake(v: Fighter, { style, stop }: Ultra['fatal']['kill']) {
+    if (style === 'flat') {
+      this.set(v, 'dead');
+      v.flat = true;
+      v.y = 0;
+      this.ev.push({ e: 'crush', vic: v.id, x: v.x });
+    } else {
+      this.ev.push({ e: 'dice', vic: v.id, style });
+      v.hidden = true;
+    }
+    this.hitstop = stop;
   }
 
   private beat(b: Beat, t: number, w: Fighter, v: Fighter) {

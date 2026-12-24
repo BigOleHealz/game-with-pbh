@@ -400,14 +400,15 @@ function moves(game: Game, h: C2) {
         ? [[`ARENA FINISHER: ${feast.name}`, `END THEM, GET CLOSE, ${on((m) => `${m.lp} + ${m.lk}`)}`]]
         : []),
     ];
+  const STEP = 468 / rows.length;
   drip(h, C.name, 640, 62, 74, 70);
   line(h, `◀   ${who(game, i)}   ▶`, 640, 122, 32, P_COL[i]);
   rows.forEach(([name, s], n) => {
-    const y = 158 + n * 27.5;
+    const y = 158 + n * STEP;
     line(h, name, 610, y, 24, n > 14 ? '#ffec3d' : n > 9 ? '#36f0ff' : '#ff7a94', { al: 'right', max: 570 });
     line(h, s, 650, y, 22, '#fff', { al: 'left', max: 600 });
   });
-  line(h, `${C.trait.name}:  ${C.trait.tip}`, 640, 158 + rows.length * 27.5 + 8, 23, '#36f0ff', {
+  line(h, `${C.trait.name}:  ${C.trait.tip}`, 640, 158 + rows.length * STEP + 8, 23, '#36f0ff', {
     max: 1200,
   });
   hints(h, [

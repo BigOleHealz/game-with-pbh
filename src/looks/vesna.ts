@@ -1,4 +1,5 @@
 // Vesna Kuroi: long pale hair, red scarf, a katana.
+import { show } from '../ultimates/vesna.ts';
 import type { MoveId } from '../moves.ts';
 import { CROUCH, wrestle, type Atk, type Pose } from '../poses.ts';
 import { Chain, limb, pen, type Look, type Pt } from '../rig.ts';
@@ -126,6 +127,7 @@ export const vesna: Look = {
     },
   ],
   poses,
+  ultra: show(attacks, poses),
   attacks,
   throws: {
     fwd: {

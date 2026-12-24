@@ -5,6 +5,7 @@ import { overlay } from './overlay.ts';
 import type { Game } from './main.ts';
 import { settings } from './settings.ts';
 import type { State } from './sim.ts';
+import { between, rope, snore } from './ultimates/show.ts';
 import { arena, pauseMenu, results, select, title } from './screens.ts';
 
 export const $ = (id: string) => document.getElementById(id) as HTMLCanvasElement;
@@ -27,35 +28,19 @@ function projectiles(game: Game, c: CanvasRenderingContext2D) {
 /** A rope from the hand of whoever is pulling someone in: spun overhead, thrown, then tight around them. */
 function lasso(game: Game, c: CanvasRenderingContext2D) {
   for (const f of game.sim.f) {
-    const m = f.st === 'attack' && f.mv ? moveOf(f.ch, f.mv, f.amp) : null;
-    if (!m?.pull || f.t > m.s + m.a + m.r * 0.6) continue;
-    const from = game.views[f.id].j.h1,
-      foe = game.views[f.id ? 0 : 1].j.chest,
-      out = Math.min(1, Math.max(0, (f.t - m.s + 5) / 6)),
-      back = f.landed ? 0 : Math.max(0, (f.t - m.s - m.a) / (m.r * 0.6)),
+    const m = f.st === 'attack' && f.mv && !f.lock ? moveOf(f.ch, f.mv, f.amp) : null;
+    if (!m?.pull || f.t > m.s + m.a + m.r * 0.6 || (f.mv === 'super' && f.landed)) continue;
+    const from = game.views[f.id].j.h1;
+    if (f.landed) {
+      rope(c, from, game.views[f.id ? 0 : 1].j.chest, [40, 13]);
+      continue;
+    }
+    const out = Math.min(1, Math.max(0, (f.t - m.s + 5) / 6)),
+      back = Math.max(0, (f.t - m.s - m.a) / (m.r * 0.6)),
       a = game.t * 0.55,
       far = { x: f.x + f.face * (m.box[0] + m.box[2]), y: f.y + m.box[1] + m.box[3] / 2 },
-      spin = { x: from.x + Math.cos(a) * 46, y: from.y - 34 + Math.sin(a) * 12 },
-      k = out * (1 - back),
-      end = f.landed ? foe : { x: spin.x + (far.x - spin.x) * k, y: spin.y + (far.y - spin.y) * k },
-      loop = f.landed ? [40, 13] : [34 + out * 14, 13 + out * 8];
-    c.save();
-    c.lineCap = 'round';
-    for (const [col, w] of [
-      ['#07020f', 11],
-      ['#d9a860', 5],
-    ] as const) {
-      c.strokeStyle = col;
-      c.lineWidth = w;
-      c.beginPath();
-      c.moveTo(from.x, from.y);
-      c.quadraticCurveTo((from.x + end.x) / 2, (from.y + end.y) / 2 + (f.landed ? 0 : 34), end.x, end.y);
-      c.stroke();
-      c.beginPath();
-      c.ellipse(end.x, end.y, loop[0], loop[1], 0, 0, 7);
-      c.stroke();
-    }
-    c.restore();
+      spin = { x: from.x + Math.cos(a) * 46, y: from.y - 34 + Math.sin(a) * 12 };
+    rope(c, from, between(spin, far, out * (1 - back)), [34 + out * 14, 13 + out * 8], 34);
   }
 }
 
@@ -63,26 +48,28 @@ function lasso(game: Game, c: CanvasRenderingContext2D) {
 function snores(game: Game, c: CanvasRenderingContext2D) {
   for (const f of game.sim.f) {
     const m = f.st === 'attack' && f.mv ? moveOf(f.ch, f.mv, f.amp) : null;
-    if (f.st !== 'asleep' && !(m?.rest && f.t > m.s)) continue;
-    const { head } = game.views[f.id].j;
+    if (f.st === 'asleep' || (m?.rest && f.t > m.s)) snore(c, game.views[f.id].j.head, game.t);
+  }
+}
+
+/** What an ultimate brings along: fire, a bat, an alarm clock. */
+function props(game: Game, c: CanvasRenderingContext2D) {
+  const { sim: s, views, t } = game;
+  for (const f of s.f) {
+    const own = views[f.id],
+      fatal = s.fatal && f.id === s.winner,
+      { draw } = own.look.ultra;
+    if (!draw || !(fatal || (f.st === 'attack' && f.mv === 'super' && (f.lock || !f.landed)))) continue;
     c.save();
-    c.lineJoin = 'round';
-    for (let i = 0; i < 3; i++) {
-      const k = ((game.t + i * 24) % 72) / 72,
-        r = 7 + k * 13,
-        x = head.x + 26 + k * 44 + Math.sin(k * 9 + i) * 8,
-        y = head.y - 34 - k * 90,
-        z = new Path2D(`M${x - r},${y - r} L${x + r},${y - r} L${x - r},${y + r} L${x + r},${y + r}`);
-      c.globalAlpha = Math.sin(k * Math.PI);
-      for (const [col, w] of [
-        ['#07020f', 11],
-        ['#e6d4ff', 5],
-      ] as const) {
-        c.strokeStyle = col;
-        c.lineWidth = w;
-        c.stroke(z);
-      }
-    }
+    draw(c, {
+      own,
+      foe: views[f.id ? 0 : 1],
+      f,
+      part: fatal ? 'fatal' : f.lock ? 'scene' : 'move',
+      n: fatal ? s.pt : f.lock || f.t,
+      t,
+      dir: s.mark.dir,
+    });
     c.restore();
   }
 }
@@ -95,6 +82,7 @@ export function render(game: Game) {
   game.stage.update(s, game.t, game.p);
   const active: State[] = ['attack', 'finish', 'grab', 'throw'];
   const order = (active.includes(s.f[0].st) && s.f[1].st !== 'throw') || s.f[1].hidden ? [1, 0] : [0, 1],
+    star = game.ultimate()?.who,
     seen = order.filter((i) => !s.f[i].hidden),
     aura = seen.some((i) => game.views[i].aura > 0.02);
   world.back.paint(
@@ -111,13 +99,19 @@ export function render(game: Game) {
     projectiles(game, c);
     lasso(game, c);
     snores(game, c);
+    props(game, c);
     fx.drawBlood(c, cam.lay);
     fx.drawBits(c);
   });
   world.render(
     cam,
     game.p,
-    seen.map((i) => ({ i, flat: s.f[i].flat && s.f[i].st === 'dead', front: s.f[i].st === 'throw' })),
+    seen.map((i) => ({
+      i,
+      flat: s.f[i].flat && s.f[i].st === 'dead',
+      front: s.f[i].st === 'throw' || star === i,
+      behind: star !== undefined && star !== i,
+    })),
     game.scale,
   );
   const h = game.hudC,
