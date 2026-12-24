@@ -213,7 +213,7 @@ export type Encore = 'second' | 'secret';
 
 /** One thing that happens during a finisher. Frames count from its start, and `to` is included. */
 export type Beat =
-  | { do: 'close'; to: number; gap: number } // slide in to stand `gap` away
+  | { do: 'close'; from?: number; to: number; gap: number } // slide in, or back, to stand `gap` away
   | { do: 'blink'; at: number; past: number } // teleport `past` beyond the victim
   | { do: 'hit'; at: number; y: number; gore: number; kind: Kind }
   | { do: 'cut'; from: number; to: number; every: number } // slashes all over the victim

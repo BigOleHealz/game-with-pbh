@@ -55,6 +55,8 @@ export interface Cue {
   wound(at: Pt, force: number, slash?: boolean): void;
   /** Slow motion for this many ticks. */
   slow(ticks: number): void;
+  /** What watches from the sky turns to the victim, and glares this hard. Call it on every frame. */
+  stare(power: number): void;
   /** Someone makes a noise, or goes quiet for good. */
   cry(who: 'own' | 'foe', c: Cry | null): void;
 }

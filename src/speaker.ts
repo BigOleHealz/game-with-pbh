@@ -4,7 +4,7 @@ import { ROSTER, type CharId } from './moves.ts';
 import { settings } from './settings.ts';
 import type { Ev, Sim } from './sim.ts';
 import { speak, VOICE_RATE, type Line, type Throat } from './voice.ts';
-import { ANNOUNCER, CALLS, CRIES, PAIN, PRIME_CUTS, VOICES, wins, type Call, type Cry } from './voices.ts';
+import { ANNOUNCER, CALLS, CRIES, FEASTS, PAIN, VOICES, wins, type Call, type Cry } from './voices.ts';
 
 /** Something being said, and when it is over. */
 interface Said {
@@ -64,6 +64,7 @@ export class Speaker {
   warm() {
     const todo: [Throat, Line][] = [
       ...Object.values(CALLS).flat(),
+      ...Object.values(FEASTS),
       ...ROSTER.flatMap((c) => [wins(c), VOICES[c].finisher, ...Object.values(VOICES[c].endings)]),
     ].map((l) => [ANNOUNCER, l]);
     for (const c of ROSTER)
@@ -171,7 +172,11 @@ export class Speaker {
   /** Call out the finisher that has just killed someone. */
   private name(sim: Sim) {
     const { finisher, endings } = VOICES[sim.f[sim.winner].ch];
-    return this.say(sim.ending ? endings[sim.ending] : sim.fed ? PRIME_CUTS : finisher, 1, 0.6);
+    return this.say(
+      sim.ending ? endings[sim.ending] : sim.fed ? FEASTS[sim.arena.def.backdrop] : finisher,
+      1,
+      0.6,
+    );
   }
 
   /** Something happened in the fight. Returns whether the announcer called it out loud, which means that
