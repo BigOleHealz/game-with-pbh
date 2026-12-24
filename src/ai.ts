@@ -10,8 +10,9 @@ import {
   type MoveId,
   type SpecialId,
 } from './moves.ts';
-import { Arena, type Hazard, type StageObject } from './arena.ts';
+import { Arena, type Fire, type Hazard, type StageObject } from './arena.ts';
 import type { Difficulty } from './settings.ts';
+import { FIRE } from './things.ts';
 import {
   AMP,
   ESCAPE,
@@ -92,7 +93,7 @@ export class AI {
   /** Frames left of pressing back badly, so that a block isn't a parry. */
   private fumble = 0;
   /** The hazard they are standing in, and whether they have noticed. */
-  private fled: Hazard | null = null;
+  private fled: Hazard | Fire | null = null;
   private wary = false;
   id: 0 | 1;
   skill: number;
@@ -180,17 +181,19 @@ export class AI {
         ahead = (f.x - h.x) * Math.sign(run);
       return h.st !== 'rest' && (run ? ahead > -near && ahead < near + LEAP : Math.abs(f.x - h.x) < near);
     });
-    if (trap && s.phase === 'fight' && !['attack', 'lift', 'hurl', 'smash', 'grab', 'throw'].includes(f.st)) {
-      if (this.fled !== trap) this.wary = s.rnd() < 0.3 + this.skill * 0.7;
-      this.fled = trap;
+    const blaze = s.arena.fires.find((q) => Math.abs(q.x - f.x) < FIRE.half + CHARS[f.ch].half),
+      flee = trap ?? blaze;
+    if (flee && s.phase === 'fight' && !['attack', 'lift', 'hurl', 'smash', 'grab', 'throw'].includes(f.st)) {
+      if (this.fled !== flee) this.wary = s.rnd() < 0.3 + this.skill * 0.7;
+      this.fled = flee;
       if (this.wary) {
         const i = noInput(),
-          side = f.x === trap.x ? (this.id ? 1 : -1) : Math.sign(f.x - trap.x);
-        if (Arena.speed(trap)) i.u = true;
+          side = f.x === flee.x ? (this.id ? 1 : -1) : Math.sign(f.x - flee.x);
+        if (trap && Arena.speed(trap)) i.u = true;
         else i[side > 0 ? 'r' : 'l'] = true;
         return i;
       }
-    } else if (!trap) this.fled = null;
+    } else if (!flee) this.fled = null;
     if (this.level) {
       const answer = this.reflex(s, f, o, d, fwd, back);
       if (answer) return answer;
@@ -229,8 +232,12 @@ export class AI {
       this.plan = { ...i, press: null };
       return i;
     }
-    if ((o.st === 'splat' || (this.level && o.st === 'asleep')) && d < 420 && r() < 0.35 + this.skill * 0.5) {
-      // stuck to the wall, or asleep: one free hit
+    if (
+      (o.st === 'splat' || o.rung || (this.level && o.st === 'asleep')) &&
+      d < 420 &&
+      r() < 0.35 + this.skill * 0.5
+    ) {
+      // stuck to the wall, under a bell, or asleep: one free hit
       i[fwd] = true;
       if (d < 170) i.press = 'hp';
       this.t = 3;

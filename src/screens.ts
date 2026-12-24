@@ -602,6 +602,7 @@ function moves(game: Game, h: C2) {
       ['THROW, OR ESCAPE ONE', on((m) => `${m.lp} + ${m.lk}`)],
       ['BACK THROW', on((m) => `BACK + ${m.lp} + ${m.lk}`)],
       ['LIFT SOMETHING, THEN SMASH IT', `${on((m) => `${m.lp} + ${m.hp}`)}, THEN ANY ATTACK`],
+      ['PULL OUT WHAT IS STUCK IN YOU', on((m) => `${m.lp} + ${m.hp}`)],
       ['BREAK OUT OF A COMBO', `HALF THE METER, ${on((m) => `${m.lp} + ${m.lk}`)}`],
       ['BLOCK', 'HOLD BACK'],
       ['PARRY', 'PRESS BACK JUST BEFORE THE HIT'],

@@ -3,6 +3,7 @@
 import { BufferAttribute, BufferGeometry } from 'three';
 import { entrails, hog, offal, severed } from './butchery.ts';
 import { texture, tiles, type Rock } from './materials.ts';
+import { fishShape, headShape, lanternShape, poleShape } from './oddments.ts';
 
 export const PARTS = {
   /** Close enough to touch. */
@@ -13,6 +14,11 @@ export const PARTS = {
   severed: () => severed(5),
   offal,
   tiles,
+  /** Things to throw. */
+  pole: poleShape,
+  lantern: lanternShape,
+  head: headShape,
+  fish: fishShape,
 };
 export type PartId = keyof typeof PARTS;
 type Part<K extends PartId> = ReturnType<(typeof PARTS)[K]>;

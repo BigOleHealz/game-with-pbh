@@ -73,7 +73,7 @@ test('when both reach for one boulder on the same frame, either can get it', () 
   for (let seed = 1; seed <= 20; seed++) {
     const s = new Sim('vesna', 'vesna', seed);
     while (s.phase === 'intro') s.step([noInput(), noInput()]);
-    s.f[0].x = -530; s.f[1].x = -410;
+    s.f[0].x = -500; s.f[1].x = -410;
     const press: Input = { ...noInput(), press: 'gr' };
     s.step([press, press]);
     assert.equal(s.f.filter((f) => f.st === 'lift').length, 1);
