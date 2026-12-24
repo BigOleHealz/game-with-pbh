@@ -113,6 +113,8 @@ export class FighterBody {
   readonly object = new Group();
   private view: FighterView;
   private actor?: Actor;
+  /** Whether there was an outline before it was left out. */
+  private inked = false;
   private card?: { c: C2; tex: CanvasTexture; mesh: Mesh; u: Record<string, { value: unknown }> };
 
   constructor(view: FighterView, shared: Shared) {
@@ -130,7 +132,9 @@ export class FighterBody {
   /** The outline is left out of reflections. */
   outline(on: boolean) {
     const ink = this.actor?.object.getObjectByName('ink');
-    if (ink) ink.visible = on;
+    if (!ink) return;
+    if (!on) this.inked = ink.visible;
+    ink.visible = on && this.inked;
   }
 
   private makeCard({ shade, bounce, rim }: Shared) {
