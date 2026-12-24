@@ -200,6 +200,8 @@ export interface Look {
   /** Swing trails get a white-hot edge. */
   sharp?: boolean;
   tailColor(p: Palette): string;
+  /** Draws the whole body at once, for 3D fighters. The parts below are then only used for drawHead. */
+  drawBody?(v: FighterView, c: C2): void;
   // Parts, in the order they are drawn. Near limbs come last.
   drawBack(v: FighterView, c: C2): void;
   drawArm(v: FighterView, c: C2, s: Pt, e: Pt, h: Pt, seed: number, far: boolean): void;
