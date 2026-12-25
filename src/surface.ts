@@ -141,7 +141,7 @@ export const rich = {
       // made by hand, so its own shape is all there is to it
       restN = normalize(vSmooth);
       skin = part >= LID ? 1.0 : 0.0; hair = weave = fuzz = 0.0; shut = part >= LID ? max(orm.r, .75) : part == EYE ? .3 : .0;
-      orm = vec3(1.0, part >= LID ? clamp(orm.g, .45, .7) : .2, 0.0);
+      orm = vec3(1.0, part >= LID ? clamp(orm.g, .45, .95) : .2, 0.0);
     }
     bump = vec3(0);
     if (hair > .5) {
@@ -166,8 +166,9 @@ export const rich = {
       float h = dot(vec3(gx.z, gy.z, gz.z), w);
       diffuseColor.rgb *= 1.0 + (h - .55) * (skin > .5 ? .16 : .34);
     }
-    // white cloth that sends back nearly all light burns out, and loses its folds
-    if (fuzz > .0) {
+    // white cloth that sends back nearly all light burns out, and loses its folds. So does pale skin, and all of it has
+    // to follow the same rule: the picture says "nearly skin" where eyelids say "skin", and that showed as a pale ring
+    if (fuzz > .0 || (skin > .5 && part < STRAND)) {
       diffuseColor.rgb *= 1.0 - .22 * smoothstep(.3, .75, grey(diffuseColor.rgb));
       shut *= mix(1.0, shut, .6);
     }`,
