@@ -19,6 +19,11 @@ const STRAND = 9,
   LASH = 10,
   LID = 5;
 
+/** Hair under a hat hangs down, and the brim lies flat. It comes down lower at the back, and what is right under it there
+ *  would grow through it. */
+export const onHat = (y: number, z: number, up: number, brow: number) =>
+  (y > brow - 0.04 && Math.abs(up) > 0.55) || (z < -0.05 && y > brow - 0.025);
+
 export interface Hairy {
   /** Skin, hair and cloth, and the colours. */
   kind: Texture;
@@ -29,6 +34,10 @@ export interface Hairy {
   mouth: readonly number[];
   /** From 0 for short hair that stands off a little to 1 for long hair that is combed straight. */
   sleek?: number;
+  /** Whether they wear a hat, on which none grows, even where the texture says so. */
+  hat?: boolean;
+  /** How much each vertex stands out, from 0 to 1. More grows there. */
+  out?: ArrayLike<number>;
 }
 
 /** The same strands every time. */
@@ -137,13 +146,14 @@ export function strands(body: BufferGeometry, face: Hairy): BufferGeometry | nul
     p1.fromBufferAttribute(position, v[1]);
     p2.fromBufferAttribute(position, v[2]);
     const area = p1.sub(p0).cross(p2.sub(p0)).length() / 2;
+    if (face.hat && onHat(y, position.getZ(v[0]), normal.getY(v[0]), face.brow)) continue;
     if (kind(u, w, 1) < 0.5) {
       const x = Math.abs(p0.x);
       if (Math.abs(y - face.brow) < 0.017 && x > 0.008 && x < 0.066 && normal.getZ(v[0]) > 0.25)
         maybe.push({ i, area, light: light(u, w) });
       continue;
     }
-    hair.add(i, area);
+    hair.add(i, area * (1 + 3 * (face.out?.[v[0]] ?? 0)));
     for (const k of v) {
       if (known.has(k)) continue;
       known.add(k);

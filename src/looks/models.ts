@@ -263,6 +263,7 @@ export const MODELS = {
     faces: acts.dusty.faces,
     sleeve: 0.25,
     hands: 'bare',
+    hair: 'under a hat',
     pal: [
       { a: '#7a5a3c', rim: '#ffc27a', glow: '#ffb43a', glow2: '#ff4a1f' },
       { a: '#7d2f8c', rim: '#c8a0ff', glow: '#c07aff', glow2: '#5a2aff' },
@@ -348,6 +349,7 @@ export const MODELS = {
     height: 362,
     sleeve: 0.03,
     hands: 'bare',
+    hair: 'under a hat',
     basics: basics.ace,
     acting: acts.ace.acting,
     faces: acts.ace.faces,
@@ -432,6 +434,7 @@ export const MODELS = {
     height: 362,
     sleeve: 0.36,
     hands: 'bare',
+    hair: 'short',
     basics: basics.stache,
     acting: acts.stache.acting,
     faces: acts.stache.faces,
@@ -531,6 +534,7 @@ export const MODELS = {
     faces: acts.snooze.faces,
     sleeve: 0.03,
     hands: 'bare',
+    hair: 'short',
     pal: [
       { a: '#8d8478', rim: '#d8b8ff', glow: '#b48aff', glow2: '#5a3aff' },
       { a: '#c04a5a', rim: '#ffe0a0', glow: '#ffb45a', glow2: '#ff3a7a' },

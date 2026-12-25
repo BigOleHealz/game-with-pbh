@@ -153,8 +153,18 @@ export const rich = {
         if (part == LASH) diffuseColor.rgb = vec3(.03, .02, .016);
         diffuseColor.rgb *= (.6 + .8 * streak) * mix(.7, 1.15, vPart.z);
       } else {
+      #ifdef SHORT_HAIR
+        // the single hairs over it have the shape of locks. What is under them only has to be dark and quiet
+        vec3 round = normalize(vSmooth);
+        restN = normalize(mix(restN, round, .7));
+        // combed forwards on top and down everywhere else
+        vec3 lies = vRest + (noise(vRest * 38.0) - .5) * .012;
+        streak = mix(noise(lies * vec3(460.0, 36.0, 460.0)), noise(lies * vec3(460.0, 460.0, 36.0)), smoothstep(.45, .8, round.y));
+        diffuseColor.rgb *= .62 + .5 * streak;
+      #else
         streak = noise(vRest * vec3(460.0, 36.0, 460.0));
         diffuseColor.rgb *= .72 + .56 * streak;
+      #endif
       }
     }
     if (skin > .5 || weave > .5) {
