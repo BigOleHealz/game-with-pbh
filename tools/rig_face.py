@@ -114,6 +114,8 @@ class Face:
         self.half = (self.lip[-1, 0] - self.lip[0, 0]) / 2
         self.chin = face["chin"]
         self.brow = face["brow"]
+        self.fangs = face.get("fangs", 1)  # how much longer the eye teeth are
+        self.tusk = face.get("tusk")  # one that stands out of the mouth: places from its root to its tip, and how thick it is there
         # finer than the few points given
         x = np.linspace(self.lip[0, 0], self.lip[-1, 0], 41)
         z = np.interp(x, *self.lip.T)
@@ -240,8 +242,8 @@ class Face:
             z0 = self.line(self.mid) - (0.0046 if way > 0 else 0.0044)
             for side in (1, -1):
                 run = 0.0
-                for w, h in sizes:
-                    w, h = w * 0.001 * k, h * 0.001
+                for i, (w, h) in enumerate(sizes):
+                    w, h = w * 0.001 * k, h * 0.001 * (self.fangs if i == 2 else 1)
                     # walk along the arch by half a tooth, place it, and walk on
                     t = (run + w / 2) / (0.034 * k)
                     at, face = self.arch(t, 0.0 if way > 0 else -0.0018)
@@ -293,6 +295,38 @@ class Face:
             if way < 0:
                 F = F[:, ::-1]
             yield np.array(P), F, TOOTH, np.zeros(len(P)), np.array(extra), {"head": 1.0} if way > 0 else {"jaw": 1.0}
+
+    def tusks(self):
+        """Two that no lip can cover. The second number of a vertex tells them from teeth inside the mouth."""
+        if not self.tusk:
+            return
+        line, thick = np.array(self.tusk["at"], float), np.array(self.tusk["thick"], float)
+        n, m = 14, 12
+        t = np.linspace(0, 1, n)
+        fit = lambda a: np.polyval(np.polyfit(np.linspace(0, 1, len(line)), a, len(line) - 1), t)
+        mid, r = np.column_stack([fit(line[:, k]) for k in range(3)]), np.maximum(np.interp(t, np.linspace(0, 1, len(line)), thick), 0.0003)
+        way = np.gradient(mid, axis=0)
+        way /= np.linalg.norm(way, axis=1)[:, None]
+        u = np.cross(way, [1.0, 0, 0])
+        u /= np.linalg.norm(u, axis=1)[:, None]
+        v = np.cross(way, u)
+        a = np.arange(m) / m * 2 * np.pi
+        for side in (1, -1):
+            P = (mid[:, None] + (u[:, None] * np.cos(a)[None, :, None] + v[:, None] * np.sin(a)[None, :, None]) * r[:, None, None]).reshape(-1, 3)
+            F = []
+            for i in range(n - 1):
+                for j in range(m):
+                    b = (j + 1) % m
+                    F += [[i * m + j, i * m + b, (i + 1) * m + b], [i * m + j, (i + 1) * m + b, (i + 1) * m + j]]
+            out = P - np.repeat(mid, m, 0)
+            F = np.array(F)
+            facing = np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]])
+            if (facing * out[F[:, 0]]).sum() < 0:
+                F = F[:, ::-1]
+            if side < 0:
+                F = F[:, ::-1]
+            # side, front and up to Blender's own
+            yield P * [side, -1, 1], F[:, ::-1], TOOTH, np.ones(len(P)), np.repeat(1 - t, m), {"jaw": 1.0}
 
     def tongue(self, edge):
         rim = -np.interp(self.mid, edge[:, 0], edge[:, 1])

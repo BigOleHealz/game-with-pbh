@@ -1,6 +1,6 @@
 """First half of giving a rigged fighter real surfaces: where each texel is on the body, and how closed in it is.
 
-    blender -b --factory-startup -P tools/bake-surface.py -- meshy-original.glb models/nova.glb nova.npz
+    blender -b --factory-startup -P tools/bake-surface.py -- meshy-original.glb models/nova.glb nova.npz [as it is]
 
 The second half is tools/paint-surface.py.
 """
@@ -10,7 +10,7 @@ import bmesh
 import bpy
 import numpy as np
 
-RAW, GLB, OUT = sys.argv[sys.argv.index("--") + 1 :][:3]
+RAW, GLB, OUT, *AS_IS = sys.argv[sys.argv.index("--") + 1 :][:4]
 N = 2048
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -30,7 +30,7 @@ bmesh.ops.delete(b, geom=[v for v in b.verts if made[v.index]], context="VERTS")
 b.to_mesh(body.data)
 b.free()
 
-# The original, at the size and place that rig-model.py gives a fighter.
+# The original, at the size and place that rig-model.py gives a fighter. One whose joints were given stays as it is.
 bpy.ops.import_scene.gltf(filepath=RAW)
 full = next(o for o in bpy.context.selected_objects if o.type == "MESH")
 bpy.context.view_layer.objects.active = full
@@ -39,7 +39,8 @@ co = np.empty(len(full.data.vertices) * 3, np.float32)
 full.data.vertices.foreach_get("co", co)
 co = co.reshape(-1, 3)
 lo, hi = co.min(0), co.max(0)
-co = (co - [(lo[0] + hi[0]) / 2, 0, (lo[2] + hi[2]) / 2]) * (1.9 / (hi[2] - lo[2]))
+if not AS_IS:
+    co = (co - [(lo[0] + hi[0]) / 2, 0, (lo[2] + hi[2]) / 2]) * (1.9 / (hi[2] - lo[2]))
 full.data.vertices.foreach_set("co", co.ravel().astype(np.float32))
 full.data.update()
 

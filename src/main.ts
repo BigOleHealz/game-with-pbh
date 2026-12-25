@@ -4,7 +4,7 @@ import { ANTIC_IDS, Antics, type AnticId } from './antics.ts';
 import { Sound } from './audio.ts';
 import { Awards, type Award } from './awards.ts';
 import { Camera, H, W, type Aim } from './camera.ts';
-import { FighterView } from './fighterView.ts';
+import { FighterView, PARTING } from './fighterView.ts';
 import { STUFF, duckFor } from './blow.ts';
 import { frame, reel, victor, type Reel } from './cinema.ts';
 import { endingOf, LINES_AT, OVER } from './endings.ts';
@@ -15,7 +15,7 @@ import { clearQueue, held, listen, pressed, readPads, readPlayer, rumble, type P
 import { LOOKS } from './looks/index.ts';
 import { arenaOf, foe as nextFoe, levelOf, type Run } from './ladder.ts';
 import { closeAll, key, padPress, rival, type ArenaPick, type Page, type Pick } from './menus.ts';
-import { BOSS, CHARS, ROSTER, type CharId } from './moves.ts';
+import { BOSS, CHARS, moveOf, ROSTER, type CharId, type MoveId } from './moves.ts';
 import { tension } from './music.ts';
 import type { PostState } from './post.ts';
 import { $, mk, render } from './render.ts';
@@ -404,8 +404,10 @@ export class Game {
         {
           // blue, metal and bloodless, so it can't be taken for a hit
           const feel = blockFeel(e.power);
-          fx.sparks(e.x, e.y, -e.dir, feel.sparks, ['#8ff4ff', '#fff', '#36f0ff']);
-          fx.guard(e.x, e.y, e.dir, 70 + feel.shake * 5);
+          this.where(e, ({ x, y }) => {
+            fx.sparks(x, y, -e.dir, feel.sparks, ['#8ff4ff', '#fff', '#36f0ff']);
+            fx.guard(x, y, e.dir, 70 + feel.shake * 5);
+          });
           snd.block(e.power);
           this.cam.shake = Math.max(this.cam.shake, feel.shake);
           if (e.vic !== undefined) {
@@ -423,12 +425,8 @@ export class Game {
           big = e.power !== 'light',
           live = sim.phase === 'fight' && e.power !== 'kill',
           g = Math.max(e.gore, feel.gore);
-        fx.blood(e.x, e.y, e.dir, 2 + g * 8, 0.7 + g * 0.1);
-        fx.gutHit(e.x, e.y, e.dir, g);
         // badly hurt, and hit hard: their guts start to hang out
         if (big && sim.f[e.vic].hp < 50) this.gut(e.vic);
-        if (g > 1) fx.burst(e.x, e.y, e.dir, 90 + g * 42);
-        if (g > 2) fx.blood(e.x, e.y, -e.dir, g * 3, 0.6);
         this.views[e.vic].wound(
           {
             x: e.x,
@@ -439,12 +437,23 @@ export class Game {
           },
           this.views[e.vic ? 0 : 1],
         );
-        fx.mist(e.x, e.y, 1 + g, 0.7 + g * 0.1, live ? 30 : 55);
-        // a scene knows what they were hit with, and what flies off it
-        if (!this.staged) fx.sparks(e.x, e.y, e.dir, feel.sparks, ['#fff', '#ff5a78', '#ffe14a']);
-        if (e.kind === 'slash')
-          fx.slash(e.x, e.y, -0.5 * e.dir + (Math.random() - 0.5), 110 + g * 34, '#ff1f4b');
-        else if (!this.staged) fx.ring(e.x, e.y, 70 + g * 24, '#ffd0a0');
+        const staged = this.staged;
+        this.where(e, ({ x, y }) => {
+          fx.blood(x, y, e.dir, 2 + g * 8, 0.7 + g * 0.1);
+          fx.gutHit(x, y, e.dir, g);
+          if (g > 1) fx.burst(x, y, e.dir, 90 + g * 42);
+          if (g > 2) fx.blood(x, y, -e.dir, g * 3, 0.6);
+          fx.mist(x, y, 1 + g, 0.7 + g * 0.1, live ? 30 : 55);
+          // a scene knows what they were hit with, and what flies off it
+          if (!staged) fx.sparks(x, y, e.dir, feel.sparks, ['#fff', '#ff5a78', '#ffe14a']);
+          if (e.kind === 'slash')
+            fx.slash(x, y, -0.5 * e.dir + (Math.random() - 0.5), 110 + g * 34, '#ff1f4b');
+          else if (!staged) fx.ring(x, y, 70 + g * 24, '#ffd0a0');
+          if (!counter) return;
+          fx.ring(x, y, 150, '#36f0ff');
+          fx.ring(x, y, 230, '#ffffff');
+          fx.sparks(x, y, -e.dir, 14, ['#36f0ff', '#fff']);
+        });
         this.cam.shake = Math.max(this.cam.shake, feel.shake, g * 3);
         this.p.ca = Math.max(this.p.ca, 0.35 + g * 0.22);
         this.tripKick = Math.min(1, this.tripKick + 0.04 * g);
@@ -455,12 +464,7 @@ export class Game {
         this.shock(e.x, { light: 0, heavy: counter ? 0.7 : 0.35, special: 0.8, kill: 1 }[e.power], e.dmg);
         this.land(e.vic, feel);
         if (!this.staged) snd.hit(e.kind === 'slash', e.power, counter);
-        if (counter) {
-          fx.ring(e.x, e.y, 150, '#36f0ff');
-          fx.ring(e.x, e.y, 230, '#ffffff');
-          fx.sparks(e.x, e.y, -e.dir, 14, ['#36f0ff', '#fff']);
-          this.flash(0.35, [0.2, 0.9, 1]);
-        }
+        if (counter) this.flash(0.35, [0.2, 0.9, 1]);
         const frames = impactFrames(e.power, counter);
         if (frames.length) {
           this.impact(frames);
@@ -1127,6 +1131,40 @@ export class Game {
     return { fx, snd, shake: (k) => (cam.shake = Math.max(cam.shake, k)) };
   }
 
+  /** What a blow sends flying, held back until both fighters have been posed and it is known where the skin is. */
+  private marks: (() => void)[] | null = null;
+  /** The last blow, for as long as whatever landed it could still be inside whoever it hit. */
+  private contact: { who: 0 | 1; mv: MoveId; y: number; dir: number; t: number } | null = null;
+  /** Do something at the place where a blow meets a body. */
+  private where(
+    { x, y, dir, vic }: { x: number; y: number; dir: number; vic?: 0 | 1 },
+    go: (at: { x: number; y: number }) => void,
+  ) {
+    const { sim } = this;
+    if (vic === undefined || !this.marks) return go({ x, y });
+    const who = vic ? 0 : 1,
+      f = sim.f[who],
+      v = sim.f[vic],
+      // thrown things, throws and scenes say themselves where they hit
+      own =
+        f.st === 'attack' && f.mv && f.mv !== 'super' && !f.lock && !v.rot && !moveOf(f.ch, f.mv, f.amp).proj;
+    this.marks.push(() => {
+      if (!own) return go({ x, y });
+      this.contact = { who, mv: f.mv!, y, dir, t: 0 };
+      go(this.views[who].meet(f, this.views[vic], v, y, dir));
+    });
+  }
+  /** Both have been posed: bring fists and bodies together. */
+  private meet() {
+    const c = this.contact,
+      f = c && this.sim.f[c.who];
+    if (c && (f!.st !== 'attack' || f!.mv !== c.mv || ++c.t > PARTING)) this.contact = null;
+    else if (c) {
+      const vic = c.who ? 0 : 1;
+      this.views[c.who].meet(f!, this.views[vic], this.sim.f[vic], c.y, c.dir, c.t);
+    }
+  }
+
   /** What the fighters and players feel of a hit on `vic`: the rattle, and both controllers. */
   private land(vic: 0 | 1, feel: Feel) {
     this.struck.push({ who: vic, by: feel.jolt, of: feel.stop });
@@ -1188,6 +1226,7 @@ export class Game {
     this.staged = this.planned(ev);
     this.fx.close = this.filming(ev);
     this.felt = 0;
+    this.marks = [];
     for (const e of ev) {
       if (this.screen === 'fight' || (e.e !== 'round' && e.e !== 'win')) this.on(e);
       this.awards.on(e, s);
@@ -1202,6 +1241,8 @@ export class Game {
     w.talk = this.speaker.mouth(1);
     if (!frozen) {
       s.f.forEach((f, i) => this.views[i].update(f, s));
+      this.meet();
+      for (const go of this.marks.splice(0)) go();
       v.hold(s.f[0], w, s);
       w.hold(s.f[1], v, s);
       v.cloth();
@@ -1214,6 +1255,8 @@ export class Game {
         this.views[i].cloth();
       });
     else s.f.forEach((f, i) => this.views[i].still(f, s));
+    for (const go of this.marks) go();
+    this.marks = null;
     const ult = this.ultimate();
     // the arena would like them, if nobody else does
     this.stare = s.phase === 'dizzy' && s.arena.def.finisher ? 0.35 : this.stare * 0.93;

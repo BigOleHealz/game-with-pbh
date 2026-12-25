@@ -13,7 +13,7 @@ import {
 export interface Surface {
   /** Shade where surfaces crowd together, roughness, and metal. */
   orm: Texture;
-  /** Skin, hair, and which cloth: none, leather, plain weave or denim. */
+  /** Skin, hair, and which cloth: none, leather, plain weave or denim. What is both skin and hair is on fire. */
   kind: Texture;
 }
 
@@ -119,7 +119,8 @@ export const rich = {
     uniform sampler2D ormMap, kindMap;
     uniform highp sampler2DArray grainMap;
     uniform vec3 rimLeft, rimRight;
-    float skin, hair, fuzz, shut; // shut: how closed in by other surfaces, 1 is open
+    uniform float now;
+    float skin, hair, fuzz, shut, fire; // shut: how closed in by other surfaces, 1 is open
     float streak; // lighter and darker along the hair. Worked out once, not again for every light
     vec3 soft, strand, restN, bump;`,
 
@@ -128,6 +129,8 @@ export const rich = {
     vec3 orm = texture2D(ormMap, vMapUv).rgb, kinds = texture2D(kindMap, vMapUv).rgb;
     skin = kinds.r; hair = kinds.g; shut = orm.r;
     float weave = floor(kinds.b * 3.0 + .5);
+    fire = step(.5, min(skin, hair)) * float(part == 0 || part == CAP);
+    if (fire > .5) skin = weave = 0.0;
     fuzz = (1.0 - skin) * (1.0 - hair) * (1.0 - orm.b) * smoothstep(.5, .9, orm.g);
     restN = normalize(texture2D(normalMap, vMapUv).xyz * 2.0 - 1.0);
     if (part >= STRAND) {
@@ -261,5 +264,10 @@ export const rich = {
     reflectedLight.directDiffuse *= mix(vec3(1), open, .35);
     float glints = computeSpecularOcclusion(saturate(dot(geometryNormal, geometryViewDir)), shut, material.roughness);
     reflectedLight.indirectSpecular *= glints;
-    reflectedLight.directSpecular *= mix(1.0, glints, .7);`,
+    reflectedLight.directSpecular *= mix(1.0, glints, .7);
+    if (fire > .5) {
+      // waves of heat run out along it, and what burns lights itself
+      float heat = noise(vRest * vec3(26.0, 13.0, 26.0) - vec3(0, now * .055, -now * .035));
+      reflectedLight.indirectDiffuse += diffuseColor.rgb * (.12 + 1.25 * heat * heat) * (1.0 - wet);
+    }`,
 };

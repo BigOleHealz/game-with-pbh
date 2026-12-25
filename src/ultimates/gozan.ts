@@ -2,7 +2,8 @@
 import type { MoveId, Ultra } from '../moves.ts';
 import { CROUCH, wrestle, type Atk, type Pose } from '../poses.ts';
 import type { Layer } from '../audio.ts';
-import { build, FLOORED, flurry, type Cue, type Show, snaps } from './show.ts';
+import type { Placed } from '../world/props.ts';
+import { build, FLOORED, flurry, type Cue, type Poses, type Show, snaps } from './show.ts';
 
 const FISTS = [46, 55, 63, 70, 76, 81, 85];
 const DROP = 122;
@@ -66,7 +67,7 @@ export const ultra: Ultra = {
   },
 };
 
-const legs: Pose = [50, -6, -36, -54],
+const legs: Pose = [-36, -54, 50, -6],
   { clinch, hoist, slam } = wrestle(legs),
   left: Atk = {
     wind: [30, -10, 150, 200, 50, 40, ...CROUCH, 0, 0],
@@ -77,9 +78,9 @@ const legs: Pose = [50, -6, -36, -54],
     hit: [62, -20, 150, 190, 26, 8, ...CROUCH, 0, 0],
   },
   /** Both fists over his head, knees up. */
-  sky: Pose = [-18, -20, 186, 210, 178, 204, 62, -50, 30, -70, 0, 0],
+  sky: Pose = [-26, -18, 196, 226, 188, 218, 30, -70, 66, -50, 0, 0],
   landed: Pose = [74, -14, 26, 6, 34, 12, ...CROUCH, 0, 0],
-  roar: Pose = [-24, -40, 118, 196, -112, -190, 40, 2, -40, -30, 0, 0];
+  roar: Pose = [-24, -40, 118, 196, -112, -190, -34, -30, 36, 2, 0, 0];
 
 /** The ground breaks, and burns. */
 const quake = (q: Cue, k: number, layers: Layer[]) => {
@@ -131,8 +132,27 @@ export const show = (A: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
       [180, landed, 0.85],
     ],
     foe: [
-      [33, [-14, -30, -30, -10, 30, 20, 16, -10, -10, -30, 0, 0], 0.4],
-      [140, FLOORED, 0.4],
+      [33, [-14, -30, -30, -10, 30, 20, -10, -30, 16, -10, 0, 0], 0.4],
+      // folds up round every fist
+      ...FISTS.flatMap((at): Poses => [
+        [at, FLOORED, 0.4],
+        [at + 4, [34, 26, 60, 40, 74, 60, 60, 20, 44, 0, 0, 150], 0.8],
+      ]),
+      // sees him come down, and puts up a hand
+      [DROP, [8, 20, 96, 104, 84, 96, 20, -10, 6, -24, 0, 150], 0.14],
+      [140, FLOORED, 0.6],
+    ],
+    faces: [
+      [26, 'smug'],
+      [96, 'rage'],
+      [116, 'smug'],
+      [180, 'rage'],
+    ],
+    foeFaces: [
+      [32, 'hurt'],
+      [44, 'terror'],
+      [90, 'hurt'],
+      [DROP, 'terror'],
     ],
     grips: [
       [0, 11, 'neck', 'both'],
@@ -142,8 +162,11 @@ export const show = (A: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
       { at: 0, zoom: 1.12, orbit: -0.2, on: 0.4, rise: -60, h: 230, ease: 0.2 },
       { at: 30, zoom: 1.3, orbit: 0.25, on: 0.8, h: 130, ease: 0.3 },
       { at: 46, zoom: 1.45, orbit: 0.36, on: 0.7, h: 150, cut: true, ease: 0.02 },
-      { at: 70, zoom: 1.75, orbit: -0.3, on: 0.8, h: 130, cut: true, ease: 0.04 },
-      { at: 96, ...leap },
+      { at: 62, zoom: 3, orbit: -0.35, on: 1, look: 'head', cut: true, ease: 0.6, to: { zoom: 3.5, roll: 0.1 } },
+      { at: 75, zoom: 1.75, orbit: 0.3, on: 0.7, h: 140, cut: true, ease: 0.04 },
+      { at: 96, ...leap, cut: true },
+      // what they see
+      { at: 106, zoom: 2.4, orbit: -0.3, on: 1, look: 'head', h: 10, cut: true, ease: 0.5, to: { zoom: 2.7 } },
       { at: 116, zoom: 1.05, orbit: 0, on: 1, h: 200, ease: 0.5 },
     ],
     cues: [
@@ -219,10 +242,21 @@ export const show = (A: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
       [150, roar, 0.12],
       [200, P.win, 0.1],
     ],
-    foe: [[60, FLOORED, 0.4]],
+    foe: [
+      [26, FLOORED, 0.4],
+      [60, [8, 20, 96, 104, 84, 96, 20, -10, 6, -24, 0, 150], 0.14],
+    ],
+    faces: [
+      [26, 'rage'],
+      [44, 'smug'],
+      [150, 'rage'],
+      [200, 'smug'],
+    ],
+    foeFaces: [[56, 'terror']],
     shots: [
-      { at: 0, zoom: 1.7, orbit: -0.3, on: 0.8, h: 130, ease: 0.2 },
-      { at: 26, ...leap },
+      { at: 0, zoom: 3, orbit: -0.35, on: 1, look: 'head', cut: true, ease: 0.5, to: { zoom: 3.3 } },
+      { at: 14, zoom: 1.7, orbit: 0.3, on: 0.8, h: 130, cut: true, ease: 0.2 },
+      { at: 26, ...leap, cut: true },
       { at: 50, zoom: 1, orbit: 0, on: 1, h: 190, ease: 0.5 },
       { at: 100, zoom: 1.25, orbit: 0.3, on: 0.2, h: 200, rise: -120, ease: 0.03 },
     ],
@@ -270,38 +304,36 @@ export const show = (A: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
       [112, (q) => (q.snd.boom(), q.cry('own', 'yell'))],
     ],
   },
-  // hellfire out of the cracks, higher with every pit
-  draw(c, { foe, f, part, n, t }) {
-    if (part === 'move' || (part === 'scene' && n < 33)) return;
-    const pits = part === 'fatal' ? 9 : 1 + FISTS.filter((at) => at <= n).length + (n >= DROP ? 4 : 0),
-      last = part === 'fatal' ? (n > 56 ? 56 : 0) : ([...FISTS, DROP].filter((at) => at <= n).at(-1) ?? 33),
-      kick = Math.max(0, 1 - (n - last) / 14),
+  // the floor comes up round them, more of it with every pit, and glows underneath
+  set({ foe, f, part, n, dir }): Placed[] {
+    if (part === 'move' || (part === 'scene' && n < 33)) return [];
+    const blows = [33, ...FISTS, DROP],
+      fatal = part === 'fatal',
+      pits = fatal ? (n < 56 ? 9 : 12) : blows.filter((at) => at <= n).length,
+      last = fatal ? (n < 56 ? 0 : 56) : blows.filter((at) => at <= n).at(-1)!,
+      kick = Math.max(0, 1 - (n - last) / 12),
       x0 = f.x + (foe.j.hip.x - f.x) * 0.9;
-    c.save();
-    c.globalCompositeOperation = 'lighter';
-    for (let i = 0; i < 9; i++) {
-      const side = i - 4,
-        x = x0 + side * (26 + pits * 5),
-        // it burns behind the fists, and leaves the middle, where the guts are, clear
-        tall =
-          (14 + pits * 9 + kick * 90) *
-          (0.35 + Math.abs(side) * 0.22) *
-          (0.8 + 0.2 * Math.sin(t * 0.5 + i * 2)),
-        w = 11 + pits;
-      for (const [col, k] of [
-        ['#ff2a2a', 1],
-        ['#ff8a1f', 0.66],
-        ['#ffe9a0', 0.3],
-      ] as const) {
-        c.globalAlpha = 0.5;
-        c.fillStyle = col;
-        c.beginPath();
-        c.moveTo(x - w * k, 6);
-        c.quadraticCurveTo(x - w * k, -tall * k * 0.5, x + Math.sin(t * 0.3 + i) * 8, -tall * k);
-        c.quadraticCurveTo(x + w * k, -tall * k * 0.5, x + w * k, 6);
-        c.fill();
-      }
-    }
-    c.restore();
+    return Array.from({ length: pits }, (_, i): Placed[] => {
+      const a = i * 2.4 + 0.5,
+        far = 62 + i * 13,
+        x = Math.cos(a) * far * 1.25,
+        // those in front stay low, so nobody loses sight of what is being hit
+        z = Math.sin(a) * far * 0.72 - 26,
+        front = z > 10,
+        s = (0.55 + ((i * 7) % 5) * 0.1) * (front ? 0.7 : 1);
+      return [
+        {
+          id: 'flag',
+          x: x0 + x * dir,
+          y: -5 - kick * 14 * ((i % 3) / 2),
+          z,
+          s,
+          rx: Math.sin(a) * (front ? 0.2 : 0.55) - kick * 0.1,
+          ry: i * 1.9,
+          rz: Math.cos(a) * -(front ? 0.25 : 0.6) * dir,
+        },
+        { id: 'crack', x: x0 + x * 0.62 * dir, y: -1.6 - i * 0.05, z: z * 0.7, s: 0.5 + kick * 0.25 + (i % 3) * 0.16, ry: i * 1.1 },
+      ];
+    }).flat();
   },
 });
