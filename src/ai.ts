@@ -15,10 +15,12 @@ import type { Difficulty } from './settings.ts';
 import { FIRE } from './things.ts';
 import {
   AMP,
+  CROUCH,
   ESCAPE,
   GRAB,
   noInput,
   SLAM_RANGE,
+  TUCK,
   type Fighter,
   type Input,
   type Proj,
@@ -66,6 +68,8 @@ export const CPU: Record<Difficulty, Level> = {
 
 /** What can be seen of the opponent. It reaches a CPU with a level late. */
 type Seen = Pick<Fighter, 'st' | 'mv' | 'amp' | 't' | 'stun' | 'y' | 'hidden' | 'landed'>;
+/** An attack someone can fall into using over and over. All of their shots count as one. */
+type Habit = MoveId | 'shot';
 /** Free to start something. */
 const FREE = ['idle', 'walk', 'crouch', 'dash'];
 
@@ -105,6 +109,9 @@ export class AI {
   /** Going for the opening that attack leaves. */
   private eager = false;
   private noticed = new WeakSet<Proj>();
+  /** The last few attacks it has seen, and the one they keep repeating, if there is one. */
+  private seen: Habit[] = [];
+  private habit: Habit | null = null;
   private hitting = false;
   constructor(id: 0 | 1, level: number | Level = 0.55) {
     this.id = id;
@@ -272,6 +279,8 @@ export class AI {
     } else if (o.y < -90 && d < 170 && r() < this.skill) {
       i.d = true;
       i.press = 'hp';
+    } else if (this.level && this.outwit(s, f, o, d, i, fwd, back)) {
+      // the same attack too many times
     } else if (this.level && this.trick(s, f, o, d, i, fwd, back)) {
       // the fighter's own trick
     } else if (f.meter >= 100 && d < 330 && r() < 0.4) i.press = 'su';
@@ -421,6 +430,16 @@ export class AI {
     }
   }
 
+  /** How to let a shot go by. A lob, or one that is too big, has to be blocked. */
+  private over(f: Fighter, p: Proj): 'duck' | 'jump' | null {
+    const { box, g } = moveOf(p.ch, p.mv, p.amp).proj!,
+      { height, jump } = CHARS[f.ch],
+      top = p.y + box[1];
+    if (g) return null;
+    if (top + box[3] <= -height * CROUCH) return 'duck';
+    return -top < (jump * jump) / 1.9 + TUCK - 25 ? 'jump' : null;
+  }
+
   /** What a CPU with a level does the moment it notices something, without waiting for its next decision. */
   private reflex(s: Sim, f: Fighter, o: Fighter, d: number, fwd: 'l' | 'r', back: 'l' | 'r'): Input | null {
     const l = this.level!,
@@ -432,12 +451,15 @@ export class AI {
           p.owner !== this.id &&
           p.t >= l.see &&
           (f.x - p.x) * p.vx > 0 &&
-          Math.abs(p.x - f.x) < 320 &&
+          Math.abs(p.x - f.x) < Math.min(320, Math.abs(p.vx) * 17 + 50) &&
           !this.noticed.has(p),
       );
     this.last = seen;
     if (!attack) this.eager = false;
-    if (fresh) this.eager = s.rnd() < l.punish;
+    if (fresh) {
+      this.study(moveOf(o.ch, seen.mv!).proj ? 'shot' : seen.mv!);
+      this.eager = s.rnd() < (this.habit ? Math.max(l.punish, l.trick) : l.punish);
+    }
     if (s.phase !== 'fight' || !(FREE.includes(f.st) || f.st === 'block')) return null;
     // one look at each shot, taken as soon as it is free to do something about it
     if (volley) this.noticed.add(volley);
@@ -445,7 +467,7 @@ export class AI {
       // having seen it start, it knows how far along it must be by now
       now = seen.t + l.see;
     // an attack that missed it, or an ultimate it blocked, which leaves them open for a long time
-    if (this.eager && m && (!seen.landed || seen.mv === 'super') && now >= m.s + m.a && FREE.includes(f.st)) {
+    if (this.eager && m && (!seen.landed || this.habit || seen.mv === 'super') && now >= m.s + m.a && FREE.includes(f.st)) {
       const left = m.s + m.a + m.r - now;
       const b = (['hp', 'lk', 'lp'] as const).find((b) => {
         const q = moveOf(f.ch, b);
@@ -462,8 +484,17 @@ export class AI {
         return i;
       }
     }
-    // jump a shot, and come down closer to whoever threw it
-    if (volley && f.st !== 'block' && d > 240 && s.rnd() < l.trick * 0.7) {
+    // duck a shot at head height
+    const over = volley && this.over(f, volley);
+    if (over === 'duck' && s.rnd() < l.guard) {
+      const i = noInput();
+      i.d = true;
+      this.t = Math.ceil((Math.abs(volley!.x - f.x) + 60) / Math.abs(volley!.vx));
+      this.plan = { ...i };
+      return i;
+    }
+    // jump a lower one, and come down closer to whoever threw it
+    if (over === 'jump' && f.st !== 'block' && d > 240 && s.rnd() < l.trick * 0.7) {
       const i = noInput();
       i.u = true;
       i[fwd] = true;
@@ -495,6 +526,30 @@ export class AI {
     this.t = hold;
     this.plan = { ...i, press: null };
     return i;
+  }
+
+  /** Remember an attack. Four of the last five being the same is a habit. */
+  private study(mv: Habit) {
+    this.seen.push(mv);
+    if (this.seen.length > 5) this.seen.shift();
+    this.habit = this.seen.filter((q) => q === mv).length > 3 ? mv : null;
+  }
+  /** Beat someone who does the same thing over and over: come in under their shots, and jump over their pokes. */
+  private outwit(
+    s: Sim,
+    f: Fighter,
+    o: Fighter,
+    d: number,
+    i: Input,
+    fwd: 'l' | 'r',
+    back: 'l' | 'r',
+  ): boolean {
+    const mv = this.habit;
+    if (!mv || s.phase !== 'fight' || f.st === 'jump' || s.rnd() >= this.level!.trick) return false;
+    if (mv !== 'shot' || d < 190) return false;
+    i[fwd] = true;
+    this.t = 5;
+    return true;
   }
 
   /** A full meter goes on the end of a combo, where it can't be blocked. */

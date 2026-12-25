@@ -146,7 +146,7 @@ export const dusty: CharDef = {
       s: 15,
       dmg: 6,
       hs: 20,
-      proj: { y: -190, speed: 17, box: [-28, -40, 56, 90] },
+      proj: { y: -240, speed: 17, box: [-28, -40, 56, 66] },
     },
     fsp: { ...brawler.fsp, name: 'STAMPEDE' },
     // the only ultimate with reach, and the slowest to arrive
@@ -191,7 +191,7 @@ export const dusty: CharDef = {
     },
   },
   amped: {
-    sp: { dmg: 11, kd: true, kb: 16, proj: { y: -190, speed: 25, box: [-34, -50, 68, 110] } },
+    sp: { dmg: 11, kd: true, kb: 16, proj: { y: -240, speed: 25, box: [-34, -50, 68, 110] } },
     fsp: { dmg: 18, adv: 24, gore: 6 },
     dsp: {
       dmg: 11,
