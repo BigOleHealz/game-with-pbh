@@ -1,8 +1,11 @@
 // CHEW TOY. The smallest one in the room picks the biggest one up by the ankle, beats the floor with them, and
-// catches them on the way down. In the mouth.
+// catches them on the way down. In the mouth. What went up has to come down, so there are seconds.
+import { Vector3 } from 'three';
 import type { MoveId, Spot, Ultra } from '../moves.ts';
 import { CROUCH, wrestle, type Atk, type Pose } from '../poses.ts';
 import type { Layer } from '../audio.ts';
+import { severed, type Piece } from '../gore.ts';
+import { times } from '../finishers/kit.ts';
 import { build, STANCE, type Cue, type Show, snaps } from './show.ts';
 
 /** Where they stand, and the frames on which the victim meets the floor: behind, in front, and again. */
@@ -16,7 +19,15 @@ const POST = -150,
 /** Of the killing. */
 const GULPS = [16, 30],
   SNAP = 48,
-  BURP = 112;
+  BURP = 104,
+  /** The legs went a long way up. */
+  FALLS = 128,
+  LAND = 146,
+  KICK = 180,
+  LUNGE = 196,
+  SLURPS = [200, 209, 218, 226],
+  DOWN = 234,
+  AGAIN = 256;
 
 /** Over their head by one foot, and down on the other side. */
 function swing(from: number, to: number, back: boolean): Spot[] {
@@ -67,7 +78,21 @@ export const ultra: Ultra = {
   ],
   end: { at: SPIT, dmg: 12, y: -170, gore: 7, kind: 'blunt', vx: 14, vy: -13 },
   fatal: {
-    own: [{ at: 0, x: POST }],
+    own: [
+      { at: 0, x: POST },
+      { at: LAND, x: POST },
+      // straight up
+      { at: LAND + 7, x: POST - 26, y: -96 },
+      { at: LAND + 15, x: POST - 44, slam: true },
+      { at: LAND + 22, x: POST - 44 },
+      { at: KICK - 4, x: POST - 8 },
+      { at: KICK, x: POST - 8 },
+      { at: KICK + 5, x: POST - 34, y: -30 },
+      { at: KICK + 9, x: POST - 34 },
+      { at: LUNGE - 4, x: POST - 34 },
+      { at: LUNGE, x: POST + 14 },
+      { at: 300, x: POST + 14 },
+    ],
     foe: [
       { at: 0, x: POST + 16, y: -108, rot: 180 },
       { at: GULPS[0], x: POST + 16, y: -108, rot: 180 },
@@ -78,7 +103,7 @@ export const ultra: Ultra = {
     ],
     hits: GULPS.map((at) => ({ at, dmg: 1, y: -150, gore: 4, kind: 'slash' as const, stop: 3 })),
     kill: { at: SNAP, style: 'thirds', stop: 18 },
-    end: 205,
+    end: 284,
   },
 };
 
@@ -93,6 +118,46 @@ const { hoist } = wrestle(STANCE),
   spit: Pose = [44, -30, -40, -10, -50, -20, -44, -58, 60, -4, 0, 0],
   full: Pose = [-12, -6, 20, 70, 16, 66, -20, -22, 24, -4, 0, 0],
   pat: Pose = [-10, -14, 34, 100, 30, 96, -20, -22, 24, -4, 0, 0];
+
+/** The half with the feet, once it has been bitten off. */
+let legs: Piece | undefined;
+/** Where they come down, this far in front. */
+const lunch = (q: Cue) => q.own.j.hip.x + q.dir * 112;
+/** Bring every part of the legs this much nearer to somewhere, in world units with y down. The feet come last. */
+function pull(to: { x: number; y: number }, k: number, late = 0) {
+  if (!legs) return;
+  legs.rest = false;
+  if (!legs.part) {
+    legs.vx = (to.x - legs.x) * k;
+    legs.vy = (to.y - legs.y) * k;
+    return;
+  }
+  const { limp } = legs.part;
+  limp.wake();
+  for (const s of limp.solids) {
+    const slow = /foot/.test(s.limb) ? 1 - late : /shin/.test(s.limb) ? 1 - late * 0.5 : 1;
+    s.v.set((to.x - s.at.x) * k * slow, (-to.y - s.at.y) * k * slow, (24 - s.at.z) * k * slow);
+  }
+}
+/** Put a part somewhere, still. */
+function put(p: Piece, x: number, y: number, z = 0) {
+  p.rest = false;
+  p.wait = 0;
+  p.gone = true;
+  if (!p.part) {
+    Object.assign(p, { x, y, z, vx: 0, vy: 0, vz: 0 });
+    return;
+  }
+  const { limp } = p.part;
+  limp.wake();
+  const mid = limp.middle(new Vector3());
+  for (const s of limp.solids) {
+    s.at.add(new Vector3(x, -y, z).sub(mid));
+    s.v.set(0, 0, 0);
+    s.w.set(0, 0, 0);
+  }
+}
+const maw = ({ j: { head }, face }: Cue['own']) => ({ x: head.x + face * 34, y: head.y + 20 });
 
 const teeth = (q: Cue, k: number, layers: Layer[]) => {
   const at = { x: q.own.j.head.x, y: q.own.j.head.y - 20 };
@@ -260,7 +325,20 @@ export const show = (_: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
       [BURP - 14, full, 0.12],
       [BURP - 4, pat, 0.2],
       [BURP + 12, [16, -50, 20, 70, 16, 66, -20, -22, 24, -4, 0, 0], 0.7],
-      [260, P.win, 0.12],
+      [FALLS + 6, pat, 0.12],
+      // what is that noise
+      [LAND, [-24, -58, 24, 70, 20, 66, -20, -22, 24, -4, 0, 0], 0.2],
+      [LAND + 14, [-14, -20, 150, 196, 140, 190, 50, -40, -40, -90, 0, 0], 0.8],
+      [LAND + 24, [16, 20, 60, 130, 54, 126, ...CROUCH, 0, 0], 0.5],
+      [KICK, [44, -34, 20, 60, 14, 54, -30, -50, 40, -20, 0, 0], 0.2],
+      [KICK + 10, [-24, -10, 110, 170, 100, 164, 30, -30, -20, -60, 0, 0], 0.8],
+      [LUNGE - 5, [-20, -30, -40, 10, -50, 0, -20, -60, 30, -40, 0, 0], 0.3],
+      [LUNGE + 3, bite, 0.85],
+      ...SLURPS.map((at, i): [number, Pose, number] => [at + 6, chew(i), 0.55]),
+      [DOWN + 8, [-30, -70, 30, 80, 26, 76, -20, -22, 24, -4, 0, 0], 0.4],
+      [AGAIN - 3, pat, 0.2],
+      [AGAIN + 12, [18, -46, 20, 70, 16, 66, -20, -22, 24, -4, 0, 0], 0.7],
+      [400, P.win, 0.12],
     ],
     foe: [
       [GULPS[0], [6, 0, 100, 80, -80, -60, 70, -20, -30, -60, 0, 0], 0.3],
@@ -276,7 +354,20 @@ export const show = (_: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
       [SNAP + 30, 'strain'],
       [BURP - 1, 'cool'],
       [BURP + 14, 'yawn'],
-      [400, 'cool'],
+      [FALLS, 'cool'],
+      [LAND, 'hurt'],
+      [LAND + 26, 'terror'],
+      [KICK, 'cool'],
+      [KICK + 10, 'terror'],
+      [LUNGE - 6, 'rage'],
+      [LUNGE + 2, 'yawn'],
+      ...SLURPS.flatMap((at): [number, 'strain' | 'yawn'][] => [
+        [at + 4, 'strain'],
+        [at + 7, 'yawn'],
+      ]),
+      [AGAIN - 1, 'cool'],
+      [AGAIN + 12, 'yawn'],
+      [440, 'cool'],
     ],
     foeFaces: [[SNAP, 'terror']],
     shots: [
@@ -285,7 +376,11 @@ export const show = (_: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
       { at: SNAP - 4, zoom: 1.25, orbit: 0, on: 0, h: 220, rise: -120, cut: true, ease: 0.3, to: { zoom: 1.4 } },
       { at: 78, zoom: 1.6, orbit: -0.35, on: 0, h: 130, cut: true, to: { orbit: -0.05, zoom: 1.9 } },
       { at: BURP - 8, zoom: 3.3, orbit: 0.3, on: 0, look: 'head', h: 0, cut: true, ease: 0.5, to: { zoom: 3 } },
-      { at: BURP + 34, zoom: 1.7, orbit: 0.2, on: 0, h: 130, cut: true, to: { orbit: -0.1, zoom: 1.5 } },
+      // up, and what is up there
+      { at: FALLS, zoom: 1.5, orbit: 0.25, on: 0, h: 200, rise: -170, ahead: 50, cut: true, ease: 0.4, to: { h: 170 } },
+      { at: LAND + 20, zoom: 2.5, orbit: 0.35, on: 0, h: 84, rise: -40, ahead: 56, cut: true, ease: 0.3, to: { zoom: 2.8 } },
+      { at: LUNGE - 3, zoom: 2.3, orbit: -0.35, on: 0, look: 'head', h: -14, ahead: 30, cut: true, ease: 0.5, to: { zoom: 2.9, orbit: -0.1 } },
+      { at: DOWN + 4, zoom: 1.9, orbit: 0.3, on: 0, h: 130, cut: true, ease: 0.4, to: { zoom: 2.3, orbit: 0.1 } },
     ],
     cues: [
       ...GULPS.map((at, i): [number, (q: Cue) => void] => [
@@ -318,7 +413,14 @@ export const show = (_: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
           q.fx.splatLens(6, 1.1);
         },
       ],
-      [84, (q) => q.snd.play([['gulp', 1]])],
+      [
+        SNAP + 6,
+        (q) => {
+          const all = q.fx.gore.pieces.filter(severed);
+          legs = all.find((p) => p.part?.limp.solids.some((s) => /foot/.test(s.limb))) ?? all.sort((a, b) => a.y - b.y)[0];
+        },
+      ],
+      [80, (q) => q.snd.play([['gulp', 1]])],
       [
         BURP,
         (q) => {
@@ -326,6 +428,136 @@ export const show = (_: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
           const at = q.own.j.head;
           q.fx.gore.spill(at.x + q.dir * 20, at.y, q.dir, 5, 1.2, ['tooth', 'eye', 'bone', 'tooth', 'strip']);
           q.fx.mist(at.x + q.dir * 40, at.y, 6, 1);
+        },
+      ],
+      // seconds
+      [
+        FALLS,
+        (q) => {
+          q.snd.whistle();
+          if (legs) put(legs, lunch(q), -860);
+          // nothing else that is lying about gets in the way of the view
+          const { x } = q.own.j.hip;
+          for (const p of q.fx.gore.pieces.filter(severed))
+            if (p !== legs && Math.abs(p.x - x) < 330 && p.z > -40) put(p, x - q.dir * 150, p.y, -70);
+        },
+      ],
+      ...times(
+        Array.from({ length: LAND - FALLS }, (_, i) => FALLS + i),
+        (q, i) => pull({ x: lunch(q), y: -30 }, 1 / Math.max(1.5, LAND - FALLS - i)),
+      ),
+      [
+        LAND,
+        (q) => {
+          const x = lunch(q);
+          q.blow(
+            'stone',
+            0.6,
+            [
+              ['fall', 1],
+              ['crack', 0.8],
+              ['splat', 1, 0.02],
+            ],
+            { x, y: -16 },
+          );
+          q.cry('own', 'yell');
+          q.fx.splash(x, 26, 1.6);
+          q.fx.gore.jolt(x, 260, 12);
+          for (const s of [1, -1]) q.fx.blood(x, -30, s, 24, 0.9, 1.4);
+        },
+      ],
+      ...times([LAND + 26, LAND + 31], (q) => q.snd.play([['click', 0.4]])),
+      // it isn't quite dead
+      [
+        KICK,
+        (q) => {
+          for (const s of legs?.part?.limp.solids ?? [])
+            if (/foot|shin/.test(s.limb)) s.v.set(q.dir * -3, s.limb.endsWith('L') ? 11 : 5, 0);
+          legs?.part?.limp.wake();
+          q.blow(
+            'flesh',
+            0.25,
+            [
+              ['smack', 0.7],
+              ['squish', 0.6, 0.02],
+            ],
+            { x: lunch(q), y: -30 },
+          );
+          q.cry('own', 'grunt');
+        },
+      ],
+      [
+        LUNGE,
+        (q) => {
+          q.cry('own', 'effort');
+          q.blow(
+            'flesh',
+            0.6,
+            [
+              ['chew', 1],
+              ['snap', 0.9, 0.01],
+              ['squish', 1, 0.02],
+            ],
+            maw(q.own),
+          );
+          q.fx.blood(maw(q.own).x, maw(q.own).y, q.dir, 26, 1, 1.3);
+        },
+      ],
+      ...times(
+        Array.from({ length: DOWN - LUNGE }, (_, i) => LUNGE + i),
+        (q, i) => {
+          // at the end it is all in there
+          const k = i / (DOWN - LUNGE),
+            to = maw(q.own);
+          to.x -= q.dir * Math.max(0, k - 0.6) * 90;
+          pull(to, 0.12 + k * 0.4, Math.max(0, 0.9 - k * 1.1));
+        },
+      ),
+      ...times(SLURPS, (q, i) => {
+        const at = maw(q.own);
+        q.blow(
+          'flesh',
+          0.3 + i * 0.06,
+          [
+            [i % 2 ? 'crunch' : 'slurp', 1],
+            [i % 2 ? 'gulp' : 'chew', 0.9, 0.03],
+          ],
+          at,
+        );
+        q.own.warp.wide = 1.04 + i * 0.05;
+        for (const s of [1, -1]) q.fx.blood(at.x, at.y, s, 14, 0.8, 1.2);
+        q.fx.gore.spill(at.x, at.y, i % 2 ? 1 : -1, 2, 0.8, ['strip', 'meat', 'bone']);
+      }),
+      [
+        DOWN,
+        (q) => {
+          const at = maw(q.own),
+            { pieces } = q.fx.gore,
+            i = legs ? pieces.indexOf(legs) : -1;
+          if (i >= 0) pieces.splice(i, 1);
+          legs = undefined;
+          q.own.warp.wide = 1.24;
+          q.blow(
+            'flesh',
+            0.5,
+            [
+              ['gulp', 1],
+              ['pop', 0.8],
+              ['gush', 0.6, 0.03],
+            ],
+            at,
+          );
+          for (const s of [1, -1]) q.fx.blood(at.x, at.y, s, 26, 0.9, 1.4);
+        },
+      ],
+      [
+        AGAIN,
+        (q) => {
+          const at = maw(q.own);
+          q.cry('own', 'burp');
+          q.fx.gore.spill(at.x, at.y, q.dir, 6, 1.3, ['bone', 'tooth', 'bone', 'strip', 'kidney', 'tooth']);
+          q.fx.mist(at.x + q.dir * 20, at.y, 6, 1);
+          q.fx.splatLens(4, 0.9);
         },
       ],
     ],

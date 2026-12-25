@@ -241,9 +241,9 @@ export const rich = {
   finish: /* glsl */ `
     // two lights behind the fighter, one to each side, that only this fighter gets
     IncidentLight extra; extra.visible = true;
-    extra.direction = normalize(vec3(-.86, .3, -.52)); extra.color = rimLeft * shut;
+    extra.direction = normalize(vec3(-.86, .38, -.36)); extra.color = rimLeft * shut;
     RE_Direct(extra, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
-    extra.direction = normalize(vec3(.86, .3, -.52)); extra.color = rimRight * shut;
+    extra.direction = normalize(vec3(.86, .38, -.36)); extra.color = rimRight * shut;
     RE_Direct(extra, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
     // a fighter keeps more of their own colour than the scenery does, however strongly the place is lit
     reflectedLight.indirectDiffuse = mix(reflectedLight.indirectDiffuse, grey(reflectedLight.indirectDiffuse / max(diffuseColor.rgb, vec3(.02))) * diffuseColor.rgb, .6);

@@ -80,6 +80,8 @@ interface Step {
   t: number;
   n: number;
   from: Spot;
+  /** Where it was last going to land. */
+  to?: number;
   /** Where in the swing of a walk it began. */
   since: number;
 }
@@ -187,9 +189,15 @@ export class Footwork {
       s = this.steps[i];
       if (!s) return;
     }
+    const land = () => g.want[i].x + coast(g.vx, g.keep, Math.max(0, s!.n - s!.t - 1));
+    // sent somewhere else while in the air: a new step from here, or the foot would be there at once
+    if (s.to !== undefined && Math.abs(land() - s.to) > 18) {
+      this.begin(i, Math.max(4, g.quick));
+      s = this.steps[i]!;
+    }
+    const to = (s.to = land());
     s.t++;
     const v = Math.min(1, s.t / s.n),
-      to = g.want[i].x + coast(g.vx, g.keep, Math.max(0, s.n - s.t)),
       far = Math.abs(to - s.from.x),
       // with the other foot off the floor as well this one only skims it, or they would seem to float
       high = this.down(other) ? Math.min(13, 4 + far * 0.13) : 3.5;

@@ -587,12 +587,18 @@ export class FighterView {
     this.guise = undefined;
     this.arrive(f, s);
     this.pose = this.body;
-    const [t, k] = this.target(f, s);
+    const aim = this.target(f, s),
+      t = aim[0];
+    let k = aim[1];
     // let go of upside down, they go on turning the shorter way. Swung face down, they landed facing away
     if (!f.rot) {
       if (f.st === 'launched' && f.t < 2 && this.face !== f.face) this.pose[10] *= -1;
       this.pose[10] -= 360 * Math.round((this.pose[10] - t[10]) / 360);
     }
+    // up from a crouch, a landing or a dash the body gathers speed, and doesn't start with all of it
+    const rest = f.st === 'idle' || (f.st === 'dash' && f.t > 10);
+    if (!rest) this.easing = ['crouch', 'land', 'dash', 'walk'].includes(f.st) ? 0 : 9;
+    else if (this.footing && this.easing < 4) k *= [0.3, 0.55, 0.8, 1][this.easing++];
     // free to move, they overshoot a little and settle, and the arms come after the body
     const loose = this.loose(f) || (k < 0.6 && !f.rot ? 0.25 : 0),
       was = this.last;
@@ -667,6 +673,8 @@ export class FighterView {
     return (s.phase === 'finisher' || s.phase === 'end') && !s.drawn && f.id !== s.winner;
   }
 
+  /** Frames since they came to rest from moving about. */
+  private easing = 9;
   /** What has just happened to them: turned round, landed, or hit the floor. */
   private arrive(f: Fighter, s: Sim) {
     const { before, recoil, footing } = this;
