@@ -742,7 +742,10 @@ export class FighterView {
       const at = ankle(q, f.face),
         dx = at.x - hipX - look.hips[i] * f.face;
       if (footing.down(i) || walk)
-        top = Math.min(top, Math.sqrt(Math.max(Math.min(60, long * 0.5) ** 2, long ** 2 - dx * dx)) + at.up + ANKLE + 10);
+        top = Math.min(
+          top,
+          Math.sqrt(Math.max(Math.min(60, long * 0.5) ** 2, long ** 2 - dx * dx)) + at.up + ANKLE + 10,
+        );
     });
     if (f.y >= 0) {
       const sink = this.low - top;
