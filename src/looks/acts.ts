@@ -25,11 +25,12 @@ const tip: Pose = [2, 6, 70, 150, -14, 22, -14, -30, 22, -6, 0, 0],
   nod: Pose = [6, 24, 66, 146, -14, 22, -14, -32, 22, -8, 0, 0];
 /** Easy-going, one hand by his hip as if there were a gun there. */
 export const dusty: Character = {
-  idle: [4, -2, -14, 24, 44, 116, -16, -36, 25, -8, 0, 0],
-  walk: [3, -2, -10, 30, 34, 104, 0, 0, 0, 0, 0, 0],
+  idle: [4, -2, -30, 34, 40, 146, -16, -36, 25, -8, 0, 0],
+  walk: [3, -2, -18, 34, 34, 132, 0, 0, 0, 0, 0, 0],
   jump: [10, 0, 40, 96, 60, 128, 20, -64, 74, -34, 0, 0],
   faces: { smug: { near: 1.1, far: 0, lids: -0.5 } },
   acting: {
+    guard: [24, -26, 18, -18],
     gait: {
       // a stroll, with his boots passing each other and his shoulders rolling
       stride: 236,
@@ -102,11 +103,12 @@ const wind: Pose = [26, 8, 30, 132, 44, 122, -26, -56, 40, -34, 0, 0],
   call: Pose = [-8, -14, 112, 112, -28, 56, -18, -16, 20, 2, 0, 0];
 /** Never stops moving. Bounces on his toes like a boxer. */
 export const ace: Character = {
-  idle: [10, -4, 22, 138, 52, 126, -18, -42, 27, -15, 0, 0],
-  walk: [14, -6, 26, 140, 56, 130, 0, 0, 0, 0, 0, 0],
+  idle: [10, -4, 26, 156, 46, 146, -18, -42, 27, -15, 0, 0],
+  walk: [14, -6, 28, 152, 50, 142, 0, 0, 0, 0, 0, 0],
   jump: [16, 4, 60, 140, 34, 118, 62, -58, 84, -48, 0, 0],
   faces: { smug: { open: 0.3, bite: 1, near: 1.1, far: 0.7, wide: 0.9, lids: -0.2 } },
   acting: {
+    guard: [14, -16, 12, -14],
     gait: {
       // on his toes: quick little hops that never bring his feet together
       stride: 128,
@@ -191,14 +193,15 @@ const flex = (k: number): Pose => [
 ];
 /** Wide, slow and planted. */
 export const stache: Character = {
-  idle: [7, 0, 22, 118, 40, 104, -23, -35, 31, -7, 0, 0],
-  walk: [11, 0, 26, 112, 46, 102, 0, 0, 0, 0, 0, 0],
+  idle: [12, 6, 44, 164, 60, 156, -23, -35, 31, -7, 0, 0],
+  walk: [14, 4, 42, 154, 58, 148, 0, 0, 0, 0, 0, 0],
   jump: [22, 4, 52, 118, 44, 108, 78, -70, 96, -60, 0, 0],
   faces: {
     rage: { open: 1, bite: 0, wide: 0.4 },
     smug: { arch: 1, near: 0.9, far: 0.9 },
   },
   acting: {
+    guard: [24, -14, 24, -18],
     gait: {
       // stomps, and his whole weight goes from one side to the other
       stride: 176,
@@ -342,8 +345,8 @@ export const nibbles: Character = {
 const stretch: Pose = [-12, -26, 150, 226, 146, 222, -12, -10, 14, 2, 0, 0];
 /** Half asleep at the best of times. */
 export const snooze: Character = {
-  idle: [11, 9, 5, 92, 28, 94, -12, -28, 20, -6, 0, 0],
-  walk: [17, 14, 2, 70, 14, 72, 0, 0, 0, 0, 0, 0],
+  idle: [11, 9, -4, 58, 22, 126, -12, -28, 20, -6, 0, 0],
+  walk: [17, 14, 0, 54, 16, 98, 0, 0, 0, 0, 0, 0],
   jump: [4, 12, 96, 70, -70, -30, 30, -30, 58, -14, 0, 0],
   faces: {
     cool: { lids: -0.42, arch: -0.2 },
@@ -351,6 +354,7 @@ export const snooze: Character = {
     strain: { lids: -0.55 },
   },
   acting: {
+    guard: [16, -10, 20, -16],
     gait: {
       // shuffles. His slippers hardly leave the floor, and his head lolls
       stride: 188,
@@ -398,7 +402,20 @@ export const snooze: Character = {
 
 const present: Pose = [-8, -14, 118, 142, -100, -140, -18, -14, 22, 0, 0, 0],
   bow: Pose = [64, 18, 34, 88, -104, -70, -8, -18, 28, 4, 0, 0],
-  creep = (k: number): Pose => [18, -14, 62 + k * 14, 140 - k * 16, 48 - k * 14, 122 + k * 16, -20, -46, 26, -18, 0, 0];
+  creep = (k: number): Pose => [
+    18,
+    -14,
+    62 + k * 14,
+    140 - k * 16,
+    48 - k * 14,
+    122 + k * 16,
+    -20,
+    -46,
+    26,
+    -18,
+    0,
+    0,
+  ];
 /** Hunched and springy, with the fingers always at work, and the head always at an angle. */
 export const folly: Character = {
   idle: [16, -14, 58, 134, 34, 124, -20, -48, 28, -20, 0, 0],
@@ -435,8 +452,18 @@ export const folly: Character = {
       [12, creep(1), 0.3, { face: 'smug', hands: 'splay' }],
       [24, creep(-1), 0.3, { face: 'smug', hands: 'splay' }],
       [36, creep(1), 0.3, { face: 'smug', hands: 'splay' }],
-      [66, [6, 26, 70, 158, -30, 60, -18, -34, 24, -8, 0, 0], 0.2, { face: 'cool', hands: ['point', 'open'] }],
-      [84, [8, -26, 70, 158, -30, 60, -18, -34, 24, -8, 0, 0], 0.4, { face: 'smug', hands: ['point', 'open'] }],
+      [
+        66,
+        [6, 26, 70, 158, -30, 60, -18, -34, 24, -8, 0, 0],
+        0.2,
+        { face: 'cool', hands: ['point', 'open'] },
+      ],
+      [
+        84,
+        [8, -26, 70, 158, -30, 60, -18, -34, 24, -8, 0, 0],
+        0.4,
+        { face: 'smug', hands: ['point', 'open'] },
+      ],
     ],
     // thank you, thank you
     win: [
@@ -444,7 +471,12 @@ export const folly: Character = {
       [70, bow, 0.14, { face: 'smug', hands: 'open' }],
       [96, [-12, -26, 140, 164, 132, 158, -14, -12, 18, 0, 0, 0], 0.2, { face: 'rage', hands: 'splay' }],
       [140, bow, 0.16, { face: 'smug', hands: 'open' }],
-      [230, [6, 28, 66, 160, -34, 60, -16, -18, 22, -2, 0, 0], 0.12, { face: 'smug', hands: ['point', 'open'] }],
+      [
+        230,
+        [6, 28, 66, 160, -34, 60, -16, -18, 22, -2, 0, 0],
+        0.12,
+        { face: 'smug', hands: ['point', 'open'] },
+      ],
     ],
     again: 230,
     // dead. No, really. Well

@@ -185,6 +185,7 @@ export function modelLook(m: Puppet, d: ModelLook): Look {
     turn: TURNED,
     headTurn: TURNED + v.cheat,
     twist: v.twist,
+    flare: v.flare,
     hold: v.grasp,
     // the eyes stay where they were
     gaze: [v.gaze[0] + v.cheat * 0.5, v.gaze[1]],

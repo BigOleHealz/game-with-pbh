@@ -28,7 +28,7 @@ import {
   type Texture,
 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import type { Face, Twist } from './acting.ts';
+import type { Face, Flare, Twist } from './acting.ts';
 import { Cloth, sway, swayed, type Hanging } from './cloth.ts';
 import type { Foot } from './footwork.ts';
 import type { Hold } from './hands.ts';
@@ -373,6 +373,8 @@ export interface Shot3 {
   headTurn: number;
   /** How the body turns about its own spine on top of that. Without it, the arms alone decide. */
   twist?: Twist;
+  /** How far the arms point away from the body to the side. */
+  flare?: Flare;
   /** The shape of the near and the far hand. */
   hold: readonly [Hold, Hold];
   /** Degrees the eyes turn towards the opponent, and up. */
@@ -1122,11 +1124,11 @@ export class Puppet {
       a: number,
       b: number,
       from: string,
-      out: number,
+      [out, out2]: readonly [number, number],
       bias: number,
     ) => {
       const upper = DOWN.clone().applyQuaternion(chain(all, rot(Z, s * a), rot(X, out))),
-        fore = DOWN.clone().applyQuaternion(chain(all, rot(Z, s * b), rot(X, out * 0.4))),
+        fore = DOWN.clone().applyQuaternion(chain(all, rot(Z, s * b), rot(X, out2))),
         shoulder = this.follow(from, up),
         ua = this.length(up, lo),
         fa = this.length(lo, end),
@@ -1154,7 +1156,7 @@ export class Puppet {
       a: number,
       b: number,
       from: string,
-      out: number,
+      [out, out2]: readonly [number, number],
       turn: number,
       hand?: { x: number; y: number; z: number; k: number },
     ) => {
@@ -1166,13 +1168,13 @@ export class Puppet {
               a,
               b,
               from,
-              out,
+              [out, out2],
               end === 'hand' ? 0 : 0.3,
             )
           : [still, still];
       const top = chain(fixA, all, rot(Z, s * a), rot(X, out), twist, this.hang(up + n, lo + n));
       this.place(up + n, this.follow(from, up + n), top);
-      const q = chain(fixB, all, rot(Z, s * b), rot(X, out * 0.4), twist, this.hang(lo + n, end + n));
+      const q = chain(fixB, all, rot(Z, s * b), rot(X, out2), twist, this.hang(lo + n, end + n));
       this.place(lo + n, this.follow(up + n, lo + n), q);
       return [top, q];
     };
@@ -1181,7 +1183,8 @@ export class Puppet {
       [far, 4, 1],
     ] as const) {
       const held = o.hands?.[i === 2 ? 0 : 1],
-        q = limb(n, 'uarm', 'farm', 'hand', p[i], p[i + 1], 'chest', z * 9, chestTurn, held);
+        [up, fore] = o.flare?.slice(i - 2, i) ?? [9, 3.6],
+        q = limb(n, 'uarm', 'farm', 'hand', p[i], p[i + 1], 'chest', [z * up, z * fore], chestTurn, held);
       this.shareOut('uarm' + n, 'farm' + n, chestQ, q[0]);
       // an arm thrown out straight turns the back of the hand up
       const out = 1 - ease(12, 52, Math.abs(p[i + 1] - p[i])),
@@ -1197,7 +1200,18 @@ export class Puppet {
       const turn = (o.turn - w.hips * 0.7) * 0.8,
         foot = o.feet?.[i === 6 ? 0 : 1],
         stood = foot?.k ? this.stood(n, foot, yaw(o.turn * 0.8), yaw(turn)) : null;
-      const [top, q] = limb(n, 'thigh', 'shin', 'foot', p[i], p[i + 1], 'pelvis', z * 5, turn, stood?.at);
+      const [top, q] = limb(
+        n,
+        'thigh',
+        'shin',
+        'foot',
+        p[i],
+        p[i + 1],
+        'pelvis',
+        [z * 5, z * 2],
+        turn,
+        stood?.at,
+      );
       this.shareOut('thigh' + n, 'shin' + n, hipQ, top);
       this.place('knee' + n, this.follow('thigh' + n, 'shin' + n), top.clone().slerp(q, 0.5));
       // feet lie flat as they near the ground
