@@ -61,6 +61,9 @@ const JOIN = 0.2;
 const MOST_TURN = 1.7;
 /** The most a point can go in one step, in world units. */
 const FAST = 26;
+/** How far each link of a hem can stand out from where it is at rest, on the model. It goes all the way round a body, so
+ *  it can't open like a door. */
+const GAPE = 0.013;
 const UP = 2; // cloth lies on the floor, not in it
 
 const M = new Matrix4(),
@@ -72,6 +75,17 @@ const M = new Matrix4(),
   old = new Vector3(),
   own = new Vector3(),
   down = new Vector3();
+
+/** Clothes on the body hang from the body, also where they pass under an arm. Or a raised arm lifts the hem like a lid. */
+export function fromTheBody(hanging: readonly Hanging[], bones: readonly string[]): Hanging[] {
+  return hanging.map((h) => {
+    const body = h.bones.filter(([b]) => /^(pelvis|spine|chest)/.test(bones[b])),
+      share = body.reduce((sum, [, w]) => sum + w, 0);
+    // a sleeve goes with the arm, though the chest has a little to say in it
+    if (share < 0.2 || !h.bones.some(([b]) => /^uarm/.test(bones[b]))) return h;
+    return { ...h, bones: body.map(([b, w]) => [b, w / share]) };
+  });
+}
 
 export class Cloth {
   /** Three rows of a matrix for every link: how it moves points of the model at rest. */
@@ -235,6 +249,8 @@ export class Cloth {
     if (out) {
       const deep = way.subVectors(to, rest[i + 1]).dot(out) + slack;
       if (deep < 0) to.addScaledVector(out, -deep);
+      const far = deep - slack - GAPE * (i + 1);
+      if (c.plumb && c.beside >= 0 && far > 0) to.addScaledVector(out, -far);
     }
     way.subVectors(to, from);
     old.subVectors(rest[i + 1], rest[i]).normalize();

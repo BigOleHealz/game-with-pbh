@@ -29,7 +29,7 @@ import {
 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { Face, Flare, Twist } from './acting.ts';
-import { Cloth, sway, swayed, type Hanging } from './cloth.ts';
+import { Cloth, fromTheBody, sway, swayed, type Hanging } from './cloth.ts';
 import type { Foot } from './footwork.ts';
 import type { Hold } from './hands.ts';
 import type { Pose } from './poses.ts';
@@ -45,7 +45,8 @@ import { Bore, boreIn, borePars } from './world/bore.ts';
 import { Inside, peekIn, peekPars } from './world/inside.ts';
 import { screen } from './world/screen.ts';
 import { GUARD, POINT, type Carried } from './world/katana.ts';
-import { strands, thin } from './world/strands.ts';
+import { dress as cover } from './world/covered.ts';
+import { reader, strands, thin } from './world/strands.ts';
 import { swiftMaterial } from './world/swift.ts';
 
 /** Largest picture, in pixels across. */
@@ -595,12 +596,18 @@ export class Puppet {
     loose: Loose | null,
     surface?: Surface,
   ) {
-    this.hanging = loose?.chains ?? [];
+    this.hanging = fromTheBody(
+      loose?.chains ?? [],
+      skinned.skeleton.bones.map((b) => b.name),
+    );
     this.solid = loose?.solid;
     this.face = face;
     this.surface = surface;
     this.geometry = skinned.geometry;
     this.far = far;
+    const kind = surface && reader(surface.kind),
+      colour = surface && reader(map);
+    if (kind && colour) cover(this.geometry, kind, colour);
     this.hairs = surface ? strands(skinned.geometry, { ...face, kind: surface.kind, map }) : null;
     this.map = map;
     this.detail = detail;
