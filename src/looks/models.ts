@@ -5,11 +5,45 @@ import type { C2, Palette } from '../rig.ts';
 import type { Poses } from '../ultimates/show.ts';
 import { show as ace } from '../ultimates/ace.ts';
 import { show as dusty } from '../ultimates/dusty.ts';
+import { show as folly } from '../ultimates/folly.ts';
 import { show as snooze } from '../ultimates/snooze.ts';
 import { show as stache } from '../ultimates/stache.ts';
 import * as acts from './acts.ts';
 import * as basics from './basics.ts';
 import { brawler, strikes, type ModelLook } from './model.ts';
+
+/** Shut and rattling at first, and then with the lid ajar and something looking out. */
+function jack(c: C2, p: Palette, age: number, t: number) {
+  const armed = age > 26,
+    shake = armed ? Math.sin(t * 1.3) * 1.6 * Math.max(0, Math.sin(t * 0.09)) : (26 - age) * 0.25 * Math.sin(age);
+  c.save();
+  c.rotate(shake * 0.03);
+  inked(c, new Path2D('M-34,-52 L34,-52 L34,0 L-34,0 Z'), '#341548');
+  c.fillStyle = '#157a5c';
+  c.fill(new Path2D('M0,-50 L16,-26 L0,-2 L-16,-26 Z M-33,-50 L-17,-50 L-33,-26 Z M33,-2 L17,-2 L33,-26 Z'));
+  c.strokeStyle = '#d9a93f';
+  c.lineWidth = 4;
+  c.stroke(new Path2D('M-32,-50 L32,-50 L32,-2 L-32,-2 Z'));
+  // the handle goes round by itself
+  const a = age * 0.16;
+  c.beginPath();
+  c.moveTo(34, -26);
+  c.lineTo(42, -26);
+  c.lineTo(42 + Math.cos(a) * 5, -26 + Math.sin(a) * 14);
+  c.stroke();
+  if (armed) {
+    inked(c, new Path2D('M-34,-52 L34,-52 L34,-60 L-34,-60 Z'), '#0c0412', 3);
+    c.fillStyle = p.glow;
+    const look = Math.sin(t * 0.05) * 8;
+    for (const x of [-10, 10]) c.fillRect(x + look - 5, -58, 10, 4);
+  }
+  c.save();
+  c.translate(-34, armed ? -60 : -52);
+  c.rotate(armed ? -0.12 : 0);
+  inked(c, new Path2D('M-3,0 L71,0 L71,-10 L-3,-10 Z'), '#7a1230');
+  c.restore();
+  c.restore();
+}
 
 const { hp, lp, chp, lk, sp } = strikes;
 const grab: Pose = [26, -8, 96, 96, 84, 90, -36, -54, 50, -6, 0, 0];
@@ -67,6 +101,13 @@ const PILLOW: Poses = [
   [202, [58, 20, 34, 16, 28, 12, 30, -62, -20, -70, 0, 0], 0.14],
   [222, [-10, -20, 44, 128, 40, 122, ...EASY], 0.16],
   [330, [10, 34, 44, 158, 38, 152, ...EASY], 0.08],
+];
+
+/** Shows the audience both halves, takes a bow, and waits for the flowers. */
+const ENCORE: Poses = [
+  [196, [-12, -20, 128, 150, 118, 140, ...EASY], 0.2],
+  [250, [62, 16, 34, 88, -104, -70, ...EASY], 0.12],
+  [400, [4, 26, 66, 150, -34, 60, ...EASY], 0.12],
 ];
 
 /** A streak behind something thrown. */
@@ -477,6 +518,98 @@ export const MODELS = {
       c.beginPath();
       c.ellipse(-20, -7, 12, 5, 0.1, 0, 7);
       c.fill();
+    },
+  },
+  folly: {
+    height: 366,
+    sleeve: 0.45,
+    basics: basics.folly,
+    acting: acts.folly.acting,
+    faces: acts.folly.faces,
+    poses: acts.stances(acts.folly),
+    skin: '#ece4da',
+    pal: [
+      { a: '#157a5c', rim: '#ffd98a', glow: '#4affc0', glow2: '#a03aff' },
+      { a: '#9a1c30', rim: '#a8d8ff', glow: '#ffd23a', glow2: '#ff2a4a' },
+    ],
+    attacks: {
+      // from the wrist
+      sp: {
+        wind: [-8, 6, 58, 186, -50, 10, -24, -40, 38, -14, 0, 0],
+        hit: [28, -14, 94, 88, -80, -40, -46, -58, 60, -4, 0, 0],
+      },
+      // out of the air, with both hands
+      fsp: {
+        wind: [40, 20, 80, 150, 76, 146, 60, -60, 40, -70, 0, 0],
+        hit: [46, -18, 92, 74, 70, 96, -50, -66, 66, 0, 0, 0],
+      },
+      // set down, and patted
+      dsp: {
+        wind: [50, 0, 54, 60, 40, 50, ...CROUCH, 0, 0],
+        hit: [60, -10, 60, 40, -90, -120, ...CROUCH, 0, 0],
+        still: true,
+      },
+      // after a good look round to see who is watching
+      bsp: {
+        wind: [2, 34, -40, 30, -34, 40, -70, -120, 6, -10, 0, 0],
+        hit: [-30, 26, -70, -40, -90, -60, 74, 62, -10, -16, 0, 0],
+        still: true,
+      },
+    },
+    throws: {
+      fwd: {
+        poses: [
+          [14, [6, -10, 86, 92, -84, -128, -20, -30, 28, -6, 0, 0], 0.35],
+          [20, [2, 6, 82, 100, -84, -128, -20, -30, 28, -6, 0, 0], 0.5],
+          [26, [-10, -20, 92, 110, 120, 160, -20, -30, 28, -6, 0, 0], 0.6],
+          [32, [4, 4, 80, 90, 130, 170, -20, -30, 28, -6, 0, 0], 0.6],
+          [40, [-10, -20, 92, 110, 120, 160, -20, -30, 28, -6, 0, 0], 0.6],
+          [56, [20, -8, 90, 90, -90, -130, -40, -50, 50, 0, 0, 0], 0.7],
+        ],
+        grips: [[0, 40, 'waist', 'near']],
+      },
+      back: {
+        poses: [
+          [14, clinch, 0.35],
+          [22, [40, 20, 60, 40, -100, -130, -20, -30, 40, -4, 0, 0], 0.4],
+          [38, [-6, 16, -60, -90, -100, -140, 80, 40, -10, -14, 0, 0], 0.4],
+          [56, [58, 18, 34, 88, -104, -70, ...EASY], 0.3],
+        ],
+        grips: [[0, 24, 'neck', 'both']],
+      },
+    },
+    ultra: folly,
+    finisher: (t) =>
+      t < 22
+        ? [[20, -14, 58, 140, 40, 126, -20, -40, 28, -14, 0, 0], 0.25]
+        : t < 28
+          ? [basics.folly.hp.wind, 0.7]
+          : t < 38
+            ? [basics.folly.hp.hit, 0.85]
+            : t < 57
+              ? [[-8, -12, 96, 136, -40, 40, ...EASY], 0.3] // behold
+              : t < 146
+                ? Math.floor((t - 57) / 5.5) % 2
+                  ? [[34, -12, 72, 82, 50, 70, -44, -58, 58, -2, 0, 0], 0.45]
+                  : [[6, 0, -10, 84, 30, 90, -28, -44, 44, -14, 0, 0], 0.45]
+                : t < 160
+                  ? [[44, -14, 82, 76, -80, -110, -50, -62, 66, 4, 0, 0], 0.8]
+                  : after(ENCORE, t),
+    // cards, and a box with somebody in it
+    drawShot(c, p, t, { mv, t: age }) {
+      if (mv === 'dsp') return jack(c, p, age, t);
+      streak(c, p, t, 170, 15);
+      for (const i of [1, 0, -1]) {
+        c.save();
+        c.translate(-Math.abs(i) * 12, i * 15);
+        c.rotate(t * 0.55 + i * 0.5);
+        const b = new Path2D();
+        b.roundRect(-13, -19, 26, 38, 4);
+        inked(c, b, i ? '#f6efdf' : p.glow, 4);
+        c.fillStyle = i ? '#c4122e' : '#14061f';
+        c.fill(new Path2D('M0,-10 L7,0 L0,10 L-7,0 Z'));
+        c.restore();
+      }
     },
   },
 } satisfies Partial<Record<CharId, ModelLook>>;

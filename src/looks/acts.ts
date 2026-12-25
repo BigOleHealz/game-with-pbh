@@ -1,4 +1,4 @@
-// What the four 3D fighters do with themselves when they aren't hitting anyone.
+// What the 3D fighters do with themselves when they aren't hitting anyone.
 import type { Acting, Expr, Face } from '../acting.ts';
 import type { Pose } from '../poses.ts';
 
@@ -299,5 +299,61 @@ export const snooze: Character = {
       [400, [4, 14, 172, 250, 20, 40, 14, -10, 50, -40, -88, 0], 0.1, { face: 'asleep', fist: 0.3 }],
     ],
     beg: [20, 34, 4, 10, 8, 14, -12, -30, 18, -8, 0, 0],
+  },
+};
+
+const present: Pose = [-8, -14, 118, 142, -100, -140, -18, -14, 22, 0, 0, 0],
+  bow: Pose = [64, 18, 34, 88, -104, -70, -8, -18, 28, 4, 0, 0],
+  creep = (k: number): Pose => [18, -14, 62 + k * 14, 140 - k * 16, 48 - k * 14, 122 + k * 16, -20, -46, 26, -18, 0, 0];
+/** Hunched and springy, with the fingers always at work, and the head always at an angle. */
+export const folly: Character = {
+  idle: [16, -14, 58, 134, 34, 124, -20, -48, 28, -20, 0, 0],
+  walk: [18, -14, 60, 138, 30, 116, 0, 0, 0, 0, 0, 0],
+  jump: [22, 0, -70, -104, 60, 120, 96, -60, 40, -90, 0, 0],
+  faces: {
+    smug: { arch: 1, near: 1.1, far: 1.1, wide: 0.9, lids: 0.15 },
+    rage: { open: 1, bite: 0.7, near: 1, far: 1, wide: 1, lids: 0.6 },
+    cool: { near: 0.35, far: 0.35 },
+  },
+  acting: {
+    gait: {
+      // a tiptoe that never quite makes up its mind
+      stride: 142,
+      duty: 0.52,
+      apart: 58,
+      wide: 15,
+      lift: 27,
+      heel: 34,
+      bob: 10,
+      tip: 5,
+      turn: 9,
+      arms: 13,
+      nod: 6,
+    },
+    breath: { speed: 0.12, by: [3, 5, 6, 10, -5, -9, 4, -5, -4, -6, 0, 0] },
+    fidget: [
+      [12, creep(1), 0.3, { face: 'smug', hands: 'splay' }],
+      [24, creep(-1), 0.3, { face: 'smug', hands: 'splay' }],
+      [36, creep(1), 0.3, { face: 'smug', hands: 'splay' }],
+      [66, [6, 26, 70, 158, -30, 60, -18, -34, 24, -8, 0, 0], 0.2, { face: 'cool', hands: ['point', 'open'] }],
+      [84, [8, -26, 70, 158, -30, 60, -18, -34, 24, -8, 0, 0], 0.4, { face: 'smug', hands: ['point', 'open'] }],
+    ],
+    // thank you, thank you
+    win: [
+      [26, present, 0.3, { face: 'smug', hands: 'open' }],
+      [70, bow, 0.14, { face: 'smug', hands: 'open' }],
+      [96, [-12, -26, 140, 164, 132, 158, -14, -12, 18, 0, 0, 0], 0.2, { face: 'rage', hands: 'splay' }],
+      [140, bow, 0.16, { face: 'smug', hands: 'open' }],
+      [230, [6, 28, 66, 160, -34, 60, -16, -18, 22, -2, 0, 0], 0.12, { face: 'smug', hands: ['point', 'open'] }],
+    ],
+    again: 230,
+    // dead. No, really. Well
+    loss: [
+      [24, BACK, 0.4],
+      [90, [-2, -20, 96, 100, -60, -90, 6, -30, 28, 4, -89, 0], 0.1, { face: 'dead', hands: 'open' }],
+      [104, [10, 34, 60, 150, -60, -90, 6, -30, 28, 4, -88, 0], 0.3, { face: 'cool' }],
+      [400, BACK, 0.12, { face: 'dead', fist: 0.1 }],
+    ],
+    beg: [22, 30, 66, 150, 62, 148, -24, -70, 20, -40, 0, 0],
   },
 };

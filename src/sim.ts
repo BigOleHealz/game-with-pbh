@@ -383,7 +383,7 @@ export class Sim {
       t: 0,
       mv: null,
       amp: false,
-      pips: kind === 'plates' || kind === 'ammo' ? max : 0,
+      pips: kind === 'plates' || kind === 'ammo' || kind === 'swaps' ? max : 0,
       pipT: 0,
       awake: 0,
       landed: false,
@@ -1092,7 +1092,7 @@ export class Sim {
   private tickTrait(f: Fighter) {
     if (f.awake > 0) f.awake--;
     const { kind, max, every = 0 } = CHARS[f.ch].trait,
-      grows = kind === 'plates' || kind === 'ammo';
+      grows = kind === 'plates' || kind === 'ammo' || kind === 'swaps';
     if (!(grows ? f.pips < max : kind === 'drowsy' && f.pips > 0)) {
       if (kind !== 'temper') f.pipT = 0;
       return;
@@ -1122,6 +1122,26 @@ export class Sim {
       f.hp = Math.min(HP, f.hp + (m.rest.hp ?? 0));
       this.ev.push({ e: 'rest', who: f.id, x: f.x });
     }
+  }
+
+  /** Changes places with a trap that is out, for a fighter who can. False if there is nothing to swap with. */
+  private swap(f: Fighter, m: Move): boolean {
+    if (m.proj!.speed || CHARS[f.ch].trait.kind !== 'swaps' || !f.pips) return false;
+    const box = this.proj.find((p) => p.owner === f.id && p.mv === f.mv && !p.dead);
+    if (!box) return false;
+    const x0 = f.x,
+      v = this.f[other(f.id)];
+    f.pips--;
+    f.x = this.arena.clamp(box.x);
+    box.x = x0;
+    // it has to be wound up again, or whoever is standing there could not do anything about it
+    box.t = Math.max(0, (m.proj!.arm ?? 0) - 10);
+    box.amp ||= f.amp;
+    f.face = v.x >= f.x ? 1 : -1;
+    // quicker than setting one, so that it gets them out of trouble
+    f.t = m.s + m.a + Math.floor(m.r / 2);
+    this.ev.push({ e: 'blink', x0, x1: f.x, y: -150 }, { e: 'trait', who: f.id, x: f.x, y: -160 });
+    return true;
   }
 
   private tickAttack(f: Fighter, i: Input, live: boolean) {
@@ -1162,7 +1182,7 @@ export class Sim {
     this.flourish(f, m, v);
     const act = f.t >= m.s - 2 && f.t < m.s + m.a;
     f.vx = act && !f.landed ? f.face * (m.adv ?? 0) : f.vx * 0.72;
-    if (m.proj && f.t === m.s) {
+    if (m.proj && f.t === m.s && !this.swap(f, m)) {
       const x = f.x + f.face * (m.proj.at ?? SHOT_AT);
       if (!m.proj.speed) this.proj = this.proj.filter((p) => p.owner !== f.id || p.mv !== f.mv);
       this.proj.push({

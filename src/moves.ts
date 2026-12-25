@@ -1,5 +1,6 @@
 import { ace } from './fighters/ace.ts';
 import { dusty } from './fighters/dusty.ts';
+import { folly } from './fighters/folly.ts';
 import { gozan } from './fighters/gozan.ts';
 import { snooze } from './fighters/snooze.ts';
 import { stache } from './fighters/stache.ts';
@@ -9,7 +10,7 @@ import type { Power } from './impact.ts';
 import type { Angle } from './ultimates/show.ts';
 
 /** The roster, in fighter select order. docs/adding-a-fighter.md explains how to add to it. */
-const roster = { vesna, gozan, dusty, ace, stache, snooze };
+const roster = { vesna, gozan, dusty, ace, stache, snooze, folly };
 /** Waits at the top of the ladder, and can't be picked. */
 const bosses = { swine };
 export type CharId = keyof typeof roster | keyof typeof bosses;
@@ -88,15 +89,16 @@ export interface Trait {
    * - count: hits so far. The last one does `worth` times the damage and sends the opponent flying.
    * - temper: anger from being hurt. When full, the next special is powered up for free.
    * - drowsy: how tired the opponent is. When full, they fall asleep for `worth` ticks. It wears off.
+   * - swaps: setting a second trap changes places with the first instead, and uses one. They grow back.
    */
-  kind: 'wounds' | 'plates' | 'ammo' | 'count' | 'temper' | 'drowsy';
+  kind: 'wounds' | 'plates' | 'ammo' | 'count' | 'temper' | 'drowsy' | 'swaps';
   name: string;
   /** One line for the move list. */
   tip: string;
   max: number;
   /** Marks that each move adds when it hits. */
   from?: Partial<Record<MoveId, number>>;
-  /** Ticks to gain a mark (plates, ammo) or lose one (drowsy), or the damage that adds one (temper). */
+  /** Ticks to gain a mark (plates, ammo, swaps) or lose one (drowsy), or the damage that adds one (temper). */
   every?: number;
   spend?: SpecialId;
   worth?: number;
