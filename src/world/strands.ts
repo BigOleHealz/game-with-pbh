@@ -40,7 +40,7 @@ function dice(seed: number) {
 }
 
 /** Read a texture, 0 to 1. */
-function reader(from: Texture): ((u: number, v: number, channel: number) => number) | null {
+export function reader(from: Texture): ((u: number, v: number, channel: number) => number) | null {
   const c = document.createElement('canvas');
   c.width = c.height = SEEN;
   const q = c.getContext('2d', { willReadFrequently: true });
