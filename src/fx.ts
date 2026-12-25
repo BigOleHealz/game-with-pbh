@@ -204,7 +204,7 @@ export class Fx {
         a: R(0, 6),
       });
   }
-  sparks(x: number, y: number, dir: number, n: number, c: string[]) {
+  sparks(x: number, y: number, dir: number, n: number, c: string[], size = 1) {
     for (let i = 0; i < n; i++) {
       const a = R(-1.4, 1.4),
         v = R(5, 24);
@@ -215,7 +215,7 @@ export class Fx {
         vy: Math.sin(a) * v,
         t: 0,
         life: R(8, 22),
-        r: R(2, 5),
+        r: R(2, 5) * size,
         c: pick(c),
         k: 'spark',
         a: 0,
@@ -253,8 +253,8 @@ export class Fx {
         vx: R(-5, 5) * pow,
         vy: R(-9, -2) * pow,
         t: 0,
-        life: 40,
-        r: R(2, 5),
+        life: 30,
+        r: R(1.2, 3.2),
         c: pick(this.splashes),
         k: 'splash',
         a: 0,
@@ -303,13 +303,13 @@ export class Fx {
   }
   /**
    * Solid gore for a hit. `g` is how gory the move is: light hits cost a scrap of meat,
-   * heavy ones bring out teeth, bone and organs.
+   * heavy ones bring out teeth and bone, and specials organs.
    */
   gutHit(x: number, y: number, dir: number, g: number) {
     if (g < 2) return;
-    this.gore.spill(x, y, dir, Math.min(4, g >> 1), 0.75, ['meat', 'strip']);
+    this.gore.spill(x, y, dir, Math.min(5, 1 + (g >> 1)), 0.75, ['meat', 'strip']);
     if (g > 2) this.gore.spill(x, y, dir, 1 + (g >> 2), 0.9, [pick(['tooth', 'bone', 'eye']), 'tooth']);
-    if (g > 4) this.gore.spill(x, y, dir, g - 3, 0.95, [pick(INNARDS), pick(INNARDS), pick(INNARDS)]);
+    if (g > 3) this.gore.spill(x, y, dir, g - 3, 0.95, [pick(INNARDS), pick(INNARDS), pick(INNARDS)]);
     if (g > 5) this.gore.rope(x, y, 13, dir * R(6, 11), -R(5, 9));
   }
   /** A belly opens: organs and a long coil or two pour out. */
@@ -832,10 +832,16 @@ export class Fx {
         c.globalAlpha = 1;
       } else if (b.k === 'splash') {
         c.globalCompositeOperation = 'source-over';
-        c.fillStyle = b.c;
+        c.strokeStyle = b.c;
+        c.lineCap = 'round';
+        c.globalAlpha = 1 - k * k;
+        // a drop in flight is long and thin
+        c.lineWidth = b.r;
         c.beginPath();
-        c.arc(b.x, b.y, b.r, 0, 7);
-        c.fill();
+        c.moveTo(b.x, b.y);
+        c.lineTo(b.x - b.vx * 1.4, b.y - b.vy * 1.4);
+        c.stroke();
+        c.globalAlpha = 1;
       } else if (b.k === 'petal') {
         c.globalCompositeOperation = 'source-over';
         c.save();

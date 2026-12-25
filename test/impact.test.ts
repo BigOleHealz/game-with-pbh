@@ -23,7 +23,11 @@ test('every step up is stronger in every way, a counter beats the same hit, and 
 
 test('full-screen frames end before anyone can move again', () => {
   for (const p of POWERS) for (const c of [false, true]) assert.ok(impactFrames(p, c).length < hitFeel(p, c).stop);
-  assert.deepEqual(impactFrames('light'), []);
+  // nothing covers the gore of an ordinary hit
+  for (const p of ['light', 'heavy', 'special'] as const) {
+    assert.deepEqual(impactFrames(p), []);
+    assert.ok(impactFrames(p, true).length && impactFrames(p, true).length < impactFrames('kill').length);
+  }
 });
 
 function setup(a = ALL[0], b = ALL[0]) {
