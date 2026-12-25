@@ -245,14 +245,19 @@ const dress = {
     float wet = 0.0;
     if (dmg > .1 && part != EYE) {
       float b = noise(vRest * vec3(17, 11, 17)) * .62 + noise(vRest * vec3(46, 13, 46) + 9.0) * .38;
-      float edge = 1.0 - dmg * .5 + smoothstep(.6, .7, vRest.y) * .07;
+      float edge = 1.0 - dmg * .32 + smoothstep(.6, .7, vRest.y) * .07;
       wet = smoothstep(edge, edge + .012, b);
       diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.13, .0, .008), vec3(.5, .0, .014), smoothstep(edge + .02, edge + .05, b)), wet * .95);
     }
-    // blood that landed on them, from anyone
-    float spatter = part == 0 || (part > TONGUE && part != UNDER) ? texture2D(spat, vMapUv).r : 0.0, spattered = smoothstep(.06, .1, spatter);
-    diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.36, .0, .012), vec3(.17, .0, .008), smoothstep(.15, .6, spatter)), spattered * .94);
-    wet = max(wet, spattered);
+    // blood that landed on them, from anyone. Cloth drinks it, and its pattern and folds still show. On skin it is a
+    // film with a dry edge, and only the thick middle is wet. A face stays easier to read
+    float worn = (1.0 - smoothstep(.6, .64, vRest.y)) * (1.0 - arm) * (1.0 - BARE);
+    float spatter = part == 0 || (part > TONGUE && part != UNDER) ? texture2D(spat, vMapUv).r * (1.0 - .25 * smoothstep(.62, .68, vRest.y)) : 0.0;
+    float spattered = smoothstep(.06, .1, spatter), thick = smoothstep(.12, .7, spatter);
+    vec3 drunk = diffuseColor.rgb * mix(vec3(.5, .07, .07), vec3(.36, .02, .025), thick) + vec3(.03, .0, .001);
+    vec3 film = mix(diffuseColor.rgb * vec3(.62, .1, .08) + vec3(.05, .0, .002), vec3(.2, .0, .008), thick) * (1.0 - .4 * smoothstep(.2, .1, spatter));
+    diffuseColor.rgb = mix(diffuseColor.rgb, mix(film, drunk, worn), spattered * .95);
+    wet = max(wet * mix(1.0, .5, worn), spattered * mix(.3 + .7 * thick, .12 + .4 * thick, worn));
     ${mask}
     relief = 0.0;
     float raw = -1.0, hole = 0.0, hem = 0.0, sore = 0.0, run = 0.0;
@@ -274,7 +279,7 @@ const dress = {
         if (open > 0.0 && deep > raw) { raw = deep; which = i; rawK = q; }
       }
       // clothes tear and show the skin. Skin bruises
-      float worn = (1.0 - smoothstep(.6, .64, vRest.y)) * (1.0 - arm);
+      worn = (1.0 - smoothstep(.6, .64, vRest.y)) * (1.0 - arm);
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.03, .012, .02), hem * worn * .9);
       diffuseColor.rgb = mix(diffuseColor.rgb, flesh * (.8 + n1 * .3), hole * worn);
       float bare = max(1.0 - worn, hole);
@@ -1020,6 +1025,8 @@ export class Puppet {
         u.glow.value.set(o.glow);
         u.aura.value = Math.min(1, o.aura * 1.2);
         for (const b of o.wounds.fresh.splice(0)) o.wounds.mark(this.land(b, bones, o.wounds));
+        blood.dry(o.wounds.dried);
+        o.wounds.dried = 0;
         for (const s of o.wounds.splashes.splice(0))
           blood.add(this.touch(s, bones), (s.r * 1.6) / this.scale);
         show(o.wounds);
