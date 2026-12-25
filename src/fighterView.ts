@@ -108,8 +108,10 @@ export class FighterView {
   mood: Face = { ...FACES.cool };
   /** What the mouth does to make the noise that it is making. */
   talk?: Lips;
-  /** How much whatever moves too fast to see is drawn out along its path, 0 to 1. */
+  /** How much whatever moves too fast to see is drawn out along its path, 0 to 1. For drawn fighters. */
   smear = 0;
+  /** In the pause of a blow, when nothing moves. */
+  halted = false;
   /** In a cutscene, and how many drops have landed on them in it. */
   private filmed = false;
   private soaked = 0;
@@ -503,6 +505,7 @@ export class FighterView {
   }
   /** Held in the pause of a blow. The body stops, but the face takes it in and the smear catches up. */
   still(f: Fighter, s: Sim) {
+    this.halted = true;
     this.smear *= 0.62;
     if (this.smear < 0.25) {
       this.smear = 0;
@@ -512,6 +515,7 @@ export class FighterView {
   }
 
   update(f: Fighter, s: Sim) {
+    this.halted = false;
     this.time++;
     this.sting++;
     this.extra = undefined;
@@ -732,7 +736,10 @@ export class FighterView {
       const at = ankle(q, f.face),
         dx = at.x - hipX - look.hips[i] * f.face;
       if (footing.down(i) || walk)
-        top = Math.min(top, Math.sqrt(Math.max(Math.min(60, long * 0.5) ** 2, long ** 2 - dx * dx)) + at.up + ANKLE + 10);
+        top = Math.min(
+          top,
+          Math.sqrt(Math.max(Math.min(60, long * 0.5) ** 2, long ** 2 - dx * dx)) + at.up + ANKLE + 10,
+        );
     });
     if (f.y >= 0) {
       const sink = this.low - top;
@@ -1175,6 +1182,11 @@ export class FighterView {
       P = this.pal;
     c.save();
     c.globalCompositeOperation = 'lighter';
+    if (this.look.actor) {
+      this.drawWake(c);
+      c.restore();
+      return;
+    }
     for (let i = 1; i < T.length; i++) {
       const a = T[i - 1],
         b = T[i];
@@ -1199,6 +1211,62 @@ export class FighterView {
       }
     }
     c.restore();
+  }
+
+  /** The same for 3D fighters: a thin line of light along the way the hand came, which thins out behind it. */
+  private drawWake(c: C2) {
+    const at = this.trail.slice(-6).map(({ a, b, on }) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, on })),
+      from = at.map(({ on }) => on).lastIndexOf(false) + 1,
+      way = at.slice(from),
+      n = way.length - 1;
+    if (n < 1) return;
+    // a curve through where it was on each step
+    const line: [x: number, y: number][] = [];
+    for (let i = 0; i < n; i++) {
+      const [p, q, r, s] = [way[Math.max(0, i - 1)], way[i], way[i + 1], way[Math.min(n, i + 2)]];
+      if (Math.hypot(r.x - q.x, r.y - q.y) > 320) line.length = 0;
+      else
+        for (let k = 0; k < 8; k++) {
+          const t = k / 8,
+            on = (o: 'x' | 'y') =>
+              q[o] +
+              0.5 *
+                t *
+                (r[o] -
+                  p[o] +
+                  t * (2 * p[o] - 5 * q[o] + 4 * r[o] - s[o] + t * (3 * (q[o] - r[o]) + s[o] - p[o])));
+          line.push([on('x'), on('y')]);
+        }
+    }
+    const [head, tail] = [way[n], line[0]];
+    if (!tail || Math.hypot(head.x - tail[0], head.y - tail[1]) < 30) return;
+    line.push([head.x, head.y]);
+    const fade = (col: string) => {
+      const g = c.createLinearGradient(tail[0], tail[1], head.x, head.y);
+      g.addColorStop(0, col + '00');
+      g.addColorStop(1, col);
+      return g;
+    };
+    for (const [col, wide, alpha] of [
+      [this.pal.glow2, 15, 0.1],
+      [this.pal.glow, 9, 0.16],
+      [this.pal.glow, 4, 0.2],
+      ['#ffffff', 1.4, 0.3],
+    ] as const) {
+      const sides = [1, -1].map((side) =>
+        line.map(([x, y], i) => {
+          const [a, b] = [line[Math.max(0, i - 1)], line[Math.min(line.length - 1, i + 1)]],
+            l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1,
+            w = (side * wide * i) / line.length / l;
+          return [x - (b[1] - a[1]) * w, y + (b[0] - a[0]) * w] as const;
+        }),
+      );
+      c.globalAlpha = alpha;
+      c.fillStyle = fade(col);
+      c.beginPath();
+      for (const [x, y] of [...sides[0], ...sides[1].reverse()]) c.lineTo(x, y);
+      c.fill();
+    }
   }
 
   /** The arm or leg that is crossing the screen, drawn as one torn streak along its path. For drawn fighters. */

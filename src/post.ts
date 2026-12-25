@@ -20,6 +20,7 @@ import {
   type WebGLRenderer,
 } from 'three';
 import type { Backdrop } from './backdrops.ts';
+import type { Swift } from './world/swift.ts';
 
 const VS = `in vec3 position; out vec2 uv; void main(){ uv=position.xy*.5+.5; gl_Position=vec4(position.xy,0.,1.); }`;
 
@@ -41,17 +42,32 @@ void main(){
 /** The scene arrives in linear light. Its alpha is 1 on fighters, less on scenery and 0 on the sky. */
 const COMP = `
 precision highp float; in vec2 uv; out vec4 o;
-uniform sampler2D scene, prev, sky;
-uniform float time, trip, kal, cine, wash; uniform vec3 dye; uniform vec4 wave[4];
+uniform sampler2D scene, prev, sky; uniform highp sampler2D speed, reach;
+uniform float time, trip, kal, cine, wash, blur; uniform vec3 dye; uniform vec4 wave[4];
 const float A=16./9.;
 vec3 srgb(vec3 c){ return pow(max(c,0.),vec3(1./2.2)); }
 mat2 rot(float a){ float c=cos(a),s=sin(a); return mat2(c,-s,s,c); }
 vec3 hue(vec3 c,float a){ const vec3 k=vec3(.57735); float s=sin(a),q=cos(a); return c*q+cross(k,c)*s+k*dot(k,c)*(1.-q); }
+/** The scene, with a streak behind whoever moves too fast to see. See world/swift.ts. */
+vec4 shot(vec2 u){
+  vec4 now=texture(scene,u); if(blur<.5) return now;
+  const vec2 S=vec2(A,1.); vec2 v=texture(reach,u).xy; float far=length(v*S); if(far<.004) return now;
+  vec4 me=texture(speed,u); float solid=step(.9,now.a)*step(.5,me.a), face=solid*step(me.a,.8), own=solid*smoothstep(0.,far*.5,length(me.xy*S));
+  float j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))), n=0., all=0.; vec4 sum=vec4(0.);
+  for(int i=0;i<14;i++){
+    float t=(float(i)+j)/14., w=1.-.6*t; all+=w;
+    vec2 q=u+v*t; vec4 m=texture(speed,q); if(m.a<.5||length(m.xy*S)<t*far*.85||dot(m.xy*S,v*S)<0.) continue;
+    if(solid>.5&&me.z<m.z-18.) continue; // someone stands in front of it
+    vec4 c=texture(scene,q); if(c.a<.9) continue;
+    sum+=c*w; n+=w;
+  }
+  return n>0.?mix(now,sum/n,min(.92,n/all*mix(1.5,.9,own)*(1.-.65*face))):now;
+}
 void main(){
   vec2 u=uv, c=(uv-.5)*vec2(A,1.);
   for(int i=0;i<4;i++){ vec4 w=wave[i]; if(w.w<=0.) continue; vec2 d=(uv-w.xy)*vec2(A,1.); float r=length(d), R=w.z*1.5; u-=d/(r+.001)/vec2(A,1.)*smoothstep(.13,0.,abs(r-R))*w.w*(1.-w.z)*.055; }
   float tw=trip*trip; u+=vec2(sin(uv.y*13.+time*2.6),cos(uv.x*11.+time*2.1))*.0065*tw;
-  vec4 s=texture(scene,u); vec3 col=srgb(s.rgb);
+  vec4 s=shot(u); vec3 col=srgb(s.rgb);
   float far=1.-s.a;
   if(kal>.01){
     float a=atan(c.y,c.x)+time*.25, r=length(c), sg=6.2831/8.; a=abs(mod(a,sg)-sg*.5); vec2 ku=vec2(cos(a),sin(a))*r*.9/vec2(A,1.)+.5;
@@ -154,6 +170,8 @@ export class Post {
       scene: null,
       prev: null,
       sky: this.skyPic.texture,
+      speed: null,
+      reach: null,
       wave: [0, 1, 2, 3].map(() => new Vector4()),
       dye: new Vector3(),
     });
@@ -220,13 +238,18 @@ export class Post {
     this.pass(this.sky, this.skyPic);
   }
 
-  render(scene: Texture, s: PostState) {
+  render(scene: Texture, s: PostState, swift: Swift | null) {
     const cur = this.fb[this.i],
       { uniforms: C } = this.comp,
       { uniforms: F } = this.fin;
     this.i = 1 - this.i;
     this.set(this.comp, s);
     C.scene.value = scene;
+    C.blur.value = swift ? 1 : 0;
+    if (swift) {
+      C.speed.value = swift.speed.texture;
+      C.reach.value = swift.reach.texture;
+    }
     C.prev.value = this.fb[this.i].texture;
     const w = s.waves.slice(-4);
     (C.wave.value as Vector4[]).forEach((v, i) => (w[i] ? v.fromArray(w[i]) : v.set(0, 0, 0, 0)));
