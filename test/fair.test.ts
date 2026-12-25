@@ -137,3 +137,26 @@ test('the hardest CPU has an answer to one shot over and over', () => {
     assert.ok(won > N / 2, `it beat ${id} ${won} times out of ${N}`);
   }
 });
+
+test('the hardest CPU is not fooled by someone who only blocks and hits back', () => {
+  for (const id of ['ace', 'stache'] as const) {
+    let lost = 0;
+    const N = 12;
+    for (let seed = 1; seed <= N; seed++) {
+      const s = new Sim(id, ROSTER[seed % ROSTER.length], seed), cpu = new AI(1, CPU.nightmare), [f, o] = s.f;
+      for (let n = 0; n < 72000 && s.f.every((q) => q.wins < 2); n++) {
+        const i = noInput(), m = o.st === 'attack' ? moveOf(o.ch, o.mv!) : null;
+        i[o.x >= f.x ? 'l' : 'r'] = true;
+        i.d = !o.y;
+        if (m && o.t > m.s + m.a && Math.abs(o.x - f.x) < 230 && !f.buf.length) {
+          i.l = i.r = i.d = false;
+          i.press = 'lk';
+        }
+        s.step([i, cpu.think(s)]);
+        s.ev.length = 0;
+      }
+      lost += +(f.wins >= 2);
+    }
+    assert.ok(lost <= N / 4, `${id} beat it ${lost} times out of ${N}`);
+  }
+});

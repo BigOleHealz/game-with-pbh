@@ -68,8 +68,11 @@ export const CPU: Record<Difficulty, Level> = {
 
 /** What can be seen of the opponent. It reaches a CPU with a level late. */
 type Seen = Pick<Fighter, 'st' | 'mv' | 'amp' | 't' | 'stun' | 'y' | 'hidden' | 'landed'>;
-/** An attack someone can fall into using over and over. All of their shots count as one. */
-type Habit = MoveId | 'shot';
+/**
+ * An attack someone can fall into using over and over. All of their shots count as one.
+ * One that only answers the CPU's own attack is no habit: that is good blocking.
+ */
+type Habit = MoveId | 'shot' | 'answer';
 /** Free to start something. */
 const FREE = ['idle', 'walk', 'crouch', 'dash'];
 
@@ -112,6 +115,8 @@ export class AI {
   /** The last few attacks it has seen, and the one they keep repeating, if there is one. */
   private seen: Habit[] = [];
   private habit: Habit | null = null;
+  /** How long since it last attacked. What hits it before then may only be an answer to that. */
+  private calm = 0;
   private hitting = false;
   constructor(id: 0 | 1, level: number | Level = 0.55) {
     this.id = id;
@@ -463,9 +468,11 @@ export class AI {
       );
     this.last = seen;
     if (!attack) this.eager = false;
+    this.calm = f.st === 'attack' ? 0 : this.calm + 1;
     if (fresh) {
-      this.study(moveOf(o.ch, seen.mv!).proj ? 'shot' : seen.mv!);
-      this.eager = s.rnd() < (this.habit ? Math.max(l.punish, l.trick) : l.punish);
+      if (this.calm > 30) this.study(moveOf(o.ch, seen.mv!).proj ? 'shot' : seen.mv!);
+      else this.study('answer');
+      this.eager = s.rnd() < (this.habit && this.habit !== 'answer' ? Math.max(l.punish, l.trick) : l.punish);
     }
     if (s.phase !== 'fight' || !(FREE.includes(f.st) || f.st === 'block')) return null;
     // one look at each shot, taken as soon as it is free to do something about it
@@ -558,7 +565,8 @@ export class AI {
     back: 'l' | 'r',
   ): boolean {
     const mv = this.habit;
-    if (!mv || s.phase !== 'fight' || f.st === 'jump' || s.rnd() >= this.level!.trick) return false;
+    if (!mv || mv === 'answer' || s.phase !== 'fight' || f.st === 'jump' || s.rnd() >= this.level!.trick)
+      return false;
     if (mv === 'shot') {
       if (d < 190) return false;
       i[fwd] = true;
