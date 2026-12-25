@@ -6,6 +6,7 @@ import type { Game } from './main.ts';
 import { settings } from './settings.ts';
 import type { State } from './sim.ts';
 import { shown } from './shown.ts';
+import { solidShot } from './world/shots.ts';
 import { reel, type Reel } from './cinema.ts';
 import { endingOf } from './endings.ts';
 import { between, rope, snore, type Prop, type Show } from './ultimates/show.ts';
@@ -17,15 +18,15 @@ export const mk = () => document.createElement('canvas');
 
 function projectiles(game: Game, c: CanvasRenderingContext2D) {
   for (const q of game.sim.proj) {
+    if (solidShot(q)) continue;
     const { look, pal } = game.views[q.owner],
       big = q.amp ? 1.45 : 1;
     c.save();
     c.translate(q.x, q.y);
     c.scale(q.dir * big, big);
     if (q.vy) c.rotate(Math.atan2(q.vy, Math.abs(q.vx)));
-    look.drawShot(c, pal, game.t, q);
+    look.drawShot?.(c, pal, game.t, q);
     c.restore();
-    if (look.shotSplash && game.t % 2) game.fx.splash(q.x, 2, 1.4);
   }
 }
 
@@ -124,6 +125,9 @@ export function render(game: Game) {
     ...(game.screen === 'ending' ? endingOf(s.f[0].ch).set(game.tale.n) : []),
     ...game.antics.placed,
   ]);
+  const lit = world.shots.update(s.proj, game.views, game.t);
+  if (lit) world.glow(lit);
+  world.shots.root.visible = !game.xray;
   world.bleed(fx, game.scale * cam.z, !game.xray);
   world.render(
     cam,

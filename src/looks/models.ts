@@ -503,23 +503,6 @@ export const MODELS = {
                       : t < 176
                         ? [axe.hit, 0.9]
                         : after(GROOM, t),
-    // a wave of broken ground
-    drawShot(c, p, t) {
-      for (let i = 4; i >= 0; i--) {
-        const x = -i * 27,
-          h = (112 - i * 17) * (0.8 + 0.2 * Math.sin(t * 0.8 + i * 2)),
-          s = new Path2D();
-        s.moveTo(x - 22, 8);
-        s.lineTo(x - 6, -h * 0.7);
-        s.lineTo(x + 6, -h * 0.5);
-        s.lineTo(x + 22, -h);
-        s.lineTo(x + 27, 8);
-        s.closePath();
-        inked(c, s, i % 2 ? '#4a3a52' : '#6d5a74', 4);
-        c.fillStyle = i % 2 ? p.glow2 : p.glow;
-        c.fillRect(x - 14, -8, 34, 10);
-      }
-    },
   },
   snooze: {
     height: 360,
@@ -877,7 +860,6 @@ export const MODELS = {
     },
     ultra: gozan,
     finisher: wishbone,
-    drawShot: drawn.drawShot,
   },
   vesna,
 } satisfies Partial<Record<CharId, ModelLook>>;
