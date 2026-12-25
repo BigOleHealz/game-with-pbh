@@ -1,7 +1,10 @@
-// DOWN THE MIDDLE: one fastball, straight through. It takes them a while to notice.
-// BALLPARK FRANK: a bun, some mustard, and a guest.
+// DOWN THE MIDDLE: one fastball, straight through. It takes them a while to notice. What went out of the
+// back comes down again, ball first.
+// BALLPARK FRANK: a bun, some mustard, and a guest. Then a toothpick, and one for the road.
 import type { Encore, Fatality } from '../moves.ts';
+import type { PieceKind } from '../gore.ts';
 import type { Pose } from '../poses.ts';
+import type { Place } from '../shown.ts';
 import type { Layer } from '../audio.ts';
 import { between, build, FLOORED, LIMP, palm, type Cut, type Prop, snaps } from '../ultimates/show.ts';
 import type { Placed } from '../world/props.ts';
@@ -14,16 +17,22 @@ const MOUND = -430,
   /** A look through the hole. */
   PEEP = 130,
   FLICK = 216,
-  /** When the ball comes down again, into his hand. */
-  BACK = 292,
-  DROP = 236;
+  DROP = 236,
+  /** When the ball comes down again, into his hand, and everything it took with it. */
+  BACK = 262,
+  RAIN = [278, 286, 295, 306];
 /** Of the first one: when he starts to play with his food. */
 const JUGGLE = 208;
 const TOSS = 14,
   CLAP = 56,
   MUSTARD = 72,
   SERVED = 142,
-  BITES = [168, 194, 218];
+  BITES = [168, 194, 218],
+  PICKS = [254, 262, 270],
+  BURP = 284,
+  /** Something that got away. It goes up, and he gets under it. */
+  FLIP = 302,
+  GOT = 324;
 
 export const endings: Record<Encore, Fatality> = {
   second: {
@@ -44,7 +53,7 @@ export const endings: Record<Encore, Fatality> = {
     ],
     hits: [],
     kill: { at: STRIKE, style: 'stays', stop: 18 },
-    end: 316,
+    end: 328,
   },
   secret: {
     name: 'BALLPARK FRANK',
@@ -62,7 +71,7 @@ export const endings: Record<Encore, Fatality> = {
     ],
     hits: [{ at: TOSS, dmg: 5, y: -270, gore: 3, kind: 'blunt', stop: 6 }],
     kill: { at: CLAP, style: 'gone', stop: 10 },
-    end: 318,
+    end: 346,
   },
 };
 
@@ -71,6 +80,7 @@ const set: Pose = [2, -6, 60, 150, 70, 150, -10, -14, 14, 0, 0, 0],
   hurl: Pose = [46, -16, 84, 60, -50, 20, -50, -70, 68, -4, 0, 0],
   gaze: Pose = [-6, -14, -20, 4, 100, 196, -16, -14, 18, 0, 0, 0],
   called: Pose = [-14, -34, 150, 158, 20, 90, -16, -14, 18, 0, 0, 0],
+  admire: Pose = [-2, 8, 64, 140, 16, 84, -16, -14, 18, 0, 0, 0],
   puff: Pose = [16, -12, 50, 148, -20, 20, -24, -30, 30, -6, 0, 0],
   // whoever is at the plate
   hollow: Pose = [22, -4, 30, 60, 40, 70, 8, -10, -12, -26, 0, 0],
@@ -80,6 +90,8 @@ const set: Pose = [2, -6, 60, 150, 70, 150, -10, -14, 14, 0, 0, 0],
   // lunch
   shake: Pose = [-4, -10, 120, 128, 60, 80, -16, -14, 18, 0, 0, 0],
   hold: Pose = [0, -6, 62, 118, 58, 112, -16, -14, 18, 0, 0, 0],
+  chewing = (k: number): Pose => [4, k, 44, 96, 40, 92, -16, -14, 18, 0, 0, 0],
+  pick = (k: number): Pose => [2, -8 + k * 8, 56 + k * 5, 158 - k * 9, 16, 70, -16, -14, 18, 0, 0, 0],
   munch: Pose = [8, 0, 58, 142, 54, 136, -16, -14, 18, 0, 0, 0];
 
 const belly = ({ hip, chest }: Prop['foe']['j']) => between(hip, chest, 0.5);
@@ -98,7 +110,10 @@ const middle: Cut = {
       [190, gaze, 0.12],
       [FLICK - 4, set, 0.14],
       [DROP + 4, puff, 0.35],
-      [330, called, 0.14],
+      // without looking
+      [BACK, called, 0.2],
+      [BACK + 7, [18, 10, 110, 128, 20, 90, -26, -34, 30, -6, 0, 0], 0.7],
+      [420, admire, 0.16],
     ],
     foe: [
       [STRIKE, LIMP, 0.2],
@@ -113,8 +128,9 @@ const middle: Cut = {
       [34, 'smug'],
       [PITCH - 6, 'cool'],
       [PITCH + 40, 'rage'],
-      [DROP + 4, 'cool'],
-      [330, 'smug'],
+      [BACK, 'cool'],
+      [BACK + 8, 'strain'],
+      [420, 'smug'],
     ],
     foeFaces: [
       [44, 'hurt'],
@@ -205,16 +221,31 @@ const middle: Cut = {
         to: { zoom: 3.1, orbit: -0.7 },
       },
       { at: FLICK - 8, zoom: 1.1, orbit: -0.3, on: 0.5, h: 200, cut: true, to: { zoom: 1.02, orbit: 0 } },
+      // from under his boots, with something on its way
       {
-        at: DROP + 20,
+        at: DROP + 10,
         zoom: 1.5,
+        orbit: 0.45,
+        on: 0.02,
+        h: 330,
+        rise: -290,
+        cut: true,
+        ease: 0.4,
+        to: { orbit: 0.3, h: 280, zoom: 1.6 },
+      },
+      {
+        at: BACK + 11,
+        zoom: 2.7,
         orbit: 0.4,
         on: 0,
-        h: 230,
-        rise: -130,
+        ahead: 26,
+        look: 'head',
+        h: -22,
         cut: true,
-        to: { orbit: 0.1, zoom: 2 },
+        ease: 0.5,
+        to: { zoom: 3.1, orbit: 0.2 },
       },
+      { at: RAIN[2] + 2, zoom: 1.5, orbit: 0.25, on: 0.04, h: 190, cut: true, ease: 0.3, to: { zoom: 1.75 } },
     ],
     cues: [
       [20, (q) => q.snd.cheer()],
@@ -289,7 +320,51 @@ const middle: Cut = {
           thump(q, q.gut.x, 0.6);
         },
       ],
-      [DROP + 12, (q) => q.snd.cheer()],
+      [BACK - 18, (q) => q.snd.play([['whoosh', 0.6]])],
+      [
+        BACK,
+        (q) => {
+          const at = palm(q.own);
+          q.blow(
+            'flesh',
+            0.7,
+            [
+              ['smack', 1],
+              ['squish', 1, 0.01],
+              ['pop', 0.6, 0.02],
+              ['gush', 0.8, 0.04],
+            ],
+            at,
+          );
+          for (const s of [1, -1]) q.fx.blood(at.x, at.y, s, 44, 1, 1.7);
+          q.fx.burst(at.x, at.y, -q.dir, 160);
+          q.fx.gore.spill(at.x, at.y, q.dir, 5, 0.8, ['meat', 'strip', 'tooth', 'strip', 'kidney']);
+          q.fx.splatLens(5, 1);
+        },
+      ],
+      [BACK + 14, (q) => q.snd.cheer()],
+      // and the rest of the order. He doesn't move
+      ...times(
+        RAIN.map((at) => at - 24),
+        (q, i) => {
+          const { hip } = q.own.j;
+          for (const [k, kind] of RAINED[i].entries())
+            q.fx.gore.add(kind, hip.x + q.dir * [95, -70, 60, 130][(i + k) % 4], -760 - k * 70, 0, 15);
+        },
+      ),
+      ...times(RAIN, (q, i) => {
+        const x = q.own.j.hip.x + q.dir * [95, -70, 60, 130][i];
+        q.blow(
+          'flesh',
+          0.3 + i * 0.05,
+          [
+            ['splat', 0.9],
+            [(['wet', 'squish', 'thud', 'crunch'] as const)[i], 0.8, 0.01],
+          ],
+          { x, y: -12 },
+        );
+        q.fx.splash(x, 26, 1.4);
+      }),
     ],
   },
   each(q, n) {
@@ -305,26 +380,33 @@ const middle: Cut = {
   },
   // smoking in his hand, then on its way, then somewhere over the fence
   set({ own, foe, n, t, dir }) {
-    if (n > BACK - 40 && n < 400) {
+    if (n > BACK - 22) {
       // what goes up
-      const hand = palm(own),
-        k = Math.min(1, (n - BACK + 40) / 40);
-      return [
-        {
-          id: 'ball',
-          x: hand.x + dir * (1 - k) * 260,
-          y: hand.y - 10 - (1 - k * k) * 700,
-          z: hand.z,
-          rz: Math.min(n, BACK) * 0.5,
-        },
-      ];
+      const at = landing(own, dir, n);
+      return [{ id: 'ball', x: at.x, y: at.y, z: at.z, rz: Math.min(n, BACK) * 0.5 }];
     }
     if (n < 40 || n > STRIKE + 20) return [];
     const at = pitched({ own, foe, dir }, n);
     return [{ id: 'ball', ...at, rz: n < PITCH ? 0.4 : -dir * t * 0.8, ry: 0.5 }];
   },
-  draw(c, { foe, n, t }) {
+  draw(c, { own, foe, n, t, dir }) {
     if (n < STRIKE) return;
+    if (n > BACK - 22) {
+      // somebody's eye went with it, and a good length of the rest
+      const at = landing(own, dir, n),
+        held = ramp(n, BACK, BACK + 6);
+      organ(c, 'eye', { x: at.x + dir * 5, y: at.y - 9, z: at.z + 13 }, 0.95, 0.2);
+      for (const s of [1, -1])
+        guts(
+          c,
+          Array.from({ length: 9 }, (_, i) => ({
+            x: at.x + s * (4 + Math.min(i, 3) * 5) * held + Math.sin(t * 0.13 + i * 0.8 + s) * i * 1.6,
+            y: at.y + i * (s > 0 ? 17 : 12) * (held * 2 - 1),
+            z: at.z + s * 9,
+          })),
+          13,
+        );
+    }
     const gut = belly(foe.j),
       down = ramp(n, DROP - 12, DROP);
     for (const [x, l, z] of [
@@ -343,6 +425,19 @@ const middle: Cut = {
       );
   },
 };
+/** Where it comes down. */
+function landing(own: Prop['own'], dir: number, n: number): Required<Place> {
+  const hand = palm(own),
+    k = Math.min(1, (n - BACK + 22) / 22);
+  return { x: hand.x + dir * (1 - k) * 130, y: hand.y - 10 - (1 - k * k) * 700, z: hand.z };
+}
+/** What else does. */
+const RAINED: PieceKind[][] = [
+  ['liver'],
+  ['lung', 'kidney'],
+  ['stomach', 'bone'],
+  ['spine', 'meat', 'heart'],
+];
 /** Where the ball is. */
 function pitched({ own, foe, dir }: Pick<Prop, 'own' | 'foe' | 'dir'>, n: number) {
   const hand = palm(own),
@@ -369,8 +464,15 @@ const frank = (A: Attacks): Cut => ({
         [at - 8, hold, 0.2],
         [at + 6, munch, 0.4],
       ]),
-      [250, puff, 0.14],
-      [330, called, 0.12],
+      ...[230, 238, 246].map((at, i): [number, Pose, number] => [at, i % 2 ? chewing(8) : chewing(-6), 0.3]),
+      ...PICKS.map((at, i): [number, Pose, number] => [at + 6, pick(i % 2), 0.35]),
+      [BURP - 1, [-12, 8, 20, 70, 16, 70, -16, -14, 18, 0, 0, 0], 0.2],
+      [BURP + 10, [18, -22, 58, 118, 16, 60, -20, -30, 24, -4, 0, 0], 0.7],
+      [FLIP - 3, [4, 24, 48, 116, 16, 70, -16, -14, 18, 0, 0, 0], 0.25],
+      [FLIP + 6, [-6, -20, 84, 128, 16, 60, -16, -14, 18, 0, 0, 0], 0.6],
+      [GOT, [-16, -42, 20, 60, 20, 60, -22, -24, 26, -4, 0, 0], 0.25],
+      [GOT + 5, [8, 12, 24, 70, 20, 70, -16, -14, 18, 0, 0, 0], 0.7],
+      [420, called, 0.12],
     ],
     foe: [
       [TOSS, LIMP, 0.3],
@@ -383,8 +485,14 @@ const frank = (A: Attacks): Cut => ({
         [at - 2, 'rage'],
         [at + 6, 'rage'],
       ]),
-      [250, 'strain'],
-      [330, 'smug'],
+      [PICKS[0], 'strain'],
+      [PICKS[2] + 6, 'rage'],
+      [BURP, 'strain'],
+      [BURP + 10, 'yawn'],
+      [GOT - 6, 'cool'],
+      [GOT, 'yawn'],
+      [GOT + 6, 'strain'],
+      [420, 'smug'],
     ],
     foeFaces: [
       [TOSS, 'terror'],
@@ -443,17 +551,52 @@ const frank = (A: Attacks): Cut => ({
         to: { zoom: 3.7, orbit: 0.45 },
       },
       {
-        at: 240,
-        zoom: 2.6,
-        orbit: 0.35,
+        at: 238,
+        zoom: 3,
+        orbit: 0.45,
         on: 0,
         look: 'head',
-        h: -20,
+        h: -12,
+        ahead: 12,
         cut: true,
-        ease: 0.3,
-        to: { zoom: 2.2 },
+        ease: 0.4,
+        to: { zoom: 3.5, orbit: 0.2 },
       },
-      { at: 280, zoom: 1.4, orbit: 0.3, on: 0, h: 220, rise: -130, cut: true, to: { orbit: 0, zoom: 1.6 } },
+      {
+        at: BURP - 6,
+        zoom: 2.3,
+        orbit: 0.3,
+        on: 0,
+        look: 'head',
+        h: -26,
+        ahead: 34,
+        cut: true,
+        ease: 0.4,
+        to: { zoom: 2.5 },
+      },
+      // up it goes
+      {
+        at: FLIP - 1,
+        zoom: 1.85,
+        orbit: 0.35,
+        on: 0,
+        h: 330,
+        rise: -210,
+        cut: true,
+        ease: 0.4,
+        to: { h: 305 },
+      },
+      {
+        at: GOT - 3,
+        zoom: 3.2,
+        orbit: 0.4,
+        on: 0,
+        look: 'head',
+        h: -10,
+        cut: true,
+        ease: 0.6,
+        to: { zoom: 3.5, orbit: 0.2 },
+      },
     ],
     cues: [
       [
@@ -530,22 +673,56 @@ const frank = (A: Attacks): Cut => ({
         for (const s of [1, -1]) q.fx.blood(at.x, at.y, s, 26 + i * 14, 0.8, 1.8);
         q.fx.gore.spill(at.x, at.y, q.dir, 3 + i, 0.7, ['meat', 'strip', 'tooth']);
       }),
-      [BITES[2] + 26, (q) => q.snd.play([['gulp', 0.9]])],
-      // not all of them agrees with him
+      ...times([232, 240], (q) => q.snd.play([['chew', 0.7]])),
+      [BITES[2] + 30, (q) => q.snd.play([['gulp', 0.9]])],
+      // there is a bit of somebody between his teeth
+      ...times(PICKS, (q, i) => {
+        const at = bite(q.own);
+        q.snd.play([[i === 1 ? 'pop' : 'click', 0.5], ...(i === 2 ? ([['squish', 0.6]] as Layer[]) : [])]);
+        q.fx.gore.spill(at.x, at.y, q.dir, 1, 0.5, [i === 1 ? 'strip' : 'tooth']);
+        q.fx.blood(at.x, at.y, q.dir, 5, 0.4, 0.8);
+      }),
+      // and not all of them agrees with him
       [
-        264,
+        BURP,
         (q) => {
-          const { head } = q.own.j,
-            at = { x: head.x + q.dir * 26, y: head.y + 12 };
-          q.snd.play([
-            ['pop', 0.7],
-            ['slurp', 0.5],
-          ]);
-          q.fx.gore.spill(at.x, at.y, q.dir, 4, 0.8, ['bone', 'tooth', 'tooth', 'eye']);
-          q.fx.blood(at.x, at.y, q.dir, 10, 0.6, 1);
+          const at = bite(q.own);
+          q.blow(
+            'flesh',
+            0.4,
+            [
+              ['gulp', 0.7],
+              ['pop', 0.7, 0.1],
+              ['slurp', 0.5, 0.12],
+            ],
+            at,
+          );
+          q.cry('own', 'burp');
+          q.fx.mist(at.x + q.dir * 20, at.y, 6, 0.9, 40);
+          q.fx.gore.spill(at.x, at.y, q.dir, 5, 0.9, ['bone', 'tooth', 'strip', 'tooth', 'meat']);
+          q.fx.blood(at.x, at.y, q.dir, 24, 0.9, 1);
         },
       ],
-      [284, (q) => q.snd.cheer()],
+      [FLIP, (q) => q.snd.play([['whoosh', 0.4]])],
+      [
+        GOT,
+        (q) => {
+          const at = bite(q.own);
+          q.blow(
+            'flesh',
+            0.45,
+            [
+              ['pop', 1],
+              ['crunch', 0.7, 0.02],
+              ['squirt', 0.8, 0.03],
+            ],
+            at,
+          );
+          for (const s of [1, -1]) q.fx.blood(at.x, at.y, s, 22, 0.8, 1.3);
+          q.fx.splatLens(3, 0.7);
+        },
+      ],
+      [GOT + 10, (q) => q.snd.cheer()],
     ],
   },
   set({ own, foe, n, t, dir }): Placed[] {
@@ -617,7 +794,36 @@ const frank = (A: Attacks): Cut => ({
       });
     return all;
   },
+  // the toothpick, and then the one that got away
+  draw(c, { own, n }) {
+    const hand = palm(own),
+      lip = bite(own);
+    if (n >= PICKS[0] - 6 && n < BURP - 4)
+      organ(
+        c,
+        'bone',
+        { x: (hand.x + lip.x) / 2, y: (hand.y + lip.y) / 2, z: hand.z + 8 },
+        0.42,
+        Math.atan2(lip.y - hand.y, lip.x - hand.x),
+      );
+    if (n < BURP + 2 || n >= GOT) return;
+    const out = ramp(n, BURP + 2, BURP + 8),
+      k = Math.max(0, (n - FLIP) / (GOT - FLIP)),
+      from = between(lip, { x: hand.x, y: hand.y - 14 }, out),
+      at = between(from, lip, k);
+    organ(
+      c,
+      'eye',
+      { x: at.x, y: at.y - Math.sin(k * Math.PI) * 190, z: hand.z + (lip.z - hand.z) * k + 6 },
+      0.9,
+      k * 9,
+    );
+  },
 });
+/** His mouth. */
+function bite({ j: { head }, face }: Prop['own']): Required<Place> {
+  return { x: head.x + face * 20, y: head.y + 16, z: 24 };
+}
 
 export const cuts: Cuts = (A) => ({
   first: {

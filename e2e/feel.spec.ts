@@ -265,3 +265,29 @@ test('the carnival springs its clowns, swings its mallet, and gives out a grand 
   expect([r.fed, r.end]).toEqual(['finisher', 'end']);
   expect(errors).toEqual([]);
 });
+
+test('nobody pops into the air while they get up off the floor', async ({ page }) => {
+  await setup(page);
+  const r = await run(page, (w) => {
+    const g = w.g, out: Record<string, { most: number; up: number }> = {};
+    g.inputs = () => [w.noInput(), w.noInput()];
+    for (const id of ['folly', 'vesna']) {
+      g.begin(id, 'gozan', '2p', 'lake');
+      w.step(200);
+      const [f] = g.sim.f, height = () => -g.views[0].j.hip.y;
+      Object.assign(f, { st: 'down', t: 0 });
+      let most = 0, was = 0, up = 0;
+      for (let i = 0; i < 160 && f.st !== 'idle'; i++) {
+        w.step(1);
+        if (f.st === 'getup') { up++; if (was) most = Math.max(most, height() - was); }
+        was = height();
+      }
+      out[id] = { most, up };
+    }
+    return out;
+  });
+  for (const [id, { most, up }] of Object.entries(r as Record<string, { most: number; up: number }>)) {
+    expect(up, id).toBeGreaterThan(10);
+    expect(most, id).toBeLessThan(14);
+  }
+});

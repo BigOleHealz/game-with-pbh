@@ -46,6 +46,25 @@ test('a small shove leaves the feet where they are, and a big one makes them ste
   w.feet.forEach((f, i) => assert.ok(Math.abs(f.x - (i ? 78 : -2)) <= 14));
 });
 
+test('a foot that is sent somewhere else in the middle of a step goes there from where it is', () => {
+  const w = new Footwork(gait);
+  w.update(on(0));
+  let most = 0;
+  const go = (x: number, n: number) => {
+    for (let i = 0; i < n; i++) {
+      const was = w.feet.map((f) => f.x);
+      w.update(on(x));
+      w.feet.forEach((f, k) => (most = Math.max(most, Math.abs(f.x - was[k]))));
+    }
+  };
+  // caught late in its step, when it used to cover nearly all of the new way at once
+  go(60, 7);
+  assert.ok(!w.down(0) || !w.down(1));
+  go(-5, 40);
+  assert.ok(most < 40, `${most}`);
+  w.feet.forEach((f, i) => assert.ok(Math.abs(f.x - (i ? 35 : -45)) <= 14));
+});
+
 test('a kicking foot goes where the pose has it, and the other one stands', () => {
   const w = new Footwork(gait);
   w.update(on(0));

@@ -84,6 +84,8 @@ const LIMP: Record<Expr, number> = {
 
 /** From the ankle to the floor, on a drawing of a standing foot. */
 const ANKLE = 13;
+/** How far the hips come up in one frame, at most, when somebody gets up off the floor. */
+const CLIMB = 12;
 /** How tall somebody tiny makes themselves when they are frightened, as the rules measure height. */
 const PUFFED = 300;
 
@@ -584,12 +586,18 @@ export class FighterView {
     this.guise = undefined;
     this.arrive(f, s);
     this.pose = this.body;
-    const [t, k] = this.target(f, s);
+    const aim = this.target(f, s),
+      t = aim[0];
+    let k = aim[1];
     // let go of upside down, they go on turning the shorter way. Swung face down, they landed facing away
     if (!f.rot) {
       if (f.st === 'launched' && f.t < 2 && this.face !== f.face) this.pose[10] *= -1;
       this.pose[10] -= 360 * Math.round((this.pose[10] - t[10]) / 360);
     }
+    // up from a crouch, a landing or a dash the body gathers speed, and doesn't start with all of it
+    const rest = f.st === 'idle' || (f.st === 'dash' && f.t > 10);
+    if (!rest) this.easing = ['crouch', 'land', 'dash', 'walk'].includes(f.st) ? 0 : 9;
+    else if (this.footing && this.easing < 4) k *= [0.3, 0.55, 0.8, 1][this.easing++];
     // free to move, they overshoot a little and settle, and the arms come after the body
     const loose = this.loose(f) || (k < 0.6 && !f.rot ? 0.25 : 0),
       was = this.last;
@@ -664,6 +672,8 @@ export class FighterView {
     return (s.phase === 'finisher' || s.phase === 'end') && !s.drawn && f.id !== s.winner;
   }
 
+  /** Frames since they came to rest from moving about. */
+  private easing = 9;
   /** What has just happened to them: turned round, landed, or hit the floor. */
   private arrive(f: Fighter, s: Sim) {
     const { before, recoil, footing } = this;
@@ -706,6 +716,30 @@ export class FighterView {
 
   /** On top of the pose: what a blow did to them, the floor and walls, and feet that stay where they were put. */
   private settle(f: Fighter, s: Sim, to: Pose) {
+    const was = this.j ? -this.j.hip.y : 1e9;
+    this.ground(f, s, to);
+    if (f.st === 'getup' && !this.act(f, s)) this.climb(was);
+  }
+  /** Off the floor at a steady pace. A leg that points straight down for a moment, on its way from sitting to kneeling,
+   *  would otherwise prop the whole body up at its full length. */
+  private climb(was: number) {
+    const { dim: D } = this.look,
+      p = this.pose,
+      up = was + (this.look.acting.spring ?? CLIMB);
+    if ((this.hips ?? this.low) <= up) return;
+    this.hips = up;
+    for (const i of [6, 8]) {
+      const thigh = (p[i] - p[10]) * rad,
+        shin = (p[i + 1] - p[10]) * rad,
+        below = up - ANKLE - 4;
+      if (Math.cos(thigh) * D.thigh + Math.cos(shin) * D.shin <= below) continue;
+      const ahead = Math.sin(thigh) * D.thigh + Math.sin(shin) * D.shin,
+        [a, b] = bend(ahead, below, D.thigh, D.shin);
+      p[i] = a + p[10];
+      p[i + 1] = b + p[10];
+    }
+  }
+  private ground(f: Fighter, s: Sim, to: Pose) {
     const { recoil, look } = this,
       { dim: D, poses } = look,
       footing = this.footing!,
