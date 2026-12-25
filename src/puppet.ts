@@ -1009,7 +1009,6 @@ export class Puppet {
         u.bore.value.set(through.x, through.y, hollow.open(on));
       },
       dispose() {
-        hollow.dispose();
         inside.dispose();
         blood.dispose();
         skeleton.dispose();

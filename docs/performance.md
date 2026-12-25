@@ -31,6 +31,16 @@ The first, fifth and sixth rows are from just before ultimates and finishers wer
 
 The carnival, measured later the same day over four rounds: 99.8% of all frames under 16.7 ms, and 99% under 16.0 ms. By scene, 99% were under 10.3 ms (calm fight), 16.2 (everything at once), 16.1 (finisher), 15.0 (secret finisher), 15.0 (arena finisher) and 16.6 (aftermath). Its crowd and carousel cost the most. They have as few triangles as they can without looking like it, and the crowd and the far rides are left out of the reflection on the floor.
 
+The two newest fighters against Dusty in the lake, later that evening over three rounds on a quiet computer. The rows for Nibbles' second and secret finishers are from four rounds on a busy one:
+
+| Finisher | Nibbles, under 16.7 ms | Folly, under 16.7 ms |
+| -------- | ---------------------- | -------------------- |
+| First    | 99.3%                  | 99.8%                |
+| Second   | 99.1%                  | 99.8%                |
+| Secret   | 100%                   | 99.8%                |
+
+Nibbles' first one was at 83.8% in the same run before the fur, skin and cut flesh got cheaper. While other programs use the graphics card it still drops to about 91%.
+
 Played at real speed, before the new staging and at full resolution, 1 of 16,231 frames came late: the first one of the slaughterhouse.
 
 Before any of this work, and before those features, "everything at once" was at 93.5% in the lake and 95.6% in the slaughterhouse.
@@ -61,7 +71,10 @@ The game is ready to play 1.4 seconds after opening it from this computer.
 - A 3D body is cut up by a worker (`src/world/carver.ts`) as soon as the fighters are chosen, for every way this pair can kill each other. So is the skeleton for the inside view. Cutting it in the game itself would take 70 to 330 ms. If a skeleton isn't ready yet, the scene goes on without the inside view.
 - Most of a severed part uses the fighter's own vertices and textures. Only what a cut goes through is new.
 - Loose organs have two shapes. The simple one is shown unless the camera comes close (`CLOSE` in `src/world/gore3d.ts`). Ribs and chunks of meat keep all their triangles.
-- Fighters have two shapes as well: about 100,000 triangles close up, and 34,000 in fights, most of an ultimate, reflections and shadows (`CLOSE` in `src/world/cards.ts`). Only close-ups show the difference.
+- Random numbers and small cells in skin, fur and flesh are looked up in small 3D textures (`src/noise.ts`). Only cells a few pixels wide come from there. Bigger ones would show how coarse it is.
+- Streaks in hair and fur are worked out once per pixel, and not again for every lamp (`src/surface.ts`).
+- A shader with `discard` in it makes the graphics card colour in everything that ends up hidden too. So fighters only wear the one that can have holes while they have a hole (`dressed` in `src/puppet.ts`).
+- Fighters have two shapes as well: about 100,000 triangles close up, and 34,000 in fights, most of an ultimate, reflections and shadows (`CLOSE` in `src/world/cards.ts`). Only close-ups show the difference. The camera has to come closer for somebody small.
 - Hair and clothes that swing are bent by the graphics card (`src/cloth.ts`). Two fighters together add 0.2 to 0.5 ms to an ordinary frame, and up to 0.9 ms to the heaviest ones.
 - There is one renderer (`src/world/screen.ts`). Portraits and severed parts are drawn with it too, because a second one would keep its own copy of every texture.
 - Blood mist looks its clouds up in a small texture. Up to 64 puffs overlap, so anything worked out per pixel there costs a lot in an ultimate.
@@ -71,4 +84,4 @@ The game is ready to play 1.4 seconds after opening it from this computer.
 - Shadows are drawn before any picture, and from the simpler fighters (`World.shadows`).
 - Scenery and the floor add up the lamps in a cheaper way than three.js does (`LAMPS` in `src/world/stuff.ts`).
 - What takes long to make for an arena is made by the same worker while the menus are open (`src/world/ahead.ts`). Without that, the first fight in Hog Heaven would start 0.4 s later. Anything slow in a new arena belongs in its list.
-- `World.warm` prepares shaders before the first fight. Anything new that first turns up in the middle of a fight belongs there too.
+- `World.warm` prepares shaders before the first fight. Anything new that first turns up in the middle of a fight belongs there too, or the game stops for 0.1 to 0.8 s when it does. It has to be drawn there, since the graphics card finishes a shader only then, and its shadow has to be drawn the way fights do it (`World.shadows`).

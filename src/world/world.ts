@@ -259,12 +259,22 @@ export class World {
     }
     all.push(...this.kept);
     this.scene.add(...all);
-    this.gl.shadowMap.needsUpdate = true;
     this.gl.setRenderTarget(this.pic);
     const { eye } = new Camera();
+    // the graphics card only finishes a shader when something is drawn with it, so nothing may hide
+    const hidden: Object3D[] = [];
+    for (const o of all)
+      o.traverse((q) => {
+        if (!q.visible) hidden.push(q);
+        q.visible = true;
+      });
     // hands over all shaders at once, so that they are prepared side by side
     this.gl.compile(this.scene, eye);
+    // shadows have shaders of their own, which depend on where they are drawn from
+    this.shadows(eye);
+    this.gl.setRenderTarget(this.pic);
     this.gl.render(this.scene, eye);
+    for (const o of hidden) o.visible = false;
     this.scene.remove(...all);
     this.props.set([]);
   }

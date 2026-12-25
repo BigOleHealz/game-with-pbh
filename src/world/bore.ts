@@ -38,9 +38,17 @@ const ROUND = 48,
 /** The wall between the edge at the front and the edge at the back. */
 function wall(skin: BufferGeometry, x: number, y: number, r: number) {
   const { position, skinIndex, skinWeight } = skin.attributes,
-    near: number[] = [];
+    near: number[] = [],
+    x0: number[] = [],
+    y0: number[] = [],
+    z0: number[] = [];
   for (let i = 0; i < position.count; i++)
-    if (Math.abs(Math.hypot(position.getX(i) - x, position.getY(i) - y) - r) < r * 0.5) near.push(i);
+    if (Math.abs(Math.hypot(position.getX(i) - x, position.getY(i) - y) - r) < r * 0.5) {
+      near.push(i);
+      x0.push(position.getX(i));
+      y0.push(position.getY(i));
+      z0.push(position.getZ(i));
+    }
   const pos: number[] = [],
     on: number[] = [],
     by: number[] = [],
@@ -55,9 +63,12 @@ function wall(skin: BufferGeometry, x: number, y: number, r: number) {
       end = (s: number) => {
         let best = near[0],
           score = -1e9;
-        for (const i of near) {
-          const q = position.getZ(i) * s - Math.hypot(position.getX(i) - px, position.getY(i) - py) * 5;
-          if (q > score) [best, score] = [i, q];
+        for (let i = 0; i < near.length; i++) {
+          const q = z0[i] * s - Math.sqrt((x0[i] - px) ** 2 + (y0[i] - py) ** 2) * 5;
+          if (q > score) {
+            best = near[i];
+            score = q;
+          }
         }
         return best;
       },
@@ -130,34 +141,29 @@ function meat() {
   return m;
 }
 
+/** The walls made so far, by the skin that they are in. */
+const walls = new WeakMap<BufferGeometry, BufferGeometry>();
+let flesh: MeshStandardMaterial | undefined;
+
+/** Everything is made before the fight, and World.warm prepares the material. Left until the hole opens, the first one
+ *  would stop the game for up to half a second, and each one after it for a frame. */
 export class Bore {
   readonly object = new Group();
-  private skin: BufferGeometry;
-  private rig: Skeleton;
-  private middle: [number, number];
   private size: number;
-  private mat?: MeshStandardMaterial;
 
   constructor(skin: BufferGeometry, rig: Skeleton, middle: [number, number], size: number) {
-    this.skin = skin;
-    this.rig = rig;
-    this.middle = middle;
     this.size = size;
     this.object.visible = false;
+    let g = walls.get(skin);
+    if (!g) walls.set(skin, (g = wall(skin, ...middle, size)));
+    const m = new SkinnedMesh(g, (flesh ??= meat()));
+    m.bind(rig, new Matrix4());
+    m.frustumCulled = false;
+    this.object.add(m);
   }
   /** Open it, or not. Returns how wide it is. */
   open(on: boolean) {
     this.object.visible = on;
-    if (on && !this.mat) {
-      const m = new SkinnedMesh(wall(this.skin, ...this.middle, this.size), (this.mat = meat()));
-      m.bind(this.rig, new Matrix4());
-      m.frustumCulled = false;
-      this.object.add(m);
-    }
     return on ? this.size : 0;
-  }
-  dispose() {
-    this.mat?.dispose();
-    for (const m of this.object.children) (m as SkinnedMesh).geometry.dispose();
   }
 }
