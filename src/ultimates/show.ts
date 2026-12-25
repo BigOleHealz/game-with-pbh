@@ -98,6 +98,8 @@ export interface Show {
   omen: { pose: Pose; zoom: number; h: number; orbit?: number };
   scene: Act;
   fatal: Act;
+  /** What the winner has at the end of `fatal` is still there on the results screen. */
+  keeps?: true;
   /** Solid props, for frame p.n. The same n as for draw. */
   set?(p: Prop): Placed[];
   /** Props, drawn in world units over the fighters. n counts from the start of the move until it connects, then

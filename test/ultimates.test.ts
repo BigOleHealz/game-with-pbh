@@ -68,6 +68,8 @@ for (const a of ALL) {
       if (style === 'flat') assert.equal(saw('crush'), 1);
       else assert.deepEqual(ev.filter((e) => e.e === 'dice').map((e) => e.e === 'dice' && e.style), [style]);
       assert.deepEqual([s.phase, s.f[0].wins, s.fatal], [wins ? 'end' : 'intro', wins + 1, false]);
+      // the winner's trophy stays for the results, and not for another round
+      assert.equal(s.spoils, !!wins);
       if (!wins) assert.deepEqual([v.hidden, v.flat, v.hp, v.rot, s.f[0].lift], [false, false, 100, 0, 0]);
     }
   });

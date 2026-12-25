@@ -356,6 +356,8 @@ export class Sim {
   ending: Encore | null = null;
   /** An ultimate has just killed, and is having its own ending. The phase is 'finisher'. */
   fatal = false;
+  /** The match ended that way. It is remembered until the next one, for what the winner has kept. */
+  spoils = false;
   /** Where the current ultimate happens, which way it faces, and where both fighters were when it began. */
   mark = { x: 0, dir: 1, from: [0, 0, 0] };
   seed: number;
@@ -439,7 +441,7 @@ export class Sim {
       f.face = f.id ? -1 : 1;
       if (this.sudden) f.hp = f.lag = SUDDEN.hp;
     }
-    this.drawn = this.fatal = this.fed = false;
+    this.drawn = this.fatal = this.fed = this.spoils = false;
     this.ending = null;
     this.arena.reset();
     this.proj = [];
@@ -616,6 +618,7 @@ export class Sim {
       stay = this.ending && CHARS[w.ch].endings[this.ending].stay;
     this.phase = 'end';
     this.pt = 0;
+    this.spoils = this.fatal;
     this.fatal = false;
     if (w.y >= 0 && !stay) this.set(w, 'win');
     this.ev.push({ e: 'win', who: this.winner, perfect: w.hp >= HP, gore });
