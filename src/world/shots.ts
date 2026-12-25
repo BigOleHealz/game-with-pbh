@@ -2,6 +2,8 @@
 import { Color, Group } from 'three';
 import type { FighterView } from '../fighterView.ts';
 import { moveOf, type CharId, type MoveId } from '../moves.ts';
+import { Moons } from './moon.ts';
+import { Slumber } from './slumber.ts';
 import type { Proj } from '../sim.ts';
 import type { Shared } from './materials.ts';
 import { BIG, Flying } from './flying.ts';
@@ -23,9 +25,15 @@ const THROWS: Partial<Record<CharId, Partial<Record<MoveId, ThrownId>>>> = {
 /** Which are set on the floor, to wait there. */
 const TRAPS: Partial<Record<CharId, TrapId>> = { dusty: 'jaws', folly: 'box' };
 const trapOf = (q: Pick<Proj, 'ch' | 'mv'>) => (q.mv === 'dsp' ? TRAPS[q.ch] : undefined);
+/** Neither thrown nor set: a cut that leaves the sword, and a yawn. */
+const OTHERS: Partial<Record<CharId, Partial<Record<MoveId, 'moon' | 'cloud'>>>> = {
+  vesna: { sp: 'moon' },
+  snooze: { bsp: 'cloud' },
+};
+export const shotOf = (q: Pick<Proj, 'ch' | 'mv'>) => OTHERS[q.ch]?.[q.mv];
 /** Whether something is drawn here, and not on the sheet in front of the scene. */
 export const solidShot = (q: Pick<Proj, 'ch' | 'mv'>) =>
-  (q.mv === 'sp' && !!WAVES[q.ch]) || !!THROWS[q.ch]?.[q.mv] || !!trapOf(q);
+  (q.mv === 'sp' && !!WAVES[q.ch]) || !!THROWS[q.ch]?.[q.mv] || !!trapOf(q) || !!shotOf(q);
 
 /** What a shot lights up around it. y is down, as in the fight rules. */
 export interface Lit {
@@ -41,6 +49,8 @@ export class Shots {
   private waves: Waves;
   private flying: Flying;
   private traps: Traps;
+  private moons: Moons;
+  private slumber = new Slumber();
   private tints = new Map<string, Color>();
 
   constructor(s: Shared) {
@@ -48,7 +58,8 @@ export class Shots {
     this.waves = new Waves(s);
     this.flying = new Flying(s);
     this.traps = new Traps(s);
-    this.root.add(this.waves.root, this.flying.root, this.traps.root, this.soft.mesh);
+    this.moons = new Moons(s);
+    this.root.add(this.waves.root, this.flying.root, this.traps.root, this.moons.root, this.soft.mesh);
   }
 
   /** The colour of what burns: between a fighter's two. */
@@ -62,13 +73,18 @@ export class Shots {
   update(proj: Proj[], views: Pick<FighterView, 'pal' | 'ankles'>[], t: number, half: number): Lit | null {
     const puffs: Puff[] = [],
       flying: Parameters<Flying['update']>[0] = [],
-      set: Parameters<Traps['update']>[0] = [];
+      set: Parameters<Traps['update']>[0] = [],
+      moons: Parameters<Moons['update']>[0] = [],
+      clouds: typeof moons = [];
     let lit: Lit | null = null;
     for (const q of proj) {
       const kind = q.mv === 'sp' && WAVES[q.ch],
         id = THROWS[q.ch]?.[q.mv],
         tint = this.tint(views[q.owner].pal);
       if (id) flying.push({ q, id, tint, big: q.amp ? BIG : 1 });
+      const other = shotOf(q);
+      if (other) (other === 'moon' ? moons : clouds).push({ q, tint, big: q.amp ? BIG : 1 });
+      if (other === 'moon') lit = { x: q.x, y: q.y, power: q.amp ? 0.34 : 0.22, tint };
       const trap = trapOf(q);
       if (trap) {
         set.push({
@@ -86,6 +102,8 @@ export class Shots {
     }
     this.flying.update(flying, t, half, puffs);
     this.traps.update(set, t);
+    this.moons.update(moons, t, puffs);
+    this.slumber.update(clouds, t, puffs);
     this.waves.trail.stop(proj, t);
     this.waves.update(t, puffs);
     this.soft.set(puffs);
@@ -96,6 +114,8 @@ export class Shots {
   clear() {
     this.flying.clear();
     this.traps.clear();
+    this.moons.clear();
+    this.slumber.clear();
   }
 
   /** One of everything, so that the graphics card can get ready for it before the first fight. */
@@ -106,6 +126,7 @@ export class Shots {
       this.waves.trail.vents.push({ kind, x: 0, dir: 1, born: 0, big: 1, seed: 1, tint });
     this.flying.sample(tint);
     this.traps.sample();
+    this.moons.sample(tint);
     this.waves.update(6, puffs);
     this.soft.set(puffs);
     this.waves.trail.vents = [];

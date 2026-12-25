@@ -2,7 +2,6 @@
 import type { CharId } from '../moves.ts';
 import { WISHED } from '../finishers/gozan.ts';
 import { CROUCH, mix, wrestle, type Atk, type Pose } from '../poses.ts';
-import type { C2, Palette } from '../rig.ts';
 import type { Poses } from '../ultimates/show.ts';
 import { show as ace } from '../ultimates/ace.ts';
 import { show as dusty } from '../ultimates/dusty.ts';
@@ -162,23 +161,6 @@ const SCARVES: Poses = [
   [312, [62, 16, 34, 88, -104, -70, ...EASY], 0.14],
   [500, [4, 26, 66, 150, -34, 60, ...EASY], 0.12],
 ];
-
-/** A drifting cloud of sleep. */
-function yawn(c: C2, p: Palette, age: number) {
-  const grow = Math.min(1, 0.45 + age / 26);
-  c.save();
-  c.scale(grow, grow);
-  for (let i = 0; i < 9; i++) {
-    const a = i * 2.4 + age * 0.05,
-      r = i ? 38 : 0;
-    c.globalAlpha = 0.34;
-    c.fillStyle = i % 2 ? p.glow : p.glow2;
-    c.beginPath();
-    c.arc(Math.cos(a) * r, Math.sin(a) * r, 34 - (i % 3) * 5, 0, 7);
-    c.fill();
-  }
-  c.restore();
-}
 
 export const MODELS = {
   dusty: {
@@ -473,7 +455,6 @@ export const MODELS = {
                         ? [chp.hit, 0.8]
                         : after(PILLOW, t),
     // his slipper
-    drawShot: (c, p, _, { t: age }) => yawn(c, p, age),
   },
   nibbles: {
     height: 233,

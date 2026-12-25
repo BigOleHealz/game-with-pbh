@@ -9,7 +9,7 @@ import {
   FLOORED,
   LIMP,
   palm,
-  snore,
+  dozing,
   STANCE,
   type Cut,
   type Prop,
@@ -356,17 +356,19 @@ const bedtime: Cut = {
       ...times([212, 306], (q) => q.snd.snore()),
     ],
   },
-  set({ foe, n }): Placed[] {
+  set({ own, foe, n, t }): Placed[] {
     if (n < 50) return [];
     const k = Math.min(1, (n - 50) / (LANDS - 50)),
       bump = [LANDS, ...HOPS].reduce(
         (h, at) => h + (n > at && n < at + 12 ? Math.sin(((n - at) / 12) * Math.PI) * 16 : 0),
         0,
       );
-    return [{ id: 'bed', x: foe.j.hip.x, y: -(1 - k * k) * 1700 - bump, rz: (1 - k) * 0.5, z: 0 }];
+    return [
+      { id: 'bed', x: foe.j.hip.x, y: -(1 - k * k) * 1700 - bump, rz: (1 - k) * 0.5, z: 0 },
+      ...(n > TUCKED + 8 ? dozing(own.j.head, t) : []),
+    ];
   },
-  draw(c, { own, foe, n, t, dir }) {
-    if (n > TUCKED + 8) snore(c, own.j.head, t);
+  draw(c, { own, foe, n, dir }) {
     if (n > UP) arm(c, grope({ own, foe, dir }, n));
   },
 };
@@ -577,7 +579,10 @@ const sleepingBag: Cut = {
       gape = 3 + ramp(n, ZIP[1], ZIP[1] + 10) * 15,
       x = chest.x - Math.cos(a) * 24,
       y = Math.min(chest.y, hip.y) - 27,
-      all: Placed[] = [];
+      all: Placed[] = [
+        ...(n > IN + 20 ? dozing(own.j.head, t) : []),
+        ...(n > HARMONY ? dozing(foe.j.head, t + 40) : []),
+      ];
     if (n < IN - 2) {
       for (const s of [1, -1])
         all.push({
@@ -629,8 +634,6 @@ const sleepingBag: Cut = {
           i,
         );
       }
-    if (n > IN + 20) snore(c, own.j.head, t);
-    if (n > HARMONY) snore(c, foe.j.head, t + 40);
   },
 };
 
@@ -657,8 +660,8 @@ export const cuts: Cuts = () => ({
         1.25 + Math.sin(t * 0.05) * 0.03,
         nap * 0.8 * dir,
       );
-      if (n > 244) snore(c, head, t);
     },
+    set: ({ own, n, t }) => (n > 244 ? dozing(own.j.head, t) : []),
     act: {
       poses: [],
       faces: [
