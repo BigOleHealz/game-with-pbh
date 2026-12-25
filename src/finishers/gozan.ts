@@ -11,8 +11,9 @@ import type { Layer } from '../audio.ts';
 import type { Placed } from '../world/props.ts';
 import type { Cuts } from './index.ts';
 
-/** When the small wishbone snaps. */
-export const WISHED = 246;
+/** When he picks up the small wishbone, and when it snaps. */
+export const WISHES = 184,
+  WISHED = 246;
 const PULLS = [46, 56, 65, 72, 78],
   RIP = 88,
   CRACK = 176,
@@ -694,7 +695,7 @@ export const cuts: Cuts = (_, P) => ({
         { at: 116, zoom: 2.7, orbit: 0.4, on: 0, look: 'head', h: -8, cut: true, ease: 0.5, to: { zoom: 3.2 } },
         { at: 134, zoom: 0.98, orbit: 0, on: 0.5, h: 320, rise: -80, cut: true, ease: 0.3 },
         {
-          at: 184,
+          at: WISHES,
           zoom: 1.5,
           orbit: 0.35,
           on: 0,

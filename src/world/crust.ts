@@ -133,7 +133,8 @@ const grown = new Map<string, BufferGeometry>();
 
 export class Crust {
   readonly object: SkinnedMesh;
-  private there = { value: new Vector3(1, 1, 1) };
+  /** How much of each slab there is, from 0 to 1. */
+  readonly there = { value: new Vector3(1, 1, 1) };
 
   constructor(skin: BufferGeometry, skeleton: Skeleton, slabs: readonly Slab[], hot: { value: unknown }) {
     let g = grown.get(skin.uuid);

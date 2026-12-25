@@ -211,9 +211,9 @@ Nothing in `src/fighters` depends on this file, so the drawing can change comple
 
 ## 3D fighters
 
-Dusty, Ace, Stache, Snooze and Folly are 3D models instead of drawings. Their moves work the same way, but their looks are entries in `src/looks/models.ts`. `src/looks/model.ts` holds the poses they share, and `src/puppet.ts` does the 3D drawing.
+Dusty, Ace, Stache, Snooze, Folly and Gozan are 3D models instead of drawings. Their moves work the same way, but their looks are entries in `src/looks/models.ts`. `src/looks/model.ts` holds the poses they share, and `src/puppet.ts` does the 3D drawing.
 
-Except for Folly's, the models are likenesses of real people, so they are not in this repository. They belong in `models/`, which git ignores. Without its model, or with one from an older version of the tool below, a fighter is left off fighter select and the game says so. The rest of the game runs as usual. A published game says nothing about it.
+Except for Folly's and Gozan's, the models are likenesses of real people, so they are not in this repository. They belong in `models/`, which git ignores. Without its model, or with one from an older version of the tool below, a fighter is left off fighter select and the game says so. The rest of the game runs as usual. A published game says nothing about it.
 
 Nibbles is made up, so that model is here: `src/looks/nibbles.glb`, built from nothing by `tools/build-nibbles.py`. It needs Python with the packages named at its top. A creature that isn't built like a person has a few switches of its own in `src/looks/models.ts`: `coat` dyes all of the fur for the second player, `bust` frames the portrait, and `gape` and `ajar` in the model's face say how far the jaw drops.
 
@@ -316,6 +316,10 @@ python tools/loosen.py models/folly/painted.glb models/folly.cloth.json models/f
 
 It can start as a copy for the next made-up fighter. Keep the joints where they are, and the eyes and mouth close to where Folly has them, and the rig fits. Git ignores `models/`, so add a finished model that is nobody's likeness with `git add -f`.
 
+Gozan was made the same way by `tools/sculpt-gozan.py`, but his build is his own, so `models/gozan.face.json` says where his joints are instead of having `rig-model.py` look for them. With `"joints"` (side, front and up, for the left of the body) the model also keeps the size and place it was sculpted at. Give `bake-surface.py` a fourth argument, `asis`, to match. Other keys for unusual bodies: `"hand"`, how much bigger the hands are than most; `"limits"`, how far out arms and legs reach and where the head starts; `"rigid"`, armour that follows one bone without bending; `"tusk"`, a tooth that stands outside the lips; and `"fangs"`, how much longer the eye teeth are.
+
+In `src/looks/models.ts`, `dyes` recolours skin, warm colours and pale cloth for the second player, and `crust` places the slabs of hide of a fighter with the `plates` trait (`src/world/crust.ts`). What a script paints as `fire` glows and flickers.
+
 ### Hair and clothes that swing
 
 The last step cuts loose what should hang loose, and `src/cloth.ts` swings it in the fight. A fighter without this step works, but its clothes stay stiff. Keep the painted model somewhere else, because a loosened one can't be loosened again:
@@ -384,4 +388,4 @@ What to look for before a fighter is done:
 - The likeness, moves, wounds, second player colours and power-up glow are as before.
 - Clothes and hair trail behind a dash and settle within a second, no body shows through them, and strings end up hanging straight down.
 - The same fighter on both sides holds 60 frames a second at 2560 x 1440.
-- Nothing from `models/` but Folly, and no picture of the fighters who are real people, is in the commit.
+- Nothing from `models/` but Folly and Gozan, and no picture of the fighters who are real people, is in the commit.
