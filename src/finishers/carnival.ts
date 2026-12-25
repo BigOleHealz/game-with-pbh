@@ -6,7 +6,7 @@ import { severed, type Piece } from '../gore.ts';
 import type { Finisher } from '../moves.ts';
 import type { Pt } from '../rig.ts';
 import { build, type Cut, LIMP, type Poses, snaps } from '../ultimates/show.ts';
-import { erupt, give, ramp, thump, times } from './kit.ts';
+import { erupt, give, haul, ramp, thump, times } from './kit.ts';
 
 /** When things happen, which the claws have to know as well. */
 export const PRIZE = {
@@ -139,25 +139,6 @@ function sides(pieces: Piece[], dir: number) {
     held = pieces.filter((p) => severed(p)).sort((a, b) => (a.x - b.x) * dir);
   return held;
 }
-/** Pull a piece to a place, and let the rest of it hang. */
-function haul(p: Piece, to: Pt) {
-  const pull = (d: number) => Math.max(-26, Math.min(26, d * 0.22));
-  p.rest = false;
-  if (p.part) {
-    const { limp } = p.part,
-      s = limp.solids[0];
-    limp.wake();
-    // weightless enough for its joints to hold
-    for (const q of limp.solids) q.v.multiplyScalar(0.94).setY(q.v.y + 0.3);
-    s.v.set(pull(to.x - s.at.x), pull(to.y - s.at.y), pull(-s.at.z));
-    s.w.multiplyScalar(0.8);
-  } else {
-    p.vx = pull(to.x - p.x);
-    p.vy = pull(-to.y - p.y) - 0.6;
-    p.spin.multiplyScalar(0.8);
-  }
-}
-
 /** Arms and legs going, with nothing under them. */
 const kicks = (from: number, to: number): Poses =>
   Array.from({ length: Math.ceil((to - from) / 6) }, (_, i) => {

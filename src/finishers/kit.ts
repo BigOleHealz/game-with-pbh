@@ -1,7 +1,7 @@
 // What the finishers share: ways to bleed, and pieces of people drawn in the hands of others.
 import type { Layer } from '../audio.ts';
 import type { FighterView } from '../fighterView.ts';
-import type { PieceKind } from '../gore.ts';
+import type { Piece, PieceKind } from '../gore.ts';
 import type { MoveId } from '../moves.ts';
 import type { Atk, Pose } from '../poses.ts';
 import type { C2, Pt } from '../rig.ts';
@@ -56,6 +56,26 @@ export function thump(q: Cue, x: number, k: number) {
   q.fx.splash(x, Math.round(16 + k * 34), 1.2 + k * 0.6);
   q.fx.gore.jolt(x, 180 + k * 260, 6 + k * 11);
   q.shake(8 + k * 20);
+}
+
+/** Pull a piece to a place (y is up), and let the rest of it hang. */
+export function haul(p: Piece, to: Pt, z = 0) {
+  const pull = (d: number) => Math.max(-26, Math.min(26, d * 0.22));
+  p.rest = false;
+  if (p.part) {
+    const { limp } = p.part,
+      s = limp.solids[0];
+    limp.wake();
+    // weightless enough for its joints to hold
+    for (const q of limp.solids) q.v.multiplyScalar(0.94).setY(q.v.y + 0.3);
+    s.v.set(pull(to.x - s.at.x), pull(to.y - s.at.y), pull(z - s.at.z));
+    s.w.multiplyScalar(0.8);
+  } else {
+    p.vx = pull(to.x - p.x);
+    p.vy = pull(-to.y - p.y) - 0.6;
+    p.vz = pull(z - p.z);
+    p.spin.multiplyScalar(0.8);
+  }
 }
 
 /** An organ or a bone, held up in 3D. */
