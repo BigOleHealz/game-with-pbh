@@ -84,6 +84,8 @@ const LIMP: Record<Expr, number> = {
 
 /** From the ankle to the floor, on a drawing of a standing foot. */
 const ANKLE = 13;
+/** How far the hips come up in one frame, at most, when somebody gets up off the floor. */
+const CLIMB = 12;
 /** How tall somebody tiny makes themselves when they are frightened, as the rules measure height. */
 const PUFFED = 300;
 
@@ -714,6 +716,30 @@ export class FighterView {
 
   /** On top of the pose: what a blow did to them, the floor and walls, and feet that stay where they were put. */
   private settle(f: Fighter, s: Sim, to: Pose) {
+    const was = this.j ? -this.j.hip.y : 1e9;
+    this.ground(f, s, to);
+    if (f.st === 'getup' && !this.act(f, s)) this.climb(was);
+  }
+  /** Off the floor at a steady pace. A leg that points straight down for a moment, on its way from sitting to kneeling,
+   *  would otherwise prop the whole body up at its full length. */
+  private climb(was: number) {
+    const { dim: D } = this.look,
+      p = this.pose,
+      up = was + (this.look.acting.spring ?? CLIMB);
+    if ((this.hips ?? this.low) <= up) return;
+    this.hips = up;
+    for (const i of [6, 8]) {
+      const thigh = (p[i] - p[10]) * rad,
+        shin = (p[i + 1] - p[10]) * rad,
+        below = up - ANKLE - 4;
+      if (Math.cos(thigh) * D.thigh + Math.cos(shin) * D.shin <= below) continue;
+      const ahead = Math.sin(thigh) * D.thigh + Math.sin(shin) * D.shin,
+        [a, b] = bend(ahead, below, D.thigh, D.shin);
+      p[i] = a + p[10];
+      p[i + 1] = b + p[10];
+    }
+  }
+  private ground(f: Fighter, s: Sim, to: Pose) {
     const { recoil, look } = this,
       { dim: D, poses } = look,
       footing = this.footing!,
