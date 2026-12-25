@@ -63,7 +63,7 @@ export const swiftMaterial = (wasBones: IUniform<Texture | null>, neck: number) 
         vec2 v = (vNow.xy / vNow.w - vWas.xy / vWas.w) * .5;
         float far = length(v * vec2(16. / 9., 1.));
         // a fist streaks, but the body behind it only softens
-        float much = vMuch * smoothstep(.0, .06, far);
+        float much = .85 * vMuch * smoothstep(.0, .09, far);
         gl_FragColor = vec4(v * min(much, ${LONGEST} / max(far, .0001)), vNow.w, vMuch < .9 ? .7 : 1.);
       }`,
   });
