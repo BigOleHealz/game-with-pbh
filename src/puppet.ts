@@ -747,6 +747,7 @@ export class Puppet {
       joints: Object.keys(this.index),
       brow: this.face.brow,
       chin: this.face.chin,
+      hairs: this.hairs,
     }));
   }
 

@@ -23,6 +23,7 @@ import { bonesGeometry } from './inside.ts';
 import { planOf, type PlanId } from './plans.ts';
 import { rawMaterial } from './raw.ts';
 import { splinters, type Frame } from './skeleton.ts';
+import { parted } from './strands.ts';
 
 /** The limbs that a loose part can bend between. */
 export const LIMBS = [
@@ -63,12 +64,15 @@ export interface Carcass {
   joints: string[];
   brow: number;
   chin: number;
+  /** Single hairs. See strands.ts. */
+  hairs?: BufferGeometry | null;
 }
 interface Cutup {
   carved: Carved;
   body: BufferGeometry;
   edge: BufferGeometry;
   raw: BufferGeometry;
+  hairs?: BufferGeometry;
   near: { body: BufferAttribute; edge: BufferAttribute };
   far: { body: BufferAttribute; edge: BufferAttribute };
 }
@@ -214,6 +218,11 @@ export class Butcher {
         // the skin itself belongs to the fighter
         for (const n of SHARED) c.body.deleteAttribute(n);
         for (const g of [c.body, c.edge, c.raw]) g.dispose();
+        if (c.hairs) {
+          for (const n in c.hairs.attributes) if (n !== 'skinIndex') c.hairs.deleteAttribute(n);
+          c.hairs.index = null;
+          c.hairs.dispose();
+        }
       }
   }
   cut(id: PlanId): Cutup {
@@ -287,6 +296,7 @@ export class Butcher {
       body,
       edge: strip,
       raw: flesh,
+      hairs: this.it.hairs ? parted(this.it.hairs, carved.label, this.it.joints.length) : undefined,
       near,
       far: { body: list(carved.far), edge: list(edge.far) },
     };
@@ -333,6 +343,7 @@ export class Remains {
   private joints: Joints;
   private rig: number;
   private close = true;
+  private hairs?: SkinnedMesh;
 
   /** Let loose hair and clothes come to rest, a bit further each time. */
   readonly settle: () => void;
@@ -362,6 +373,11 @@ export class Remains {
     ] as const) {
       this.object.add(skinned(g, m, this.joints));
     }
+    if (this.made.hairs) {
+      this.hairs = skinned(this.made.hairs, skin, this.joints);
+      this.hairs.castShadow = false;
+      this.object.add(this.hairs);
+    }
     this.names.forEach((_, i) => this.was.forEach((m, b) => this.put(i, b, m)));
   }
 
@@ -388,6 +404,7 @@ export class Remains {
       list = near ? full : far;
     body.setIndex(list.body);
     edge.setIndex(list.edge);
+    if (this.hairs) this.hairs.visible = near;
   }
   /** The mesh stays, for the next time. */
   dispose() {

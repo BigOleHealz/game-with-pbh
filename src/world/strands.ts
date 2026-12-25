@@ -267,10 +267,26 @@ export function strands(body: BufferGeometry, face: Hairy): BufferGeometry | nul
   return build(body, all, roll);
 }
 
-/** Each strand is two strips that end in a point. */
+/** The same strands on a body that was cut into pieces: `piece` has the piece of every vertex of the body, and each piece
+ *  has all `rig` bones for itself. */
+export function parted(hairs: BufferGeometry, piece: ArrayLike<number>, rig: number): BufferGeometry {
+  const g = new BufferGeometry(),
+    { skinIndex, ...rest } = hairs.attributes,
+    roots = hairs.userData.roots as number[],
+    own = new Uint16Array(skinIndex.count * 4);
+  for (const n in rest) g.setAttribute(n, rest[n]);
+  for (let v = 0; v < skinIndex.count; v++)
+    for (let k = 0; k < 4; k++)
+      own[v * 4 + k] = skinIndex.getComponent(v, k) + piece[roots[Math.floor(v / ROW)]] * rig;
+  g.setAttribute('skinIndex', new BufferAttribute(own, 4));
+  g.setIndex(hairs.index);
+  return g;
+}
+
+/** Vertices of a strand: two strips that end in a point. */
+const ROW = 5;
 function build(body: BufferGeometry, all: Hair[], roll: () => number): BufferGeometry {
-  const ROW = 5,
-    names = Object.keys(body.attributes),
+  const names = Object.keys(body.attributes),
     from = names.map((n) => body.attributes[n]),
     to = from.map((a, i) => {
       const own = ['position', 'normal', '_part'].includes(names[i]),
@@ -322,5 +338,6 @@ function build(body: BufferGeometry, all: Hair[], roll: () => number): BufferGeo
   const g = new BufferGeometry();
   names.forEach((name, i) => g.setAttribute(name, to[i]));
   g.setIndex(new BufferAttribute(list, 1));
+  g.userData.roots = all.map((h) => h.with);
   return g;
 }
