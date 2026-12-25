@@ -1,5 +1,6 @@
 // Builds whichever stage it is given, and keeps its objects and hazards where the fight rules say they are.
 import { Group, Vector3, type Object3D } from 'three';
+import { spring, type Sway } from './acting.ts';
 import type { Wall } from './arena.ts';
 import { BACKDROPS, type Backdrop, type Feast, type Prop, type Scenery } from './backdrops.ts';
 import type { FighterView } from './fighterView.ts';
@@ -21,6 +22,8 @@ export class Stage {
   private walls: Prop<Wall>[];
   private finisher?: Prop<Feast>;
   private flames?: Flames;
+  /** How far each object is knocked over right now, and how high it hops, since a body landed next to it. */
+  private rock: { lean: Sway; up: Sway }[];
 
   constructor(def: StageDef, shared: Shared) {
     this.def = def;
@@ -35,6 +38,7 @@ export class Stage {
       ...make(def.objects, { ...LOOKS, ...this.art.objects }),
       ...make(def.hazards, this.art.hazards),
     ];
+    this.rock = def.objects.map(() => ({ lean: { x: 0, v: 0 }, up: { x: 0, v: 0 } }));
     this.walls = [-1, 1].map((side) => {
       const w = this.art.wall(shared);
       w.object.position.x = side * def.half;
@@ -45,6 +49,18 @@ export class Stage {
     if (this.finisher) this.root.add(this.finisher.object);
     if (def.objects.some((o) => o.fire)) this.root.add((this.flames = new Flames(shared)).object);
     this.root.add(this.scenery.object, ...[...this.props, ...this.walls].map((p) => p.object));
+  }
+
+  /** Something heavy lands at x, and what stands near it jumps. */
+  jolt(sim: Sim, x: number, force: number) {
+    sim.arena.objects.forEach((o, i) => {
+      const { half, height } = o.spec,
+        far = Math.abs(o.x - x) - half,
+        by = force * Math.max(0, 1 - Math.max(0, far) / 190) * Math.min(1, 62 / half);
+      if (o.gone || !by) return;
+      this.rock[i].lean.v += ((o.x < x ? 1 : -1) * by * 9) / height;
+      this.rock[i].up.v += by * 3.4;
+    });
   }
 
   /** What blood can land on here: the objects, then the walls. */
@@ -98,8 +114,15 @@ export class Stage {
         // through a model, but in front of a drawing, which would hide all of it
         q.object.position.set(at.x, Math.max(14, -at.y), look.actor ? 0 : 24);
       } else {
-        q.object.rotation.z = 0;
-        q.object.position.set(o.x, -o.y, z + (q.object.position.z - z) * 0.75);
+        const { lean, up } = this.rock[i];
+        spring(lean, 0, 0.2, 0.84);
+        up.x = Math.max(0, up.x + up.v);
+        up.v = up.x ? up.v - 0.8 : 0;
+        const tip = o.y < 0 || o.by !== null ? 0 : lean.x;
+        q.object.rotation.z = tip;
+        // it tips over its edge, and not through the floor
+        const lift = o.y < 0 || o.by !== null ? 0 : up.x + Math.abs(Math.sin(tip)) * o.spec.half;
+        q.object.position.set(o.x, lift - o.y, z + (q.object.position.z - z) * 0.75);
       }
       q.update(o, t);
     });

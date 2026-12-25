@@ -2,7 +2,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ankle, bend, coast, Footwork, type Gait, type Ground } from '../src/footwork.ts';
-import { clear, leap, prop, Recoil, tumble } from '../src/motion.ts';
+import { clear, drape, leap, legsUp, prop, Recoil, sit, tumble } from '../src/motion.ts';
+import { beatOf } from '../src/acting.ts';
+import { ace, dusty, snooze, stache } from '../src/looks/acts.ts';
 import { rad } from '../src/rig.ts';
 
 /** Flat on their back. */
@@ -116,4 +118,28 @@ test('there is no lying down through a wall, or through the floor', () => {
   const elbow = 40 - Math.cos(a * rad) * 50, hand = elbow - Math.cos(b * rad) * 45;
   assert.ok(elbow > 6.9 && hand > 6.9);
   assert.deepEqual(clear(120, 100, 40, [50, 45], 0), [120, 100]);
+});
+
+test('someone who falls next to a thing rests on it or against it, and out of reach lies flat', () => {
+  assert.equal(drape(200, 100, 180), 0);
+  // a low thing is lain over, and a tall one is leant against
+  const low = drape(90, 40, 180), tall = drape(90, 400, 180);
+  assert.ok(Math.abs(Math.tan(low * rad) * 90 - 40) < 1e-6);
+  assert.ok(Math.abs(Math.cos(tall * rad) * 180 - 90) < 1e-6);
+  assert.ok(drape(-50, 400, 180) < 75, 'on top of it they still lean, and never sit bolt upright');
+  assert.equal(sit(DOWN, low)[0], DOWN[0] + low);
+  const over = legsUp(DOWN, 50, true), against = legsUp(DOWN, 50, false);
+  assert.deepEqual([over[6], against[6], against[7]], [DOWN[6] + 50, DOWN[6] + 50, DOWN[7] + 50]);
+  assert.ok(over[7] < against[7], 'the knees hang over an edge');
+  assert.deepEqual(over.slice(0, 6), DOWN.slice(0, 6));
+});
+
+test('every 3D fighter gets up in a way of their own, and is on their feet in time', () => {
+  const ways = [dusty, ace, stache, snooze].map((c) => c.acting.rise!);
+  assert.equal(new Set(ways.map((w) => JSON.stringify(w))).size, 4);
+  for (const way of ways) {
+    assert.ok(way[0][1][10] < -80, 'from the floor');
+    assert.equal(beatOf(way, 16)![1][10], 0, 'upright before they can be hit');
+    assert.ok(beatOf(way, 20), 'and never without a pose');
+  }
 });
