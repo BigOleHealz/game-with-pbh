@@ -86,9 +86,10 @@ function staged(game: Game, r: Reel | null): [cut: Pick<Show, 'draw' | 'set'>, p
 /** Draw one frame: world, characters, post effects, then the HUD or menu on top. */
 export function render(game: Game) {
   const { cam, world, fx, sim: s } = game,
-    sh = cam.shake * { full: 1, reduced: 0.4, off: 0 }[settings.shake];
+    felt = { full: 1, reduced: 0.4, off: 0 }[settings.shake],
+    sh = cam.shake * felt;
   cam.clear = game.xray;
-  cam.place((Math.random() - 0.5) * sh * 2, (Math.random() - 0.5) * sh * 2);
+  cam.place((Math.random() - 0.5) * sh * 2, (Math.random() - 0.5) * sh * 2, felt);
   game.stage.update(s, game.t, game.p, game.views, fx.gore.pieces);
   const active: State[] = ['attack', 'finish', 'grab', 'throw'];
   const order = (active.includes(s.f[0].st) && s.f[1].st !== 'throw') || s.f[1].hidden ? [1, 0] : [0, 1],

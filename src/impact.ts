@@ -12,6 +12,8 @@ export interface Feel {
   /** Camera shake, and how far whoever was hit rattles during the pause. */
   shake: number;
   jolt: number;
+  /** How far the camera is thrown the way the blow goes, in pixels. It moves in by a thousandth for each. */
+  kick: number;
   /** The least gore it brings out. A move can ask for more. */
   gore: number;
   sparks: number;
@@ -20,19 +22,19 @@ export interface Feel {
 }
 
 const HIT: Record<Power, Feel> = {
-  light: { stop: 6, shake: 5, jolt: 5, gore: 1, sparks: 8, rumble: [0.05, 0.35, 70] },
-  heavy: { stop: 11, shake: 13, jolt: 11, gore: 3, sparks: 16, rumble: [0.5, 0.5, 150] },
-  special: { stop: 15, shake: 18, jolt: 15, gore: 4, sparks: 24, rumble: [0.7, 0.6, 220] },
-  kill: { stop: 24, shake: 30, jolt: 22, gore: 6, sparks: 34, rumble: [1, 1, 450] },
+  light: { stop: 6, shake: 5, jolt: 5, kick: 3, gore: 1, sparks: 8, rumble: [0.05, 0.35, 70] },
+  heavy: { stop: 11, shake: 13, jolt: 11, kick: 20, gore: 3, sparks: 16, rumble: [0.5, 0.5, 150] },
+  special: { stop: 15, shake: 18, jolt: 15, kick: 32, gore: 4, sparks: 24, rumble: [0.7, 0.6, 220] },
+  kill: { stop: 24, shake: 30, jolt: 22, kick: 46, gore: 6, sparks: 34, rumble: [1, 1, 450] },
 };
 /** Added when the victim was hit out of their own attack. */
-const COUNTER: Feel = { stop: 5, shake: 4, jolt: 4, gore: 1, sparks: 12, rumble: [0.2, 0.2, 70] };
+const COUNTER: Feel = { stop: 5, shake: 4, jolt: 4, kick: 8, gore: 1, sparks: 12, rumble: [0.2, 0.2, 70] };
 /** A blocked hit: shorter, and with no gore at all. */
 const BLOCK: Record<Power, Feel> = {
-  light: { stop: 4, shake: 2, jolt: 2, gore: 0, sparks: 10, rumble: [0, 0.2, 50] },
-  heavy: { stop: 8, shake: 6, jolt: 4, gore: 0, sparks: 18, rumble: [0.2, 0.3, 90] },
-  special: { stop: 10, shake: 8, jolt: 6, gore: 0, sparks: 24, rumble: [0.3, 0.4, 120] },
-  kill: { stop: 10, shake: 8, jolt: 6, gore: 0, sparks: 24, rumble: [0.3, 0.4, 120] },
+  light: { stop: 4, shake: 2, jolt: 2, kick: 0, gore: 0, sparks: 10, rumble: [0, 0.2, 50] },
+  heavy: { stop: 8, shake: 6, jolt: 4, kick: 8, gore: 0, sparks: 18, rumble: [0.2, 0.3, 90] },
+  special: { stop: 10, shake: 8, jolt: 6, kick: 12, gore: 0, sparks: 24, rumble: [0.3, 0.4, 120] },
+  kill: { stop: 10, shake: 8, jolt: 6, kick: 12, gore: 0, sparks: 24, rumble: [0.3, 0.4, 120] },
 };
 
 export function hitFeel(p: Power, counter = false): Feel {
@@ -44,6 +46,7 @@ export function hitFeel(p: Power, counter = false): Feel {
     stop: h.stop + c.stop,
     shake: h.shake + c.shake,
     jolt: h.jolt + c.jolt,
+    kick: h.kick + c.kick,
     gore: h.gore + c.gore,
     sparks: h.sparks + c.sparks,
     rumble: r as Feel['rumble'],

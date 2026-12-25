@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { Camera } from '../src/camera.ts';
 import { blockFeel, hitFeel, impactFrames, POWERS, type Feel } from '../src/impact.ts';
 import { CHARS, BOSS, ROSTER } from '../src/moves.ts';
 import { noInput, Sim, type Btn, type Ev, type Input } from '../src/sim.ts';
@@ -7,12 +8,12 @@ import { noInput, Sim, type Btn, type Ev, type Input } from '../src/sim.ts';
 /** The boss of the ladder has to work like everyone else. */
 const ALL = [...ROSTER, BOSS];
 
-const sizes = (f: Feel) => [f.stop, f.shake, f.jolt, f.sparks, ...f.rumble];
+const sizes = (f: Feel) => [f.stop, f.shake, f.jolt, f.sparks, f.kick, ...f.rumble];
 
 test('every step up is stronger in every way, a counter beats the same hit, and a block is weaker', () => {
   POWERS.forEach((p, i) => {
     const hit = hitFeel(p), counter = hitFeel(p, true), next = POWERS[i + 1];
-    if (next) sizes(hit).forEach((v, n) => assert.ok(sizes(hitFeel(next))[n] > v || (n === 5 && next !== 'kill'), `${p} ${n}`));
+    if (next) sizes(hit).forEach((v, n) => assert.ok(sizes(hitFeel(next))[n] > v || (n === 6 && next !== 'kill'), `${p} ${n}`));
     if (next) assert.ok(hitFeel(next).gore > hit.gore);
     assert.ok(counter.stop > hit.stop && counter.shake > hit.shake && counter.gore > hit.gore && counter.sparks > hit.sparks);
     assert.ok(blockFeel(p).stop < hit.stop && blockFeel(p).shake < hit.shake && blockFeel(p).gore === 0);
@@ -106,4 +107,20 @@ test('a blocked hit says how hard it was, and pauses for less', () => {
     const e = g.seen.find((q) => q.e === 'block')!;
     assert.deepEqual([e.power, e.vic, g.s.hitstop, g.hits().length], [power, 1, blockFeel(power).stop, 0]);
   }
+});
+
+test('the camera is thrown the way a blow goes, comes back, and stays put with shaking off', () => {
+  const cam = new Camera(),
+    { s } = setup(),
+    at = (felt?: number) => (cam.place(0, 0, felt), cam.eye.position.x);
+  for (let i = 0; i < 200; i++) cam.follow(s, 0);
+  const rest = at();
+  cam.kick(1, hitFeel('special').kick);
+  assert.ok(at() > rest + 20);
+  assert.ok(Math.abs(at(0) - rest) < 1e-6);
+  // a jab in the middle of it changes nothing
+  cam.kick(-1, hitFeel('light').kick);
+  assert.ok(at() > rest + 20);
+  for (let i = 0; i < 40; i++) cam.follow(s, 0);
+  assert.ok(Math.abs(at() - rest) < 1);
 });

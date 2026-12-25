@@ -393,6 +393,7 @@ export class Game {
         fx.gore.jolt(e.x, 260, 9);
         this.stage.jolt(sim, e.x, 1);
         this.cam.shake = Math.max(this.cam.shake, 9);
+        this.cam.kick(0, 12, -1);
         snd.fall();
         fx.blood(e.x, -10, 1, 14, 0.6, 3);
         break;
@@ -411,6 +412,7 @@ export class Game {
           });
           snd.block(e.power);
           this.cam.shake = Math.max(this.cam.shake, feel.shake);
+          this.cam.kick(e.dir, feel.kick);
           if (e.vic !== undefined) {
             this.land(e.vic, feel);
             this.views[e.vic].shove({
@@ -467,6 +469,8 @@ export class Game {
           }
         });
         this.cam.shake = Math.max(this.cam.shake, feel.shake, g * 3);
+        const { vy } = sim.f[e.vic];
+        if (!staged) this.cam.kick(e.dir, feel.kick, vy < -11 ? 0.8 : 0);
         this.p.ca = Math.max(this.p.ca, 0.35 + g * 0.22);
         this.tripKick = Math.min(1, this.tripKick + 0.04 * g);
         this.views[e.vic].bloody = Math.min(1, this.views[e.vic].bloody + g * 0.02);

@@ -33,6 +33,8 @@ export class Camera {
   x = 0;
   z = 1;
   shake = 0;
+  /** Where a blow has thrown it, and how much closer. */
+  thrown = { x: 0, y: 0, z: 0 };
   roll = 0;
   y = 0;
   /** Swing around the fighters, in radians. Positive looks from the right. */
@@ -57,12 +59,22 @@ export class Camera {
     return [this.p.x / 2 + 0.5, this.p.y / 2 + 0.5];
   }
 
-  /** Put the 3D camera where the numbers above say. sx and sy shake it. */
-  place(sx = 0, sy = 0) {
-    const { eye, z, orbit } = this,
+  /** Throw it the way a blow goes, `by` pixels. `rise` is how much of that is upwards. A weaker blow doesn't stop a
+   *  stronger one. */
+  kick(dir: number, by: number, rise = 0) {
+    const t = this.thrown;
+    if (by < Math.hypot(t.x, t.y)) return;
+    t.x = dir * by * (1 - Math.abs(rise) * 0.6);
+    t.y = by * rise;
+    t.z = by / 1000;
+  }
+  /** Put the 3D camera where the numbers above say. sx and sy shake it, and `felt` is how much of a throw to show. */
+  place(sx = 0, sy = 0, felt = 1) {
+    const { eye, orbit, thrown: t } = this,
+      z = this.z * (1 + t.z * felt),
       d = DIST / z,
-      x = this.x - sx / z,
-      y = (GROUND - H / 2 + this.y + sy) / z;
+      x = this.x + (t.x * felt - sx) / z,
+      y = (GROUND - H / 2 + this.y + t.y * felt + sy) / z;
     eye.position.set(x + Math.sin(orbit) * d, Math.max(24, y + RISE + this.rise), Math.cos(orbit) * d);
     eye.up.set(Math.sin(this.roll), Math.cos(this.roll), 0);
     eye.lookAt(x, y, 0);
@@ -105,6 +117,9 @@ export class Camera {
   /** Ease towards the action, once per tick. Returns the x it is aiming for. */
   follow(s: Sim, t: number, calm = false, aim: Aim | null = null): number {
     this.shake *= 0.87;
+    for (const k of ['x', 'y', 'z'] as const) this.thrown[k] *= k === 'z' ? 0.92 : 0.84;
+    // a scene has its own idea of where to look
+    if (aim) this.thrown = { x: 0, y: 0, z: 0 };
     if (aim) {
       const k = aim.cut && !calm ? 1 : aim.ease,
         to = (was: number, at: number) => was + (at - was) * k;
