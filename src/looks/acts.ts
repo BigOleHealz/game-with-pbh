@@ -168,6 +168,7 @@ export const ace: Character = {
     ],
     // whatever you want, man
     // legs over his head, and up in one kick
+    spring: 34,
     rise: [
       [6, [44, 20, 40, 100, 30, 90, 116, 96, 104, 84, -104, 0], 0.42, { fist: 0 }],
       [11, [-26, -24, 150, 160, 120, 140, 26, -34, 8, -52, -26, 0], 0.46, { fist: 0 }],
