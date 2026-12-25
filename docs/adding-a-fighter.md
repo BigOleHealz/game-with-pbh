@@ -41,6 +41,8 @@ It works on any move except the air attacks and `super`. When `sp` fires, a figh
 | `armor`         | takes a hit and keeps going, for a fighter with the `plates` trait |
 | `parry`         | waits to be struck, then hits back                                 |
 | `rest`          | hits nobody, and gives back meter or health                        |
+| `hop`, `leap`   | how far the body leaves the floor and lunges. Only for show        |
+| `roll`          | goes over head first while it lasts. Only for show                 |
 
 The CPU picks one by its fields and the distance (`suits` in `src/ai.ts`), so it can use a new fighter's specials without being told about them.
 
@@ -55,7 +57,7 @@ amped: {
 }
 ```
 
-**Signature mechanic.** `trait` is the one thing this fighter has that others don't, shown as marks under the health bar. There are six kinds: `wounds`, `plates`, `ammo`, `count`, `temper` and `drowsy`. `Trait` in `src/moves.ts` explains each one. Its `tip` is a line in the pause menu's move list. A new kind needs its rule in `src/sim.ts`, a colour in `src/hud.ts`, and a reaction in `src/main.ts`.
+**Signature mechanic.** `trait` is the one thing this fighter has that others don't, shown as marks under the health bar. There are seven kinds: `wounds`, `plates`, `ammo`, `count`, `temper`, `drowsy` and `hunger`. `Trait` in `src/moves.ts` explains each one. Its `tip` is a line in the pause menu's move list. A new kind needs its rule in `src/sim.ts`, a colour in `src/hud.ts`, and a reaction in `src/main.ts`.
 
 **Combos.** Three lists of moves, `easy` (three hits), `medium` (starts with a launcher) and `hard`. `'jump'` means holding up after the launcher hits. The CPU plays them, and `npm test` checks that every one works on every fighter, in the middle and in both corners.
 
@@ -212,7 +214,11 @@ Dusty, Ace, Stache and Snooze are 3D models instead of drawings. Their moves wor
 
 The models are likenesses of real people, so they are not in this repository. They belong in `models/`, which git ignores. Without its model, or with one from an older version of the tool below, a fighter is left off fighter select and the game says so. The rest of the game runs as usual. A published game without any models says nothing.
 
-To add one, export a textured GLB from Meshy in the A-pose (no rigging needed), then reduce and rig it with [Blender](https://www.blender.org):
+Nibbles is made up, so that model is here: `src/looks/nibbles.glb`, built from nothing by `tools/build-nibbles.py`. It needs Python with the packages named at its top. A creature that isn't built like a person has a few switches of its own in `src/looks/models.ts`: `coat` dyes all of the fur for the second player, `bust` frames the portrait, and `gape` and `ajar` in the model's face say how far the jaw drops.
+
+**Small fighters.** Everyone else's throws and cutscenes are set up for people of about 300 high. So whoever is a lot shorter swells up to that while they are held, dizzy or being finished (`puff` in `src/fighterView.ts`). Give their own attacks a `leap`, so that short arms are seen to reach as far as the rules say.
+
+To add one from a picture or a scan, export a textured GLB from Meshy in the A-pose (no rigging needed), then reduce and rig it with [Blender](https://www.blender.org):
 
 ```bash
 /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P tools/rig-model.py -- character.glb models/nova.glb models/nova.face.json

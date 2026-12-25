@@ -83,6 +83,7 @@ Those two are all you need to know to pick up anyone. Each fighter also has thre
 | Ace | ↓ light, kick, ↓ special | ↓ heavy, ↑, light, kick, heavy | ↓ light, kick, ↓ heavy, ↑, light, kick, heavy, land, ↓ heavy, special |
 | Stache | ↓ light, heavy, ↓ special | ↓ heavy, ↑, kick, heavy, land, ↓ special | ↓ light, kick, ↓ heavy, ↑, kick, heavy, land, ↓ heavy, ↑, heavy |
 | Snooze | light, heavy, ← special | ↓ heavy, ↑, light, kick, heavy | light, kick, ↓ heavy, ↑, kick, heavy, land, ↓ heavy, ← special |
+| Nibbles | light, kick, heavy | ↓ heavy, ↑, light, kick, heavy | light, kick, ↓ heavy, ↑, light, kick, heavy, land, ↓ heavy, ← special |
 
 Each hit does less than the one before. A combo ends after 12 hits or 40% of a health bar, not counting an ultra.
 
@@ -115,9 +116,10 @@ The pause menu sets:
 
 - **Vesna Kuroi**, the Pale Guillotine. Fast, long reach. Finishers: *Thousand Petals* and *Unravelled*.
 - **Gozan**, Ash Oni of the Ninth Pit. Slow, hits like a truck. Finishers: *Wishbone* and *Backbone*.
+- **Nibbles**, Please Do Not Pet. Knee-high, furry, and older than the pit. Quick and hard to hit. Finishers: *Bite Sized* and *Inside Job*.
 - **Dusty**, **Ace**, **Stache** and **Snooze** are 3D fighters whose models are not on GitHub.
 
-Everyone uses the same buttons, but no two fighters share a punch or a kick. Vesna cuts with a sword, Gozan hits with his claws, and the other four are bare-knuckle:
+Everyone uses the same buttons, but no two fighters share a punch or a kick. Vesna cuts with a sword, Gozan hits with his claws, Nibbles bites, and the other four are bare-knuckle:
 
 | | How they fight up close | Only they have |
 |---|---|---|
@@ -125,6 +127,7 @@ Everyone uses the same buttons, but no two fighters share a punch or a kick. Ves
 | Ace | The quickest hands, always stepping in, and a level two-handed swing | A light tag on the ground that has to be blocked low |
 | Stache | Short elbows, knees and hooks that hurt | A standing kick to the thigh that has to be blocked low |
 | Snooze | Long, lazy slaps and kicks, and a belly flop | Nods off and falls on them head first, under high attacks. His stretch also hits behind him |
+| Nibbles | Throws the whole body at people: a hug with teeth, a dropkick, a headbutt from below | A heavy that bites and holds on, pulling them closer |
 
 | | Special | → Special | ↓ Special | ← Special |
 |---|---|---|---|---|
@@ -134,8 +137,9 @@ Everyone uses the same buttons, but no two fighters share a punch or a kick. Ves
 | Ace | Fastball: the fastest shot | Line Drive: a bat swing on the run | Steal Home: a slide under high attacks | Curveball: drops in from above |
 | Stache | Ground and Pound: a wave of broken floor | Superman Punch: a leaping punch | Flying Knee: beats attacks as it starts | Come On Then: catches a strike and hits back |
 | Snooze | Lost Slipper: a thrown slipper | Sleepwalk: a stumbling lunge | Power Nap: rest to fill the meter, or to heal when powered up | Big Yawn: a cloud that makes them drowsy |
+| Nibbles | Hairball: a slow, wide one | Cannonball: rolls in under high attacks, and has to be blocked low | Peekaboo: under the floor and up behind them | Feeding Time: latches on, and can't be blocked |
 
-Each fighter also has one thing nobody else has, shown as three marks under their health bar:
+Each fighter also has one thing nobody else has, shown as marks under their health bar:
 
 - **Vesna, Open Wounds:** heavies and sword specials leave cuts, up to three. Exsanguinate tears them all open for extra damage.
 - **Gozan, Ash Hide:** three plates of ash. During a charge or a splitter, a plate takes a hit for half the damage and he keeps coming. They grow back.
@@ -143,6 +147,7 @@ Each fighter also has one thing nobody else has, shown as three marks under thei
 - **Ace, Three Strikes:** every third special that hits does half as much damage again and sends them flying to the wall.
 - **Stache, Short Fuse:** getting hurt fills the marks. When they are full, the next special is powered up for free.
 - **Snooze, Contagious:** heavies and specials make the opponent drowsy. At three marks they fall asleep, and are open until they wake or get hit.
+- **Nibbles, Never Full:** every bite goes down. At five marks Nibbles swallows, and gets some health back.
 
 [How to add a fighter](docs/adding-a-fighter.md).
 
