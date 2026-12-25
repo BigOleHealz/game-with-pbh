@@ -17,6 +17,7 @@ import {
   Scene,
   Skeleton,
   SkinnedMesh,
+  Sphere,
   SRGBColorSpace,
   Vector2,
   Vector3,
@@ -44,6 +45,7 @@ import { Bore, boreIn, borePars } from './world/bore.ts';
 import { Crust, type Slab } from './world/crust.ts';
 import { Inside, peekIn, peekPars } from './world/inside.ts';
 import { screen } from './world/screen.ts';
+import { swiftMaterial } from './world/swift.ts';
 
 /** Largest picture, in pixels across. */
 const MAX = 1700;
@@ -173,27 +175,6 @@ const organs = /* glsl */ `
       diffuseColor.rgb = mix(vec3(.47, .13, .13), vec3(.2, .025, .03), smoothstep(.3, .9, vPart.z)) * (.75 + .5 * noise(vRest * 700.0));
       dark = 1.0 - .75 * smoothstep(.25, .8, vPart.z);
       gloss = .27;
-    }`;
-/** Whatever moved a long way since a moment ago is dragged out behind itself in uneven strands: a smear frame. */
-const smearPars = /* glsl */ `
-    uniform highp sampler2D wasBones;
-    uniform float smear;
-    mat4 wasMatrix(float i) {
-      int j = int(i) * 4, w = textureSize(wasBones, 0).x;
-      return mat4(texelFetch(wasBones, ivec2(j % w, j / w), 0), texelFetch(wasBones, ivec2((j + 1) % w, (j + 1) / w), 0),
-        texelFetch(wasBones, ivec2((j + 2) % w, (j + 2) / w), 0), texelFetch(wasBones, ivec2((j + 3) % w, (j + 3) / w), 0));
-    }
-    float strand(vec3 p) { p = fract(floor(p * 62.) * .3183 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }`;
-const smearBody = /* glsl */ `
-    if (smear > 0.) {
-      vec4 v = vec4(unposed, 1.);
-      vec3 was = (wasMatrix(skinIndex.x) * v * skinWeight.x + wasMatrix(skinIndex.y) * v * skinWeight.y
-        + wasMatrix(skinIndex.z) * v * skinWeight.z + wasMatrix(skinIndex.w) * v * skinWeight.w).xyz - transformed;
-      float far = length(was);
-      if (far > 34.) {
-        float behind = max(0., dot(normalize(objectNormal), was / far));
-        transformed += was * smear * smoothstep(34., 100., far) * smoothstep(.05, .7, behind) * (.35 + .3 * strand(position));
-      }
     }`;
 /** Shared by the skin and its outline, so that both sink in where flesh is missing. */
 const crater = /* glsl */ `
@@ -413,8 +394,7 @@ export interface Shot3 {
   /** Width of the ink outline, in world units. */
   ink: number;
   mood: Face;
-  /** How much of a smear there is, and a number that changes with every step of the game. */
-  smear: number;
+  /** A number that changes with every step of the game. */
   tick: number;
   /** How many slabs of hide they have left to break, for someone who has any. */
   plates?: number;
@@ -439,6 +419,10 @@ export interface Actor {
   head: { bone: number; with: number[]; neck: [number, number, number] };
   /** The middle of the near or far hand, as it is posed now. */
   palm(near: boolean): Vector3;
+  /** The same figure for src/world/swift.ts, and how far its fastest part has gone since the step before. `halted` is
+   *  for the pause of a blow. Call it once the figure is where it will be drawn. */
+  swift: Object3D;
+  trace(step: number, face: number, halted: boolean): number;
   /** Cut it into pieces, as it is posed now. The figure itself stays whole, for whoever draws it to hide. */
   carve(plan: PlanId): Remains;
   /** What is under the skin, for a scene to show. */
@@ -801,8 +785,6 @@ export class Puppet {
       lidAt: { value: new Vector2() },
       pupil: { value: 0.4 },
       cloudy: { value: 0 },
-      smear: { value: 0 },
-      wasBones: { value: null as Texture | null },
       glow: { value: new Color() },
       aura: { value: 0 },
       peek: { value: new Vector4() },
@@ -853,16 +835,15 @@ export class Puppet {
         const after = (code: string, chunk: string, add: string) =>
           code.replace(`#include <${chunk}>`, `#include <${chunk}>\n${add}`);
         s.vertexShader = after(
-          after(hang(s.vertexShader), 'common', PARTS + dress.vertexPars + crater + muscles + smearPars),
+          after(hang(s.vertexShader), 'common', PARTS + dress.vertexPars + crater + muscles),
           'skinnormal_vertex',
           dress.vertex.replace('SWUNG', cloth ? 'mat3(swung)' : 'mat3(1.)'),
         );
         s.vertexShader = after(
           s.vertexShader,
           'begin_vertex',
-          `${sink}${pull}\nvFelt = transformed; ${move} vec3 unposed = transformed;`,
+          `${sink}${pull}\nvFelt = transformed; ${move}`,
         );
-        s.vertexShader = after(s.vertexShader, 'skinning_vertex', smearBody);
         const holes = holed ? peekIn + boreIn : '';
         const bare = this.surface ? 'float(part == UNDER && skin > .5)' : '0.0';
         let f = after(
@@ -899,17 +880,11 @@ export class Puppet {
     line.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, u);
       s.vertexShader = hang(s.vertexShader)
-        .replace(
-          '#include <common>',
-          `#include <common>\nuniform float ink;${PARTS}${crater}${muscles}${smearPars}`,
-        )
-        .replace(
-          '#include <begin_vertex>',
-          `#include <begin_vertex>${sink}${pull}\n${move} vec3 unposed = transformed;`,
-        )
+        .replace('#include <common>', `#include <common>\nuniform float ink;${PARTS}${crater}${muscles}`)
+        .replace('#include <begin_vertex>', `#include <begin_vertex>${sink}${pull}\n${move}`)
         .replace(
           '#include <skinning_vertex>',
-          `#include <skinning_vertex>${smearBody}\ntransformed += normalize(objectNormal) * ink;
+          `#include <skinning_vertex>\ntransformed += normalize(objectNormal) * ink;
           if (part > 0 && part < LID) transformed = vec3(0); // nothing inside the head has an outline`,
         )
         // set a little further back, so it outlines limbs and bodies but stays off noses and lips
@@ -932,37 +907,33 @@ export class Puppet {
         bones,
         bones.map(() => new Matrix4()),
       ),
-      // where everything was a moment ago, for smears
+      // where everything was a moment ago, for streaks
       before = this.mats.map(() => new Bone()),
       ghost = new Skeleton(
         before,
         before.map(() => new Matrix4()),
       ),
-      past: { mats: Matrix4[]; hip: Pt; face: number }[] = [];
-    const limbs = new Set(
-      Object.keys(this.index)
-        .filter((k) => !/^(pelvis|spine|chest|neck|head|jaw|eye|lid)/.test(k))
-        .map((k) => this.index[k]),
-    );
-    const legs = ['L', 'R'].map((n) =>
-        ['thigh', 'shin', 'foot', 'thigh0', 'thigh1', 'knee'].map((k) => this.index[k + n]),
+      ends = ['handL', 'handR', 'footL', 'footR', 'farmL', 'farmR', 'head', 'pelvis'].map(
+        (k) => this.index[k],
       ),
-      sole = new Vector3(),
-      // a kick smears, but a leg that is only being stood on hardly does
-      planted = (n: number) =>
-        sole.copy(this.rest['foot' + 'LR'[n]]).applyMatrix4(this.mats[legs[n][2]]).y > 45 ? 0 : 0.8;
-    let tick = -1;
+      seen = { tick: -1, face: 0, fast: 0, now: this.mats.map(() => new Matrix4()) };
     ghost.computeBoneTexture();
-    u.wasBones.value = ghost.boneTexture;
     const add = (m: MeshStandardMaterial | MeshBasicMaterial) => {
       const o = new SkinnedMesh(this.geometry, m);
       o.bind(skeleton, new Matrix4());
       o.frustumCulled = false;
       return o;
     };
+    const names = Object.keys(this.index).sort((a, b) => this.index[a] - this.index[b]),
+      sole = new Vector3();
     const object = add(skin),
       outline = add(line);
     object.castShadow = object.receiveShadow = true;
+    const swift = new SkinnedMesh(this.far, swiftMaterial({ value: ghost.boneTexture }, this.rest.head.y));
+    swift.bind(skeleton, new Matrix4());
+    swift.frustumCulled = false;
+    // or three.js measures it in the middle of the fight, which takes 20 ms. See World.begin for the others
+    swift.boundingSphere = new Sphere();
     // never shown. It has World.warm prepare the other material too
     const spare = add(holed);
     spare.visible = false;
@@ -1017,11 +988,26 @@ export class Puppet {
         const n = near === u.side.value > 0 ? 'R' : 'L';
         return this.rest['palm' + n].clone().applyMatrix4(bones[this.index['hand' + n]].matrixWorld);
       },
-      carve: (plan) => {
-        // whatever was still catching up does so at once
-        u.smear.value = 0;
-        return new Remains(this.butcher, plan, worn(), bones, () => cloth?.settle());
+      swift,
+      trace: (step, face, halted) => {
+        if (halted) return (seen.fast = 0);
+        if (step === seen.tick) return seen.fast;
+        const { now } = seen,
+          at = (m: Matrix4, i: number) => sole.copy(this.rest[names[i]]).applyMatrix4(m),
+          far = (i: number) => at(now[i], i).clone().distanceTo(at(bones[i].matrixWorld, i));
+        seen.fast = Math.max(...ends.map(far));
+        // turned round, not drawn for a while, or somewhere else entirely: nothing to join up
+        if (seen.face !== face || step - seen.tick > 3 || far(this.index.pelvis) > 90) seen.fast = 0;
+        before.forEach((b, i) => {
+          b.matrixWorld.copy(seen.fast ? now[i] : bones[i].matrixWorld);
+          now[i].copy(bones[i].matrixWorld);
+        });
+        if (seen.fast) ghost.update();
+        seen.tick = step;
+        seen.face = face;
+        return seen.fast;
       },
+      carve: (plan) => new Remains(this.butcher, plan, worn(), bones, () => cloth?.settle()),
       blood,
       inside,
       bore: (on) => {
@@ -1032,45 +1018,12 @@ export class Puppet {
         blood.dispose();
         skeleton.dispose();
         ghost.dispose();
+        // the material of `swift` stays, or its shader is built again in the middle of the next fight
       },
       pose: (o) => {
         this.solve(o);
         cloth?.update(this.mats, still ? NaN : o.tick);
         bones.forEach((b, i) => b.matrixWorld.copy(this.mats[i]));
-        if (o.tick !== tick) {
-          tick = o.tick;
-          const now =
-            past.length > 2
-              ? past.shift()!
-              : { mats: this.mats.map(() => new Matrix4()), hip: o.hip, face: 0 };
-          now.mats.forEach((m, i) => m.copy(this.mats[i]));
-          now.hip = { ...o.hip };
-          now.face = o.face;
-          // turned round, or somewhere else entirely: nothing to join up
-          const old = past[past.length - 1];
-          if (old && (old.face !== o.face || Math.hypot(old.hip.x - o.hip.x, old.hip.y - o.hip.y) > 90))
-            past.length = 0;
-          past.push(now);
-        }
-        // once a smear has caught up in the pause of a blow, it is over
-        else if (o.smear < 0.25) past.splice(0, past.length - 1);
-        u.smear.value = past.length > 1 ? o.smear : 0;
-        if (u.smear.value) {
-          // arms and legs smear; the head and body only a little, so they can still be read
-          before.forEach((b, i) => {
-            const e = b.matrixWorld.copy(past[0].mats[i]).elements,
-              now = this.mats[i].elements;
-            const steady = !limbs.has(i)
-              ? 0.75
-              : legs[0].includes(i)
-                ? planted(0)
-                : legs[1].includes(i)
-                  ? planted(1)
-                  : 0;
-            if (steady) for (let k = 0; k < 16; k++) e[k] += (now[k] - e[k]) * steady;
-          });
-          ghost.update();
-        }
         const f = o.mood,
           left = o.face < 0; // the near side of the face is on the model's left when they look left
         u.moodA.value.set(f.open, f.bite, left ? f.near : f.far, left ? f.far : f.near);

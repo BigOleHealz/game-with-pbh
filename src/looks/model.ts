@@ -5,7 +5,7 @@ import type { Basic, MoveId } from '../moves.ts';
 import { CROUCH, type Atk, type Pose } from '../poses.ts';
 import { HANDS } from '../hands.ts';
 import type { Puppet, Shot3 } from '../puppet.ts';
-import type { C2, Grapple, Look, Palette } from '../rig.ts';
+import { TURNED, type C2, type Grapple, type Look, type Palette } from '../rig.ts';
 import type { Show } from '../ultimates/show.ts';
 import type { Slab } from '../world/crust.ts';
 
@@ -15,6 +15,8 @@ export interface ModelLook {
   height: number;
   /** Where the sleeves end, in model units from the middle of the body. Arms below this are bare skin. */
   sleeve: number;
+  /** How many degrees from straight ahead the face can still be seen, if a hood hides it from further round. */
+  hood?: number;
   /** Fur from head to toe: the second player's is dyed all over. */
   coat?: boolean;
   /** For a second player who is another colour all over: what the skin, the reds and golds, and the pale cloth become. */
@@ -163,7 +165,6 @@ dyes: d.dyes,
         tint: v.pal.a,
         ink: 0.45,
         mood: { ...FACES[v.expr], ...d.faces?.[v.expr] },
-        smear: 0,
         tick: 0,
         glow: v.pal.glow,
         aura: 0,
@@ -187,11 +188,12 @@ dyes: d.dyes,
     dmg: Math.min(1, v.dmg * 0.6 + v.bloody * 0.25),
     wounds: v.wounds,
     flesh: d.skin ?? base.skin,
-    turn: 42,
-    headTurn: 42,
+    turn: TURNED,
+    headTurn: TURNED + v.cheat,
     twist: v.twist,
     hold: v.grasp,
-    gaze: v.gaze,
+    // the eyes stay where they were
+    gaze: [v.gaze[0] + v.cheat * 0.5, v.gaze[1]],
     alt: v.pal === look.pal[1],
     coat: d.coat,
 dyes: d.dyes,
@@ -203,7 +205,6 @@ dyes: d.dyes,
     feet: v.footing?.feet,
     about: v.about,
     mood: v.mood,
-    smear: v.smear,
     tick: v.time,
     plates: v.plates,
     glow: v.pal.glow,
@@ -236,6 +237,7 @@ dyes: d.dyes,
     hips: [-8, 8],
     neck: [14, 12],
     headScale: 1,
+    hood: d.hood,
     auraWidth: 58,
     tailColor: (p) => p.aS,
     chains: () => ({ back: [], scarf: [], tails: [] }),

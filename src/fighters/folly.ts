@@ -267,6 +267,6 @@ export const folly: CharDef = {
       { do: 'strain', from: 62, to: 128, every: 11, y: -165 },
     ],
     kill: { at: 146, style: 'waist', stop: 18 },
-    end: 300,
+    end: 336,
   },
 };

@@ -61,6 +61,24 @@ export function frame(
   };
 }
 
+/** The winner, from head to toe, while the results are up. `was` is where the scene before this was looking. */
+export function victor(s: Sim, v: FighterView, was: number): Aim {
+  const { thigh, shin, torso, neck, head } = v.look.dim,
+    { x, face } = s.f[s.winner],
+    // some have climbed on to what is left
+    tall = Math.max(thigh + shin + torso + neck + head * 0.6, head - v.j.head.y);
+  return {
+    x: x + Math.max(-60, Math.min(60, was - x)),
+    zoom: Math.min(2, 470 / tall),
+    h: tall * 0.56,
+    orbit: face * 0.16 + Math.sin(s.pt * 0.006) * 0.12,
+    rise: -30,
+    roll: 0,
+    cut: false,
+    ease: 0.06,
+  };
+}
+
 /** Shots for a finisher that has none of its own, from what happens in it: up close for each blow, from
  *  below for a lift, and wide for the kill. */
 export function direct({ beats, kill, zoom }: Finisher): Angle[] {

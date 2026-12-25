@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { BOSS, ROSTER } from '../src/moves.ts';
 import { run, setup } from './drive.ts';
 
 // Controller buttons: 0 A, 1 B, 9 Menu, 12 up, 13 down, 14 left, 15 right
@@ -88,6 +89,40 @@ test('pause resumes, shows moves and settings, restarts and quits, by controller
   expect(await see()).toEqual(['title', false, null, 0]);
 });
 
+test('no two lines of the move list are printed over each other', async ({ page }) => {
+  await setup(page);
+  await page.evaluate((all) => { (window as any).everyone = all; }, [...ROSTER, BOSS]);
+  const clashes = await run(page, (w) => {
+    const found: string[] = [], proto = CanvasRenderingContext2D.prototype, fill = proto.fillText;
+    let seen: { s: string; l: number; r: number; t: number; b: number }[] = [];
+    // where each text ends up on a picture 720 high. Capitals fill about seven tenths of the size of the letters
+    proto.fillText = function (s: string, x: number, y: number, max?: number) {
+      const m = this.getTransform(), k = 720 / this.canvas.height, wide = this.measureText(s).width * m.a * k,
+        at = (m.a * x + m.c * y + m.e) * k - (this.textAlign === 'center' ? wide / 2 : this.textAlign === 'right' ? wide : 0),
+        mid = (m.d * y + m.f) * k, high = parseFloat(/([\d.]+)px/.exec(this.font)![1]) * m.d * k * 0.35;
+      if (s.trim()) seen.push({ s, l: at, r: at + wide, t: mid - high, b: mid + high });
+      return max === undefined ? fill.call(this, s, x, y) : fill.call(this, s, x, y, max);
+    };
+    w.key('Enter'); w.key('Space'); w.step(120); w.key('KeyP');
+    w.g.page = 'moves';
+    for (const pad of [false, true]) {
+      if (pad) w.plug(0);
+      w.g.device = pad ? 'pad' : 'keys';
+      for (const ch of w.everyone) {
+        w.g.sim.f[0].ch = ch; w.g.moveList = 0; seen = []; w.g.draw();
+        const list = seen;
+        if (list.length < 40) found.push(`${ch}: only ${list.length} texts`);
+        list.forEach((a, i) => list.slice(i + 1).forEach((b) => {
+          if (a.s !== b.s && a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b) found.push(`${ch}: ${a.s} / ${b.s}`);
+        }));
+      }
+    }
+    proto.fillText = fill;
+    return found;
+  });
+  expect(clashes).toEqual([]);
+});
+
 test('results offer a rematch, other fighters and the main menu', async ({ page }) => {
   await setup(page);
   const end = () => run(page, (w) => {
@@ -100,6 +135,15 @@ test('results offer a rematch, other fighters and the main menu', async ({ page 
   });
   await run(page, (w) => { w.key('Enter'); w.key('Space'); w.step(200); });
   expect(await end()).toBe(true);
+  // the winner stands clear of the text, which keeps to the left
+  const [x, y] = await run(page, (w) => {
+    const { cam, views, sim } = w.g, { head } = views[sim.winner].j;
+    return cam.toScreen(head.x, head.y);
+  });
+  expect(x).toBeGreaterThan(0.55);
+  expect(x).toBeLessThan(0.92);
+  expect(y).toBeGreaterThan(0.5);
+  expect(y).toBeLessThan(1);
   expect(await run(page, (w) => { w.key('Enter'); return [w.g.screen, w.g.sim.phase]; })).toEqual(['fight', 'intro']);
   await end();
   expect(await run(page, (w) => { w.key('ArrowDown'); w.key('Enter'); return [w.g.screen, w.g.mode, w.g.locked]; })).toEqual(['select', '1p', [false, false]]);

@@ -224,7 +224,7 @@ export class Fx {
   }
   ring(x: number, y: number, r: number, c: string) {
     if (this.close) return;
-    this.bits.push({ x, y, vx: 0, vy: 0, t: 0, life: 18, r, c, k: 'ring', a: 0 });
+    this.bits.push({ x, y, vx: 0, vy: 0, t: 0, life: 11, r, c, k: 'ring', a: 0 });
   }
   slash(x: number, y: number, a: number, len: number, c: string, life = 14) {
     if (this.close) return;
@@ -800,12 +800,20 @@ export class Fx {
         c.stroke();
       } else if (b.k === 'ring') {
         c.globalCompositeOperation = 'lighter';
-        c.globalAlpha = 1 - k;
+        // a shimmer that is gone before it could hide anything
+        const r = b.r * (0.25 + 0.75 * Math.sqrt(k));
         c.strokeStyle = b.c;
-        c.lineWidth = 16 * (1 - k);
-        c.beginPath();
-        c.arc(b.x, b.y, b.r * (0.2 + k), 0, 7);
-        c.stroke();
+        for (const [w, al] of [
+          [15, 0.09],
+          [7, 0.13],
+          [2, 0.3],
+        ]) {
+          c.globalAlpha = al * (1 - k) ** 1.5;
+          c.lineWidth = w * (1 - k * 0.5);
+          c.beginPath();
+          c.arc(b.x, b.y, r, 0, 7);
+          c.stroke();
+        }
         c.globalAlpha = 1;
       } else if (b.k === 'guard') {
         c.globalCompositeOperation = 'lighter';

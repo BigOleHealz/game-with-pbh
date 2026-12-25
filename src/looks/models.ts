@@ -19,7 +19,9 @@ import { brawler, strikes, type ModelLook } from './model.ts';
 /** Shut and rattling at first, and then with the lid ajar and something looking out. */
 function jack(c: C2, p: Palette, age: number, t: number) {
   const armed = age > 26,
-    shake = armed ? Math.sin(t * 1.3) * 1.6 * Math.max(0, Math.sin(t * 0.09)) : (26 - age) * 0.25 * Math.sin(age);
+    shake = armed
+      ? Math.sin(t * 1.3) * 1.6 * Math.max(0, Math.sin(t * 0.09))
+      : (26 - age) * 0.25 * Math.sin(age);
   c.save();
   c.rotate(shake * 0.03);
   inked(c, new Path2D('M-34,-52 L34,-52 L34,0 L-34,0 Z'), '#341548');
@@ -160,11 +162,39 @@ const FEEDING: Poses = [
   [330, [-4, -16, 40, 120, 44, 124, -10, -18, 14, -4, 0, 0], 0.16],
 ];
 
-/** Shows the audience both halves, takes a bow, and waits for the flowers. */
-const ENCORE: Poses = [
-  [196, [-12, -20, 128, 150, 118, 140, ...EASY], 0.2],
-  [250, [62, 16, 34, 88, -104, -70, ...EASY], 0.12],
-  [400, [4, 26, 66, 150, -34, 60, ...EASY], 0.12],
+/** Throws the saw away, pulls one thing after another out of what is still standing, hand over hand, and bows. */
+const SCARVES: Poses = [
+  [164, [-30, -26, 172, 214, -40, 30, -18, -30, 30, -8, 0, 0], 0.45],
+  [180, [18, -4, 82, 84, 30, 90, -30, -46, 42, -4, 0, 0], 0.24],
+  ...Array.from({ length: 6 }, (_, i): Poses[number][] => [
+    [
+      186 + i * 12,
+      [24, -2, i % 2 ? 40 : 84, i % 2 ? 118 : 78, i % 2 ? 80 : 36, i % 2 ? 74 : 116, -32, -48, 44, -4, 0, 0],
+      0.5,
+    ],
+    [
+      192 + i * 12,
+      [
+        2,
+        -14,
+        i % 2 ? 26 : 74,
+        i % 2 ? 140 : 112,
+        i % 2 ? 72 : 22,
+        i % 2 ? 108 : 138,
+        -22,
+        -36,
+        34,
+        -4,
+        0,
+        0,
+      ],
+      0.35,
+    ],
+  ]).flat(),
+  [262, [-24, -30, 150, 168, 136, 160, -14, -20, 18, 2, 0, 0], 0.55],
+  [282, [-14, -22, 128, 150, 118, 140, ...EASY], 0.2],
+  [312, [62, 16, 34, 88, -104, -70, ...EASY], 0.14],
+  [500, [4, 26, 66, 150, -34, 60, ...EASY], 0.12],
 ];
 
 /** A streak behind something thrown. */
@@ -681,6 +711,7 @@ export const MODELS = {
   },
   folly: {
     height: 366,
+    hood: 32,
     sleeve: 0.45,
     basics: basics.folly,
     acting: acts.folly.acting,
@@ -753,7 +784,7 @@ export const MODELS = {
                   : [[6, 0, -10, 84, 30, 90, -28, -44, 44, -14, 0, 0], 0.45]
                 : t < 160
                   ? [[44, -14, 82, 76, -80, -110, -50, -62, 66, 4, 0, 0], 0.8]
-                  : after(ENCORE, t),
+                  : after(SCARVES, t),
     // cards, and a box with somebody in it
     drawShot(c, p, t, { mv, t: age }) {
       if (mv === 'dsp') return jack(c, p, age, t);

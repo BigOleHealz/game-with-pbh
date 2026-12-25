@@ -328,6 +328,7 @@ function glide(path: Spot[], n: number) {
     y: go(a.y, b.y),
     rot: go(a.rot, b.rot),
     away: !!a.away,
+    behind: !!a.behind,
     /** They have just appeared here. */
     blink: !!path.find((p) => p.at === n)?.blink,
   };
@@ -1308,7 +1309,7 @@ export class Sim {
     const side = v.x - f.x;
     if (Math.abs(side) > 12) {
       f.face = side > 0 !== a.away ? 1 : -1;
-      if (!v.rot && !a.away) v.face = side > 0 ? -1 : 1;
+      if (!v.rot && !a.away && !a.behind) v.face = side > 0 ? -1 : 1;
     }
     for (const h of scene.hits) {
       if (h.at !== n) continue;

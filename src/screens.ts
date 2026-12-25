@@ -17,10 +17,10 @@ type C2 = CanvasRenderingContext2D;
 const P_COL = ['#ffec3d', '#36f0ff'];
 
 /** The choices of the current list, from y down. */
-function list(game: Game, h: C2, y: number, gap = 56, size = 40) {
+function list(game: Game, h: C2, y: number, gap = 56, size = 40, x = 640) {
   items(game).forEach(({ name }, i) => {
     const on = i === game.menu;
-    text(h, name, 640, y + i * gap, on ? size * 1.3 : size, on ? '#ffec3d' : '#fff', {
+    text(h, name, x, y + i * gap, on ? size * 1.3 : size, on ? '#ffec3d' : '#fff', {
       al: 'center',
       ink: on ? '#a8002c' : '#0a0014',
     });
@@ -420,16 +420,14 @@ export function ending(game: Game, h: C2) {
 export const PRIZE_AT = [64, 88, 112];
 /** The prizes, as tags for a toe: each player's on their own side, and a guest's wherever there is room. */
 function prizes(game: Game, h: C2) {
-  const { pt } = game.sim,
-    used = [0, 0];
+  const { pt } = game.sim;
   game.prizes.forEach((p, i) => {
-    const side = p.who ?? (used[0] <= used[1] ? 0 : 1),
-      row = used[side]++,
+    const side = i % 2,
       k = Math.min(1, Math.max(0, (pt - PRIZE_AT[i] + 5) / 5));
     if (!k) return;
     h.save();
     h.globalAlpha = k;
-    h.translate(side ? 1090 : 190, 330 + row * 132);
+    h.translate(SIDE + (side ? 156 : -156), 262 + (i >> 1) * 128);
     // it swings from its nail
     h.rotate(
       (side ? 1 : -1) * 0.035 + Math.sin(pt * 0.05 + i * 2) * 0.012 + 0.2 * Math.exp((PRIZE_AT[i] - pt) / 9),
@@ -476,23 +474,26 @@ function tag(game: Game, h: C2, { who: by, title, why }: Award, i: number) {
   line(h, why.toUpperCase(), 0, 35, 21, '#fff', { max: 272 });
 }
 
+/** The middle of the column of text on the results screen. The rest belongs to the winner. */
+const SIDE = 334;
 export function results(game: Game, h: C2) {
   const s = game.sim,
     w = s.f[s.winner],
     k = menuKeys(game);
   h.save();
   h.globalAlpha = Math.min(1, s.pt / 20);
-  const g = h.createLinearGradient(0, 330, 0, H);
-  g.addColorStop(0, 'rgba(5,0,14,0)');
-  g.addColorStop(1, 'rgba(5,0,14,.92)');
+  const g = h.createLinearGradient(0, 0, 760, 0);
+  g.addColorStop(0, 'rgba(5,0,14,.82)');
+  g.addColorStop(0.55, 'rgba(5,0,14,.6)');
+  g.addColorStop(1, 'rgba(5,0,14,0)');
   h.fillStyle = g;
-  h.fillRect(0, 330, W, H - 330);
-  drip(h, `${CHARS[w.ch].name} FEASTS`, 640, 120, 100, s.pt);
-  if (w.hp >= 100) text(h, 'UNTOUCHED', 640, 200, 46, '#ffec3d', { al: 'center' });
+  h.fillRect(0, 0, 760, H);
+  drip(h, `${CHARS[w.ch].name} FEASTS`, SIDE, 108, 84, s.pt);
+  if (w.hp >= 100) text(h, 'UNTOUCHED', SIDE, 172, 42, '#ffec3d', { al: 'center' });
   prizes(game, h);
   // the choices show up once they work
   h.globalAlpha = Math.max(0, Math.min(1, (s.pt - 40) / 10));
-  list(game, h, 640 - items(game).length * 56);
+  list(game, h, 646 - items(game).length * 52, 52, 40, SIDE);
   hints(h, [
     [k.move, 'CHOOSE'],
     [k.ok, 'SELECT'],
@@ -624,8 +625,8 @@ function moves(game: Game, h: C2) {
       [settings.found.includes(ch) ? C.endings.secret.name : '? ? ?', on((m) => `${m.d} + ${m.lk}`)],
       ...(feast ? ([[feast.name, on((m) => `${m.lp} + ${m.lk}`)]] as [string, string][]) : []),
     ],
-    TOP = 172,
-    STEP = 31,
+    TOP = 168,
+    STEP = 29,
     column = (rows: [string, string][], x: number, y: number, col: string) =>
       rows.forEach(([name, s], n) => {
         line(h, name, x, y + n * STEP, 24, col, { al: 'right', max: 285 });
@@ -637,7 +638,7 @@ function moves(game: Game, h: C2) {
   column(own, 940, TOP, '#36f0ff');
   line(h, 'FINISHERS: AT END THEM, GET CLOSE AND PRESS', 950, TOP + own.length * STEP + 12, 23, '#ffec3d');
   column(ends, 940, TOP + (own.length + 1) * STEP + 14, '#ffec3d');
-  line(h, `${C.trait.name}:  ${C.trait.tip}`, 640, 636, 23, '#36f0ff', { max: 1200 });
+  line(h, `${C.trait.name}:  ${C.trait.tip}`, 640, 644, 23, '#36f0ff', { max: 1200 });
   hints(h, [
     [k.side, 'OTHER FIGHTER'],
     [k.back, 'BACK'],

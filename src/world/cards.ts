@@ -124,6 +124,8 @@ export class FighterBody {
   private close: number;
   /** Whether the camera is close enough to show the difference between the full and the lighter model. */
   private near = false;
+  /** How far their fastest part went in the last step. */
+  private fast = 0;
   /** Whether they have been anywhere yet. */
   private stood = false;
   /** Whether their bones showed before those were left out. */
@@ -141,6 +143,12 @@ export class FighterBody {
       this.object.add(object, this.undone.object);
       view.carve = (plan) => (this.stood ? carve(plan) : null);
     } else this.card = this.makeCard(shared);
+  }
+
+  /** Who is moving, for the streaks behind them. */
+  get swift() {
+    const { actor, fast } = this;
+    return actor?.object.visible ? [{ body: actor.swift, fast }] : [];
   }
 
   /** Free what this body holds on the graphics card. The mesh and textures of a model are shared, so they stay. */
@@ -222,6 +230,7 @@ export class FighterBody {
       }
       actor.bore(view.hollow);
       this.bend(actor);
+      this.fast = actor.trace(view.time, view.face, view.halted);
       view.palms.forEach((p, n) => {
         const h = n ? view.j.h2 : view.j.h1,
           at = actor.palm(!n);
