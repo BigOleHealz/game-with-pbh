@@ -476,11 +476,11 @@ def flow(p, n):
 def strands(p, way, fine=230.0, reach=0.03):
     """Noise that is drawn out along the fur."""
     s = np.zeros(len(p))
-    for k in np.linspace(-1, 1, 9):
+    for k in np.linspace(-1, 1, 25):
         q = p + way * k * reach
         s += noise(q * fine) * 0.65 + noise(q * fine * 0.42 + 9) * 0.55
-    s /= 9
-    return np.clip((s - 0.6) * 3.4 + 0.5, 0, 1)
+    s /= 25
+    return np.clip((s - 0.6) * 4.2 + 0.5, 0, 1)
 
 
 way = field(lambda q: flow(q[:, :3], q[:, 3:]), np.hstack([p, n]))
@@ -674,6 +674,11 @@ for e in EYES:
     if (np.cross(q[f[:, 1]] - q[f[:, 0]], q[f[:, 2]] - q[f[:, 0]]) * nn[f[:, 0]]).sum() < 0:
         f = f[:, ::-1]
     add(q, nn, PATCH["rim"], bones(len(q), head=1), (UNDER, 0, 0), f, into=loose)
+    # and a strip under the fur, which ends unevenly there and would show the eye behind it
+    wide = np.linspace(-0.02, 0.34, 5)
+    q = np.concatenate([np.stack([np.sin(edge + k) * np.cos(a), np.sin(edge + k) * np.sin(a), np.cos(edge + k)], -1) for k in wide])
+    f = np.array([[k * 40 + s, (k + 1) * 40 + s, (k + 1) * 40 + (s + 1) % 40] for k in range(4) for s in range(40)] + [[k * 40 + s, (k + 1) * 40 + (s + 1) % 40, k * 40 + (s + 1) % 40] for k in range(4) for s in range(40)])
+    add(q * (EYE_R + 0.0078) + e, q, PATCH["rim"], bones(len(q), head=1), (UNDER, 0, 0), f, into=loose)
 
 
 def spike(a, tip, r, bend=A(0, 0, 0), sides=8, rings=5, flat=1.0):
@@ -787,7 +792,8 @@ long *= rng.uniform(0.7, 1.25, len(root))
 way = flow(root, rn)
 way = unit(way * 0.8 + rn * rng.uniform(0.3, 0.62, len(root))[:, None])
 side = unit(np.cross(way, rn))
-fat = long * 0.17 + 0.0045
+long *= 1.12
+fat = long * 0.1 + 0.0032
 mid = root + way * long[:, None] * 0.5
 tip = root + unit(way + A(0, -0.35, 0))[:] * long[:, None]
 low = root - rn * 0.004
@@ -866,7 +872,7 @@ for k in ("normal", "base", "orm", "kind"):
 tips = {n: [np.round(d[3], 5).tolist() for d in HANDS[n]] for n in "LR"}
 fighter = {
     "eyes": [{"colour": "#e08a12", "size": 0.33}] * 2, "shut": [float(OPEN_TOP - OPEN_LOW)] * 2, "brow": 0.6, "chin": 0.09,
-    "mouth": [0, MOUTH_Y, HALF, -CURVE], "tips": tips, "gape": 46, "ajar": 4.6,
+    "mouth": [0, MOUTH_Y, HALF, -CURVE], "tips": tips, "fur": [0, 0.36, 0.42, 0.12], "gape": 46, "ajar": 4.6,
 }
 cloth = {"solid": [sum(map(len, solid)) * 3, sum(map(len, solid_far)) * 3], "chains": chains}
 nodes = [{"name": a, "translation": q.tolist()} for a, q in S]

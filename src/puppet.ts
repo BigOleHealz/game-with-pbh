@@ -74,6 +74,8 @@ interface Features {
   ajar?: number;
   /** How long and straight the hair is, from 0 to 1. See src/world/strands.ts. */
   sleek?: number;
+  /** Fur instead of hair. See src/world/strands.ts. */
+  fur?: number[];
   tips: Record<'L' | 'R', [number, number, number][]>;
 }
 /** What tools/loosen.py writes down. */

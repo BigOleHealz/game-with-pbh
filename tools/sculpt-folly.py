@@ -137,7 +137,7 @@ def skirt(p):
     a = np.arctan2(p[:, 0], p[:, 1])
     t = np.clip((0.12 - p[:, 2]) / 0.3, 0, 1)
     rx, rf = 0.137 + 0.075 * t**0.8, 0.088 + 0.07 * t**0.8
-    wave = 0.005 * t * np.sin(a * 9 + 0.7)
+    wave = 0.009 * t * np.sin(a * 9 + 0.7) + 0.003 * t * np.sin(a * 23 + 4 * t)
     e = (np.hypot(p[:, 0] / rx, (p[:, 1] - 0.004) / rf) - 1) * np.minimum(rx, rf) - wave
     tooth = abs((a / (2 * np.pi) * 9 + 0.5) % 1 - 0.5) * 2
     hem = -0.03 - 0.135 * (1 - tooth)
@@ -252,12 +252,16 @@ def hood_(p):
     d = hood[0][0](p)
     for s in hood[1:]:
         d = melt(d, s[0](p), 0.02)
-    return np.maximum(d + 0.0012 * noise(p * [1, 1, 0.4], 0.02, 5), -hole(p))
+    # cloth bunched up round the neck, and pulled tight over the skull
+    neck = smooth(0.76, 0.68, p[:, 2]) * smooth(0.02, -0.01, p[:, 1] - 0.05)
+    bunch = 0.0042 * neck * np.sin(p[:, 2] * 260 + 2.5 * np.sin(np.arctan2(p[:, 0], p[:, 1]) * 1.5) + 2 * noise(p, 0.04, 6))
+    pull = 0.0016 * smooth(0.77, 0.83, p[:, 2]) * np.sin(np.arctan2(p[:, 0], p[:, 1]) * 17 + 2 * noise(p, 0.05, 7))
+    return np.maximum(d + 0.0012 * noise(p * [1, 1, 0.4], 0.02, 5) - bunch - pull, -hole(p))
 
 
 group("hood", own=hood_, at=[([0, 0, 0.75], 0.2)])
 group("rim", own=lambda p: np.hypot(hole(p), np.minimum(hood[0][0](p), hood[1][0](p)) - 0.001) - 0.0042, at=[([0, 0.03, 0.76], 0.13)])
-bend = lambda p: 0.0016 * np.sin(np.linalg.norm(p - [0.02, 0, 0.85], axis=1) * 230 + noise(p, 0.03) * 2)
+bend = lambda p: 0.003 * np.sin(np.linalg.norm(p - [0.02, 0, 0.85], axis=1) * 230 + noise(p, 0.03) * 2)
 group("horn", curve(horn1, [0.05, 0.043, 0.034, 0.022, 0.011]), 0.008, more=bend)
 group("tail", curve(horn2, [0.05, 0.042, 0.028, 0.011]), 0.008, more=bend)
 for i, end in enumerate((horn1[-1], horn2[-1])):
@@ -295,7 +299,7 @@ def chest(p):
     waist = np.exp(-(((p[:, 2] - 0.19) / 0.05) ** 2))
     under = 0.014 * smooth(0.075, 0.02, p[:, 2])
     pad = 0.0042 * smooth(0.0, 0.16, s)
-    return under + 0.002 - pad - 0.003 * waist * np.sin(p[:, 2] * 260 + 3 * p[:, 0] / 0.1 + noise(p, 0.05, 2) * 2.4)
+    return under + 0.002 - pad - 0.005 * waist * np.sin(p[:, 2] * 260 + 3 * p[:, 0] / 0.1 + noise(p, 0.05, 2) * 2.4)
 
 
 group("doublet", [torso, ball([0.075, 0.056, 0.43], [0.082, 0.05, 0.062]), ball([0.16, -0.022, 0.50], [0.06, 0.056, 0.058])], 0.03, more=chest)
@@ -316,7 +320,7 @@ group("buckle", [ball([0, 0.097, 0.12], [0.034, 0.012, 0.034])], 0.003, [(ball([
 group("skull", [ball([0, 0.103, 0.124], [0.0145, 0.0115, 0.0145]), ball([0, 0.106, 0.111], [0.0085, 0.008, 0.007])], 0.005, [(ball([0.006, 0.114, 0.1225], 0.0042), 0.001), (ball([0, 0.115, 0.1155], 0.002), 0.001)])
 
 arm = [rod(SH, lerp(SH, EL, 0.5), 0.056, 0.048), rod(lerp(SH, EL, 0.5), EL, 0.048, 0.041), rod(EL, lerp(EL, WR, 0.35), 0.041, 0.0435), rod(lerp(EL, WR, 0.35), WR, 0.0435, 0.03)]
-f1, f2 = folds(0.255, SH, EL, 0.07, 0.0036), folds(0.02, EL, WR, 0.09, 0.0034)
+f1, f2 = folds(0.255, SH, EL, 0.07, 0.0056), folds(0.02, EL, WR, 0.1, 0.0052)
 group("sleeve", arm, 0.02, more=lambda p: f1(p) + f2(p))
 group("puff", own=lambda p: puff(p)[0], at=[(lerp(SH, EL, 0.2), 0.15)])
 e0, e1 = lerp(SH, EL, 0.46), lerp(SH, EL, 0.51)
@@ -331,10 +335,10 @@ group("glove top", own=glove_top, at=[(lerp(WR, EL, 0.25), 0.11)])
 leg = [rod(HIP, lerp(HIP, KN, 0.45), 0.086, 0.076), rod(lerp(HIP, KN, 0.45), KN, 0.076, 0.053), ball(KN + [0, 0.014, 0.004], [0.043, 0.042, 0.052]),
        rod(KN, lerp(KN, AN, 0.32), 0.05, 0.053), rod(lerp(KN, AN, 0.32), AN, 0.053, 0.036), ball(lerp(KN, AN, 0.28) + [0.003, -0.018, 0], [0.047, 0.046, 0.085]),
        ball(lerp(HIP, KN, 0.4) + [0.008, 0.024, 0], [0.062, 0.06, 0.13]), ball([0.06, -0.045, -0.03], [0.085, 0.07, 0.085])]
-g1, g2 = folds(0.37, HIP, KN, 0.075, 0.0028), folds(0.02, KN, AN, 0.05, 0.0026)
+g1, g2 = folds(0.37, HIP, KN, 0.085, 0.0046), folds(0.02, KN, AN, 0.055, 0.0042)
 group("tights", leg, 0.03, more=lambda p: 0.016 * smooth(-0.17, -0.07, p[:, 2]) + g1(p) + g2(p) + 0.0013 * smooth(0.05, 0.0, leg_quilt(p)[1]))
 toe = [AN + [0, 0.004, -0.052], AN + [0.007, 0.075, -0.063], AN + [0.012, 0.135, -0.066], AN + [0.014, 0.182, -0.05], AN + [0.015, 0.204, -0.017], AN + [0.014, 0.196, 0.008]]
-fb = folds(0.33, KN, AN, 0.07, 0.003)
+fb = folds(0.33, KN, AN, 0.08, 0.0046)
 group("boot", [rod(lerp(KN, AN, 0.36), lerp(KN, AN, 0.7), 0.0585, 0.049), rod(lerp(KN, AN, 0.7), AN, 0.049, 0.045), rod(AN, AN + [0, -0.024, -0.045], 0.043, 0.036), rod(AN, AN + [0.005, 0.06, -0.045], 0.043, 0.037),
                *curve(toe, [0.036, 0.0385, 0.031, 0.019, 0.0105, 0.007], 3)], 0.02, more=lambda p: fb(p) + 0.0012 * smooth(0.004, 0.001, abs(p[:, 1] + 0.02 - 0.3 * (p[:, 2] + 0.86))) * (p[:, 2] < -0.8))
 group("boot cuff", own=cuff, at=[(lerp(KN, AN, 0.38), 0.12)])
@@ -537,7 +541,7 @@ def paint(i):
             v = mix(v, one * hexed("#c78f7d"), 0.35 * np.exp(-(((X - 0.045) / 0.016) ** 2) - ((Z - 0.757) / 0.014) ** 2) + 0.35 * np.exp(-((X / 0.013) ** 2) - ((Z - 0.752) / 0.012) ** 2) * (Fr > 0.09))
             # a black diamond over each eye, and a tear
             e = np.minimum(abs(X - 0.0335) / 0.0215 + abs(Z - 0.7925) / 0.044, 9)
-            v = mix(v, one * BLACK, smooth(1.03, 0.93, e + 0.05 * fine))
+            v = mix(v, one * BLACK, smooth(1.12, 0.88, e + 0.05 * fine))
             tear = np.hypot((X - 0.034) / 0.0042, (Z - 0.7405) / 0.0075)
             v = np.where(L[:, None], mix(v, one * hexed("#1c6f8c"), smooth(1.05, 0.9, tear)), v)
             # lips, painted a good way past the corners

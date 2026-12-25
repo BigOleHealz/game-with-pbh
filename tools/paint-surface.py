@@ -14,6 +14,7 @@ import sys
 import numpy as np
 from PIL import Image
 from scipy import ndimage as nd
+from scipy.spatial import cKDTree
 
 from simplify import simplify
 
@@ -116,7 +117,8 @@ bright = look[..., 0] / 100
 fine = bright - blur(bright, 6)
 rough = np.array([k[0] for k in KINDS.values()])[kind]
 oily = np.exp(-((side / 0.035) ** 2) - ((up - eye_up + 0.04) / 0.07) ** 2)  # forehead, nose and lips
-rough = np.where(skin & (front > 0), rough - 0.1 * oily, rough)
+powder = rules.get("powder", 0)  # 1 for a face that hardly shines
+rough = np.where(skin & (front > 0), rough - 0.1 * oily * (1 - powder) + 0.14 * powder, rough)
 rough = np.clip(rough - fine * np.where(kind == LEATHER, 1.6, 0.9) + (1 - cavity) * 0.12, 0.12, 1)
 metal = np.array([k[1] for k in KINDS.values()])[kind]
 weave = np.array([k[2] for k in KINDS.values()])[kind]
@@ -185,6 +187,28 @@ def numbers(i):
     at = v.get("byteOffset", 0) + a.get("byteOffset", 0)
     return np.frombuffer(bytes(blob), kind, a["count"] * wide, at).reshape(-1, wide)
 
+
+# New eyelids lie on the old skin. Where they end they take over its direction, or the light would show the seam.
+has = gltf["meshes"][0]["primitives"][0]["attributes"]
+points, ways, spots, part = (numbers(has[n]) for n in ("POSITION", "NORMAL", "TEXCOORD_0", "_PART"))
+part = part[:, 0].round()
+seen = gltf["images"][gltf["textures"][material["normalTexture"]["index"]]["source"]]
+seen = gltf["bufferViews"][seen["bufferView"]]
+seen = np.asarray(Image.open(io.BytesIO(blob[seen.get("byteOffset", 0) :][: seen["byteLength"]])).convert("RGB")) / 127.5 - 1
+lids, old = np.flatnonzero(part == 5), np.flatnonzero((part == 0) & (points[:, 2] > 0.02))
+if len(lids) and len(old):
+    far_, near_ = cKDTree(points[old]).query(points[lids], k=6)
+    uv = spots[old[near_]] % 1
+    there = seen[(uv[..., 1] * seen.shape[0]).astype(int), (uv[..., 0] * seen.shape[1]).astype(int)].mean(1)
+    there /= np.linalg.norm(there, axis=1)[:, None]
+    k = np.clip((0.0075 - far_[:, 0]) / 0.0055, 0, 1)[:, None]
+    k = k * k * (3 - 2 * k)
+    new = ways.copy()
+    new[lids] = ways[lids] * (1 - k) + there * k
+    new[lids] /= np.linalg.norm(new[lids], axis=1)[:, None]
+    a = gltf["accessors"][has["NORMAL"]]
+    at = gltf["bufferViews"][a["bufferView"]].get("byteOffset", 0) + a.get("byteOffset", 0)
+    blob[at : at + new.nbytes] = new.astype(np.float32).tobytes()
 
 # A second list of triangles over the same points. Heads and hands keep more of theirs.
 shape = gltf["meshes"][0]["primitives"][0]

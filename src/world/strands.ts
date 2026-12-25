@@ -9,7 +9,9 @@ import { clamp } from '../rig.ts';
 /** Strands for each square unit of scalp and of eyebrow, and the most hair on one head. */
 const DENSE = 95000,
   BROWS = 620000,
-  MOST = 11000;
+  MOST = 11000,
+  /** Fur has longer and thicker strands, which cost more each. */
+  FURRY = 4000;
 /** Texture pixels to look at when finding the hair. */
 const SEEN = 1024;
 /** How far around a place locks are compared to tell which way they lie, in model units. */
@@ -29,6 +31,8 @@ export interface Hairy {
   mouth: readonly number[];
   /** From 0 for short hair that stands off a little to 1 for long hair that is combed straight. */
   sleek?: number;
+  /** Fur all over instead: where it spreads out from on the face, and the height where the face begins. */
+  fur?: readonly number[];
 }
 
 /** The same strands every time. */
@@ -98,7 +102,8 @@ export function strands(body: BufferGeometry, face: Hairy): BufferGeometry | nul
     { position, normal, uv, _part } = body.attributes,
     index = body.index;
   if (!kind || !colour || !index) return null;
-  const roll = dice(7),
+  const { fur } = face,
+    roll = dice(7),
     light = (u: number, v: number) => colour(u, v, 0) * 0.3 + colour(u, v, 1) * 0.6 + colour(u, v, 2) * 0.1,
     corners = (i: number) => [index.getX(i), index.getX(i + 1), index.getX(i + 2)],
     hair = new Field(),
@@ -128,9 +133,9 @@ export function strands(body: BufferGeometry, face: Hairy): BufferGeometry | nul
           known.add(k);
           lids.push({ v: k, upper: _part.getZ(k) > 0.7 });
         }
-    if (part || y < face.chin - 0.1) continue;
+    if (part || (!fur && y < face.chin - 0.1)) continue;
     // the brim of a hat, painted over by mistake
-    if (position.getZ(v[0]) < -0.135) continue;
+    if (!fur && position.getZ(v[0]) < -0.135) continue;
     const u = (uv.getX(v[0]) + uv.getX(v[1]) + uv.getX(v[2])) / 3,
       w = (uv.getY(v[0]) + uv.getY(v[1]) + uv.getY(v[2])) / 3;
     p0.fromBufferAttribute(position, v[0]);
@@ -139,7 +144,13 @@ export function strands(body: BufferGeometry, face: Hairy): BufferGeometry | nul
     const area = p1.sub(p0).cross(p2.sub(p0)).length() / 2;
     if (kind(u, w, 1) < 0.5) {
       const x = Math.abs(p0.x);
-      if (Math.abs(y - face.brow) < 0.017 && x > 0.008 && x < 0.066 && normal.getZ(v[0]) > 0.25)
+      if (
+        kind(u, w, 0) > 0.5 &&
+        Math.abs(y - face.brow) < 0.017 &&
+        x > 0.008 &&
+        x < 0.066 &&
+        normal.getZ(v[0]) > 0.25
+      )
         maybe.push({ i, area, light: light(u, w) });
       continue;
     }
@@ -176,7 +187,7 @@ export function strands(body: BufferGeometry, face: Hairy): BufferGeometry | nul
     [mx, my, half] = face.mouth,
     b1 = new Vector3(),
     b2 = new Vector3();
-  for (let s = Math.min(MOST, Math.round(hair.size * DENSE)); s > 0; s--) {
+  for (let s = Math.min(fur ? FURRY : MOST, Math.round(hair.size * DENSE)); s > 0; s--) {
     const grown = spot(hair),
       { at, n } = grown;
     if (sleek) {
@@ -187,6 +198,25 @@ export function strands(body: BufferGeometry, face: Hairy): BufferGeometry | nul
         if (d.dot(n) > 0) m.addScaledVector(d, sleek);
       }
       n.copy(m).normalize();
+    }
+    if (fur) {
+      // away from the nose on the face, down and back everywhere else
+      const way =
+        at.y > fur[3]
+          ? at
+              .clone()
+              .sub(d.set(fur[0], fur[1], fur[2]))
+              .normalize()
+          : new Vector3(0, -1, -0.25);
+      way.addScaledVector(n, -way.dot(n)).normalize();
+      way.x += (roll() - 0.5) * 0.5;
+      way.y += (roll() - 0.5) * 0.5;
+      way.z += (roll() - 0.5) * 0.5;
+      // short round the eyes and the mouth
+      const long = (at.z > 0.2 && at.y > fur[3] ? 0.024 : 0.046) * (0.6 + roll() * 0.8),
+        lift = 0.12 + roll() * 0.4;
+      head.push({ ...grown, way, long, thick: 0.0009, rise: [lift, lift * 1.1] });
+      continue;
     }
     // which way the surface bends least: along the locks
     b1.set(Math.abs(n.y) > 0.8 ? 1 : 0, Math.abs(n.y) > 0.8 ? 0 : 1, 0);

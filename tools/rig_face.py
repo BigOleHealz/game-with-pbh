@@ -15,6 +15,7 @@ class Eye:
     def __init__(self, e, ball, brow):
         self.a, self.b, self.top, self.low = (np.array(e[k], float) for k in ("left", "right", "top", "low"))
         self.iris = np.array(e["iris"], float)
+        self.crease = e.get("crease", 1)  # how deep the fold in the upper lid is
         self.R = ball
         # A face curves away to the side, so the ball sits a little closer to the nose than the iris on it.
         self.c = np.array([self.iris[0] * (1 - 0.002 / abs(self.iris[0])), self.iris[1]])
@@ -84,7 +85,7 @@ class Eye:
             f += (self.ball(*p.T) + 0.0013 - f) * (1 - smooth(0.0, 0.62, s))
             r = np.linalg.norm(p - self.c, axis=1)
             f = np.maximum(f, np.where(r < self.R * 0.93, self.ball(*p.T) + 0.0008, f))
-            f -= upper * side * 0.0012 * np.exp(-(((far - 0.0042) / 0.0011) ** 2)) * (s < 0.8)
+            f -= self.crease * upper * side * 0.0012 * np.exp(-(((far - 0.0042) / 0.0011) ** 2)) * (s < 0.8)
             f -= ~upper * side * 0.0004 * np.exp(-(((far - 0.0045) / 0.0014) ** 2)) * (s < 0.8)
             f += 0.0003 * smooth(0.6, 0.9, s)
             P.append(np.column_stack([p[:, 0], -f, p[:, 1]]))
