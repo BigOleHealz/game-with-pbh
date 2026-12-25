@@ -9,7 +9,7 @@ import { STUFF, duckFor } from './blow.ts';
 import { frame, reel, victor, type Reel } from './cinema.ts';
 import { endingOf, LINES_AT, OVER } from './endings.ts';
 import { Fx, type Drop } from './fx.ts';
-import { Hud } from './hud.ts';
+import { CURTAIN, Hud } from './hud.ts';
 import { blockFeel, hitFeel, impactFrames, type Feel } from './impact.ts';
 import { clearQueue, held, listen, pressed, readPads, readPlayer, rumble, type Pad } from './input.ts';
 import { LOOKS } from './looks/index.ts';
@@ -349,6 +349,7 @@ export class Game {
     switch (e.e) {
       case 'round':
         fx.clear();
+        fx.lens.length = 0;
         this.views.forEach((v) => {
           v.bloody *= 0.6;
         });
@@ -1229,6 +1230,8 @@ export class Game {
     if (!frozen || this.t % 4 === 0) this.fx.update();
     if (!frozen) this.antics.update();
     // the prizes are nailed up one by one
+    if (this.screen === 'fight' && s.phase === 'ko' && s.pt === CURTAIN.from && !this.last())
+      this.snd.play([['gush', 0.5]]);
     if (this.screen === 'fight' && s.phase === 'end' && this.prizes[PRIZE_AT.indexOf(s.pt)]) this.snd.nail();
     this.hud.update(this.slow > 0 ? 1 / SLOW : 1);
     if (this.screen === 'ending') this.tell();
