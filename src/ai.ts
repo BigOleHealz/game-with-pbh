@@ -552,6 +552,8 @@ export class AI {
       this.t = 5;
       return true;
     }
+    // no use coming to meet someone who appears wherever they like
+    if (moveOf(o.ch, mv).blink) return false;
     // a blow that quick can't be blocked on sight, so expect it
     const far = d - this.reach(o, f, mv);
     if (far > 120 || !['attack', 'walk', 'idle', 'crouch'].includes(o.st)) return false;
