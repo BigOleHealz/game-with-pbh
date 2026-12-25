@@ -208,22 +208,4 @@ export const vesna: ModelLook = {
     t < 46 ? [sheath, 0.2] : t < 100 ? [through, 0.8] : t < 150 ? [home, 0.14] : [poses.win, 0.1],
   finisherTrail: [44, 62],
   ultra: show,
-  drawShot(c, P, t) {
-    c.globalCompositeOperation = 'lighter';
-    c.shadowColor = P.glow2;
-    c.shadowBlur = 40;
-    for (const [col, k] of [
-      [P.glow2, 1.25],
-      [P.glow, 1],
-      ['#fff', 0.7],
-    ] as const) {
-      c.fillStyle = col;
-      c.globalAlpha = 0.85;
-      c.beginPath();
-      c.moveTo(-34, -72 * k);
-      c.quadraticCurveTo(64 * k, 0, -34, 72 * k);
-      c.quadraticCurveTo(14, 0, -34, -72 * k);
-      c.fill();
-    }
-  },
 };

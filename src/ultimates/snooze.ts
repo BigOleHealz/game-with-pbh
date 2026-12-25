@@ -2,7 +2,7 @@
 import type { MoveId, Ultra } from '../moves.ts';
 import { CROUCH, wrestle, type Atk, type Pose } from '../poses.ts';
 import type { Layer } from '../audio.ts';
-import { build, FLOORED, flurry, snore, STANCE, type Cue, type Show, snaps } from './show.ts';
+import { build, FLOORED, flurry, dozing, STANCE, type Cue, type Show, snaps } from './show.ts';
 
 const FLOP = 25,
   TOSSES = [40, 53],
@@ -280,16 +280,15 @@ export const show = (_: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
       [184, (q) => q.snd.snore()],
     ],
   },
-  draw(c, { own, part, n, t }) {
-    const dozing = part === 'scene' ? n > 14 && n < ALARM : part === 'fatal' && (n < 14 || n > 104);
-    if (dozing) snore(c, own.j.head, t);
-  },
   set({ own, foe, part, n, t, dir }) {
+    const asleep = part === 'scene' ? n > 14 && n < ALARM : part === 'fatal' && (n < 14 || n > 104),
+      zs = asleep ? dozing(own.j.head, t) : [];
     if (part === 'fatal' && n > ENCORE - 16) {
       const k = Math.min(1, (n - ENCORE + 16) / 16),
         dead = n >= ENCORE + 20,
         hop = k === 1 && !dead ? Math.abs(Math.sin(t * 0.9)) * 12 : 0;
       return [
+        ...zs,
         {
           id: 'clock',
           x: own.j.head.x - dir * 62,
@@ -302,13 +301,14 @@ export const show = (_: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
     }
     const since = part === 'scene' ? n - ALARM + 8 : part === 'fatal' ? n - 8 : -1,
       gone = part === 'scene' ? n - SLAPS[2] : n - 46;
-    if (since < 0 || gone > 16) return [];
+    if (since < 0 || gone > 16) return zs;
     // the alarm clock, just out of his reach
     const loud = since > 8 && gone < 0,
       k = Math.min(1, since / 6),
       off = Math.max(0, gone),
       hop = loud ? Math.abs(Math.sin(t * 0.9)) * 12 : 0;
     return [
+      ...zs,
       {
         id: 'clock',
         x: foe.j.head.x + dir * (72 + off * 14),

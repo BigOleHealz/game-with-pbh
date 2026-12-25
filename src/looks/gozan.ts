@@ -239,7 +239,6 @@ export const gozan: Look = {
   headScale: 1.12,
   auraWidth: 66,
   tailColor: (p) => p.aS,
-  shotSplash: true,
 
   chains: () => ({
     back: Array.from({ length: 5 }, () => new Chain(6, 15, 13, 1, 2)),
@@ -595,25 +594,5 @@ export const gozan: Look = {
     });
     v.paint(c, sp, 6);
     v.paint(c, [{ p, c: '#5c5470', s: '#241b34', w: { a: j.s1, b: j.s1, r: 30, seed: 90 } }], 8);
-  },
-
-  drawShot(c, P, t) {
-    for (let i = 0; i < 6; i++) {
-      const x = -i * 24,
-        h = (150 - i * 20) * (0.75 + 0.25 * Math.sin(t * 0.7 + i * 2));
-      for (const [col, w, m] of [
-        ['#1a0008', 24, 1.06],
-        ['#d8002b', 18, 1],
-        ['#ff7a1a', 9, 0.72],
-        ['#fff0a0', 4, 0.45],
-      ] as const) {
-        c.fillStyle = col;
-        c.beginPath();
-        c.moveTo(x - w, 6);
-        c.quadraticCurveTo(x - w * 0.3, -h * 0.5 * m, x + 12, -h * m);
-        c.quadraticCurveTo(x + w * 0.8, -h * 0.4 * m, x + w, 6);
-        c.fill();
-      }
-    }
   },
 };

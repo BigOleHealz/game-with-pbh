@@ -240,6 +240,7 @@ export class FighterBody {
           at = actor.palm(!n);
         p.set(at.x - h.x, -at.y - h.y, at.z);
       });
+      view.ankles.forEach((p, n) => p.copy(actor.ankle(!n)));
       const { bones } = (actor.object as SkinnedMesh).skeleton,
         lost = view.warp.head === 0;
       actor.object.visible = !flat && !lost;
@@ -251,6 +252,10 @@ export class FighterBody {
       return;
     }
     if (!card) return;
+    view.ankles.forEach((p, n) => {
+      const { x, y } = n ? view.j.f2 : view.j.f1;
+      p.set(x, -y, 0);
+    });
     const { c, mesh } = card,
       N = c.canvas.width,
       k = Math.min(N / (HALF * 2), density),
