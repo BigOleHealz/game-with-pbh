@@ -25,7 +25,19 @@ import { closed, HANDS, mixed, type Hold } from './hands.ts';
 import { powerOf } from './impact.ts';
 import { LOOKS } from './looks/index.ts';
 import { CHARS, isSpecial, moveOf, type CharId, type Move } from './moves.ts';
-import { clear, drape, leap, legsUp, prop, Recoil, sit, tumble } from './motion.ts';
+import {
+  bent,
+  clear,
+  drape,
+  leap,
+  legsUp,
+  prop,
+  Recoil,
+  sit,
+  struck,
+  tumble,
+  type Struck,
+} from './motion.ts';
 import { HEAVE, mix, PINNED, SAGGING, TUCK, wrestle, type Pose } from './poses.ts';
 import {
   clamp,
@@ -140,7 +152,7 @@ export class FighterView {
   cheat = 0;
   /** Frames since the last blow, and how it bent them. */
   private sting = 99;
-  private blow = { at: 'high' as 'high' | 'mid' | 'low', force: 0 };
+  private blow = { at: 'high' as 'high' | 'mid' | 'low', force: 0, up: false };
   /** The whole body leans back before a heavy blow and into it. In world units, forwards. */
   private lunge = 0;
   /** The pose one frame ago, which gives everything its momentum. */
@@ -364,16 +376,14 @@ export class FighterView {
       q[0] += breathe * 3;
       q[1] += breathe * 3;
     }
-    if (f.st === 'hurt' && !f.low) {
+    if (f.st === 'hurt' && this.footing) q.splice(0, 6, ...this.struck(f, f.t).slice(0, 6));
+    else if (f.st === 'hurt' && !f.low) {
       const { at, force } = this.blow,
         // folded round a fist in the belly, or the head thrown back
         to =
-          this.footing && f.vx * f.face > 1
-            ? // struck in the back
-              [20, -44, -36, -4, -54, -18, ...P.hurt.slice(6)]
-            : at === 'mid'
-              ? [38, 16, 58, 116, 46, 106, ...P.hurt.slice(6)]
-              : P.hurt.map((v, i) => v + (at === 'high' ? ([-6, -20][i] ?? 0) : ([30, 22][i] ?? 0)));
+          at === 'mid'
+            ? [38, 16, 58, 116, 46, 106, ...P.hurt.slice(6)]
+            : P.hurt.map((v, i) => v + (at === 'high' ? ([-6, -20][i] ?? 0) : ([30, 22][i] ?? 0)));
       q.splice(0, 12, ...mix(P.idle, to, Math.min(1.12, 0.7 + force * 0.6)));
     }
     if (f.st === 'hurt' && f.low) {
@@ -400,6 +410,28 @@ export class FighterView {
               ? 0.4
               : 0.24;
     return [q, rate];
+  }
+
+  /** Bent by the last blow, and slowly coming out of it, `t` ticks later. */
+  private struck(f: Fighter, t: number): Pose {
+    const { at, force, up } = this.blow,
+      flying = f.st === 'launched',
+      how: Struck =
+        f.vx * f.face > 1
+          ? 'behind'
+          : at === 'low'
+            ? flying
+              ? 'trip'
+              : 'low'
+            : (up && at === 'high') || (flying && f.vy < -11)
+              ? 'up'
+              : at,
+      // they stay bent for a moment, and longer after a big one
+      over = clamp((t - 3 - force * 6) / Math.max(8, f.stun * 0.8)),
+      { idle } = this.look.poses,
+      // already in the air, their legs and the way they are turned stay as they are
+      rest = flying && f.y < -20 ? idle.map((v, i) => (i < 6 ? v : this.body[i])) : idle;
+    return struck(rest, how, bent(force) * (1 - 0.6 * over * over * (3 - 2 * over)));
   }
 
   /** Walking, from the hips up. The feet see to themselves. */
@@ -586,9 +618,13 @@ export class FighterView {
     this.guise = undefined;
     this.arrive(f, s);
     this.pose = this.body;
-    const aim = this.target(f, s),
-      t = aim[0];
-    let k = aim[1];
+    const [to, rate] = this.target(f, s),
+      // nothing gets ready to be hit: the pause shows them struck already, not on their way to it
+      hit = !!this.footing && this.sting === 1 && !f.rot && (f.st === 'hurt' || f.st === 'launched'),
+      t = hit && f.st === 'launched' ? this.struck(f, 0) : to;
+    let k = hit ? 0.94 : rate;
+    // a sweep takes the feet off the floor there and then
+    if (hit && f.st === 'launched' && this.blow.at === 'low') this.footing!.lose();
     // let go of upside down, they go on turning the shorter way. Swung face down, they landed facing away
     if (!f.rot) {
       if (f.st === 'launched' && f.t < 2 && this.face !== f.face) this.pose[10] *= -1;
@@ -599,7 +635,7 @@ export class FighterView {
     if (!rest) this.easing = ['crouch', 'land', 'dash', 'walk'].includes(f.st) ? 0 : 9;
     else if (this.footing && this.easing < 4) k *= [0.3, 0.55, 0.8, 1][this.easing++];
     // free to move, they overshoot a little and settle, and the arms come after the body
-    const loose = this.loose(f) || (k < 0.6 && !f.rot ? 0.25 : 0),
+    const loose = hit ? 0 : this.loose(f) || (k < 0.6 && !f.rot ? 0.25 : 0),
       was = this.last;
     this.last = [...this.pose];
     this.pose = this.pose.map((v, i) =>
@@ -1059,12 +1095,17 @@ export class FighterView {
   wound(b: Blow, from?: FighterView) {
     this.wounds.strike(b, this.j);
     this.sting = 0;
+    const chestY = this.j.chest.y,
+      hipY = this.j.hip.y;
     this.blow = {
-      at: b.y < this.j.chest.y + 6 ? 'high' : b.y < this.j.hip.y + 10 ? 'mid' : 'low',
+      // a blow at the collar takes the head with it
+      at: b.y < chestY + (hipY - chestY) * 0.42 ? 'high' : b.y < this.j.hip.y + 10 ? 'mid' : 'low',
       force: b.force,
+      up: false,
     };
     // the blow spins whatever it hit: away from the arm or leg it came with, or else one way and then the other
     const way = from?.swing(b.x, b.y);
+    this.blow.up = !!way && way.y < -0.55;
     this.spun = way?.side ?? -this.spun;
     const by = this.spun * Math.min(1.6, 0.5 + b.force),
       { hips, chest, head, roll } = this.sway;
@@ -1072,18 +1113,23 @@ export class FighterView {
     if (this.blow.at === 'low') hips.v += by * 9;
     else chest.v += by * 9;
     roll.v += by * 3;
+    // and it has turned already when the pause shows it
+    head.x += by * (this.blow.at === 'high' ? 20 : 6);
+    chest.x += by * 10;
     this.shove(b, way);
   }
   /** A push that leaves no mark, like a blow on a raised guard. */
   shove({ x, y, dir, force }: Pick<Blow, 'x' | 'y' | 'dir' | 'force'>, way = { x: dir, y: 0 }) {
     if (!this.footing) return;
     const { hip, chest } = this.j;
-    this.recoil.push({
+    const push = {
       ahead: (Math.abs(way.x) < 0.3 ? 0.3 * dir : way.x) * this.face,
       up: -way.y,
       force: 0.35 + force * 0.85,
       at: clamp((hip.y - y) / Math.max(40, hip.y - chest.y), -1, 1.5),
-    });
+    };
+    this.recoil.push(push);
+    this.recoil.jar(push);
   }
   /** The way a hand or foot of theirs is moving that has just reached a place, and which side of the body it is on. */
   private swing(x: number, y: number) {
