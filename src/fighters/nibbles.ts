@@ -12,7 +12,7 @@ export const nibbles: CharDef = {
   jump: 19.5,
   half: 34,
   height: 232,
-  dmgTaken: 0.815,
+  dmgTaken: 0.805,
   moves: {
     ...brawler,
     lp: {
@@ -92,9 +92,9 @@ export const nibbles: CharDef = {
     },
     clk: {
       name: 'TRIP WIRE',
-      s: 8,
+      s: 9,
       a: 5,
-      r: 17,
+      r: 23,
       dmg: 6,
       box: [10, -52, 168, 52],
       kb: 5,
@@ -150,7 +150,7 @@ export const nibbles: CharDef = {
       ...brawler.sp,
       name: 'HAIRBALL',
       s: 18,
-      dmg: 7.5,
+      dmg: 8.5,
       proj: { y: -130, speed: 11, box: [-32, -50, 64, 100] },
     },
     // rolls up, under anything aimed higher than a knee
