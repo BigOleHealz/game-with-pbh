@@ -234,6 +234,7 @@ export class Game {
     this.mode = mode;
     this.setStage(STAGES[this.stageId]);
     this.fx.clear(true);
+    this.world.shots.clear();
     this.hud.call = null;
     this.snd.release();
     this.struck = [];
@@ -288,6 +289,7 @@ export class Game {
     this.training.reset(this.sim);
     this.ais[1] = this.opponent('1p');
     this.fx.clear();
+    this.world.shots.clear();
     this.hud.call = null;
     this.struck = [];
     this.slow = 0;
@@ -349,6 +351,7 @@ export class Game {
     switch (e.e) {
       case 'round':
         fx.clear();
+        this.world.shots.clear();
         fx.lens.length = 0;
         this.views.forEach((v) => {
           v.bloody *= 0.6;
