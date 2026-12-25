@@ -160,16 +160,18 @@ export interface Reel {
 }
 /** The killing that is under way, or whose leftovers are still on show. */
 export function reel(s: Sim): Reel | null {
-  if (s.phase !== 'finisher' && !(s.phase === 'end' && s.ending)) return null;
+  if (s.phase !== 'finisher' && s.phase !== 'end') return null;
   const who = s.winner as 0 | 1,
-    { ch } = s.f[who];
-  if (s.fatal) {
-    const { ultra } = LOOKS[ch];
+    { ch } = s.f[who],
+    { ultra } = LOOKS[ch],
+    kept = s.phase === 'end' && s.spoils && !!ultra.keeps;
+  if (s.phase === 'end' && !s.ending && !kept) return null;
+  if (s.fatal || kept) {
     return {
       who,
       cut: { ...ultra, each: undefined },
       act: ultra.fatal,
-      n: s.pt,
+      n: kept ? CHARS[ch].ultra.fatal.end + s.pt : s.pt,
       part: 'fatal',
     };
   }
