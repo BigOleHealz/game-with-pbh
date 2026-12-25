@@ -303,6 +303,8 @@ $B tools/sculpt-folly.py -- models/folly/raw.glb models/folly/kinds.npz
 $B tools/rig-model.py -- models/folly/raw.glb models/folly.glb models/folly.face.json
 $B tools/bake-surface.py -- models/folly/raw.glb models/folly.glb models/folly/maps.npz
 python tools/paint-surface.py models/folly.glb models/folly/maps.npz models/folly.surface.json
+mv models/folly.glb models/folly/painted.glb
+python tools/loosen.py models/folly/painted.glb models/folly.cloth.json models/folly.glb
 ```
 
 It can start as a copy for the next made-up fighter. Keep the joints where they are, and the eyes and mouth close to where Folly has them, and the rig fits. Git ignores `models/`, so add a finished model that is nobody's likeness with `git add -f`.
