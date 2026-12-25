@@ -220,6 +220,7 @@ function prepare(scale: number) {
       };
     },
     finisher: cutscene({ press: 'hp' }),
+    second: cutscene({ press: 'lk' }),
     secret: cutscene({ press: 'lk', d: true }),
     arena: cutscene({ press: 'th' }),
     aftermath: () => {

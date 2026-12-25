@@ -1,6 +1,6 @@
 // The material that all innards are made of.
 import { DoubleSide, MeshPhysicalMaterial, type WebGLProgramParametersWithUniforms } from 'three';
-import { NOISE3 } from './raw.ts';
+import { NOISE, withNoise } from '../noise.ts';
 
 /** Raw flesh and bone, wet with blood. Shapes say with `rest` where on them a pixel is, however they are bent, and
  *  with `soft` what they are made of: 1 is flesh, 0 bone and -1 dry stone. Severed 3D parts can use it for cuts. */
@@ -16,6 +16,7 @@ function fleshMaterial() {
     envMapIntensity: 1.2,
   });
   m.onBeforeCompile = (s: WebGLProgramParametersWithUniforms) => {
+    withNoise(s);
     s.vertexShader = s.vertexShader
       .replace(
         '#include <common>',
@@ -30,16 +31,16 @@ function fleshMaterial() {
         #endif`,
       );
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vRest; varying float vSoft; ${NOISE3}`)
+      .replace('#include <common>', `#include <common>\nvarying vec3 vRest; varying float vSoft; ${NOISE}`)
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
         float flesh = smoothstep(.1, .6, vSoft), stony = step(vSoft, -.5);
-        float n1 = n3(vRest * .15), n2 = n3(vRest * .5), n4 = n3(vRest * vec3(1.5, .5, 1.5));
+        float n1 = noise(vRest * .15), n2 = noise(vRest * .5), n4 = noise(vRest * vec3(1.5, .5, 1.5));
         // thick in places, and only a stain around those
         float bled = n1 * .55 + n2 * .3 + n4 * .15 - mix(.47, .55, flesh);
         float film = smoothstep(.0, .09, bled) * (1. - stony), stained = smoothstep(-.17, .02, bled) * (1. - stony);
-        float vein = smoothstep(.05, .0, abs(n3(vRest * .21 + 31.) - .5)) * flesh;
+        float vein = smoothstep(.05, .0, abs(noise(vRest * .21 + 31.) - .5)) * flesh;
         diffuseColor.rgb *= (.72 + .56 * n4) * mix(1., mix(.6, .5, flesh), 1. - stony);
         diffuseColor.rgb *= mix(vec3(1.), vec3(.72, .2, .17), stained * mix(.75, .5, flesh));
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.12, .004, .03), vein * .55);

@@ -34,6 +34,7 @@ import type { Hold } from './hands.ts';
 import type { Pose } from './poses.ts';
 import { REAL } from './post.ts';
 import { clamp, rad, type Pt } from './rig.ts';
+import { NOISE, withNoise } from './noise.ts';
 import { grain, rich, type Surface } from './surface.ts';
 import { INSIDE, MAX_WOUNDS, opened, type Blow, type Mark, type Splash, type Wounds } from './wounds.ts';
 import { SkinBlood } from './world/blood.ts';
@@ -249,13 +250,7 @@ const dress = {
     int part;
     float dark, gloss; // how little light gets in there, and how wet it is
     ${muscles}
-    float hash(vec3 p) { p = fract(p * vec3(.1031, .1030, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
-    float noise(vec3 p) {
-      vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-      vec2 e = vec2(0, 1);
-      return mix(mix(mix(hash(i), hash(i + e.yxx), f.x), mix(hash(i + e.xyx), hash(i + e.yyx), f.x), f.y),
-                 mix(mix(hash(i + e.xxy), hash(i + e.yxy), f.x), mix(hash(i + e.xyy), hash(i + e.yyy), f.x), f.y), f.z);
-    }
+    ${NOISE}
     ${crater}
     float relief; // height of torn flesh and bone, in model units
     float grey(vec3 c) { return dot(c, vec3(.2126, .7152, .0722)); }`,
@@ -822,56 +817,66 @@ export class Puppet {
       put(belly, w.belly);
       u.wounds.value = n;
     };
-    const skin = new MeshStandardMaterial({
-      map: this.map,
-      normalMap: this.detail,
-      normalMapType: ObjectSpaceNormalMap,
-      roughness: 0.85,
-    });
     const key = (this.surface ? 'rich' : 'plain') + (cloth ? ' loose' : ''),
       hang = (code: string) => (cloth ? sway(code) : code),
       move = cloth ? swayed : '';
-    skin.customProgramCacheKey = () => key;
-    skin.onBeforeCompile = (s) => {
-      Object.assign(s.uniforms, u);
-      const after = (code: string, chunk: string, add: string) =>
-        code.replace(`#include <${chunk}>`, `#include <${chunk}>\n${add}`);
-      s.vertexShader = after(
-        after(hang(s.vertexShader), 'common', PARTS + dress.vertexPars + crater + muscles + smearPars),
-        'skinnormal_vertex',
-        dress.vertex.replace('SWUNG', cloth ? 'mat3(swung)' : 'mat3(1.)'),
-      );
-      s.vertexShader = after(
-        s.vertexShader,
-        'begin_vertex',
-        `${sink}${pull}\nvFelt = transformed; ${move} vec3 unposed = transformed;`,
-      );
-      s.vertexShader = after(s.vertexShader, 'skinning_vertex', smearBody);
-      const bare = this.surface ? 'float(part == UNDER && skin > .5)' : '0.0';
-      let f = after(
-        s.fragmentShader,
-        'common',
-        `#define BARE ${bare}\n${dress.fragmentPars}${peekPars}${borePars}`,
-      );
-      if (this.surface) {
-        s.uniforms.ormMap = { value: this.surface.orm };
-        s.uniforms.kindMap = { value: this.surface.kind };
-        s.uniforms.grainMap = { value: grain() };
-        f = f.replace('#include <roughnessmap_fragment>', rich.roughness + dress.rough);
-        f = f.replace('#include <metalnessmap_fragment>', rich.metal);
-        f = after(f, 'common', rich.pars);
-        f = after(f, 'map_fragment', WHICH + rich.colour + dress.colour + rich.under + peekIn + boreIn);
-        f = after(f, 'lights_physical_pars_fragment', rich.light);
-        f = f.replace('#include <normal_fragment_maps>', rich.normal + torn);
-        f = after(f, 'lights_fragment_end', rich.finish);
-        s.fragmentShader = after(f, 'dithering_fragment', `gl_FragColor.a = ${REAL.toFixed(2)};`);
-        return;
-      }
-      f = after(f, 'map_fragment', WHICH + dress.colour + peekIn + boreIn);
-      f = after(f, 'roughnessmap_fragment', dress.rough);
-      f = f.replace('#include <normal_fragment_maps>', dress.normal);
-      s.fragmentShader = after(f, 'lights_fragment_end', dress.light);
+    /** `holed` is for while there is a hole in the body. If any pixel may turn out to be empty, the graphics card has to
+     *  colour in everything that ends up hidden too, which takes 1 ms more. */
+    const dressed = (holed: boolean) => {
+      const m = new MeshStandardMaterial({
+        map: this.map,
+        normalMap: this.detail,
+        normalMapType: ObjectSpaceNormalMap,
+        roughness: 0.85,
+      });
+      m.customProgramCacheKey = () => key + (holed ? ' holed' : '');
+      m.onBeforeCompile = (s) => {
+        Object.assign(s.uniforms, u);
+        withNoise(s);
+        const after = (code: string, chunk: string, add: string) =>
+          code.replace(`#include <${chunk}>`, `#include <${chunk}>\n${add}`);
+        s.vertexShader = after(
+          after(hang(s.vertexShader), 'common', PARTS + dress.vertexPars + crater + muscles + smearPars),
+          'skinnormal_vertex',
+          dress.vertex.replace('SWUNG', cloth ? 'mat3(swung)' : 'mat3(1.)'),
+        );
+        s.vertexShader = after(
+          s.vertexShader,
+          'begin_vertex',
+          `${sink}${pull}\nvFelt = transformed; ${move} vec3 unposed = transformed;`,
+        );
+        s.vertexShader = after(s.vertexShader, 'skinning_vertex', smearBody);
+        const holes = holed ? peekIn + boreIn : '';
+        const bare = this.surface ? 'float(part == UNDER && skin > .5)' : '0.0';
+        let f = after(
+          s.fragmentShader,
+          'common',
+          `#define BARE ${bare}\n${dress.fragmentPars}${holed ? peekPars + borePars : ''}`,
+        );
+        if (this.surface) {
+          s.uniforms.ormMap = { value: this.surface.orm };
+          s.uniforms.kindMap = { value: this.surface.kind };
+          s.uniforms.grainMap = { value: grain() };
+          f = f.replace('#include <roughnessmap_fragment>', rich.roughness + dress.rough);
+          f = f.replace('#include <metalnessmap_fragment>', rich.metal);
+          f = after(f, 'common', rich.pars);
+          f = after(f, 'map_fragment', WHICH + rich.colour + dress.colour + rich.under + holes);
+          f = after(f, 'lights_physical_pars_fragment', rich.light);
+          f = f.replace('#include <normal_fragment_maps>', rich.normal + torn);
+          f = after(f, 'lights_fragment_end', rich.finish);
+          s.fragmentShader = after(f, 'dithering_fragment', `gl_FragColor.a = ${REAL.toFixed(2)};`);
+          return;
+        }
+        f = after(f, 'map_fragment', WHICH + dress.colour + holes);
+        f = after(f, 'roughnessmap_fragment', dress.rough);
+        f = f.replace('#include <normal_fragment_maps>', dress.normal);
+        s.fragmentShader = after(f, 'lights_fragment_end', dress.light);
+      };
+      return m;
     };
+    const skin = dressed(false),
+      holed = dressed(true),
+      worn = () => (u.peek.value.w > 0 || u.bore.value.z > 0 ? holed : skin);
     const line = new MeshBasicMaterial({ color: '#0b0412', side: BackSide });
     line.customProgramCacheKey = () => key;
     line.onBeforeCompile = (s) => {
@@ -941,6 +946,10 @@ export class Puppet {
     const object = add(skin),
       outline = add(line);
     object.castShadow = object.receiveShadow = true;
+    // never shown. It has World.warm prepare the other material too
+    const spare = add(holed);
+    spare.visible = false;
+    object.add(spare);
     if (cloth) {
       const dark = new MeshDepthMaterial();
       dark.customProgramCacheKey = () => key;
@@ -976,6 +985,7 @@ export class Puppet {
       object,
       detail: (near) => {
         object.geometry = outline.geometry = near ? this.geometry : this.far;
+        object.material = worn();
       },
       head: {
         bone: this.index.head,
@@ -991,7 +1001,7 @@ export class Puppet {
       carve: (plan) => {
         // whatever was still catching up does so at once
         u.smear.value = 0;
-        return new Remains(this.butcher, plan, skin, bones, () => cloth?.settle());
+        return new Remains(this.butcher, plan, worn(), bones, () => cloth?.settle());
       },
       blood,
       inside,
@@ -999,7 +1009,6 @@ export class Puppet {
         u.bore.value.set(through.x, through.y, hollow.open(on));
       },
       dispose() {
-        hollow.dispose();
         inside.dispose();
         blood.dispose();
         skeleton.dispose();

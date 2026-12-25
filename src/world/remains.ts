@@ -3,8 +3,11 @@
 import {
   BufferAttribute,
   BufferGeometry,
+  DataTexture,
   Group,
   Matrix4,
+  Mesh,
+  MeshBasicMaterial,
   Skeleton,
   SkinnedMesh,
   Sphere,
@@ -231,11 +234,21 @@ export class Butcher {
       ['position', 3],
       ['normal', 3],
       ['tissue', 3],
+      ['uv', 2],
       ['skinIndex', 4],
       ['skinWeight', 4],
     ] as const)
       g.setAttribute(n, new BufferAttribute(new Float32Array(size * 3), size));
-    return skinned(g, this.raw, new Joints(1));
+    const all = new Group(),
+      dot = new DataTexture(new Uint8Array(4), 1, 1);
+    dot.needsUpdate = true;
+    const skin = new MeshBasicMaterial({ map: dot }),
+      still = new Mesh(g, skin);
+    still.castShadow = true;
+    // Anything with a picture on it, like skin, casts its shadow with a shader of its own. three.js only looks for
+    // another one when something with a skeleton follows something without, so each needs its turn.
+    all.add(still, skinned(g, skin, new Joints(1)), still.clone(), skinned(g, this.raw, new Joints(1)));
+    return all;
   }
   private pack(carved: Carved): Cutup {
     const { edge, raw } = carved,

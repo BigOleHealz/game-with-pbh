@@ -1,6 +1,7 @@
 // What is inside a 3D fighter, wherever they are cut: skin, fat, muscles round their bones, ribs, lungs, guts and
 // brain. It is worked out for every pixel from where that is in the body at rest, so any cut shows the right things.
 import { DoubleSide, MeshPhysicalMaterial, Vector3, Vector4 } from 'three';
+import { NOISE, SMALL_CELLS, withNoise, withSmallCells } from '../noise.ts';
 import { REAL } from '../post.ts';
 import { MAX_BONES, type BodyBone } from './anatomy.ts';
 
@@ -18,44 +19,47 @@ export interface Build {
   chestZ: number;
 }
 
-export const NOISE3 = /* glsl */ `
-  float h3(vec3 p) { p = fract(p * vec3(.1031, .1030, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
-  float n3(vec3 p) {
-    vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); vec2 e = vec2(0, 1);
-    return mix(mix(mix(h3(i), h3(i + e.yxx), f.x), mix(h3(i + e.xyx), h3(i + e.yyx), f.x), f.y),
-               mix(mix(h3(i + e.xxy), h3(i + e.yxy), f.x), mix(h3(i + e.xyy), h3(i + e.yyy), f.x), f.y), f.z);
-  }`;
 const PARS = /* glsl */ `
   uniform vec4 boneA[${MAX_BONES}], boneB[${MAX_BONES}]; // both ends, and how thick each is. Spongy bones have a minus
   uniform vec4 heights; // crotch, waist, collar, jaw
   uniform vec3 middle; // brow, and how far forward the head and the chest are
   varying vec3 vRest, vTissue;
-  ${NOISE3}
+  ${NOISE}
+  ${SMALL_CELLS}
   /** Scattered cells: how far the nearest wall is, and a number for the cell. */
   vec2 cells(vec3 p) {
-    vec3 i = floor(p), f = fract(p); float a = 9., b = 9., id = 0.;
+    vec3 i = floor(p), f = fract(p);
+    vec4 own = dice(i);
+    float a = dot(own.xyz - f, own.xyz - f), b = 9., id = own.w;
     for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) for (int z = -1; z <= 1; z++) {
-      vec3 g = vec3(x, y, z), c = i + g, q = g + vec3(h3(c), h3(c + 17.3), h3(c + 41.7)) - f;
+      vec3 g = vec3(x, y, z), least = max(max(g - f, f - g - 1.), 0.);
+      // nothing in there can be near enough. That goes for most of them
+      if (dot(least, least) >= b || x == 0 && y == 0 && z == 0) continue;
+      vec4 at = dice(i + g); vec3 q = g + at.xyz - f;
       float d = dot(q, q);
-      if (d < a) { b = a; a = d; id = h3(c + 5.1); } else if (d < b) b = d;
+      if (d < a) { b = a; a = d; id = at.w; } else if (d < b) b = d;
     }
     return vec2(sqrt(b) - sqrt(a), id);
   }`;
 const COLOUR = /* glsl */ `
   float under = vTissue.x, what = vTissue.y, rough01 = vTissue.z * .5; // 0 a clean cut, .5 torn, 1 crushed
   float torn = smoothstep(.2, .5, rough01), mashed = smoothstep(.5, 1., rough01);
-  float n1 = n3(vRest * 38.), n2 = n3(vRest * 120. + 9.), n4 = n3(vRest * 420.);
+  float n1 = noise(vRest * 38.), n2 = noise(vRest * 120. + 9.), n4 = noise(vRest * 420.);
   float d = under + (n2 - .5) * .003 + (n1 - .5) * .005 * (1. + torn);
   vec3 col; float relief = 0., film = 0., shine = .3, bony = 0.;
   if (what < .5) {
     // muscles come in bundles, each in a pale sheath, and those are made of finer ones
-    vec3 squeezed = vRest + (vec3(n1, n2, n3(vRest * 38. + 50.)) - .5) * .012;
-    vec2 big = cells(squeezed * vec3(38., 14., 38.)), fine = cells(squeezed * vec3(165., 60., 165.));
+    // where organs hide all of it, it isn't worked out
+    bool trunk = abs(vRest.x) < .19 && vRest.y > heights.x && vRest.y < heights.z;
+    vec2 big = vec2(1.), fine = vec2(1.);
+    if (!(trunk && d > .029 && vRest.y >= heights.y + .012 && vRest.y <= heights.w - .02)) {
+    vec3 squeezed = vRest + (vec3(n1, n2, noise(vRest * 38. + 50.)) - .5) * .012;
+    big = cells(squeezed * vec3(38., 14., 38.)); fine = smallCells(squeezed * vec3(165., 60., 165.));
+    }
     col = mix(vec3(.26, .008, .010), vec3(.44, .024, .022), big.y) * (.55 + .7 * fine.y) * (.8 + .4 * n4);
     col = mix(col, vec3(.42, .11, .09), smoothstep(.05, .0, fine.x) * .4);
     col = mix(col, vec3(.56, .27, .20), smoothstep(.06, .015, big.x) * (.6 - .4 * torn));
     relief = smoothstep(.0, .22, big.x) * .0028 + smoothstep(0., .25, fine.x) * .0009;
-    bool trunk = abs(vRest.x) < .19 && vRest.y > heights.x && vRest.y < heights.z;
     float side = abs(vRest.x), belly = 1. - smoothstep(heights.y - .01, heights.y + .012, vRest.y + (n1 - .5) * .02);
     if (vRest.y > heights.w - .02 && side < .13) {
       // a head: skull right under the skin, and brain in it. The face is muscle, bone and hollows
@@ -66,9 +70,9 @@ const COLOUR = /* glsl */ `
       float in1 = smoothstep(.019, .022, d) * high;
       col = mix(col, grey, in1);
       relief = mix(relief, smoothstep(.0, .35, fold.x) * .006, in1);
-      float hollow = smoothstep(.60, .66, n3(vRest * 46. + 3.)) * (1. - high) * smoothstep(.02, .03, d);
+      float hollow = smoothstep(.60, .66, noise(vRest * 46. + 3.)) * (1. - high) * smoothstep(.02, .03, d);
       col = mix(col, vec3(.07, .0, .004), hollow); relief -= hollow * .006;
-      bony = max(wall * max(high, .75), (1. - high) * smoothstep(.55, .58, n3(vRest * 52. + 20.)) * (1. - hollow) * smoothstep(.02, .024, d) * .9);
+      bony = max(wall * max(high, .75), (1. - high) * smoothstep(.55, .58, noise(vRest * 52. + 20.)) * (1. - hollow) * smoothstep(.02, .024, d) * .9);
     } else if (trunk && vRest.y < heights.y + .012 && d > .021) {
       // coils of gut, packed into the belly behind its wall
       float in2 = smoothstep(.021, .025, d) * belly;
@@ -90,9 +94,9 @@ const COLOUR = /* glsl */ `
       float breast = (1. - smoothstep(.014, .017, side)) * step(middle.z, vRest.z);
       bony = shell * max(rib, breast);
       float in3 = smoothstep(.026, .029, d);
-      vec2 sponge = cells(vRest * 210.);
+      vec2 sponge = smallCells(vRest * 210.);
       vec3 lung = mix(vec3(.30, .06, .065), vec3(.62, .27, .26), smoothstep(.0, .3, sponge.x)) * (.7 + .5 * n1);
-      float pipe = smoothstep(.71, .73, n3(vRest * 62. + 80.));
+      float pipe = smoothstep(.71, .73, noise(vRest * 62. + 80.));
       lung = mix(lung, vec3(.05, .0, .004), pipe);
       vec3 h = (vRest - vec3(.018, mix(heights.y, heights.z, .42), middle.z + .02)) / vec3(.044, .055, .040);
       float beat = length(h) + (n1 - .5) * .14;
@@ -116,31 +120,31 @@ const COLOUR = /* glsl */ `
       }
     }
     vec3 bone = mix(vec3(.66, .54, .36), vec3(.80, .70, .50), n1) * (.8 + .25 * n4);
-    float holes = smoothstep(.0, .22, cells(vRest * 330.).x);
+    float holes = marrow > 0. ? smoothstep(.0, .22, smallCells(vRest * 330.).x) : 0.;
     vec3 core = mix(vec3(.20, .02, .014), vec3(.62, .22, .14), holes);
     bone = mix(bone, core, marrow);
     // broken bone is cracked, and stained all through
-    bone *= 1. - .6 * smoothstep(.035, .0, abs(n3(vRest * 85.) - .5)) * max(torn, mashed);
+    bone *= 1. - .6 * smoothstep(.035, .0, abs(noise(vRest * 85.) - .5)) * max(torn, mashed);
     col = mix(col, bone, bony * (1. - mashed * .35));
     relief = mix(relief, .0045 - marrow * .006 + holes * .001 * marrow, bony);
     // fat in little lobes under the skin, and the skin itself
-    vec2 lobe = cells(vRest * 230.);
     float deep = .0065 + .004 * n1;
     float lard = smoothstep(deep + .0012, deep, d) * (1. - bony);
+    vec2 lobe = lard > 0. ? smallCells(vRest * 230.) : vec2(0.);
     col = mix(col, mix(vec3(.74, .45, .16), vec3(.90, .68, .34), smoothstep(.0, .3, lobe.x)) * (.85 + .2 * n2), lard * (1. - .35 * mashed));
     relief = mix(relief, .002 + smoothstep(.0, .3, lobe.x) * .0016, lard);
     col = mix(col, vec3(.62, .30, .24), smoothstep(.0030, .0022, d));
     col = mix(col, vec3(.10, .012, .014), smoothstep(.0011, .0005, under));
   } else {
     // the broken ends of bones
-    float hollow = smoothstep(1.2, 1.8, what), streak = n3(vRest * vec3(300., 40., 300.));
+    float hollow = smoothstep(1.2, 1.8, what), streak = noise(vRest * vec3(300., 40., 300.));
     vec3 bone = mix(vec3(.58, .44, .28), vec3(.82, .70, .50), streak);
     col = mix(bone, mix(vec3(.24, .02, .016), vec3(.60, .20, .13), n4), hollow);
     relief = streak * .001 + n4 * hollow * .003;
     bony = 1. - hollow;
   }
   // blood runs over all of it, least over bone. The more it was mauled, the more there is
-  float pool = n1 * .5 + n2 * .26 + n3(vRest * 17. + 70.) * .36 - mix(.64, .47, max(torn * .7, mashed)) - bony * .06 - relief * 9.;
+  float pool = n1 * .5 + n2 * .26 + noise(vRest * 17. + 70.) * .36 - mix(.64, .47, max(torn * .7, mashed)) - bony * .06 - relief * 9.;
   film = smoothstep(.0, .05, pool);
   float stain = smoothstep(-.16, .02, pool);
   col *= mix(vec3(1.), vec3(.74, .16, .12), stain * mix(.6, .85, mashed));
@@ -178,6 +182,8 @@ export function rawMaterial(b: Build) {
   m.customProgramCacheKey = () => 'raw';
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u);
+    withNoise(s);
+    withSmallCells(s);
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec3 tissue; varying vec3 vRest, vTissue;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = position; vTissue = tissue;');
