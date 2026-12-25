@@ -165,6 +165,11 @@ export const rich = {
       bump = (vec3(0, gx.y - .5, gx.x - .5) * w.x + vec3(gy.x - .5, 0, gy.y - .5) * w.y + vec3(gz.x - .5, gz.y - .5, 0) * w.z) * 2.0 * deep;
       float h = dot(vec3(gx.z, gy.z, gz.z), w);
       diffuseColor.rgb *= 1.0 + (h - .55) * (skin > .5 ? .16 : .34);
+    }
+    // white cloth that sends back nearly all light burns out, and loses its folds
+    if (fuzz > .0) {
+      diffuseColor.rgb *= 1.0 - .22 * smoothstep(.3, .75, grey(diffuseColor.rgb));
+      shut *= mix(1.0, shut, .6);
     }`,
 
   /** After wounds: torn cloth is not cloth any more. */
