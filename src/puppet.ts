@@ -44,7 +44,7 @@ import { Butcher, Remains } from './world/remains.ts';
 import { Bore, boreIn, borePars } from './world/bore.ts';
 import { Inside, peekIn, peekPars } from './world/inside.ts';
 import { screen } from './world/screen.ts';
-import { strands } from './world/strands.ts';
+import { strands, thin } from './world/strands.ts';
 import { swiftMaterial } from './world/swift.ts';
 
 /** Largest picture, in pixels across. */
@@ -409,7 +409,7 @@ export interface Shot3 {
 export interface Actor {
   object: Object3D;
   /** Switch between the full model and the lighter one. A new figure starts with the full one. */
-  detail(near: boolean): void;
+  detail(near: boolean, hair?: number): void;
   /** Vertices end up in world units: x right, y up, the ground at 0, z towards the viewer, the fight at z = 0. */
   pose(o: Shot3): void;
   /** The bone that carries the head, those that hang from it, and where the neck is on the model. */
@@ -976,11 +976,12 @@ export class Puppet {
     object.add(hollow.object);
     return {
       object,
-      detail: (near) => {
+      detail: (near, hair = 1) => {
         object.geometry = outline.geometry = near ? this.geometry : this.far;
         object.material = worn();
         if (hairs) {
           hairs.visible = near;
+          if (near) thin(hairs.geometry, hair);
           hairs.material = object.material;
         }
       },

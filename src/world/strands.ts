@@ -153,7 +153,8 @@ export function strands(body: BufferGeometry, face: Hairy): BufferGeometry | nul
   const usual = maybe.map((q) => q.light).sort((a, b) => a - b)[Math.floor(maybe.length * 0.8)];
   for (const q of maybe) if (q.light < usual * 0.72) brows.add(q.i, q.area);
 
-  const all: Hair[] = [];
+  const all: Hair[] = [],
+    head: Hair[] = [];
   /** A random place on one of the triangles. */
   const spot = (field: Field) => {
     const v = corners(field.pick(roll()));
@@ -217,7 +218,7 @@ export function strands(body: BufferGeometry, face: Hairy): BufferGeometry | nul
     // some stand off, most lie close
     const lift = (lip ? 0.2 : beard ? 0.42 : 0.11) + roll() ** 5 * 0.45,
       back = lift * 0.55 + (beard ? 0 : 0.12);
-    all.push({
+    head.push({
       ...grown,
       way,
       long: (beard ? 0.0085 : 0.019) * (0.55 + roll() * 0.8),
@@ -263,8 +264,18 @@ export function strands(body: BufferGeometry, face: Hairy): BufferGeometry | nul
         kind: LASH,
       });
     }
-  if (all.length < 50) return null;
-  return build(body, all, roll);
+  if (all.length + head.length < 50) return null;
+  const g = build(body, all.concat(head), roll);
+  g.userData.first = all.length;
+  return g;
+}
+
+/** Draw only some of the hair, for when the camera is not that close. `share` is 1 for all of it. It grows in no order,
+ *  so it only gets thinner. Brows and lashes always stay. */
+export function thin(hairs: BufferGeometry, share: number) {
+  const all = hairs.index!.count / EACH,
+    first = hairs.userData.first as number;
+  hairs.setDrawRange(0, Math.round(first + (all - first) * share) * EACH);
 }
 
 /** The same strands on a body that was cut into pieces: `piece` has the piece of every vertex of the body, and each piece
@@ -284,7 +295,9 @@ export function parted(hairs: BufferGeometry, piece: ArrayLike<number>, rig: num
 }
 
 /** Vertices of a strand: two strips that end in a point. */
-const ROW = 5;
+const ROW = 5,
+  /** Numbers in its list of triangles. */
+  EACH = 18;
 function build(body: BufferGeometry, all: Hair[], roll: () => number): BufferGeometry {
   const names = Object.keys(body.attributes),
     from = names.map((n) => body.attributes[n]),
@@ -293,7 +306,7 @@ function build(body: BufferGeometry, all: Hair[], roll: () => number): BufferGeo
         Kind = (own ? Float32Array : a.array.constructor) as Float32ArrayConstructor;
       return new BufferAttribute(new Kind(all.length * ROW * a.itemSize), a.itemSize, !own && a.normalized);
     }),
-    list = new Uint32Array(all.length * 18),
+    list = new Uint32Array(all.length * EACH),
     p = new Vector3(),
     m = new Vector3(),
     across = new Vector3();
@@ -331,8 +344,8 @@ function build(body: BufferGeometry, all: Hair[], roll: () => number): BufferGeo
     }
     // both sides of it, since each is only seen from the front
     [0, 1, 2, 2, 1, 3, 2, 3, 4].forEach((q, k) => {
-      list[s * 18 + k] = s * ROW + q;
-      list[s * 18 + 17 - k] = s * ROW + q;
+      list[s * EACH + k] = s * ROW + q;
+      list[s * EACH + EACH - 1 - k] = s * ROW + q;
     });
   });
   const g = new BufferGeometry();
