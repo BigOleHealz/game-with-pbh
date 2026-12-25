@@ -604,7 +604,17 @@ function slice(
     raw = redo(raw, 'raw');
     if (inside && line.length > 2)
       // one at a time: a cut through a lot of fur has more of them than a call can take
-      for (const v of face(store, line, c, seed, [n, U, V], [P, Q], inside, (v) => [along(v, U), along(v, V)], mouths))
+      for (const v of face(
+        store,
+        line,
+        c,
+        seed,
+        [n, U, V],
+        [P, Q],
+        inside,
+        (v) => [along(v, U), along(v, V)],
+        mouths,
+      ))
         raw.push(v);
   });
   const left = whole.filter((_, i) => whole[i - (i % 3)] !== whole[i - (i % 3) + 1]);
@@ -692,20 +702,35 @@ function scatter(m: ReturnType<typeof slice>, count: number) {
 }
 /** Give the vertices that a lighter list has made the pieces that the full one found. */
 function follow(m: ReturnType<typeof slice>, count: number, label: Uint8Array<ArrayBuffer>) {
-  const { store, skin } = m,
+  const { store, thin } = m,
+    skin = m.skin.concat(thin),
+    key = (v: number) => store.sameOf(v) * 256 + store.label[v - count],
     to = new Map<number, number>();
-  // most triangles at a cut still have a corner of the body itself
-  for (let turn = 0; turn < 3; turn++)
+  // most triangles at a cut still have a corner of the body itself, and the rest learn it from their neighbours
+  for (let news = true; news;) {
+    news = false;
     for (let i = 0; i < skin.length; i += 3) {
-      const t = skin.slice(i, i + 3),
-        known = t
-          .map((v) => (v < count ? label[v] : to.get(store.sameOf(v) * 256 + store.label[v - count])))
-          .find((l) => l !== undefined);
+      let known: number | undefined;
+      for (let k = i; k < i + 3; k++) known ??= skin[k] < count ? label[skin[k]] : to.get(key(skin[k]));
       if (known === undefined) continue;
-      for (const v of t) if (v >= count) to.set(store.sameOf(v) * 256 + store.label[v - count], known);
+      for (let k = i; k < i + 3; k++)
+        if (skin[k] >= count && !to.has(key(skin[k]))) {
+          to.set(key(skin[k]), known);
+          news = true;
+        }
     }
+  }
   store.label = store.label.map((l, i) => to.get(store.same[i] * 256 + l) ?? l);
   m.label = label;
+  // where it is too coarse to tell two pieces apart, a pinhole is better than skin that stretches from one to the other
+  const on = (v: number) => (v < count ? label[v] : store.label[v - count]),
+    own = (list: ArrayLike<number>) => (_: number, i: number) => {
+      const j = i - (i % 3);
+      return on(list[j]) === on(list[j + 1]) && on(list[j]) === on(list[j + 2]);
+    };
+  m.whole = m.whole.filter(own(m.whole));
+  m.skin = m.skin.filter(own(m.skin));
+  m.thin = thin.filter(own(thin));
 }
 
 /** The surfaces on both sides of a cut, as triangles. `line` is its outline, in no order, and `flat` says where in the
