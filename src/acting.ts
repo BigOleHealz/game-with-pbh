@@ -98,6 +98,8 @@ export interface Acting {
   loss: Act;
   /** From flat on their back to their feet, in the 20 frames that the rules give them. */
   rise?: Act;
+  /** How far their hips come up in one frame while they do, at most, if they are quicker about it than most. */
+  spring?: number;
   /** Beaten but still on their feet, waiting for the end. */
   beg: Pose;
   /** How they walk. With one, their feet stay where they are put and they jump, turn and fall as src/motion.ts and
@@ -159,7 +161,7 @@ const ease = (k: number) => k * k * (3 - 2 * k);
 
 const ASIDE: Flare = [9, 3.6, 9, 3.6];
 /** Which arm does the work in a blow: 0 is the near one, 1 the far one. */
-const working = ({ wind, hit }: Atk) => {
+export const working = ({ wind, hit }: Atk) => {
   const [near, far] = [2, 4].map((i) => Math.abs(hit[i] - wind[i]) + Math.abs(hit[i + 1] - wind[i + 1]));
   return near >= far ? 0 : 1;
 };

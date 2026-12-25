@@ -2,7 +2,19 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ankle, bend, coast, Footwork, type Gait, type Ground } from '../src/footwork.ts';
-import { clear, drape, leap, legsUp, prop, Recoil, sit, tumble } from '../src/motion.ts';
+import {
+  bent,
+  clear,
+  drape,
+  leap,
+  legsUp,
+  prop,
+  Recoil,
+  sit,
+  struck,
+  tumble,
+  type Struck,
+} from '../src/motion.ts';
 import { beatOf } from '../src/acting.ts';
 import { ace, dusty, folly, snooze, stache } from '../src/looks/acts.ts';
 import { rad } from '../src/rig.ts';
@@ -161,4 +173,16 @@ test('every 3D fighter gets up in a way of their own, and is on their feet in ti
     assert.equal(beatOf(way, 16)![1][10], 0, 'upright before they can be hit');
     assert.ok(beatOf(way, 20), 'and never without a pose');
   }
+});
+
+test('a harder blow bends a body further, wherever it lands', () => {
+  const rest = [4, -2, -30, 34, 40, 146, -16, -36, 25, -8, 0, 0],
+    far = (how: Struck, force: number) =>
+      struck(rest, how, bent(force)).reduce((sum, v, i) => sum + Math.abs(v - rest[i]), 0);
+  for (const how of ['high', 'up', 'mid', 'low', 'trip', 'behind'] as const) {
+    const steps = [0.12, 0.5, 0.7, 1].map((force) => far(how, force));
+    steps.forEach((v, i) => assert.ok(v > (steps[i - 1] ?? 40), `${how}: ${steps}`));
+  }
+  // back for the face, over for the belly
+  assert.ok(struck(rest, 'high', 1)[1] < -40 && struck(rest, 'mid', 1)[0] > 40);
 });
