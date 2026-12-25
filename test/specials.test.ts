@@ -214,6 +214,21 @@ test('a bear trap waits for someone to step in it, can be jumped, and there is o
   assert.ok(g.v.stun > 40 && !g.s.proj.length);
 });
 
+test('a trap laid under someone who is still caught in the last one gives them time to get off it', () => {
+  for (const leave of ['jump', 'block'] as const) {
+    const g = setup('dusty', 'vesna', 330);
+    let hits = 0;
+    for (let n = 0; n < 600; n++) {
+      const free = !g.v.reel;
+      if (g.f.st === 'idle' && !g.f.buf.length) g.use('dsp');
+      else if (!hits) g.step({}, { l: true });
+      else g.step({}, free ? (leave === 'jump' ? { u: true, r: true } : { d: true, r: true }) : {});
+      hits = g.only('hit').length;
+    }
+    assert.equal(hits, 1, leave);
+  }
+});
+
 test('the lasso brings anyone it catches within reach', () => {
   for (const gap of [220, 440]) {
     const g = hurt('dusty', 'bsp', 'sp', gap);

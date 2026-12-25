@@ -28,7 +28,7 @@ Nobody shares a punch or a kick, and `npm test` checks that. Give yours a reach 
 proj: { y: -150, speed: 14, box: [-25, -50, 50, 110] }
 ```
 
-It works on any move except the air attacks and `super`. When `sp` fires, a fighter can only have one shot out, and pressing special again does `fsp`. A shot that flies straight has to leave a way out besides blocking: either high enough to duck (its box ends above -213), or low enough to jump (its box starts below about -205). `test/fair.test.ts` checks that against every fighter. Powered up, it can be too big for that. A shot can also be a lob (`vy` and `g`), a trap (`speed: 0`, with `at`, `arm` and `life`) or a short-lived cloud (`life`).
+It works on any move except the air attacks and `super`. When `sp` fires, a fighter can only have one shot out, and pressing special again does `fsp`. A shot that flies straight has to leave a way out besides blocking: either high enough to duck (its box ends above -213), or low enough to jump (its box starts below about -205). `test/fair.test.ts` checks that against every fighter. Powered up, it can be too big for that. A shot can also be a lob (`vy` and `g`), a trap (`speed: 0`, with `at`, `arm` and `life`; it never catches someone still reeling from a trap) or a short-lived cloud (`life`).
 
 **Specials.** Give all four a different use, so that no one of them is always the best choice. `test/specials.test.ts` checks that none beats another at everything. These fields make them special, and work for any fighter:
 
