@@ -11,6 +11,7 @@ import {
   spread,
   strike,
   swung,
+  working,
   wring,
   type Act as Performance,
   type Expr,
@@ -24,7 +25,7 @@ import { ankle, bend, Footwork, type Spot } from './footwork.ts';
 import { closed, HANDS, mixed, type Hold } from './hands.ts';
 import { powerOf } from './impact.ts';
 import { LOOKS } from './looks/index.ts';
-import { CHARS, isSpecial, moveOf, type CharId, type Move } from './moves.ts';
+import { CHARS, isSpecial, moveOf, type CharId, type Move, type MoveId } from './moves.ts';
 import {
   bent,
   clear,
@@ -57,6 +58,7 @@ import {
 } from './rig.ts';
 import { drawScars } from './scars.ts';
 import { GRAB, HURL, LIFT, SMASH, type Fighter, type Sim } from './sim.ts';
+import { share, skin } from './touch.ts';
 import type { Act } from './ultimates/show.ts';
 import { reel } from './cinema.ts';
 import type { Lips } from './voice.ts';
@@ -72,6 +74,11 @@ export interface Hand extends Pt {
   z: number;
   k: number;
 }
+
+/** The end of an arm or a leg that hits someone. */
+type Striker = 'h1' | 'h2' | 'f1' | 'f2';
+/** Ticks after the pause in which a fist or foot is kept out of the body that it hit. */
+export const PARTING = 8;
 
 export interface Warp {
   turn: number;
@@ -885,12 +892,106 @@ export class FighterView {
       this.sunk += (sink - this.sunk) * (sink > this.sunk ? 0.7 : 0.4);
       this.hips = this.low - this.sunk - (m?.leap ? f.lift : 0);
     } else this.hips = this.low - f.y - f.lift - (this.sunk *= 0.6);
-    footing.feet.forEach((q, i) => {
+    this.stand(p, f);
+  }
+
+  /** Bend the legs so that the feet are where they were put, wherever the hips have gone. */
+  private stand(p: Pose, f: Fighter, again = false) {
+    const { look } = this,
+      hipX = f.x + (this.lunge + this.recoil.give.x) * f.face;
+    if (this.hips === undefined) return;
+    this.footing!.feet.forEach((q, i) => {
+      // on its way up, it has been held back once already
+      if (again && !this.footing!.down(i)) return;
       const at = ankle(q, f.face),
-        [a, b] = bend((at.x - hipX) * f.face - look.hips[i], this.hips! - 4 - ANKLE - at.up, D.thigh, D.shin),
+        [a, b] = bend(
+          (at.x - hipX) * f.face - look.hips[i],
+          this.hips! - 4 - ANKLE - at.up,
+          look.dim.thigh,
+          look.dim.shin,
+        ),
         n = 6 + i * 2;
       p[n] += (a - p[n]) * q.k;
       p[n + 1] += (b - p[n + 1]) * q.k;
+    });
+  }
+  /** Knocked aside by this much, along the floor. Their feet stay where they are. */
+  private slide(f: Fighter, by: number) {
+    this.recoil.give.x += by * f.face;
+    this.stand(this.pose, f, true);
+    this.solve(f);
+  }
+
+  /** The arm or leg that does the work in a blow: the one furthest ahead that isn't being stood on. The arm that swings
+   *  counts for more, since a rising fist is over their head by the time that the other one is in front. */
+  private striker(mv: MoveId): Striker {
+    const a = this.look.attacks[mv],
+      arm = working(a) ? 'h2' : 'h1',
+      feet: Striker[] = ['f1', 'f2'],
+      ahead = (k: Striker) => this.j[k].x * this.face + (k === arm ? 80 : 0),
+      kick = feet.filter((_, i) => a.still && !this.footing!.down(i)),
+      all: Striker[] = ['lk', 'clk', 'alk'].includes(mv) ? feet : ['h1', 'h2', ...kick];
+    return all.reduce((best, k) => (ahead(k) > ahead(best) ? k : best));
+  }
+  /**
+   * Bring a blow and the body it hit together, once both have been posed: the fist or foot stops on the skin, and both
+   * bodies give a little. Returns where that is. `y` is how high up the rules say it landed. Later, `t` ticks after the
+   * pause, it only keeps the limb out of the body while they part.
+   */
+  meet(f: Fighter, foe: FighterView, v: Fighter, y: number, dir: number, t = 0): Pt {
+    const size = CHARS[foe.ch].height / 300,
+      { look } = this,
+      place = (y: number) => skin(foe.j, y, f.x, dir, size);
+    if (!this.footing || moveOf(this.ch, f.mv!, f.amp).roll || f.rot) return place(y);
+    const limb = this.striker(f.mv!),
+      foot = limb[0] === 'f',
+      end = this.j[limb],
+      chin = foe.j.head.y + 12 * size,
+      // a rising fist is past the chin by now, and a falling one is on its way to the floor
+      high =
+        end.y < chin && y < foe.j.hip.y - 20
+          ? Math.max(chin, y - 80)
+          : clamp((end.y + y) / 2, y - 46, y + 40);
+    let at = place(high);
+    // a blade goes on through
+    if (look.armed && !foot) return at;
+    const reach = foot ? 24 : 12,
+      over = () => (this.j[limb].x - (at.x - dir * reach)) * dir;
+    if (t && over() <= 0) return at;
+    if (!t) {
+      const { own, theirs } = share(over());
+      this.lunge += own;
+      if (f.y >= 0) this.stand(this.pose, f, true);
+      this.solve(f);
+      if (theirs && foe.footing) foe.slide(v, theirs * dir);
+      at = place(high);
+    }
+    this.reach(limb, { x: at.x - dir * reach, y: at.y }, 1 - (t / PARTING) ** 2);
+    this.solve(f);
+    return at;
+  }
+  /** Bend an arm or a leg so that its end is somewhere, or points there if that is too far away. */
+  private reach(limb: Striker, to: Pt, k: number) {
+    const leg = limb[0] === 'f',
+      n = limb[1] === '1' ? 0 : 1,
+      at = (leg ? 6 : 2) + n * 2,
+      { dim: D } = this.look,
+      p = this.pose,
+      up = (leg ? D.thigh : D.ua) * this.puff,
+      low = (leg ? D.shin : D.fa) * this.puff,
+      joint = this.j[leg ? (n ? 'k2' : 'k1') : n ? 'e2' : 'e1'],
+      whole = (p[at] - p[10]) * rad,
+      dx = (to.x - joint.x) * this.face + Math.sin(whole) * up,
+      dy = to.y - joint.y + Math.cos(whole) * up,
+      long = clamp(Math.hypot(dx, dy) / (up + low), 0.45, 0.995) * (up + low),
+      // knees bend one way, and elbows the other
+      bent = Math.acos(clamp((up * up + long * long - low * low) / (2 * up * long), -1, 1)) * (leg ? 1 : -1),
+      way = Math.atan2(dx, dy),
+      a = way + bent,
+      b = Math.atan2(Math.sin(way) * long - Math.sin(a) * up, Math.cos(way) * long - Math.cos(a) * up);
+    [a, b].forEach((w, i) => {
+      const turn = w / rad + p[10] - p[at + i];
+      p[at + i] += (turn - 360 * Math.round(turn / 360)) * k;
     });
   }
 
