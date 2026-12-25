@@ -748,7 +748,7 @@ export class Sim {
         break;
       case 'land':
         f.vx = 0;
-        if (--f.stun <= 0) this.set(f, 'idle');
+        if (--f.stun <= 0) this.stand(f, i);
         break;
       case 'attack':
         this.tickAttack(f, i, live);
@@ -773,7 +773,7 @@ export class Sim {
         break;
       case 'grab':
         f.vx = f.t < GRAB.from ? f.face * 5 : f.vx * 0.7;
-        if (f.t >= GRAB.end) this.set(f, 'idle');
+        if (f.t >= GRAB.end) this.stand(f, i);
         break;
       case 'throw':
         this.toss(f, o);
@@ -782,16 +782,21 @@ export class Sim {
       case 'block':
       case 'part':
         f.vx *= 0.86;
+        // the next blow of a string can be blocked at another height than the last, and from the other side
+        if (f.st === 'block') {
+          f.low = i.d;
+          f.face = o.x >= f.x ? 1 : -1;
+        }
         // pushed off in the air, they come down first
         if (--f.stun <= 0 && f.y >= 0) {
-          this.set(f, 'idle');
+          this.stand(f, i);
           f.safe = SAFE;
         }
         break;
       case 'asleep':
         f.vx *= 0.8;
         if (--f.stun <= 0) {
-          this.set(f, 'idle');
+          this.stand(f, i);
           f.safe = SAFE;
           f.awake = AWAKE;
         }
@@ -820,12 +825,12 @@ export class Sim {
         f.vx = f.rollDir * ROLL.speed * (k < 1 ? 1 : 0.2);
         // from flat on their back, heels over head and onto their feet
         f.rot = k < 1 ? (f.rollDir === f.face ? 450 * k - 90 : -90 - 270 * k) : 0;
-        if (f.t >= ROLL.end) this.set(f, 'idle');
+        if (f.t >= ROLL.end) this.stand(f, i);
         break;
       }
       case 'getup':
         if (f.t > RISE.up) {
-          this.set(f, 'idle');
+          this.stand(f, i);
           f.safe = SAFE;
         }
         break;
@@ -874,6 +879,14 @@ export class Sim {
     const x = f.x + f.vx;
     f.x = this.arena.clamp(x);
     if (x !== f.x && f.st === 'launched' && f.y < 0) this.splat(f, o);
+  }
+
+  /** Free to act again. An attack can land on this very tick, so they already face whoever it comes from, and
+   *  crouch if down is held: otherwise no way of holding back would block it. */
+  private stand(f: Fighter, i: Input) {
+    f.face = this.f[other(f.id)].x >= f.x ? 1 : -1;
+    f.low = i.d;
+    this.set(f, i.d ? 'crouch' : 'idle');
   }
 
   /** Fighter v flies into the wall. Whoever threw them there gets the credit, within the limits of a combo. */
@@ -1199,8 +1212,7 @@ export class Sim {
       if (next >= 0 && this.start(f, f.buf.splice(0, next + 1)[next])) return;
     }
     if (f.t >= m.s + m.a + m.r) {
-      f.low = i.d;
-      this.set(f, i.d ? 'crouch' : 'idle');
+      this.stand(f, i);
     }
   }
 
@@ -1561,6 +1573,8 @@ export class Sim {
   ): boolean {
     if (this.floored(v) || ['held', 'throw', 'dead'].includes(v.st) || v.hidden || v.lock) return false;
     if (this.spent(v)) return false;
+    // what can't be blocked has to be jumped. That works even for someone it was timed to meet as they get up
+    if (m.lvl === 'crush' && (v.safe || v.st === 'jump' || airborne(v.mv))) return false;
     const now = v.st === 'attack' ? this.move(v) : null;
     if (now?.ghost && v.t >= now.ghost[0] && v.t < now.ghost[1]) return false;
     f.landed = true;
