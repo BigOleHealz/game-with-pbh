@@ -502,13 +502,32 @@ const SHAPES = {
       ),
     ),
   ],
+  // a playing card. The other side says who wins
+  card: () => [
+    dye(slab(30, 44, 1.6, 0.8), '#f6efdf'),
+    dye(at(slab(25, 39, 0.8, 0.4), 0, 0, -0.9), '#157a5c'),
+    ...[-1, 0, 1].map((i) => dye(at(slab(9, 9, 0.8, 0.4), 0, i * 12, -1.5, 0, 0, Math.PI / 4), '#d9a93f')),
+    dye(at(slab(13, 13, 0.8, 0.4), 0, 0, 1, 0, 0, Math.PI / 4), '#c4122e'),
+    ...[-1, 1].map((s) => dye(at(slab(5, 5, 0.8, 0.4), s * 9.5, s * 16, 1, 0, 0, Math.PI / 4), '#c4122e')),
+  ],
+  // a two-foot handsaw, held at the origin, with its teeth down
+  saw: () => [
+    dye(at(slab(214, 30, 2.4, 1), 126, 0, 0, 0, 0, 0.035), '#b9c2cc'),
+    dye(at(slab(190, 20, 2.8, 1), 116, -10, 0), '#a4aebb'),
+    ...Array.from({ length: 24 }, (_, i) =>
+      dye(at(new ConeGeometry(5.4, 13, 4), 26 + i * 8.6, -25, 0, 0, 0, Math.PI), i % 5 ? '#d5dce4' : '#7a1220'),
+    ),
+    tube([v(20, 14, 0), v(4, 20, 0), v(-12, 10, 0), v(-14, -12, 0), v(0, -24, 0), v(20, -18, 0)], 7, '#5e3018', 40),
+    dye(at(slab(22, 34, 9, 3), 20, -2, 0), '#6e3a1e'),
+    ...[-9, 7].map((y) => ball(3.4, '#d9a93f', 21, y, 4.6)),
+  ],
   steerA: () => steer(1),
   steerB: () => steer(-1),
   ...CRITTERS,
 } satisfies Record<string, () => BufferGeometry[]>;
 export type PropId = keyof typeof SHAPES;
 
-const METAL = new Set<PropId>(['clock', 'zip', 'tab']);
+const METAL = new Set<PropId>(['clock', 'zip', 'tab', 'saw']);
 
 /** Nothing anyone brings to a killing is new: colours fade in patches, dirt settles in, and old blood stays. */
 function worn(m: MeshStandardMaterial) {

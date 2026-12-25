@@ -121,11 +121,13 @@ test('every plain shot that flies straight can be ducked or jumped by everyone',
 });
 
 test('the hardest CPU has an answer to one shot over and over', () => {
-  for (const id of ['ace', 'vesna', 'dusty'] as const) {
+  // by name, so that a new fighter doesn't change which matches these are
+  const as: CharId[] = ['vesna', 'gozan', 'dusty', 'ace', 'stache', 'snooze'];
+  for (const id of ['ace', 'vesna', 'dusty', 'folly'] as const) {
     let won = 0;
     const N = 12;
     for (let seed = 1; seed <= N; seed++) {
-      const s = new Sim(id, ROSTER[seed % ROSTER.length], seed), cpu = new AI(1, CPU.nightmare);
+      const s = new Sim(id, as[seed % as.length], seed), cpu = new AI(1, CPU.nightmare);
       for (let n = 0; n < 72000 && s.f.every((f) => f.wins < 2); n++) {
         s.step([{ ...noInput(), press: n % 12 ? null : 'sp' }, cpu.think(s)]);
         s.ev.length = 0;

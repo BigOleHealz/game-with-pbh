@@ -223,3 +223,63 @@ export const snooze: Basics = {
     hands: 'splay',
   },
 };
+
+/** A hand held out behind, palm up, as if none of this were their doing. */
+const FLAIR: Pose = [-84, -128];
+/** Never square on, always with a flourish, and never where you would put your guard. */
+export const folly: Basics = {
+  // two fingers
+  lp: {
+    wind: [-2, 4, 40, 150, ...FLAIR, -18, -34, 24, -8, 0, 0],
+    hit: [22, -8, 98, 102, ...FLAIR, -40, -50, 46, 0, 0, 0],
+    hands: 'point',
+  },
+  // the whole arm, right round, with the hand open
+  hp: {
+    wind: [-20, -10, -150, -168, 60, 128, -10, -26, 40, -20, 0, 0],
+    hit: [26, 8, 104, 98, -96, -110, -44, -56, 62, 4, 0, 0],
+    follow: [44, 18, 40, 8, -120, -150, -46, -60, 72, 10, 0, 0],
+    hands: 'splay',
+  },
+  // skirts out, toe up
+  lk: {
+    wind: [18, 10, -40, -70, -46, -76, 84, -54, -10, -30, 0, 0],
+    hit: [-16, 14, -58, -84, -62, -90, 88, 104, -16, -20, 0, 0],
+    still: true,
+  },
+  cl: {
+    wind: [30, -8, -40, 40, ...FLAIR, ...CROUCH, 0, 0],
+    hit: [52, -26, 74, 60, ...FLAIR, ...CROUCH, 0, 0],
+    hands: 'pinch',
+  },
+  // hands down, heels over
+  chp: {
+    wind: [70, -10, 60, 40, 30, 10, 30, -60, -20, -80, 20, 0],
+    hit: [-20, 30, 176, 178, 160, 168, 150, 158, 70, 84, 150, 0],
+    follow: [-10, 10, 172, 176, 168, 172, 110, 120, 30, 40, 215, 0],
+    still: true,
+    hands: 'splay',
+  },
+  clk: {
+    wind: [34, -14, 20, 90, ...FLAIR, 40, -80, 30, -90, 0, 0],
+    hit: [-44, 34, -70, -40, -100, -60, 84, 90, 40, -96, 0, 0],
+    still: true,
+  },
+  alp: {
+    wind: [-6, 0, 140, 190, ...FLAIR, 40, -60, 70, -60, 0, 0],
+    hit: [36, -14, 72, 62, ...FLAIR, 10, -80, 60, -70, 0, 0],
+    hands: 'point',
+  },
+  // a split
+  alk: {
+    wind: [0, 0, 90, 130, -80, -120, 110, -40, 100, -60, 0, 0],
+    hit: [6, 0, 100, 110, -100, -110, 92, 94, -88, -92, 0, 0],
+    still: true,
+  },
+  // head over heels, bells first
+  ahp: {
+    wind: [20, 20, 110, 150, 100, 140, 100, -40, 90, -50, 40, 0],
+    hit: [40, 24, -60, -90, -70, -100, 60, -60, 40, -80, 62, 0],
+    still: true,
+  },
+};

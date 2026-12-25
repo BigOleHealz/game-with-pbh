@@ -5,6 +5,7 @@
  *   npm run balance -- --matches 500     quicker, noisier
  *   npm run balance -- --seed 7 --skill 0.42
  *   npm run balance -- --stage lake      only that arena
+ *   npm run balance -- --fighter nova    only the pairings with that fighter, after changing nobody else
  *
  * Exits with code 1 if a pairing is outside the limits below. The same seed gives the same result.
  */
@@ -140,6 +141,7 @@ async function main() {
       seed: { type: 'string', default: '1' },
       skill: { type: 'string', default: '0.55' },
       stage: { type: 'string' },
+      fighter: { type: 'string' },
     },
   });
   const matches = Number(values.matches),
@@ -157,7 +159,10 @@ async function main() {
   // every stage counts: a hazard can favor one side or one fighter
   const stages = (Object.keys(STAGES) as StageId[]).filter((s) => !values.stage || s === values.stage);
   if (!stages.length) throw new Error(`--stage wants one of ${Object.keys(STAGES).join(', ')}`);
-  const pairs = ids.flatMap((a, i) => ids.slice(i).map((b) => [a, b] as const));
+  const pairs = ids
+    .flatMap((a, i) => ids.slice(i).map((b) => [a, b] as const))
+    .filter((p) => !values.fighter || p.some((id) => id === values.fighter));
+  if (!pairs.length) throw new Error(`--fighter wants one of ${ids.join(', ')}`);
   for (const stage of stages)
     for (const [a, b] of pairs) {
       const mirror = a === b;

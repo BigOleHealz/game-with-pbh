@@ -394,7 +394,14 @@ export class AI {
     if (m.parry) return 0; // only as an answer
     if (m.rest) return d > 420 && !o.hidden ? 0.8 : 0;
     if (shot) {
-      if (!shot.speed) return d > 240 && !s.proj.some((p) => p.owner === f.id && !p.vx) ? 1 : 0;
+      if (!shot.speed) {
+        const out = s.proj.find((p) => p.owner === f.id && !p.vx);
+        if (!out) return d > 240 ? 1 : 0;
+        // worth trading places with if it is on their other side, or if they are too close for comfort
+        if (trait.kind !== 'swaps' || !f.pips) return 0;
+        const behind = (out.x - o.x) * f.face;
+        return behind > 40 && behind < 230 ? 1.3 : d < 130 && Math.abs(out.x - o.x) > 260 ? 0.5 : 0;
+      }
       if (shot.g) return Math.abs(d - lands(shot) + 60) < 150 ? 1.2 : 0;
       if (shot.life) return d > 110 && d < 90 + shot.speed * shot.life ? 1 : 0;
       return d > 230 && (trait.kind !== 'ammo' || f.pips) ? 1.4 : 0;

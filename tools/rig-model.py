@@ -421,18 +421,27 @@ for name, a, b, parent in BONES:
         e.parent = rig.data.edit_bones[parent]
 bpy.ops.object.mode_set(mode="OBJECT")
 # Blender's bone heat gives up on a mesh with holes and cuts, so a whole and simpler copy gets it and passes it on.
-whole = full.copy()
-whole.data = full.data.copy()
-bpy.context.scene.collection.objects.link(whole)
-bpy.context.view_layer.objects.active = whole
-d = whole.modifiers.new("d", "DECIMATE")
-d.ratio = min(1, 60000 / len(whole.data.polygons))
-bpy.ops.object.modifier_apply(modifier="d")
-bpy.ops.object.select_all(action="DESELECT")
-whole.select_set(True)
-rig.select_set(True)
-bpy.context.view_layer.objects.active = rig
-bpy.ops.object.parent_set(type="ARMATURE_AUTO")
+# Clothes in thin layers defeat it too, and then it gets a copy that has them all melted together.
+for melted in (False, True):
+    whole = full.copy()
+    whole.data = full.data.copy()
+    bpy.context.scene.collection.objects.link(whole)
+    bpy.context.view_layer.objects.active = whole
+    if melted:
+        m = whole.modifiers.new("m", "REMESH")
+        m.mode, m.voxel_size = "VOXEL", 0.011
+        bpy.ops.object.modifier_apply(modifier="m")
+    d = whole.modifiers.new("d", "DECIMATE")
+    d.ratio = min(1, 60000 / len(whole.data.polygons))
+    bpy.ops.object.modifier_apply(modifier="d")
+    bpy.ops.object.select_all(action="DESELECT")
+    whole.select_set(True)
+    rig.select_set(True)
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.object.parent_set(type="ARMATURE_AUTO")
+    if melted or any(g.weight > 0.01 for v in whole.data.vertices for g in v.groups):
+        break
+    bpy.data.objects.remove(whole)
 
 # Every vertex as a row of weights, one column per bone.
 names = [b[0] for b in BONES]
