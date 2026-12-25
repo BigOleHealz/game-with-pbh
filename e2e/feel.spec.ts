@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { run, setup } from './drive.ts';
+import { coarse, run, setup } from './drive.ts';
 
 test('controllers shake harder for harder hits, and ones that cannot shake do no harm', async ({ page }) => {
   const errors: string[] = [];
@@ -194,6 +194,7 @@ test('everything that can be thrown draws in the hands, in the air, stuck to som
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   page.on('pageerror', (e) => errors.push(e.message));
   await setup(page);
+  await coarse(page);
   const r = await run(page, (w) => {
     const g = w.g, out: Record<string, { hurt: boolean; stuck: boolean; said: boolean }> = {};
     let press: string | null = null;

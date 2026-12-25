@@ -49,5 +49,7 @@ export const setup = async (page: Page) => {
   await page.waitForFunction(() => 'g' in window);
   await page.evaluate(() => { const g = (window as any).g; g.draw = g.render; g.render = () => {}; });
 };
+/** For tests that draw whole scenes: without a graphics card, a quarter of the usual pixels saves most of the time. */
+export const coarse = (page: Page) => run(page, (w) => { w.settings.quality = 'low'; w.g.setQuality(); });
 /** Runs in the page, where setup put its helpers on window. */
 export const run = <T,>(page: Page, f: (w: any) => T) => page.evaluate(`(${f})(window)`) as Promise<T>;

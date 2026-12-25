@@ -1,12 +1,7 @@
-import { expect, test } from '@playwright/test';
-import type { Page } from '@playwright/test';
-import { run, setup as start } from './drive.ts';
+import { expect, test, type Page } from '@playwright/test';
+import { coarse, run, setup as start } from './drive.ts';
 
-/** These tests draw whole scenes without a graphics card, so they draw them at a quarter of the usual pixels. */
-const setup = async (page: Page) => {
-  await start(page);
-  await run(page, (w) => { w.settings.quality = 'low'; w.g.setQuality(); });
-};
+const setup = async (page: Page) => { await start(page); await coarse(page); };
 
 for (const [who, foe] of [['vesna', 'gozan'], ['gozan', 'vesna']])
   test(`${who}'s new finishers play as cutscenes, and the secret is remembered`, async ({ page }) => {
