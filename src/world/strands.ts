@@ -9,7 +9,9 @@ import { clamp } from '../rig.ts';
 /** Strands for each square unit of scalp and of eyebrow, and the most hair on one head. */
 const DENSE = 95000,
   BROWS = 620000,
-  MOST = 11000;
+  MOST = 11000,
+  /** Fur has longer and thicker strands, which cost more each. */
+  FURRY = 4000;
 /** Texture pixels to look at when finding the hair. */
 const SEEN = 1024;
 /** How far around a place locks are compared to tell which way they lie, in model units. */
@@ -185,7 +187,7 @@ export function strands(body: BufferGeometry, face: Hairy): BufferGeometry | nul
     [mx, my, half] = face.mouth,
     b1 = new Vector3(),
     b2 = new Vector3();
-  for (let s = Math.min(MOST, Math.round(hair.size * DENSE)); s > 0; s--) {
+  for (let s = Math.min(fur ? FURRY : MOST, Math.round(hair.size * DENSE)); s > 0; s--) {
     const grown = spot(hair),
       { at, n } = grown;
     if (sleek) {
@@ -213,7 +215,7 @@ export function strands(body: BufferGeometry, face: Hairy): BufferGeometry | nul
       // short round the eyes and the mouth
       const long = (at.z > 0.2 && at.y > fur[3] ? 0.024 : 0.046) * (0.6 + roll() * 0.8),
         lift = 0.12 + roll() * 0.4;
-      head.push({ ...grown, way, long, thick: 0.0008, rise: [lift, lift * 1.1] });
+      head.push({ ...grown, way, long, thick: 0.0009, rise: [lift, lift * 1.1] });
       continue;
     }
     // which way the surface bends least: along the locks
