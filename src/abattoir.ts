@@ -1620,7 +1620,7 @@ function finisher(s: Shared): Prop<Feast> {
       }
       rig.position.z = 26;
       if (n < caught.to) {
-        rig.position.x = sim.arena.clamp(w.x + w.face * caught.x, 130);
+        rig.position.x = sim.arena.clamp(w.x + w.face * caught.x, caught.room ?? 130);
         rig.position.y = caught.height + HANG + 700 * (1 - smooth((n - 18) / 36));
       } else
         rig.position.set(v.x, ready + (n > kill.at + 24 ? Math.min(900, (n - kill.at - 24) * 9) : 0), 26);

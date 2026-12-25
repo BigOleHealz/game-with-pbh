@@ -233,10 +233,12 @@ export const STAGES = {
         { do: 'hit', at: 22, y: -190, gore: 3, kind: 'blunt' },
         { do: 'lift', from: 22, to: 62, over: 26, height: 305, turn: -90 },
         { do: 'act', at: 54, st: 'hurl' },
-        { do: 'fly', from: 63, to: 74, x: 190, height: 130, turn: 0 },
+        { do: 'fly', from: 63, to: 74, x: 190, height: 130, turn: 0, room: 205 },
         { do: 'hit', at: 75, y: -340, gore: 8, kind: 'slash' },
         { do: 'act', at: 92, st: 'win' },
-        { do: 'fly', from: 76, to: 130, x: 200, height: 175, turn: 0 },
+        { do: 'fly', from: 76, to: 130, x: 225, height: 175, turn: 0, room: 205 },
+        // the winner stands back, to leave room for what comes down
+        { do: 'close', from: 108, to: 160, gap: 225 },
         { do: 'strain', from: 84, to: 158, every: 7, y: -370 },
         // one good slap for the label
         { do: 'act', at: 288, st: 'hurl' },
