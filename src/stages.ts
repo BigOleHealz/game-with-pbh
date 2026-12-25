@@ -174,8 +174,8 @@ export const STAGES = {
         half: 72,
         height: 88,
         hp: 2,
-        back: 600,
-        lift: { dmg: 19, slam: 23, speed: 25, kb: 19 },
+        back: 780,
+        lift: { dmg: 17, slam: 22, speed: 25, kb: 19 },
       })),
       // slow, and it hurts
       ...[-665, 665].map((x) => ({

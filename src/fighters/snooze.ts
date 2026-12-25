@@ -12,7 +12,7 @@ export const snooze: CharDef = {
   jump: 18.5,
   half: 38,
   height: 318,
-  dmgTaken: 0.687,
+  dmgTaken: 0.677,
   moves: {
     ...brawler,
     // a slap, without looking
@@ -147,7 +147,7 @@ export const snooze: CharDef = {
       s: 16,
       dmg: 9,
       hs: 25,
-      proj: { y: -180, speed: 9, box: [-32, -45, 64, 100] },
+      proj: { y: -155, speed: 9, box: [-32, -45, 64, 100] },
     },
     fsp: { ...brawler.fsp, name: 'SLEEPWALK' },
     // flat on the floor, with everything going over his head
@@ -170,7 +170,7 @@ export const snooze: CharDef = {
       name: 'BIG YAWN',
       s: 18,
       a: 2,
-      r: 23,
+      r: 28,
       dmg: 4,
       box: [0, 0, 0, 0],
       kb: 2,
@@ -181,7 +181,7 @@ export const snooze: CharDef = {
     },
   },
   amped: {
-    sp: { dmg: 14, kd: true, proj: { y: -180, speed: 13, box: [-54, -75, 108, 160] } },
+    sp: { dmg: 14, kd: true, proj: { y: -155, speed: 13, box: [-54, -75, 108, 160] } },
     fsp: { dmg: 18, adv: 24, gore: 6 },
     dsp: { rest: { meter: 0, hp: 12 }, duck: 0.26 },
     bsp: { dmg: 8, gore: 2, proj: { y: -210, speed: 6, life: 80, box: [-85, -90, 170, 210] } },

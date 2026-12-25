@@ -29,7 +29,8 @@ Your browser opens on the title screen. Chrome is the best bet for frame rate.
 | Powered-up special, for a third of the meter | `G` + `R` | `K` + `I` |
 | Ultra, when the meter is full | `T` | `O` |
 
-- Hold back to block. Crouch-block sweeps, stand to block jump attacks.
+- Hold back to block. Crouch-block sweeps, stand to block jump attacks. Between the blows of a string you can change from one to the other.
+- **Shots:** duck the fastball and the horseshoe, and jump the crescent, the slipper and the waves along the ground.
 - **Parry:** press back just before a hit lands, instead of holding it. It costs no health, you recover first, and whoever hit you is left open for a moment. Tapping back over and over never works.
 - **Getting up:** hold forward or back while you are on the floor to roll that way, even past someone standing over you. A roll is slower than getting up on the spot, and its last moments can be hit or thrown.
 - **Combo breaker:** press light + kick while you are being hit to burst out for half the meter, from the second hit on. The meter bar flickers white when you can. Ultras can't be broken.
@@ -52,7 +53,7 @@ Your browser opens on the title screen. Chrome is the best bet for frame rate.
 - **Specials:** hold a direction and press special. There are no other stick motions to learn. Each fighter's four are listed below and in the pause menu's move list.
 - **Powered-up specials:** press heavy + special together, with a direction or without, to spend a third of the meter on a stronger version. The meter bar is split into thirds. Three powered-up specials cost as much as one ultra.
 - **Chains:** any attack that connects goes straight into a stronger one: light, kick, heavy, special, ultra. Up to three lights in a row. Press the next button early and it waits its turn.
-- **Air combos:** when a launcher hits, hold up to jump after them, then light, kick, heavy. The heavy slams them into the floor and they bounce, so there is time for more.
+- **Air combos:** when a launcher hits, hold up to jump after them, then light, kick, heavy. The heavy slams them into the floor and they bounce, so there is time for more. The same attack twice in a row, and they fall out of it.
 - Light, heavy and kick are different attacks in the air. The harder the attack, the longer you are open if it misses.
 - **Counter hits:** hit someone while they wind up or swing and it does 20% more damage and stuns for longer. You will see a blue flash and hear a rising note.
 - **Rounds:** best of three, 60 seconds each, and the last ten count down aloud. If time runs out, more health wins. A double knockout or a dead heat goes to sudden death: one point of health each and 15 seconds, so the first clean hit takes it.
