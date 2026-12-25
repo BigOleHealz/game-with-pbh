@@ -85,6 +85,8 @@ type Seen = Pick<Fighter, 'st' | 'mv' | 'amp' | 't' | 'stun' | 'y' | 'hidden' | 
  * One that only answers the CPU's own attack is no habit: that is good blocking.
  */
 type Habit = MoveId | 'shot' | 'answer';
+/** What it can answer with. */
+type Blow = 'lp' | 'lk' | 'hp' | 'chp' | 'fsp';
 /** Free to start something. */
 const FREE = ['idle', 'walk', 'crouch', 'dash'];
 
@@ -134,6 +136,11 @@ export class AI {
   private quiet = 0;
   /** Its last blow was blocked, and it has not moved since. */
   private blocked = false;
+  /** Up against someone who mixes lobs with straight shots, where hurrying in only means walking into one. */
+  private lobs = false;
+  /** The answer it is trying to a repeated attack and from how far, and the ones that have already lost to it. */
+  private trying: string | null = null;
+  private failed: string[] = [];
   private hitting = false;
   constructor(id: 0 | 1, level: number | Level = 0.55) {
     this.id = id;
@@ -145,7 +152,15 @@ export class AI {
     const i = this.decide(s);
     // the screen stops as an ultimate begins. Nobody mashes into that: they watch, and hold a direction
     if (this.level && s.freeze > 0) i.press = null;
+    if (this.level?.counter && !i.press) this.steady(s.f[this.id], i);
     return i;
+  }
+
+  /** Letting go of a direction and pressing it again is a dash, often out of a block or into a shot.
+   *  The other direction for a moment in between makes it two plain steps. */
+  private steady(f: Fighter, i: Input) {
+    const way = i.r && !f.prevR ? 1 : i.l && !f.prevL ? -1 : 0;
+    if (way && f.tapT > 1 && f.tapDir === way) [i.l, i.r] = [i.r, i.l];
   }
 
   private decide(s: Sim): Input {
@@ -186,8 +201,11 @@ export class AI {
     else if (!this.stuck && s.breakable(f)) {
       // half an ultimate is a lot to pay, unless they are losing
       this.stuck = true;
-      const i = noInput();
-      if (s.rnd() < this.skill * (f.meter >= 100 ? 0.15 : f.hp < 45 ? 0.6 : 0.25)) i.press = 'th';
+      const i = noInput(),
+        // trap after trap won't let go by itself
+        trapped = this.level?.counter && this.shooter() && !!o.mv && moveOf(o.ch, o.mv).proj?.speed === 0;
+      if (s.rnd() < this.skill * (trapped ? 0.9 : f.meter >= 100 ? 0.15 : f.hp < 45 ? 0.6 : 0.25))
+        i.press = 'th';
       return i;
     }
     this.stalk = o.reel || f.reel ? 0 : Math.max(0, this.stalk - 1);
@@ -215,7 +233,8 @@ export class AI {
     if (flee && s.phase === 'fight' && !['attack', 'lift', 'hurl', 'smash', 'grab', 'throw'].includes(f.st)) {
       if (this.fled !== flee) this.wary = s.rnd() < 0.3 + this.skill * 0.7;
       this.fled = flee;
-      if (this.wary) {
+      // not into a shot, for one that counters
+      if (this.wary && !(this.level?.counter && !this.lobs && this.coming(s, f))) {
         const i = noInput(),
           side = f.x === flee.x ? (this.id ? 1 : -1) : Math.sign(f.x - flee.x);
         if (trap && Arena.speed(trap)) i.u = true;
@@ -232,7 +251,11 @@ export class AI {
     if (--this.t > 0) {
       const p = { ...this.plan };
       this.plan.press = null;
-      if (this.fumble > 0 && --this.fumble === 1) p[back] = false;
+      if (this.fumble > 0 && --this.fumble === 1) {
+        p[back] = false;
+        // so that pressing it again is not a dash
+        if (this.level?.counter) p[fwd] = true;
+      }
       return p;
     }
     const r = () => s.rnd();
@@ -278,10 +301,17 @@ export class AI {
     const crush =
       (rock && Math.abs(rock.x - f.x) < 330) || (o.st === 'smash' && d < 240) || (o.st === 'hurl' && d < 330);
     const m = o.mv ? moveOf(o.ch, o.mv, o.amp) : null;
+    const flying = this.level?.counter ? this.coming(s, f) : undefined;
     const danger =
       crush ||
-      (o.st === 'attack' && m && o.t < m.s + m.a && d < this.threat(f, o, m)) ||
-      s.proj.some((p) => p.owner !== this.id && p.vx && p.t >= see && Math.abs(p.x - f.x) < 260);
+      (o.st === 'attack' && m && o.t < m.s + m.a && d < this.threat(f, o, m) && !this.later(f, m, d)) ||
+      s.proj.some(
+        (p) =>
+          p.owner !== this.id &&
+          p.vx &&
+          p.t >= see &&
+          Math.abs(p.x - f.x) < (this.level?.counter ? this.brace(f, p) : 260),
+      );
     const snare = s.proj.some(
       (p) =>
         p.owner !== this.id &&
@@ -290,8 +320,11 @@ export class AI {
         (p.x - f.x) * (o.x - f.x) > 0 &&
         Math.abs(p.x - f.x) < 170,
     );
-    if (danger && r() < this.skill) {
-      this.defend(s, f, o, d, i, fwd, back, !!crush, m);
+    if (flying && !crush && this.over(f, flying) === 'duck') {
+      i.d = true;
+      this.t = Math.ceil((Math.abs(flying.x - f.x) + 60) / Math.abs(flying.vx));
+    } else if (danger && r() < this.skill) {
+      this.defend(s, f, o, d, i, fwd, back, !!crush, flying ? moveOf(flying.ch, flying.mv, flying.amp) : m);
       // and an ultimate is blocked until it is over
       if (this.level && o.mv === 'super' && m) this.t = s.freeze + m.s + m.a;
     } else if (snare && f.st !== 'jump' && r() < this.skill) {
@@ -429,6 +462,45 @@ export class AI {
     return m.proj?.speed ? 560 : 290;
   }
 
+  /** Whether a shot being thrown will be seen in flight in time to block it, so that there is time to keep coming. */
+  private later(f: Fighter, m: Move, d: number): boolean {
+    const l = this.level!,
+      v = m.proj?.speed;
+    return (
+      !!l?.counter && !!v && !this.lobs && (d - 90 - this.edge(f, m)) / (v + CHARS[f.ch].speed) > l.see + 4
+    );
+  }
+  /** How far off the middle of a shot is when it touches them. */
+  private edge(f: Fighter, m: Move): number {
+    const [x, , w] = m.proj!.box;
+    return Math.max(-x, x + w) + CHARS[f.ch].half;
+  }
+  /** The nearest shot that is about to land. */
+  private coming(s: Sim, f: Fighter): Proj | undefined {
+    const off = (p: Proj) => Math.abs(p.x - f.x);
+    return s.proj
+      .filter(
+        (p) =>
+          p.owner !== this.id &&
+          (f.x - p.x) * p.vx > 0 &&
+          p.t >= this.level!.see &&
+          off(p) < this.brace(f, p),
+      )
+      .sort((a, b) => off(a) / Math.abs(a.vx) - off(b) / Math.abs(b.vx))[0];
+  }
+  /** How close a shot can come before it is time to block. */
+  private brace(f: Fighter, p: Proj): number {
+    const m = moveOf(p.ch, p.mv, p.amp);
+    if (this.lobs) return Math.min(320, Math.abs(p.vx) * 17 + 50);
+    // blocking high is walking backwards, so not a moment too early
+    return this.edge(f, m) + (m.lvl === 'over' ? 14 + this.closing(f, p) * 8 : (Math.abs(p.vx) + 5) * 8);
+  }
+  /** How fast a shot gets closer to someone blocking it. */
+  private closing(f: Fighter, p: Proj): number {
+    const v = Math.abs(p.vx);
+    return moveOf(p.ch, p.mv, p.amp).lvl === 'over' ? Math.max(2, v - CHARS[f.ch].speed * 0.78) : v;
+  }
+
   /** Block, jump or get out of the way of what is coming. */
   private defend(
     s: Sim,
@@ -442,7 +514,12 @@ export class AI {
     m: Move | null,
   ) {
     // nothing catches an ultimate, so a CPU with a level doesn't try
-    const out = s.rnd() < 0.22 && !crush && !(this.level && o.mv === 'super') && this.escape(f, o, d);
+    const out =
+      s.rnd() < 0.22 &&
+      !crush &&
+      !(this.level?.counter && this.coming(s, f)) &&
+      !(this.level && o.mv === 'super') &&
+      this.escape(f, o, d);
     if (out) this.aim(i, out, fwd, back);
     else if (m?.lvl === 'crush' && f.st !== 'jump') {
       i.u = true;
@@ -456,6 +533,8 @@ export class AI {
       this.t = 16;
       // perfect timing is for good players, and even they don't always have it
       if (s.rnd() > this.skill * 0.2) this.fumble = 2;
+      // already holding back can't be a parry, nor can blocking a shot this early, and letting go now could be just as the blow lands
+      if (this.level?.counter && ((back === 'l' ? f.prevL : f.prevR) || this.coming(s, f))) this.fumble = 0;
     }
   }
 
@@ -480,10 +559,11 @@ export class AI {
           p.owner !== this.id &&
           p.t >= l.see &&
           (f.x - p.x) * p.vx > 0 &&
-          Math.abs(p.x - f.x) < Math.min(320, Math.abs(p.vx) * 17 + 50) &&
+          Math.abs(p.x - f.x) < (l.counter ? this.brace(f, p) : Math.min(320, Math.abs(p.vx) * 17 + 50)) &&
           !this.noticed.has(p),
       );
     this.last = seen;
+    this.lobs = SPECIALS.some((mv) => moveOf(o.ch, mv).proj?.g);
     if (!attack) this.eager = false;
     this.calm = (l.counter ? seen.st === 'block' : f.st === 'attack') ? 0 : this.calm + 1;
     this.quiet = attack ? 0 : this.quiet + 1;
@@ -494,12 +574,27 @@ export class AI {
     }
     const was = this.blocked;
     this.blocked = f.st === 'block' && f.stun > 0;
+    if (this.trying && f.st !== 'attack' && this.t < 6) {
+      // beaten to it: something else next time
+      if (f.reel) this.failed.push(this.trying);
+      this.trying = null;
+    }
     if (s.phase !== 'fight' || !(FREE.includes(f.st) || f.st === 'block')) return null;
-    if (l.counter && was && !this.blocked && this.poke(o)) {
-      const b = (['chp', 'fsp', 'hp', 'lk'] as const).find(
-        (q) => !moveOf(f.ch, q).proj && d <= this.reach(f, o, q) - 5,
-      );
-      if (b) {
+    if (
+      l.counter &&
+      was &&
+      !this.blocked &&
+      (this.poke(o) || (this.shooter() && !(seen.mv && moveOf(o.ch, seen.mv).proj)))
+    ) {
+      const from = Math.round(d / 40),
+        all = (['chp', 'fsp', 'hp', 'lk', 'lp'] as const).filter(
+          (q) => !moveOf(f.ch, q).proj && d <= this.reach(f, o, q) - 5,
+        ),
+        b = all.find((q) => !this.failed.includes(q + from));
+      // nothing works from here: block another, and start over
+      if (!b) this.failed = [];
+      else {
+        this.trying = b + from;
         this.combo = new ComboPlayer([]);
         this.t = 6;
         this.plan = noInput();
@@ -517,7 +612,8 @@ export class AI {
       m &&
       (!seen.landed || this.habit || seen.mv === 'super') &&
       now >= m.s + m.a &&
-      FREE.includes(f.st)
+      FREE.includes(f.st) &&
+      !(l.counter && s.proj.some((p) => p.owner !== this.id && (f.x - p.x) * p.vx > 0))
     ) {
       const left = m.s + m.a + m.r - now;
       const b = (
@@ -535,17 +631,41 @@ export class AI {
         return this.hit(b, fwd);
       }
     }
+    // someone busy setting a trap: hit them before it can bite
+    if (l.counter && m?.proj && !m.proj.speed && FREE.includes(f.st)) {
+      const left = m.s + (m.proj.arm ?? 0) - now;
+      const b = (['hp', 'chp', 'fsp', 'lk', 'lp'] as const).find((b) => {
+        const q = moveOf(f.ch, b);
+        return !q.proj && q.s < left && d <= this.reach(f, o, b);
+      });
+      if (b) {
+        const c = this.pick(f, () => s.rnd());
+        this.combo = new ComboPlayer(c[0] === b ? c.slice(1) : []);
+        this.t = 6;
+        this.plan = noInput();
+        return this.hit(b, fwd);
+      }
+    }
+    // jump over a shot they are known for as they wind up, to land on them. Once it is in the air it is too late
+    if (l.counter && fresh && this.shooter() && !this.lobs && !this.coming(s, f) && f.st !== 'block')
+      if (this.clears(f, m!, m!.s - now, d) && s.rnd() < 0.8) {
+        const i = noInput();
+        i.u = i[fwd] = true;
+        this.t = 4;
+        this.plan = { ...i };
+        return i;
+      }
     // duck a shot at head height
     const over = volley && this.over(f, volley);
-    if (over === 'duck' && s.rnd() < l.guard) {
+    if (over === 'duck' && !(l.counter && this.coming(s, f) !== volley) && s.rnd() < l.guard) {
       const i = noInput();
       i.d = true;
       this.t = Math.ceil((Math.abs(volley!.x - f.x) + 60) / Math.abs(volley!.vx));
       this.plan = { ...i };
       return i;
     }
-    // jump a lower one, and come down closer to whoever threw it. One that counters mostly blocks: landing takes too long
-    if (over === 'jump' && f.st !== 'block' && d > 240 && s.rnd() < (l.counter ? 0.15 : l.trick * 0.7)) {
+    // jump a lower one, and come down closer to whoever threw it
+    if (over === 'jump' && f.st !== 'block' && d > 240 && !l.counter && s.rnd() < l.trick * 0.7) {
       const i = noInput();
       i.u = true;
       i[fwd] = true;
@@ -560,12 +680,23 @@ export class AI {
         !!m &&
         seen.t < m.s + m.a &&
         !(m.proj && !shot) &&
+        // one that counters keeps coming until the shot is close
+        !this.later(f, m, d) &&
         d < this.threat(f, { ...o, mv: seen.mv }, m);
-    if (!(strike || volley) || s.rnd() >= l.guard) return null;
+    // someone known for their shots hardly ever gets one past it
+    if (!(strike || volley) || s.rnd() >= (this.shooter() ? 0.99 : l.guard)) return null;
     const i = noInput();
     // how long to keep it up: past the shot's arrival, or the whole of an ultimate
+    // what is already in the air comes first
+    const first = l.counter ? this.coming(s, f) : undefined;
     let hold = 14;
-    if (strike && shot) hold = Math.min(45, Math.max(0, m.s - now) + Math.round(d / shot) + 4);
+    if (first)
+      hold =
+        Math.ceil(
+          (Math.abs(first.x - f.x) - this.edge(f, moveOf(first.ch, first.mv, first.amp))) /
+            this.closing(f, first),
+        ) + 4;
+    else if (strike && shot) hold = Math.min(45, Math.max(0, m.s - now) + Math.round(d / shot) + 4);
     if (strike && seen.mv === 'super') hold = s.freeze + m.s + m.a;
     // armor that is left is better spent swinging than cowering, though it does nothing against an ultimate
     const armored =
@@ -573,7 +704,19 @@ export class AI {
         ? SPECIALS.find((mv) => moveOf(f.ch, mv).armor && d <= this.reach(f, o, mv))
         : undefined;
     if (strike && armored && m.lvl !== 'crush' && s.rnd() < l.trick * 0.5) this.aim(i, armored, fwd, back);
-    else this.defend(s, f, o, d, i, fwd, back, false, strike ? m : null);
+    else {
+      this.defend(
+        s,
+        f,
+        o,
+        d,
+        i,
+        fwd,
+        back,
+        false,
+        first ? moveOf(first.ch, first.mv, first.amp) : strike ? m : null,
+      );
+    }
     this.t = hold;
     this.plan = { ...i, press: null };
     return i;
@@ -583,15 +726,48 @@ export class AI {
   private study(mv: Habit) {
     this.seen.push(mv);
     if (this.seen.length > 5) this.seen.shift();
+    const was = this.habit;
     this.habit = this.seen.filter((q) => q === mv).length > 3 ? mv : null;
+    if (this.habit !== was) this.failed = [];
   }
   /** The buttons for one blow. */
-  private hit(mv: 'lp' | 'lk' | 'hp' | 'chp' | 'fsp', fwd: 'l' | 'r'): Input {
+  private hit(mv: Blow, fwd: 'l' | 'r'): Input {
     const i = noInput();
     i.d = mv === 'chp';
     i[fwd] = mv === 'fsp';
     i.press = mv === 'fsp' ? 'sp' : mv === 'chp' ? 'hp' : mv;
     return i;
+  }
+  /** Two shots in five attacks is enough to come in on, for one that counters. */
+  private shooter(): boolean {
+    return !!this.level!.counter && this.quiet < 60 && this.seen.filter((q) => q === 'shot').length > 1;
+  }
+  /** In the middle of an attack, with nothing else coming for a moment. */
+  private busy(o: Fighter): boolean {
+    if (o.st !== 'attack' || !o.mv) return false;
+    const m = moveOf(o.ch, o.mv, o.amp);
+    return o.t + this.level!.see < m.s + m.a + m.r - 6;
+  }
+  /** Whether a jump forward right now goes over a shot that leaves in `wait` frames, and lands within reach. */
+  private clears(f: Fighter, m: Move, wait: number, d: number): boolean {
+    const shot = m.proj;
+    if (!shot?.speed || shot.g || shot.life || wait < 0) return false;
+    const { speed, jump, height } = CHARS[f.ch],
+      edge = this.edge(f, m) + 8,
+      top = 8 - shot.y - shot.box[1];
+    // one to duck
+    if (shot.y + shot.box[1] + shot.box[3] <= -height * CROUCH) return false;
+    let feet = 0,
+      up = jump,
+      t = 0;
+    for (; t < 2 || feet > 0; t++) {
+      feet += up;
+      up -= up < 0 ? 1.3 : 0.95;
+      const gap = d - 90 - t * speed * 1.35 - Math.max(0, t - wait) * shot.speed;
+      if (t >= wait && Math.abs(gap) < edge && feet + TUCK < top) return false;
+    }
+    const left = d - t * speed * 1.35;
+    return left > -40 && left < 260;
   }
   /** The attack they keep repeating, if it is one to block and answer. */
   private poke(o: Fighter): MoveId | null {
@@ -608,13 +784,24 @@ export class AI {
     fwd: 'l' | 'r',
     back: 'l' | 'r',
   ): boolean {
-    // two shots in five attacks is enough to come in on, for one that counters
-    const shooter =
-      this.level!.counter && this.quiet < 60 && this.seen.filter((q) => q === 'shot').length > 1;
-    const mv = shooter ? 'shot' : this.habit;
+    const mv = this.shooter() ? 'shot' : this.habit;
     if (!mv || mv === 'answer' || s.phase !== 'fight' || f.st === 'jump' || s.rnd() >= this.level!.trick)
       return false;
     if (mv === 'shot') {
+      // only one shot can be out at a time, so while it is, the same buttons are a rush
+      if (
+        this.level!.counter &&
+        !['hurt', 'launched', 'down', 'block'].includes(o.st) &&
+        !this.busy(o) &&
+        !moveOf(o.ch, 'fsp').proj &&
+        // from further off it can be seen coming
+        d < Math.min(300, this.reach(o, f, 'fsp')) &&
+        s.proj.some((p) => p.owner === o.id && p.mv === 'sp' && p.vx)
+      ) {
+        i[back] = i.d = true;
+        this.t = 4;
+        return true;
+      }
       if (d < 190) return false;
       i[fwd] = true;
       this.t = 5;
