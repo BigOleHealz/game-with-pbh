@@ -9,7 +9,8 @@ import { shown } from './shown.ts';
 import { solidShot } from './world/shots.ts';
 import { reel, type Reel } from './cinema.ts';
 import { endingOf } from './endings.ts';
-import { between, rope, snore, type Prop, type Show } from './ultimates/show.ts';
+import { loop, palm, roped, snore, type Prop, type Show } from './ultimates/show.ts';
+import type { Placed } from './world/props.ts';
 import { arena, ending, ladder, pauseMenu, results, select, title } from './screens.ts';
 import { practice } from './trainingView.ts';
 
@@ -31,23 +32,42 @@ function projectiles(game: Game, c: CanvasRenderingContext2D) {
 }
 
 /** A rope from the hand of whoever is pulling someone in: spun overhead, thrown, then tight around them. */
-function lasso(game: Game, c: CanvasRenderingContext2D) {
-  for (const f of game.sim.f) {
+function lasso(game: Game): Placed[] {
+  return game.sim.f.flatMap((f) => {
     const m = f.st === 'attack' && f.mv && !f.lock ? moveOf(f.ch, f.mv, f.amp) : null;
     // a rope, or whatever it is. Not for someone who does it with their teeth
-    if (!m?.pull || m.leap || f.t > m.s + m.a + m.r * 0.6 || (f.mv === 'super' && f.landed)) continue;
-    const from = game.views[f.id].j.h1;
+    if (!m?.pull || m.leap || f.t > m.s + m.a + m.r * 0.6 || (f.mv === 'super' && f.landed)) return [];
+    const from = palm(game.views[f.id]);
     if (f.landed) {
-      rope(c, from, game.views[f.id ? 0 : 1].j.chest, [40, 13]);
-      continue;
+      const { chest } = game.views[f.id ? 0 : 1].j,
+        round = { x: chest.x, y: chest.y + 24, z: 0 };
+      return [
+        ...roped(from, { ...round, x: round.x - f.face * 40, z: 14 }),
+        loop(round, 47, 40, 0.12 * f.face),
+      ];
     }
     const out = Math.min(1, Math.max(0, (f.t - m.s + 5) / 6)),
       back = Math.max(0, (f.t - m.s - m.a) / (m.r * 0.6)),
       a = game.t * 0.55,
-      far = { x: f.x + f.face * (m.box[0] + m.box[2]), y: f.y + m.box[1] + m.box[3] / 2 },
-      spin = { x: from.x + Math.cos(a) * 46, y: from.y - 34 + Math.sin(a) * 12 };
-    rope(c, from, between(spin, far, out * (1 - back)), [34 + out * 14, 13 + out * 8], 34);
-  }
+      go = out * (1 - back),
+      mix = (p: number, q: number) => p + (q - p) * go,
+      // the loop flies flat, and lies over to one side then the other as it is swung round
+      at = {
+        x: mix(from.x + Math.cos(a) * 62, f.x + f.face * (m.box[0] + m.box[2])),
+        y: mix(from.y - 52 + Math.sin(a) * 10, f.y + m.box[1] + m.box[3] / 2),
+        z: mix(from.z + Math.sin(a) * 58, 0),
+      },
+      wide = 40 + out * 14,
+      tilt = mix(Math.cos(a) * 0.35, f.face * 0.22 + Math.sin(game.t * 0.7) * 0.12);
+    return [
+      ...roped(
+        from,
+        { x: at.x - (go ? f.face * wide * go : 0), y: at.y - Math.sin(tilt) * wide * f.face * go, z: at.z },
+        go ? 40 * (1 - Math.abs(go * 2 - 1)) + 12 : 6,
+      ),
+      loop(at, wide, wide * 0.85, tilt),
+    ];
+  });
 }
 
 /** Zs drifting off someone who has nodded off, on purpose or not. */
@@ -112,7 +132,6 @@ export function render(game: Game) {
     if (game.xray) return;
     for (const i of seen) game.views[i].drawTrail(c);
     projectiles(game, c);
-    lasso(game, c);
     snores(game, c);
     for (const [cut, p] of on) {
       c.save();
@@ -122,6 +141,7 @@ export function render(game: Game) {
     fx.drawBits(c);
   });
   world.set([
+    ...lasso(game),
     ...on.flatMap(([cut, p]) => cut.set?.(p) ?? []),
     ...(game.screen === 'ending' ? endingOf(s.f[0].ch).set(game.tale.n) : []),
     ...game.antics.placed,

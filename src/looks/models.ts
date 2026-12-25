@@ -17,41 +17,6 @@ import { gozan as drawn } from './gozan.ts';
 import { brawler, strikes, type ModelLook } from './model.ts';
 import { vesna } from './vesna.ts';
 
-/** Shut and rattling at first, and then with the lid ajar and something looking out. */
-function jack(c: C2, p: Palette, age: number, t: number) {
-  const armed = age > 26,
-    shake = armed
-      ? Math.sin(t * 1.3) * 1.6 * Math.max(0, Math.sin(t * 0.09))
-      : (26 - age) * 0.25 * Math.sin(age);
-  c.save();
-  c.rotate(shake * 0.03);
-  inked(c, new Path2D('M-34,-52 L34,-52 L34,0 L-34,0 Z'), '#341548');
-  c.fillStyle = '#157a5c';
-  c.fill(new Path2D('M0,-50 L16,-26 L0,-2 L-16,-26 Z M-33,-50 L-17,-50 L-33,-26 Z M33,-2 L17,-2 L33,-26 Z'));
-  c.strokeStyle = '#d9a93f';
-  c.lineWidth = 4;
-  c.stroke(new Path2D('M-32,-50 L32,-50 L32,-2 L-32,-2 Z'));
-  // the handle goes round by itself
-  const a = age * 0.16;
-  c.beginPath();
-  c.moveTo(34, -26);
-  c.lineTo(42, -26);
-  c.lineTo(42 + Math.cos(a) * 5, -26 + Math.sin(a) * 14);
-  c.stroke();
-  if (armed) {
-    inked(c, new Path2D('M-34,-52 L34,-52 L34,-60 L-34,-60 Z'), '#0c0412', 3);
-    c.fillStyle = p.glow;
-    const look = Math.sin(t * 0.05) * 8;
-    for (const x of [-10, 10]) c.fillRect(x + look - 5, -58, 10, 4);
-  }
-  c.save();
-  c.translate(-34, armed ? -60 : -52);
-  c.rotate(armed ? -0.12 : 0);
-  inked(c, new Path2D('M-3,0 L71,0 L71,-10 L-3,-10 Z'), '#7a1230');
-  c.restore();
-  c.restore();
-}
-
 const { hp, lp, chp, lk, sp } = strikes;
 const grab: Pose = [26, -8, 96, 96, 84, 90, -36, -54, 50, -6, 0, 0];
 const axe: Atk = {
@@ -198,18 +163,6 @@ const SCARVES: Poses = [
   [500, [4, 26, 66, 150, -34, 60, ...EASY], 0.12],
 ];
 
-function bearTrap(c: C2, p: Palette, age: number) {
-  const open = Math.min(1, age / 18),
-    tooth = (x: number, y: number, a: number) =>
-      new Path2D(`M${x - 5},${y} L${x + Math.sin(a) * 20},${y - Math.cos(a) * 20} L${x + 5},${y} Z`);
-  inked(c, new Path2D('M-44,2 L-40,-8 L40,-8 L44,2 Z'), '#4c4658', 4);
-  for (const s of [-1, 1])
-    for (let i = 0; i < 4; i++) {
-      const k = i / 3;
-      inked(c, tooth(s * (12 + k * 28), -8 - (1 - k) * 4, s * (0.15 + open * 0.55)), '#cfd3e6', 3);
-    }
-  inked(c, new Path2D('M-12,-8 L-8,-14 L8,-14 L12,-8 Z'), age > 18 && age % 40 < 8 ? '#fff' : p.glow2, 3);
-}
 /** A drifting cloud of sleep. */
 function yawn(c: C2, p: Palette, age: number) {
   const grow = Math.min(1, 0.45 + age / 26);
@@ -226,14 +179,6 @@ function yawn(c: C2, p: Palette, age: number) {
   }
   c.restore();
 }
-const inked = (c: C2, p: Path2D, fill: string, w = 5) => {
-  c.lineJoin = 'round';
-  c.strokeStyle = '#07020f';
-  c.lineWidth = w * 2;
-  c.stroke(p);
-  c.fillStyle = fill;
-  c.fill(p);
-};
 
 export const MODELS = {
   dusty: {
@@ -305,7 +250,6 @@ export const MODELS = {
                     ? [hp.hit, 0.8]
                     : after(HEIR, t),
     // a red-hot horseshoe
-    drawShot: (c, p, _, { t: age }) => bearTrap(c, p, age),
   },
   ace: {
     height: 362,
@@ -690,7 +634,6 @@ export const MODELS = {
                   ? [[44, -14, 82, 76, -80, -110, -50, -62, 66, 4, 0, 0], 0.8]
                   : after(SCARVES, t),
     // cards, and a box with somebody in it
-    drawShot: (c, p, t, { t: age }) => jack(c, p, age, t),
   },
   gozan: {
     height: 392,

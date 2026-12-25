@@ -208,6 +208,8 @@ export class FighterView {
   ];
   /** How far the middles of the near and the far hand of a 3D fighter are from where the pose has them. */
   readonly palms = [new Vector3(0, 0, 24), new Vector3(0, 0, -10)];
+  /** Where their near and far ankles were last seen. y goes up. */
+  readonly ankles = [new Vector3(), new Vector3()];
   /** Bent out of shape by a finisher: turned round like a top, in radians, stretched, and the size of the head. */
   warp: Warp = { ...STRAIGHT };
   /** Where a scene has put the head of a 3D fighter, for this frame, and which way that looks. See shown.ts. */
