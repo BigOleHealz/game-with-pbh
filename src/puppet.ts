@@ -17,6 +17,7 @@ import {
   Scene,
   Skeleton,
   SkinnedMesh,
+  Sphere,
   SRGBColorSpace,
   Vector2,
   Vector3,
@@ -27,7 +28,7 @@ import {
   type Texture,
 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import type { Face, Twist } from './acting.ts';
+import type { Face, Flare, Twist } from './acting.ts';
 import { Cloth, sway, swayed, type Hanging } from './cloth.ts';
 import type { Foot } from './footwork.ts';
 import type { Hold } from './hands.ts';
@@ -44,6 +45,8 @@ import { Bore, boreIn, borePars } from './world/bore.ts';
 import { Inside, peekIn, peekPars } from './world/inside.ts';
 import { screen } from './world/screen.ts';
 import { GUARD, POINT, type Carried } from './world/katana.ts';
+import { strands, thin } from './world/strands.ts';
+import { swiftMaterial } from './world/swift.ts';
 
 /** Largest picture, in pixels across. */
 const MAX = 1700;
@@ -85,7 +88,9 @@ const PART = /* glsl */ `
     #define LID 5
     #define CAP 6
     #define UNDER 7 // what clothes that hang loose hide, and cords
-    #define LINING_OF_CLOTH 8`;
+    #define LINING_OF_CLOTH 8
+    #define STRAND 9 // a single hair, see src/world/strands.ts, with its shade behind the point, and how near its tip
+    #define LASH 10`;
 /** The muscles of the face, shared by the skin and its outline. A face at rest is left exactly as it is. */
 const muscles = /* glsl */ `
     uniform vec4 lips, moodA, moodB; // open, bite, corner on the +x side, on the -x side | brow, arch, lids, wide
@@ -103,7 +108,7 @@ const pull = /* glsl */ `
       float bare = moodA.x * (.0022 + moodA.y * .0045);
       by.y += max(_part.y, 0.) * bare + min(_part.y, 0.) * bare * .9;
       by.z += abs(_part.y) * max(-moodB.w, 0.) * .005;
-      if (part == LID) by = vec3(0);
+      if (part == LID || part == LASH) by = vec3(0);
       for (int i = 0; i < 2; i++) {
         float s = i == 0 ? 1. : -1., lift = i == 0 ? moodA.z : moodA.w;
         float corner = hump(vec2(p.x - lips.x - s * lips.z, p.y - lipLine(lips.z)) / .017) * face;
@@ -143,7 +148,7 @@ const organs = /* glsl */ `
       vec2 q = vMapUv - .5;
       float size = iris[i].w, r = length(q) / size, px = fwidth(r), turn = atan(q.y, q.x);
       float ring = noise(vec3(cos(turn) * 9.0, sin(turn) * 9.0, 3.0 + r)), fine = noise(vec3(cos(turn) * 24.0, sin(turn) * 24.0, r * 2.0));
-      vec3 ball = mix(vec3(.70, .655, .60), vec3(.56, .27, .23), smoothstep(2.0, 3.3, r) * .75);
+      vec3 ball = mix(vec3(.56, .51, .47), vec3(.44, .2, .17), smoothstep(1.5, 3.2, r) * .85);
       ball = mix(ball, vec3(.5, .07, .06), smoothstep(.62, .78, noise(vec3(q * 330.0, 1.0)) * .6 + noise(vec3(q * 900.0, 4.0)) * .4) * smoothstep(1.3, 2.4, r) * (.35 + dmg * .5));
       vec3 colour = iris[i].rgb * (.55 + ring * .8 + fine * .5) * mix(1.5, .75, smoothstep(.35, .95, r));
       colour *= 1.0 - .8 * smoothstep(.78, 1.0, r);
@@ -152,7 +157,7 @@ const organs = /* glsl */ `
       ball = mix(colour, ball, smoothstep(1.0 - px - .05, 1.0 + px + .04, r));
       // the upper lid keeps the light off the top of it
       float below = lidAt[i] - (q.y + gaze.y);
-      dark = mix(mix(.3, .7, cloudy), 1.0, smoothstep(-.005, .085, below));
+      dark = mix(mix(.22, .7, cloudy), 1.0, smoothstep(-.01, .11, below));
       ball = mix(ball, vec3(grey(ball)) * vec3(1.12, 1.03, .95), cloudy);
       diffuseColor.rgb = ball;
       gloss = r < 1.1 ? .05 : .16;
@@ -173,27 +178,6 @@ const organs = /* glsl */ `
       dark = 1.0 - .75 * smoothstep(.25, .8, vPart.z);
       gloss = .27;
     }`;
-/** Whatever moved a long way since a moment ago is dragged out behind itself in uneven strands: a smear frame. */
-const smearPars = /* glsl */ `
-    uniform highp sampler2D wasBones;
-    uniform float smear;
-    mat4 wasMatrix(float i) {
-      int j = int(i) * 4, w = textureSize(wasBones, 0).x;
-      return mat4(texelFetch(wasBones, ivec2(j % w, j / w), 0), texelFetch(wasBones, ivec2((j + 1) % w, (j + 1) / w), 0),
-        texelFetch(wasBones, ivec2((j + 2) % w, (j + 2) / w), 0), texelFetch(wasBones, ivec2((j + 3) % w, (j + 3) / w), 0));
-    }
-    float strand(vec3 p) { p = fract(floor(p * 62.) * .3183 + .1); p *= 17.; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }`;
-const smearBody = /* glsl */ `
-    if (smear > 0.) {
-      vec4 v = vec4(unposed, 1.);
-      vec3 was = (wasMatrix(skinIndex.x) * v * skinWeight.x + wasMatrix(skinIndex.y) * v * skinWeight.y
-        + wasMatrix(skinIndex.z) * v * skinWeight.z + wasMatrix(skinIndex.w) * v * skinWeight.w).xyz - transformed;
-      float far = length(was);
-      if (far > 34.) {
-        float behind = max(0., dot(normalize(objectNormal), was / far));
-        transformed += was * smear * smoothstep(34., 100., far) * smoothstep(.05, .7, behind) * (.35 + .3 * strand(position));
-      }
-    }`;
 /** Shared by the skin and its outline, so that both sink in where flesh is missing. */
 const crater = /* glsl */ `
     uniform vec4 woundAt[${COUNT}], woundCut[${COUNT}], woundIn[${COUNT}];
@@ -210,6 +194,7 @@ const sink = /* glsl */ `
       vec3 k, q = position - woundAt[i].xyz; float s = woundDist(i, q, k);
       if (s > 1.) continue;
       float hard = abs(woundIn[i].w - 2.5) < 1. ? .16 : .42;
+      if (_part.x > 8.5) { transformed = vec3(0); break; } // where flesh is missing, so is the hair
       transformed -= normal * (_part.x > 7.5 ? -1. : 1.) * woundAt[i].w * hard * woundOpen(i) * (1. - smoothstep(.25, .95, s));
     }`;
 
@@ -278,20 +263,26 @@ const dress = {
     float wet = 0.0;
     if (dmg > .1 && part != EYE) {
       float b = noise(vRest * vec3(17, 11, 17)) * .62 + noise(vRest * vec3(46, 13, 46) + 9.0) * .38;
-      float edge = 1.0 - dmg * .5 + smoothstep(.6, .7, vRest.y) * .07;
+      float edge = 1.0 - dmg * .32 + smoothstep(.6, .7, vRest.y) * .07;
       wet = smoothstep(edge, edge + .012, b);
       diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.13, .0, .008), vec3(.5, .0, .014), smoothstep(edge + .02, edge + .05, b)), wet * .95);
     }
-    // blood that landed on them, from anyone
-    float spatter = part == 0 || (part > TONGUE && part != UNDER) ? texture2D(spat, vMapUv).r : 0.0, spattered = smoothstep(.06, .1, spatter);
-    diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.36, .0, .012), vec3(.17, .0, .008), smoothstep(.15, .6, spatter)), spattered * .94);
-    wet = max(wet, spattered);
+    // blood that landed on them, from anyone. Cloth drinks it, and its pattern and folds still show. On skin it is a
+    // film with a dry edge, and only the thick middle is wet. A face stays easier to read
+    float worn = (1.0 - smoothstep(.6, .64, vRest.y)) * (1.0 - arm) * (1.0 - BARE);
+    float spatter = part == 0 || (part > TONGUE && part != UNDER) ? texture2D(spat, vMapUv).r * (1.0 - .25 * smoothstep(.62, .68, vRest.y)) : 0.0;
+    float spattered = smoothstep(.06, .1, spatter), thick = smoothstep(.12, .7, spatter);
+    vec3 drunk = diffuseColor.rgb * mix(vec3(.5, .07, .07), vec3(.36, .02, .025), thick) + vec3(.03, .0, .001);
+    vec3 film = mix(diffuseColor.rgb * vec3(.62, .1, .08) + vec3(.05, .0, .002), vec3(.2, .0, .008), thick) * (1.0 - .4 * smoothstep(.2, .1, spatter));
+    diffuseColor.rgb = mix(diffuseColor.rgb, mix(film, drunk, worn), spattered * .95);
+    wet = max(wet * mix(1.0, .5, worn), spattered * mix(.3 + .7 * thick, .12 + .4 * thick, worn));
     ${mask}
     relief = 0.0;
     float raw = -1.0, hole = 0.0, hem = 0.0, sore = 0.0, run = 0.0;
     int which = -1;
     vec3 rawK = vec3(0);
-    if (wounds > 0 && (part == 0 || part > TONGUE)) {
+    // a single hair is too thin to show any of this, and there are thousands
+    if (wounds > 0 && (part == 0 || part > TONGUE) && part < STRAND) {
       float n1 = noise(vRest * 42.0), n2 = noise(vRest * 115.0 + 5.0),
         line = noise(vec3(vRest.x * 95.0, vRest.y * 5.0, vRest.z * 95.0));
       for (int i = 0; i < wounds; i++) {
@@ -307,7 +298,7 @@ const dress = {
         if (open > 0.0 && deep > raw) { raw = deep; which = i; rawK = q; }
       }
       // clothes tear and show the skin. Skin bruises
-      float worn = (1.0 - smoothstep(.6, .64, vRest.y)) * (1.0 - arm);
+      worn = (1.0 - smoothstep(.6, .64, vRest.y)) * (1.0 - arm);
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.03, .012, .02), hem * worn * .9);
       diffuseColor.rgb = mix(diffuseColor.rgb, flesh * (.8 + n1 * .3), hole * worn);
       float bare = max(1.0 - worn, hole);
@@ -401,6 +392,8 @@ export interface Shot3 {
   headTurn: number;
   /** How the body turns about its own spine on top of that. Without it, the arms alone decide. */
   twist?: Twist;
+  /** How far the arms point away from the body to the side. */
+  flare?: Flare;
   /** The shape of the near and the far hand. */
   hold: readonly [Hold, Hold];
   /** Degrees the eyes turn towards the opponent, and up. */
@@ -419,8 +412,7 @@ export interface Shot3 {
   /** Width of the ink outline, in world units. */
   ink: number;
   mood: Face;
-  /** How much of a smear there is, and a number that changes with every step of the game. */
-  smear: number;
+  /** A number that changes with every step of the game. */
   tick: number;
   /** The outline takes on this colour, by this much. */
   glow: string;
@@ -445,13 +437,17 @@ export interface Shot3 {
 export interface Actor {
   object: Object3D;
   /** Switch between the full model and the lighter one. A new figure starts with the full one. */
-  detail(near: boolean): void;
+  detail(near: boolean, hair?: number): void;
   /** Vertices end up in world units: x right, y up, the ground at 0, z towards the viewer, the fight at z = 0. */
   pose(o: Shot3): void;
   /** The bone that carries the head, those that hang from it, and where the neck is on the model. */
   head: { bone: number; with: number[]; neck: [number, number, number] };
   /** The middle of the near or far hand, as it is posed now. */
   palm(near: boolean): Vector3;
+  /** The same figure for src/world/swift.ts, and how far its fastest part has gone since the step before. `halted` is
+   *  for the pause of a blow. Call it once the figure is where it will be drawn. */
+  swift: Object3D;
+  trace(step: number, face: number, halted: boolean): number;
   /** Cut it into pieces, as it is posed now. The figure itself stays whole, for whoever draws it to hide. */
   carve(plan: PlanId): Remains;
   /** What is under the skin, for a scene to show. */
@@ -539,6 +535,8 @@ export class Puppet {
   private geometry: BufferGeometry;
   /** The same body with a third of the triangles, for when the camera is not close. */
   private far: BufferGeometry;
+  /** Single hairs over the hair of the full model. */
+  private hairs: BufferGeometry | null;
   private map: Texture;
   private detail: Texture;
   /** Left out for models that were prepared without one. */
@@ -601,6 +599,7 @@ export class Puppet {
     this.surface = surface;
     this.geometry = skinned.geometry;
     this.far = far;
+    this.hairs = surface ? strands(skinned.geometry, { ...face, kind: surface.kind, map }) : null;
     this.map = map;
     this.detail = detail;
     this.scale = height / 1.9;
@@ -782,6 +781,7 @@ export class Puppet {
       joints: Object.keys(this.index),
       brow: this.face.brow,
       chin: this.face.chin,
+      hairs: this.hairs,
     }));
   }
 
@@ -819,8 +819,6 @@ export class Puppet {
       lidAt: { value: new Vector2() },
       pupil: { value: 0.4 },
       cloudy: { value: 0 },
-      smear: { value: 0 },
-      wasBones: { value: null as Texture | null },
       glow: { value: new Color() },
       aura: { value: 0 },
       peek: { value: new Vector4() },
@@ -871,16 +869,15 @@ export class Puppet {
         const after = (code: string, chunk: string, add: string) =>
           code.replace(`#include <${chunk}>`, `#include <${chunk}>\n${add}`);
         s.vertexShader = after(
-          after(hang(s.vertexShader), 'common', PARTS + dress.vertexPars + crater + muscles + smearPars),
+          after(hang(s.vertexShader), 'common', PARTS + dress.vertexPars + crater + muscles),
           'skinnormal_vertex',
           dress.vertex.replace('SWUNG', cloth ? 'mat3(swung)' : 'mat3(1.)'),
         );
         s.vertexShader = after(
           s.vertexShader,
           'begin_vertex',
-          `${sink}${pull}\nvFelt = transformed; ${move} vec3 unposed = transformed;`,
+          `${sink}${pull}\nvFelt = transformed; ${move}`,
         );
-        s.vertexShader = after(s.vertexShader, 'skinning_vertex', smearBody);
         const holes = holed ? peekIn + boreIn : '';
         const bare = this.surface ? 'float(part == UNDER && skin > .5)' : '0.0';
         let f = after(
@@ -917,17 +914,11 @@ export class Puppet {
     line.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, u);
       s.vertexShader = hang(s.vertexShader)
-        .replace(
-          '#include <common>',
-          `#include <common>\nuniform float ink;${PARTS}${crater}${muscles}${smearPars}`,
-        )
-        .replace(
-          '#include <begin_vertex>',
-          `#include <begin_vertex>${sink}${pull}\n${move} vec3 unposed = transformed;`,
-        )
+        .replace('#include <common>', `#include <common>\nuniform float ink;${PARTS}${crater}${muscles}`)
+        .replace('#include <begin_vertex>', `#include <begin_vertex>${sink}${pull}\n${move}`)
         .replace(
           '#include <skinning_vertex>',
-          `#include <skinning_vertex>${smearBody}\ntransformed += normalize(objectNormal) * ink;
+          `#include <skinning_vertex>\ntransformed += normalize(objectNormal) * ink;
           if (part > 0 && part < LID) transformed = vec3(0); // nothing inside the head has an outline`,
         )
         // set a little further back, so it outlines limbs and bodies but stays off noses and lips
@@ -950,37 +941,40 @@ export class Puppet {
         bones,
         bones.map(() => new Matrix4()),
       ),
-      // where everything was a moment ago, for smears
+      // where everything was a moment ago, for streaks
       before = this.mats.map(() => new Bone()),
       ghost = new Skeleton(
         before,
         before.map(() => new Matrix4()),
       ),
-      past: { mats: Matrix4[]; hip: Pt; face: number }[] = [];
-    const limbs = new Set(
-      Object.keys(this.index)
-        .filter((k) => !/^(pelvis|spine|chest|neck|head|jaw|eye|lid)/.test(k))
-        .map((k) => this.index[k]),
-    );
-    const legs = ['L', 'R'].map((n) =>
-        ['thigh', 'shin', 'foot', 'thigh0', 'thigh1', 'knee'].map((k) => this.index[k + n]),
+      ends = ['handL', 'handR', 'footL', 'footR', 'farmL', 'farmR', 'head', 'pelvis'].map(
+        (k) => this.index[k],
       ),
-      sole = new Vector3(),
-      // a kick smears, but a leg that is only being stood on hardly does
-      planted = (n: number) =>
-        sole.copy(this.rest['foot' + 'LR'[n]]).applyMatrix4(this.mats[legs[n][2]]).y > 45 ? 0 : 0.8;
-    let tick = -1;
+      seen = { tick: -1, face: 0, fast: 0, now: this.mats.map(() => new Matrix4()) };
     ghost.computeBoneTexture();
-    u.wasBones.value = ghost.boneTexture;
     const add = (m: MeshStandardMaterial | MeshBasicMaterial) => {
       const o = new SkinnedMesh(this.geometry, m);
       o.bind(skeleton, new Matrix4());
       o.frustumCulled = false;
       return o;
     };
+    const names = Object.keys(this.index).sort((a, b) => this.index[a] - this.index[b]),
+      sole = new Vector3();
     const object = add(skin),
       outline = add(line);
     object.castShadow = object.receiveShadow = true;
+    const swift = new SkinnedMesh(this.far, swiftMaterial({ value: ghost.boneTexture }, this.rest.head.y));
+    swift.bind(skeleton, new Matrix4());
+    swift.frustumCulled = false;
+    // or three.js measures it in the middle of the fight, which takes 20 ms. See World.begin for the others
+    swift.boundingSphere = new Sphere();
+    const hairs = this.hairs && new SkinnedMesh(this.hairs, skin);
+    if (hairs) {
+      hairs.bind(skeleton, new Matrix4());
+      hairs.frustumCulled = false;
+      hairs.receiveShadow = true;
+      object.add(hairs);
+    }
     // never shown. It has World.warm prepare the other material too
     const spare = add(holed);
     spare.visible = false;
@@ -1030,9 +1024,14 @@ export class Puppet {
     return {
       carry,
       object,
-      detail: (near) => {
+      detail: (near, hair = 1) => {
         object.geometry = outline.geometry = near ? this.geometry : this.far;
         object.material = worn();
+        if (hairs) {
+          hairs.visible = near;
+          if (near) thin(hairs.geometry, hair);
+          hairs.material = object.material;
+        }
       },
       head: {
         bone: this.index.head,
@@ -1045,11 +1044,26 @@ export class Puppet {
         const n = near === u.side.value > 0 ? 'R' : 'L';
         return this.rest['palm' + n].clone().applyMatrix4(bones[this.index['hand' + n]].matrixWorld);
       },
-      carve: (plan) => {
-        // whatever was still catching up does so at once
-        u.smear.value = 0;
-        return new Remains(this.butcher, plan, worn(), bones, () => cloth?.settle());
+      swift,
+      trace: (step, face, halted) => {
+        if (halted) return (seen.fast = 0);
+        if (step === seen.tick) return seen.fast;
+        const { now } = seen,
+          at = (m: Matrix4, i: number) => sole.copy(this.rest[names[i]]).applyMatrix4(m),
+          far = (i: number) => at(now[i], i).clone().distanceTo(at(bones[i].matrixWorld, i));
+        seen.fast = Math.max(...ends.map(far));
+        // turned round, not drawn for a while, or somewhere else entirely: nothing to join up
+        if (seen.face !== face || step - seen.tick > 3 || far(this.index.pelvis) > 90) seen.fast = 0;
+        before.forEach((b, i) => {
+          b.matrixWorld.copy(seen.fast ? now[i] : bones[i].matrixWorld);
+          now[i].copy(bones[i].matrixWorld);
+        });
+        if (seen.fast) ghost.update();
+        seen.tick = step;
+        seen.face = face;
+        return seen.fast;
       },
+      carve: (plan) => new Remains(this.butcher, plan, worn(), bones, () => cloth?.settle()),
       blood,
       inside,
       bore: (on) => {
@@ -1061,6 +1075,7 @@ export class Puppet {
         blood.dispose();
         skeleton.dispose();
         ghost.dispose();
+        // the material of `swift` stays, or its shader is built again in the middle of the next fight
       },
       pose: (o) => {
         this.solve(o);
@@ -1072,40 +1087,6 @@ export class Puppet {
           own.onHip.copy(held.onHip);
           carried.dress({ glow: o.glow, tint: o.trim ?? o.tint, blood: o.armed?.blood ?? 0, aura: o.aura });
           carry();
-        }
-        if (o.tick !== tick) {
-          tick = o.tick;
-          const now =
-            past.length > 2
-              ? past.shift()!
-              : { mats: this.mats.map(() => new Matrix4()), hip: o.hip, face: 0 };
-          now.mats.forEach((m, i) => m.copy(this.mats[i]));
-          now.hip = { ...o.hip };
-          now.face = o.face;
-          // turned round, or somewhere else entirely: nothing to join up
-          const old = past[past.length - 1];
-          if (old && (old.face !== o.face || Math.hypot(old.hip.x - o.hip.x, old.hip.y - o.hip.y) > 90))
-            past.length = 0;
-          past.push(now);
-        }
-        // once a smear has caught up in the pause of a blow, it is over
-        else if (o.smear < 0.25) past.splice(0, past.length - 1);
-        u.smear.value = past.length > 1 ? o.smear : 0;
-        if (u.smear.value) {
-          // arms and legs smear; the head and body only a little, so they can still be read
-          before.forEach((b, i) => {
-            const e = b.matrixWorld.copy(past[0].mats[i]).elements,
-              now = this.mats[i].elements;
-            const steady = !limbs.has(i)
-              ? 0.75
-              : legs[0].includes(i)
-                ? planted(0)
-                : legs[1].includes(i)
-                  ? planted(1)
-                  : 0;
-            if (steady) for (let k = 0; k < 16; k++) e[k] += (now[k] - e[k]) * steady;
-          });
-          ghost.update();
         }
         const f = o.mood,
           left = o.face < 0; // the near side of the face is on the model's left when they look left
@@ -1122,6 +1103,8 @@ export class Puppet {
         u.glow.value.set(o.glow);
         u.aura.value = Math.min(1, o.aura * 1.2);
         for (const b of o.wounds.fresh.splice(0)) o.wounds.mark(this.land(b, bones, o.wounds));
+        blood.dry(o.wounds.dried);
+        o.wounds.dried = 0;
         for (const s of o.wounds.splashes.splice(0))
           blood.add(this.touch(s, bones), (s.r * 1.6) / this.scale);
         show(o.wounds);
@@ -1219,11 +1202,11 @@ export class Puppet {
       a: number,
       b: number,
       from: string,
-      out: number,
+      [out, out2]: readonly [number, number],
       bias: number,
     ) => {
       const upper = DOWN.clone().applyQuaternion(chain(all, rot(Z, s * a), rot(X, out))),
-        fore = DOWN.clone().applyQuaternion(chain(all, rot(Z, s * b), rot(X, out * 0.4))),
+        fore = DOWN.clone().applyQuaternion(chain(all, rot(Z, s * b), rot(X, out2))),
         shoulder = this.follow(from, up),
         ua = this.length(up, lo),
         fa = this.length(lo, end),
@@ -1251,7 +1234,7 @@ export class Puppet {
       a: number,
       b: number,
       from: string,
-      out: number,
+      [out, out2]: readonly [number, number],
       turn: number,
       hand?: { x: number; y: number; z: number; k: number },
     ) => {
@@ -1263,13 +1246,13 @@ export class Puppet {
               a,
               b,
               from,
-              out,
+              [out, out2],
               end === 'hand' ? 0 : 0.3,
             )
           : [still, still];
       const top = chain(fixA, all, rot(Z, s * a), rot(X, out), twist, this.hang(up + n, lo + n));
       this.place(up + n, this.follow(from, up + n), top);
-      const q = chain(fixB, all, rot(Z, s * b), rot(X, out * 0.4), twist, this.hang(lo + n, end + n));
+      const q = chain(fixB, all, rot(Z, s * b), rot(X, out2), twist, this.hang(lo + n, end + n));
       this.place(lo + n, this.follow(up + n, lo + n), q);
       return [top, q];
     };
@@ -1308,7 +1291,8 @@ export class Puppet {
         const at = new Vector3(0, -19, 0).applyMatrix4(sword);
         held = { x: at.x, y: -at.y, z: at.z, k: holds };
       }
-      const q = limb(n, 'uarm', 'farm', 'hand', p[i], p[i + 1], 'chest', z * 9, chestTurn, held);
+      const [up, fore] = o.flare?.slice(i - 2, i) ?? [9, 3.6],
+        q = limb(n, 'uarm', 'farm', 'hand', p[i], p[i + 1], 'chest', [z * up, z * fore], chestTurn, held);
       this.shareOut('uarm' + n, 'farm' + n, chestQ, q[0]);
       // an arm thrown out straight turns the back of the hand up
       const out = 1 - ease(12, 52, Math.abs(p[i + 1] - p[i])),
@@ -1345,7 +1329,18 @@ export class Puppet {
       const turn = (o.turn - w.hips * 0.7) * 0.8,
         foot = o.feet?.[i === 6 ? 0 : 1],
         stood = foot?.k ? this.stood(n, foot, yaw(o.turn * 0.8), yaw(turn)) : null;
-      const [top, q] = limb(n, 'thigh', 'shin', 'foot', p[i], p[i + 1], 'pelvis', z * 5, turn, stood?.at);
+      const [top, q] = limb(
+        n,
+        'thigh',
+        'shin',
+        'foot',
+        p[i],
+        p[i + 1],
+        'pelvis',
+        [z * 5, z * 2],
+        turn,
+        stood?.at,
+      );
       this.shareOut('thigh' + n, 'shin' + n, hipQ, top);
       this.place('knee' + n, this.follow('thigh' + n, 'shin' + n), top.clone().slerp(q, 0.5));
       // feet lie flat as they near the ground

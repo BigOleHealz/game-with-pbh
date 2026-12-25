@@ -26,6 +26,8 @@ export const FOV = 36,
   DIST = H / 2 / Math.tan((FOV * Math.PI) / 360);
 /** How far the eye is above what it looks at, so that the floor reads as a floor. */
 const RISE = 62;
+/** How far to the right of the middle the winner of a match stands, in pixels. */
+const ASIDE = 300;
 
 export class Camera {
   x = 0;
@@ -40,6 +42,8 @@ export class Camera {
   eye = new PerspectiveCamera(FOV, W / H, 60, 16000);
   /** Leave out scenery that would be right in front of the lens. */
   clear = false;
+  /** How far the picture has moved to the right to leave room for text, from 0 to 1. */
+  aside = 0;
   private p = new Vector3();
   private drift = 0;
 
@@ -62,6 +66,8 @@ export class Camera {
     eye.position.set(x + Math.sin(orbit) * d, Math.max(24, y + RISE + this.rise), Math.cos(orbit) * d);
     eye.up.set(Math.sin(this.roll), Math.cos(this.roll), 0);
     eye.lookAt(x, y, 0);
+    if (this.aside) eye.setViewOffset(W, H, -this.aside * ASIDE, 0, W, H);
+    else if (eye.view?.enabled) eye.clearViewOffset();
     const near = this.clear ? Math.max(60, d * 0.55) : 60;
     if (eye.near !== near) {
       eye.near = near;

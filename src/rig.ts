@@ -186,6 +186,9 @@ export interface Grapple {
   grips: [from: number, until: number, on: 'neck' | 'waist' | 'foot', hands: 'both' | 'near' | 'far'][];
 }
 
+/** Degrees that the body and head of a model are turned towards the viewer. */
+export const TURNED = 42;
+
 export interface Look {
   dim: Dim;
   /** Main colours, and the ones used when both players pick the same fighter. */
@@ -212,6 +215,8 @@ export interface Look {
   hips: [number, number];
   neck: [number, number];
   headScale: number;
+  /** How many degrees from straight ahead the face can still be seen, if a hood hides it from further round. */
+  hood?: number;
   auraWidth: number;
   /** Hair or mane, scarf or sash, and four skirt panels. */
   chains(): { back: Chain[]; scarf: Chain[]; tails: Chain[] };

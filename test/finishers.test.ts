@@ -52,6 +52,22 @@ test('three buttons start three different finishers', () => {
   }
 });
 
+test('nobody turns round to look at a puppeteer behind them', () => {
+  for (const me of [0, 1] as const) {
+    const { s, w, v, step } = won('folly', me, 0),
+      looked = v.face;
+    step(INPUTS.second);
+    for (let i = 0; i < 6 && s.phase === 'dizzy'; i++) step();
+    let behind = 0;
+    while (s.phase === 'finisher') {
+      step();
+      assert.equal(v.face, looked);
+      if (Math.sign(w.x - v.x) !== looked) behind++;
+    }
+    assert.ok(behind > 200);
+  }
+});
+
 test('the new finishers play to their end, for every winner, from either side and against either wall', () => {
   for (const id of ALL)
     for (const which of ENCORES)

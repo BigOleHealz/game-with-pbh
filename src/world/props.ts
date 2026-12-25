@@ -515,11 +515,60 @@ const SHAPES = {
     dye(at(slab(214, 30, 2.4, 1), 126, 0, 0, 0, 0, 0.035), '#b9c2cc'),
     dye(at(slab(190, 20, 2.8, 1), 116, -10, 0), '#a4aebb'),
     ...Array.from({ length: 24 }, (_, i) =>
-      dye(at(new ConeGeometry(5.4, 13, 4), 26 + i * 8.6, -25, 0, 0, 0, Math.PI), i % 5 ? '#d5dce4' : '#7a1220'),
+      dye(
+        at(new ConeGeometry(5.4, 13, 4), 26 + i * 8.6, -25, 0, 0, 0, Math.PI),
+        i % 5 ? '#d5dce4' : '#7a1220',
+      ),
     ),
-    tube([v(20, 14, 0), v(4, 20, 0), v(-12, 10, 0), v(-14, -12, 0), v(0, -24, 0), v(20, -18, 0)], 7, '#5e3018', 40),
+    tube(
+      [v(20, 14, 0), v(4, 20, 0), v(-12, 10, 0), v(-14, -12, 0), v(0, -24, 0), v(20, -18, 0)],
+      7,
+      '#5e3018',
+      40,
+    ),
     dye(at(slab(22, 34, 9, 3), 20, -2, 0), '#6e3a1e'),
     ...[-9, 7].map((y) => ball(3.4, '#d9a93f', 21, y, 4.6)),
+  ],
+  // what the butcher sells it on: white foam with a pad to soak up the rest
+  tray: () => [
+    dye(slab(330, 9, 176, 4), '#f1ece2'),
+    dye(at(slab(296, 4, 142, 2), 0, 6, 0), '#b9505f'),
+    ...[-1, 1].flatMap((q) => [
+      dye(at(slab(344, 30, 9, 4), 0, 13, q * 91, q * 0.35), '#fbf8f0'),
+      dye(at(slab(9, 30, 190, 4), q * 168, 13, 0, 0, 0, -q * 0.35), '#fbf8f0'),
+    ]),
+  ],
+  parsley: () => [
+    ...[-0.5, 0, 0.5].map((a) =>
+      tube([v(0, 0, 0), v(a * 14, 16, 0), v(a * 44, 34, a * 8)], 2.4, '#3f8f3a', 10),
+    ),
+    ...Array.from({ length: 21 }, (_, i) => {
+      const a = i * 2.4,
+        r = 5 + (i % 7) * 1.7;
+      return ball(
+        5.5 + (i % 3) * 1.6,
+        i % 4 ? '#3fae46' : '#7fd65c',
+        Math.cos(a) * r + ((i % 3) - 1) * 21,
+        38 + Math.sin(a) * r * 0.7,
+        Math.sin(i) * 9,
+      );
+    }),
+  ],
+  // the pig from the sign, on a price tag
+  tag: () => [
+    dye(slab(112, 74, 3, 1.4), '#ffe23a'),
+    dye(at(slab(112, 15, 3.4, 1.4), 0, -30, 0.4), '#e0142e'),
+    ball(23, '#ff5cab', -26, 6, 2, 1.1, 1, 0.14),
+    ...[-1, 1].flatMap((q) => [
+      dye(at(new ConeGeometry(8, 15, 4), -26 + q * 17, 26, 2, 0, 0, -q * 0.5), '#ff5cab'),
+      ball(3, '#1a0410', -26 + q * 9, 12, 5.4, 1, 1, 0.4),
+      ball(2.4, '#7a0f45', -26 + q * 4, 1, 8, 1, 1.3, 0.4),
+    ]),
+    ball(10, '#ffa6d2', -26, 1, 5, 1.2, 0.8, 0.25),
+    // a barcode
+    ...[0, 6, 10, 18, 22, 29, 36, 40].map((x, i) =>
+      dye(at(slab(i % 3 ? 2.4 : 4.4, 34, 1.6, 0.5), 9 + x, 8, 1.6), '#1a0410'),
+    ),
   ],
   steerA: () => steer(1),
   steerB: () => steer(-1),

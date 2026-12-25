@@ -6,10 +6,10 @@ import { Awards, type Award } from './awards.ts';
 import { Camera, H, W, type Aim } from './camera.ts';
 import { FighterView } from './fighterView.ts';
 import { STUFF, duckFor } from './blow.ts';
-import { frame, reel, type Reel } from './cinema.ts';
+import { frame, reel, victor, type Reel } from './cinema.ts';
 import { endingOf, LINES_AT, OVER } from './endings.ts';
 import { Fx, type Drop } from './fx.ts';
-import { Hud } from './hud.ts';
+import { CURTAIN, Hud } from './hud.ts';
 import { blockFeel, hitFeel, impactFrames, type Feel } from './impact.ts';
 import { clearQueue, held, listen, pressed, readPads, readPlayer, rumble, type Pad } from './input.ts';
 import { LOOKS } from './looks/index.ts';
@@ -349,6 +349,7 @@ export class Game {
     switch (e.e) {
       case 'round':
         fx.clear();
+        fx.lens.length = 0;
         this.views.forEach((v) => {
           v.bloody *= 0.6;
         });
@@ -1229,6 +1230,8 @@ export class Game {
     if (!frozen || this.t % 4 === 0) this.fx.update();
     if (!frozen) this.antics.update();
     // the prizes are nailed up one by one
+    if (this.screen === 'fight' && s.phase === 'ko' && s.pt === CURTAIN.from && !this.last())
+      this.snd.play([['gush', 0.5]]);
     if (this.screen === 'fight' && s.phase === 'end' && this.prizes[PRIZE_AT.indexOf(s.pt)]) this.snd.nail();
     this.hud.update(this.slow > 0 ? 1 / SLOW : 1);
     if (this.screen === 'ending') this.tell();
@@ -1242,8 +1245,11 @@ export class Game {
     }
     const [a, b] = s.f,
       fin = s.phase === 'finisher' || s.phase === 'dizzy',
-      shot = this.aim(),
+      over = this.screen === 'fight' && s.phase === 'end',
+      shot = over ? victor(s, this.views[s.winner], this.cam.x) : this.aim(),
       cx = this.cam.follow(s, this.t, this.calm, shot);
+    this.cam.aside = over ? this.cam.aside + (1 - this.cam.aside) * 0.08 : 0;
+    for (const v of this.views) v.cheatTo(shot && !over ? shot.orbit : null, !!shot?.cut);
     // another camera, which nobody has bled on yet
     if (shot?.cut) this.fx.lens.length = 0;
     // mind-bending

@@ -8,12 +8,15 @@ import {
   LEAD,
   looped,
   spring,
+  spread,
   strike,
+  swung,
   wring,
   type Act as Performance,
   type Expr,
   type Extra,
   type Face,
+  type Flare,
   type Sway,
   type Twist,
 } from './acting.ts';
@@ -31,6 +34,7 @@ import {
   inverse,
   limb,
   rad,
+  TURNED,
   type C2,
   type Chain,
   type Joints,
@@ -89,6 +93,9 @@ const SOAKED = 45;
 const MASKED = 9;
 /** World units that nobody covers in a frame or two without having disappeared. */
 const LEAPT = 150;
+/** The same in a fight, for someone who is not hurt yet, and how many drops dry up in a tick. */
+const SPLASHED = 9,
+  RUNS_OFF = 0.02;
 
 export class FighterView {
   ch: CharId;
@@ -112,8 +119,10 @@ export class FighterView {
   mood: Face = { ...FACES.cool };
   /** What the mouth does to make the noise that it is making. */
   talk?: Lips;
-  /** How much whatever moves too fast to see is drawn out along its path, 0 to 1. */
+  /** How much whatever moves too fast to see is drawn out along its path, 0 to 1. For drawn fighters. */
   smear = 0;
+  /** In the pause of a blow, when nothing moves. */
+  halted = false;
   /** In a cutscene, and how many drops have landed on them in it. */
   private filmed = false;
   private soaked = 0;
@@ -125,6 +134,8 @@ export class FighterView {
   sheathed?: { by: number; hand: number };
   /** Degrees the eyes turn towards the opponent, and up. */
   gaze: [ahead: number, up: number] = [0, 0];
+  /** Degrees the head is turned towards the lens, for a face that a hood would hide from it. */
+  cheat = 0;
   /** Frames since the last blow, and how it bent them. */
   private sting = 99;
   private blow = { at: 'high' as 'high' | 'mid' | 'low', force: 0 };
@@ -166,6 +177,7 @@ export class FighterView {
   private been: Joints[] = [];
   aura = 0;
   bloody = 0;
+  flare: Flare = [9, 3.6, 9, 3.6];
   shadow = 0;
   /** Where the near and far hands hold someone, and how firmly, from 0 to 1. */
   hands: [Hand, Hand] = [
@@ -480,6 +492,19 @@ export class FighterView {
       o.bite *= 0.75;
     }
   }
+  /** Elbows and hands to the side, which a pose knows nothing of. */
+  private aside(f: Fighter) {
+    const { guard } = this.look.acting,
+      m = guard && f.st === 'attack' && f.mv && !f.lock ? moveOf(this.ch, f.mv, f.amp) : null,
+      to = m
+        ? swung(f.t, m, this.look.attacks[f.mv!], guard!, this.big(f))
+        : spread(f.lock || this.extra ? '' : f.st, guard);
+    this.flare = this.flare.map((v, i) => {
+      // the guard is never quite still
+      const weave = guard && f.st === 'idle' ? Math.sin(this.lungs * 0.5 + i * 1.9) * 3.5 : 0;
+      return v + (to[i] + weave - v) * (m ? 0.5 : 0.22);
+    }) as Flare;
+  }
   /** Each hand on its way to the shape that the moment asks for. */
   private clasp(f: Fighter) {
     const a = f.st === 'attack' && f.mv ? this.look.attacks[f.mv] : undefined,
@@ -529,8 +554,16 @@ export class FighterView {
           : [11 + jump(1) * (6 + wild * 26), up * 0.4 + jump(2) * (3 + wild * 10)];
     this.gaze = this.gaze.map((v, i) => v + (to[i] - v) * 0.5) as [number, number];
   }
+  /** Let a camera at this angle see the face. Without one, they look where they are going. */
+  cheatTo(orbit: number | null, cut: boolean) {
+    const { hood } = this.look,
+      flat = Math.abs(this.pose[10]) < 30,
+      to = hood && orbit !== null && flat ? clamp(90 - hood - (this.face * orbit) / rad - TURNED, 0, 46) : 0;
+    this.cheat = cut ? to : this.cheat + (to - this.cheat) * 0.25;
+  }
   /** Held in the pause of a blow. The body stops, but the face takes it in and the smear catches up. */
   still(f: Fighter, s: Sim) {
+    this.halted = true;
     this.smear *= 0.62;
     if (this.smear < 0.25) {
       this.smear = 0;
@@ -540,6 +573,7 @@ export class FighterView {
   }
 
   update(f: Fighter, s: Sim) {
+    this.halted = false;
     this.time++;
     this.sting++;
     this.extra = undefined;
@@ -575,7 +609,12 @@ export class FighterView {
     this.body = this.pose;
     this.face = f.face;
     this.filmed = f.lock > 0 || s.phase === 'finisher';
-    if (!this.filmed) this.soaked = this.masked = 0;
+    // in a fight, blood dries as it lands. A scene leaves them as red as they got
+    if (!this.filmed) {
+      this.masked = 0;
+      this.soaked = Math.max(0, Math.min(this.soaked, SOAKED) - RUNS_OFF);
+      if (s.phase === 'fight') this.wounds.dry();
+    }
     // health handed back or cut between rounds, or taken when time runs out, is not an injury
     if (s.phase !== 'intro' && s.clock > 0) this.wounds.lost += clamp(this.hp - f.hp, 0, 100);
     this.hp = f.hp;
@@ -583,6 +622,7 @@ export class FighterView {
     this.bloody = Math.max(0, this.bloody - 0.0004);
     this.emote(f, s);
     this.clasp(f);
+    this.aside(f);
     this.watch(f, s);
     this.aura +=
       ((f.mv === 'super' || f.st === 'finish'
@@ -970,14 +1010,16 @@ export class FighterView {
     return within(x, y, z, this.j);
   }
   take({ x, y, z, r }: Drop) {
-    // red from head to toe, nobody has a face any more
-    if (this.filmed && ++this.soaked > SOAKED && Math.random() < 0.94) return true;
+    // red from head to toe, nobody has a face or clothes any more
+    const most = this.filmed ? SOAKED : SPLASHED + this.dmg * SPLASHED;
+    if (this.soaked > most && Math.random() < 0.94) return true;
+    this.soaked++;
     const { head } = this.j;
     if (this.filmed && Math.hypot(x - head.x, y - head.y) < 46) {
       if (++this.masked > MASKED) return true;
       r = r * 0.4 - 1;
     }
-    this.wounds.splash({ x, y, z, r: 3 + r }, this.j);
+    this.wounds.splash({ x, y, z, r: this.filmed ? 3 + r : 2 + r * 0.7 }, this.j);
     return true;
   }
   wound(b: Blow, from?: FighterView) {
@@ -1216,6 +1258,11 @@ export class FighterView {
       P = this.pal;
     c.save();
     c.globalCompositeOperation = 'lighter';
+    if (this.look.actor) {
+      this.drawWake(c);
+      c.restore();
+      return;
+    }
     for (let i = 1; i < T.length; i++) {
       const a = T[i - 1],
         b = T[i];
@@ -1240,6 +1287,63 @@ export class FighterView {
       }
     }
     c.restore();
+  }
+
+  /** The same for 3D fighters: a thin line of light along the way the hand came, which thins out behind it. */
+  private drawWake(c: C2) {
+    const at = this.trail.slice(-6).map(({ a, b, on }) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, on })),
+      from = at.map(({ on }) => on).lastIndexOf(false) + 1,
+      way = at.slice(from),
+      n = way.length - 1;
+    if (n < 1) return;
+    // an arm swings about its shoulder, so the way from one step to the next is an arc
+    const line: [x: number, y: number][] = [],
+      { s1, s2 } = this.j,
+      [mx, my] = [(s1.x + s2.x) / 2, (s1.y + s2.y) / 2];
+    for (let i = 0; i < n; i++) {
+      const [q, r] = [way[i], way[i + 1]],
+        [from, to] = [q, r].map(({ x, y }) => ({
+          a: Math.atan2(y - my, x - mx),
+          l: Math.hypot(x - mx, y - my),
+        })),
+        turn = to.a - from.a - Math.PI * 2 * Math.round((to.a - from.a) / Math.PI / 2);
+      if (Math.hypot(r.x - q.x, r.y - q.y) > 320) line.length = 0;
+      else
+        for (let k = 0; k < 8; k++) {
+          const a = from.a + (turn * k) / 8,
+            l = from.l + ((to.l - from.l) * k) / 8;
+          line.push([mx + Math.cos(a) * l, my + Math.sin(a) * l]);
+        }
+    }
+    const [head, tail] = [way[n], line[0]];
+    if (!tail || Math.hypot(head.x - tail[0], head.y - tail[1]) < 30) return;
+    line.push([head.x, head.y]);
+    const fade = (col: string) => {
+      const g = c.createLinearGradient(tail[0], tail[1], head.x, head.y);
+      g.addColorStop(0, col + '00');
+      g.addColorStop(1, col);
+      return g;
+    };
+    for (const [col, wide, alpha] of [
+      [this.pal.glow2, 15, 0.1],
+      [this.pal.glow, 9, 0.16],
+      [this.pal.glow, 4, 0.2],
+      ['#ffffff', 1.4, 0.3],
+    ] as const) {
+      const sides = [1, -1].map((side) =>
+        line.map(([x, y], i) => {
+          const [a, b] = [line[Math.max(0, i - 1)], line[Math.min(line.length - 1, i + 1)]],
+            l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1,
+            w = (side * wide * i) / line.length / l;
+          return [x - (b[1] - a[1]) * w, y + (b[0] - a[0]) * w] as const;
+        }),
+      );
+      c.globalAlpha = alpha;
+      c.fillStyle = fade(col);
+      c.beginPath();
+      for (const [x, y] of [...sides[0], ...sides[1].reverse()]) c.lineTo(x, y);
+      c.fill();
+    }
   }
 
   /** The arm or leg that is crossing the screen, drawn as one torn streak along its path. For drawn fighters. */

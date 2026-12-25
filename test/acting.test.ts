@@ -1,7 +1,7 @@
 // How fighters move and feel: wind-ups, follow-through, weight and faces.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { beatOf, FACES, looped, spring, strike, wring, type Act } from '../src/acting.ts';
+import { beatOf, FACES, looped, spring, strike, swung, wring, type Act } from '../src/acting.ts';
 import type { Pose } from '../src/poses.ts';
 
 const rest: Pose = [6, 0, 30, 80, -20, 60, -24, -50, 30, -10, 0, 90],
@@ -18,6 +18,19 @@ test('a heavy blow coils back, snaps through just before contact, and carries on
   assert.deepEqual(at(12)[0], hit);
   assert.ok(at(17)[0][2] > hit[2], 'the arm swings on past the target');
   assert.equal(strike(12 + 4 + 15, timing, { wind, hit }, rest, true), null, 'then goes home');
+});
+
+test('nothing hangs still after contact: the elbow folds first, on an arc of its own', () => {
+  for (const big of [true, false])
+    for (let t = 17; t < 24; t++) {
+      const [now] = strike(t, timing, { wind, hit }, rest, big)!, [next] = strike(t + 1, timing, { wind, hit }, rest, big)!;
+      assert.ok(Math.abs(next[2] - now[2]) > 0.5 && Math.abs(next[3] - now[3]) > 0.1, `moves on frame ${t}`);
+    }
+  const guard = [12, -10, 14, -12] as const,
+    at = (t: number) => swung(t, timing, { wind, hit }, [...guard], true);
+  assert.ok(at(8)[0] > 40 && at(13)[0] < 10 && at(18)[0] > 25, 'out, in, and out again');
+  assert.deepEqual(at(35), [...guard]);
+  assert.deepEqual(at(13).slice(2), guard.slice(2), 'the other arm keeps its guard');
 });
 
 test('a light blow keeps its own poses', () => {

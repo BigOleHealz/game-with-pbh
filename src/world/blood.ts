@@ -19,6 +19,7 @@ import {
   OrthographicCamera,
   PlaneGeometry,
   RawShaderMaterial,
+  ReverseSubtractEquation,
   Scene,
   Vector3,
   Vector4,
@@ -319,6 +320,9 @@ export class Splashes {
 
 /** Splashes painted at once. */
 const DABS = 8;
+/** Steps out of 255 that blood thins by at once, and the ticks each step stands for. A thick splash lasts 25 s. */
+const FLAKE = 2,
+  SLOW = 6;
 /** The blood on one 3D fighter, kept in a picture that is laid out like their other textures. */
 export class SkinBlood {
   private map = new WebGLRenderTarget(512, 512, { depthBuffer: false, generateMipmaps: false });
@@ -330,6 +334,9 @@ export class SkinBlood {
   private camera = new OrthographicCamera();
   private material: RawShaderMaterial;
   private fresh = true;
+  /** Ticks since the blood was last made thinner. */
+  private age = 0;
+  private fade: Mesh;
 
   constructor(body: BufferGeometry) {
     this.material = new RawShaderMaterial({
@@ -372,6 +379,26 @@ export class SkinBlood {
     const m = new Mesh(body, this.material);
     m.frustumCulled = false;
     this.scene.add(m);
+    this.fade = new Mesh(
+      new PlaneGeometry(2, 2),
+      new RawShaderMaterial({
+        glslVersion: GLSL3,
+        depthTest: false,
+        depthWrite: false,
+        transparent: true,
+        blending: CustomBlending,
+        blendEquation: ReverseSubtractEquation,
+        blendSrc: OneFactor,
+        blendDst: OneFactor,
+        vertexShader: 'in vec3 position; void main() { gl_Position = vec4(position.xy, 0., 1.); }',
+        fragmentShader: `precision highp float; out vec4 o; void main() { o = vec4(${FLAKE}. / 255.); }`,
+      }),
+    );
+    this.fade.frustumCulled = false;
+  }
+  /** Some ticks have passed in which blood dries: every splash shrinks from its edge towards the thick middle. */
+  dry(ticks: number) {
+    this.age += ticks;
   }
   /** `at` is a place on the model at rest, and `r` how far it spreads, in the model's units. */
   add(at: Vector3, r: number) {
@@ -379,8 +406,10 @@ export class SkinBlood {
     if (this.waiting.length > 64) this.waiting.shift();
   }
   update(gl: WebGLRenderer) {
-    if (!this.fresh && !this.waiting.length) return;
+    const thinner = this.age >= FLAKE * SLOW;
+    if (!this.fresh && !this.waiting.length && !thinner) return;
     aside(gl, this.map, this.fresh, () => {
+      if (thinner) gl.render(this.fade, this.camera);
       while (this.waiting.length) {
         const some = this.waiting.splice(0, DABS);
         this.dabs.forEach((d, i) => (some[i] ? d.copy(some[i]) : d.setScalar(0)));
@@ -397,10 +426,13 @@ export class SkinBlood {
         }
       }
     });
+    if (thinner) this.age = 0;
     this.fresh = false;
   }
   dispose() {
     this.map.dispose();
     this.material.dispose();
+    this.fade.geometry.dispose();
+    (this.fade.material as RawShaderMaterial).dispose();
   }
 }

@@ -38,13 +38,15 @@ const on = (beats: Beat[]) =>
     return Array.from({ length: Math.floor((b.to - b.from) / b.every) + 1 }, (_, i) => b.from + i * b.every);
   });
 
+/** Someone's poses. */
+const MOVES = { attacks: MODELS.vesna.attacks as Attacks, poses: MODELS.vesna.poses! };
+
 interface Scene { name: string; act: Act; hits: number[]; kill: number; style?: string }
 const scenes: Scene[] = [];
 for (const ch of ROSTER) {
   const { finisher, endings, ultra } = CHARS[ch],
     // any fighter's poses will do: only the sounds matter here
-    attacks = MODELS.vesna.attacks as Attacks,
-    { poses } = MODELS.vesna,
+    { attacks, poses } = MOVES,
     cuts = CUTS[ch](attacks, poses),
     { show }: { show: (a: typeof attacks, p: typeof poses) => Show } = await import(`../src/ultimates/${ch.toLowerCase()}.ts`),
     { scene, fatal } = show(attacks, poses);
@@ -115,8 +117,8 @@ test('bones only break under a blow, with time to see it before the next look or
 const FILMED = ['dusty', 'ace', 'stache', 'snooze', 'nibbles', 'folly', 'vesna'] as const;
 test('a finisher made for 3D fighters is filmed from at least four places, and close enough to see a face', async () => {
   for (const ch of FILMED) {
-    const { attacks, poses } = MODELS.vesna,
-      cuts = CUTS[ch](attacks as Attacks, poses);
+    const { attacks, poses } = MOVES,
+      cuts = CUTS[ch](attacks, poses);
     for (const [which, { act }] of Object.entries(cuts)) {
       const cut = act.shots.filter((s, i) => !i || s.cut),
         name = `${ch} ${which}`;
@@ -129,7 +131,7 @@ test('a finisher made for 3D fighters is filmed from at least four places, and c
 });
 test('whoever is about to die in a 3D scene sees it coming', async () => {
   for (const ch of FILMED) {
-    const { attacks, poses } = MODELS.vesna,
+    const { attacks, poses } = MOVES,
       cuts = CUTS[ch](attacks, poses),
       { finisher, endings, ultra } = CHARS[ch],
       { show }: { show: (a: typeof attacks, p: typeof poses) => Show } = await import(`../src/ultimates/${ch}.ts`);

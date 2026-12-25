@@ -124,6 +124,10 @@ export class FighterBody {
   private close: number;
   /** Whether the camera is close enough to show the difference between the full and the lighter model. */
   private near = false;
+  /** How much of their hair that is close enough to draw. */
+  private hair = 1;
+  /** How far their fastest part went in the last step. */
+  private fast = 0;
   /** Whether they have been anywhere yet. */
   private stood = false;
   /** Whether their bones showed before those were left out. */
@@ -143,6 +147,12 @@ export class FighterBody {
     } else this.card = this.makeCard(shared);
   }
 
+  /** Who is moving, for the streaks behind them. */
+  get swift() {
+    const { actor, fast } = this;
+    return actor?.object.visible ? [{ body: actor.swift, fast }] : [];
+  }
+
   /** Free what this body holds on the graphics card. The mesh and textures of a model are shared, so they stay. */
   dispose() {
     this.card?.tex.dispose();
@@ -156,11 +166,11 @@ export class FighterBody {
   }
   /** Shadows always come from the lighter model. */
   casting(on: boolean) {
-    this.actor?.detail(!on && this.near);
+    this.actor?.detail(!on && this.near, this.hair);
   }
   /** For the reflection: no outline, and always the lighter model. */
   outline(on: boolean) {
-    this.actor?.detail(on && this.near);
+    this.actor?.detail(on && this.near, this.hair);
     if (this.actor) {
       const { object } = this.actor.inside;
       if (!on) this.open = object.visible;
@@ -214,6 +224,7 @@ export class FighterBody {
       { hip, chest } = view.j;
     if (actor) {
       this.near = density > (this.near ? this.close * 0.9 : this.close);
+      this.hair = Math.min(1, Math.max(0.4, density / this.close / 2.4));
       view.look.stand!(view, actor);
       this.stood = true;
       if (view.jolt) {
@@ -223,6 +234,7 @@ export class FighterBody {
       actor.bore(view.hollow);
       this.bend(actor);
       actor.carry();
+      this.fast = actor.trace(view.time, view.face, view.halted);
       view.palms.forEach((p, n) => {
         const h = n ? view.j.h2 : view.j.h1,
           at = actor.palm(!n);

@@ -1,5 +1,5 @@
 import { H, W } from './camera.ts';
-import { text } from './hud.ts';
+import { curtain, text } from './hud.ts';
 import { moveOf } from './moves.ts';
 import { overlay } from './overlay.ts';
 import type { Game } from './main.ts';
@@ -145,6 +145,7 @@ export function render(game: Game) {
   h.clearRect(0, 0, W, H);
   game.fx.drawLens(h);
   if (game.screen === 'fight') {
+    curtain(h, s);
     game.hud.draw(h, s, game.t, game.practicing);
     if (game.practicing && !game.paused) practice(game, h);
     if (s.phase === 'end') results(game, h);
