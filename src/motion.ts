@@ -126,9 +126,11 @@ export function tumble(p: Pose, vx: number, vy: number, face: number): Pose {
 
 /** Flat on their back with less than `long` of floor behind them: propped up against whatever is in the way. */
 export function prop(p: Pose, room: number, long: number): Pose {
-  if (room >= long) return p;
-  const up = Math.acos(clamp(room / long, 0.12)) / rad,
-    q = [...p];
+  return room >= long ? p : sit(p, Math.acos(clamp(room / long, 0.12)) / rad);
+}
+/** On their back, with everything above the hips lifted this many degrees. */
+export function sit(p: Pose, up: number): Pose {
+  const q = [...p];
   q[0] += up;
   // the chin sinks on to the chest, and the arms hang down beside the body on to the floor
   q[1] += up * 0.35;
@@ -138,6 +140,17 @@ export function prop(p: Pose, room: number, long: number): Pose {
   });
   return q;
 }
+
+/** How many degrees something that lies on the floor has to be lifted to rest on a thing or against it. It is `long`, the
+ *  thing is `high`, and its near side is `gap` away from the end that stays down. */
+export function drape(gap: number, high: number, long: number): number {
+  if (gap >= long) return 0;
+  const to = Math.max(gap, long * 0.35);
+  return Math.min(Math.acos(to / long), Math.atan2(high, to)) / rad;
+}
+/** On their back, with their legs lifted this many degrees. If they hang over an edge, the shins lie down on it. */
+export const legsUp = (p: Pose, up: number, over: boolean): Pose =>
+  p.map((v, i) => (i === 6 || i === 8 ? v + up : i === 7 || i === 9 ? v + up * (over ? 0.2 : 1) : v));
 
 /** Turn a limb that starts `y` above the floor up until neither of its joints is in the floor.
  *  `turned` is how far the whole body is. */

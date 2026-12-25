@@ -22,7 +22,7 @@ import { closed, HANDS, mixed, type Hold } from './hands.ts';
 import { powerOf } from './impact.ts';
 import { LOOKS } from './looks/index.ts';
 import { CHARS, isSpecial, moveOf, type CharId, type Move } from './moves.ts';
-import { clear, leap, prop, Recoil, tumble } from './motion.ts';
+import { clear, drape, leap, legsUp, prop, Recoil, sit, tumble } from './motion.ts';
 import { HEAVE, mix, PINNED, SAGGING, TUCK, wrestle, type Pose } from './poses.ts';
 import {
   clamp,
@@ -143,6 +143,8 @@ export class FighterView {
   /** How far the lowest part of the pose is below the hips. */
   private low = 0;
   private sunk = 0;
+  /** Degrees that whatever they fell on holds up their back and their legs, and whether the knees hang over it. */
+  private rests = { back: 0, legs: 0, over: false };
   /** How high somebody bounces who has just hit the floor, and since when. */
   private thud = { by: 0, t: 99 };
   private before = { st: 'idle', y: 0, vy: 0, vx: 0 };
@@ -250,6 +252,12 @@ export class FighterView {
       if (f.st === 'jump') return [leap(P.jump, f.t, f.vy, ahead), f.t < 5 ? 0.42 : 0.2];
       if (f.st === 'launched') return [tumble(P.launched, f.vx, f.vy, f.face), 0.26];
       if (f.st === 'dash') return this.dash(f, ahead);
+      const { rise } = this.look.acting,
+        up = f.st === 'getup' && rise && beatOf(rise, f.t);
+      if (up) {
+        this.extra = up[3];
+        return [up[1], up[2]];
+      }
       if (f.st === 'splat' && f.t > 9) return [SAGGING, 0.07];
     }
     if (f.flat && f.st === 'dead') return [HEAVE.flat, 1];
@@ -621,6 +629,12 @@ export class FighterView {
     const lying = f.st === 'down' || f.st === 'dead';
     if (lying && !f.flat && !scene)
       p = prop(p, s.arena.def.half + f.x * f.face - 12, D.torso + D.neck + D.head);
+    this.lean(lying && !f.flat && !scene, f, s);
+    const { back, legs, over } = this.rests;
+    if (!scene && !f.rot) {
+      if (back > 0.5) p = sit(p, back);
+      if (legs > 0.5) p = legsUp(p, legs, over);
+    }
     this.pose = p;
     this.hips = undefined;
     this.solve(f);
@@ -717,6 +731,35 @@ export class FighterView {
       p[n] += (a - p[n]) * q.k;
       p[n + 1] += (b - p[n + 1]) * q.k;
     });
+  }
+
+  /** What lies behind their back or under their legs when they are down: a boulder, a bell, a dead hog. */
+  private lean(down: boolean, f: Fighter, s: Sim) {
+    const { dim: D } = this.look,
+      { rests } = this,
+      leg = D.thigh + D.shin;
+    let back = 0,
+      legs = 0;
+    if (down)
+      for (const o of s.arena.standing) {
+        // they lie with their head behind them and their feet in front
+        const at = (o.x - f.x) * f.face,
+          { half, height } = o.spec,
+          gap = Math.abs(at) - half;
+        if (at < 0) back = Math.max(back, drape(gap, height, D.torso + D.neck + D.head));
+        else {
+          const up = drape(gap, height, leg);
+          if (up > legs) {
+            legs = up;
+            rests.over = Math.hypot(gap, height) < leg * 0.8;
+          }
+        }
+      }
+    // with something at either end they lie in the gap, and don't fold up in it
+    legs = Math.min(legs, Math.max(0, 80 - back));
+    // down with a bump, and off again as soon as they move
+    rests.back += (back - rests.back) * (down ? 0.3 : 0.4);
+    rests.legs += (legs - rests.legs) * (down ? 0.24 : 0.4);
   }
 
   /** How much of their speed the limbs keep from one frame to the next. None while a blow lands or someone holds them. */

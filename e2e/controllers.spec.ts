@@ -38,6 +38,88 @@ test('a lost controller pauses the fight, and comes back as the same player', as
     .toMatchObject({ screen: 'select', pads: [2, 1] });
 });
 
+test('both controllers drop and come back in each other\'s slots, and the first to press is player 1', async ({ page }) => {
+  await setup(page);
+  await twoPads(page);
+  await run(page, (w) => { w.tap(0, 0); w.tap(1, 0); w.tap(0, 0); w.step(200); });
+  expect(await run(page, (w) => { w.unplug(0); w.unplug(1); w.step(); return w.look(); })).toMatchObject({ paused: true, missing: [0, 1] });
+  // both are back, but neither fights until somebody presses a button on it
+  expect(await run(page, (w) => { w.plug(1); w.plug(0); w.step(5); return w.look(); })).toMatchObject({ paused: true, missing: [0, 1] });
+  expect(await run(page, (w) => { w.tap(1, 0); return w.look(); })).toMatchObject({ paused: true, missing: [1], pads: [1, -1] });
+  expect(await run(page, (w) => { w.tap(0, 0); return w.look(); })).toMatchObject({ paused: true, missing: [], pads: [1, 0] });
+  // and each one moves its own fighter
+  expect(await run(page, (w) => {
+    w.tap(1, 9);
+    const at = () => w.g.sim.f.map((f: any) => f.x), a = at();
+    w.hold(1, 14, true); w.step(20); w.hold(1, 14, false); w.step(20);
+    const b = at();
+    w.hold(0, 15, true); w.step(20); w.hold(0, 15, false);
+    const c = at();
+    return [w.g.paused, b[0] < a[0], b[1] === a[1], c[1] > b[1]];
+  })).toEqual([false, true, true, true]);
+});
+
+test('a cable pulled and pushed back between two frames still asks for that player', async ({ page }) => {
+  await setup(page);
+  await twoPads(page);
+  expect(await run(page, (w) => {
+    w.tap(0, 0); w.tap(1, 0); w.tap(0, 0); w.step(200);
+    dispatchEvent(Object.assign(new Event('gamepaddisconnected'), { gamepad: { index: 0 } }));
+    w.step();
+    return w.look();
+  })).toMatchObject({ paused: true, missing: [0], pads: [-1, 1] });
+  expect(await run(page, (w) => { w.tap(0, 2); w.tap(0, 9); return w.look(); })).toMatchObject({ paused: false, missing: [], pads: [0, 1] });
+});
+
+test('a controller can drop at any point of a match, and the match goes on to a rematch with the same players', async ({ page }) => {
+  await setup(page);
+  await twoPads(page);
+  const r = await run(page, (w) => {
+    w.tap(0, 0); w.tap(1, 0); w.tap(0, 0);
+    const g = w.g, seen: Record<string, unknown> = {};
+    /** Player 1 drops out holding a button, comes back in another slot and resumes. */
+    let slot = 0;
+    const drop = (when: string) => {
+      const { phase } = g.sim;
+      w.hold(slot, 2, true); w.step(); w.unplug(slot); w.step();
+      const paused = g.paused;
+      slot = slot ? 0 : 2;
+      w.plug(slot); w.step(); w.tap(slot, 0);
+      const waits = g.paused;
+      if (g.paused) w.tap(slot, 9);
+      seen[when] = { phase, paused, waits, resumed: !g.paused, pads: w.look().pads, screen: g.screen };
+    };
+    const until = (phase: string) => {
+      const [a, b] = g.sim.f;
+      for (let i = 0; i < 3000 && g.sim.phase !== phase; i++) {
+        if (g.sim.phase === 'fight') { a.wins = 1; b.hp = 1; a.x = b.x - 100; }
+        if (g.sim.phase === 'dizzy') a.x = b.x - 120;
+        const n = g.sim.phase === 'dizzy' ? 0 : 2;
+        w.hold(slot, n, i % 20 === 0); w.step();
+      }
+      w.hold(slot, 0, false); w.hold(slot, 2, false); w.step();
+    };
+    drop('intro');
+    until('fight'); w.step(5); drop('fight');
+    until('dizzy'); drop('dizzy');
+    until('finisher'); drop('finisher');
+    until('end'); w.step(60);
+    // on the results the fight is over, so there is nothing to pause
+    w.unplug(slot); w.step();
+    seen.end = { paused: g.paused, missing: g.missing() };
+    w.plug(3); w.step(); w.tap(3, 0);
+    seen.back = { pads: w.look().pads, phase: g.sim.phase };
+    w.tap(3, 0); w.step(2);
+    seen.rematch = { phase: g.sim.phase, look: w.look() };
+    return seen;
+  });
+  for (const [phase, slot] of [['intro', 2], ['fight', 0], ['dizzy', 2], ['finisher', 0]] as const)
+    expect(r[phase], phase).toEqual({ phase, paused: true, waits: true, resumed: true, pads: [slot, 1], screen: 'fight' });
+  expect(r.end).toEqual({ paused: false, missing: [0] });
+  expect(r.back).toEqual({ pads: [3, 1], phase: 'end' });
+  expect(r.rematch).toMatchObject({ phase: 'intro', look: { paused: false, pads: [3, 1], missing: [] } });
+});
+
 test('mashing as someone pauses does not resume or quit', async ({ page }) => {
   await setup(page);
   await twoPads(page);
