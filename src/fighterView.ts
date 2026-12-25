@@ -90,7 +90,7 @@ const PUFFED = 300;
 /** Drops that a cutscene can put on someone before most of the rest run off. */
 const SOAKED = 45;
 /** And how many can land on their face. */
-const MASKED = 9;
+const MASKED = 2;
 /** World units that nobody covers in a frame or two without having disappeared. */
 const LEAPT = 150;
 /** The same in a fight, for someone who is not hurt yet, and how many drops dry up in a tick. */

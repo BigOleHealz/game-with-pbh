@@ -100,7 +100,7 @@ for rule in rules["parts"]:
         kind[nearer] = NAMES.index(rule["kind"])
 # a fighter sculpted by a script already knows what everything is made of
 if "kinds" in rules:
-    kind = own["kind"][:: 1 if "colour" in own else -1].astype(int)
+    kind = own["kind"].astype(int)
     kind = kind[np.ix_(*(np.arange(n) * kind.shape[i] // n for i, n in enumerate(hit.shape)))]
 kind = np.stack([nd.uniform_filter(((kind == i) & hit).astype(np.float32), 7) for i in range(len(NAMES))], -1).argmax(-1)
 skin, hair = hit & (kind == SKIN), hit & (kind == HAIR)

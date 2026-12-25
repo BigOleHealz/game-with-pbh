@@ -27,6 +27,8 @@ export interface Hairy {
   brow: number;
   chin: number;
   mouth: readonly number[];
+  /** From 0 for short hair that stands off a little to 1 for long hair that is combed straight. */
+  sleek?: number;
 }
 
 /** The same strands every time. */
@@ -170,12 +172,22 @@ export function strands(body: BufferGeometry, face: Hairy): BufferGeometry | nul
     });
     return { at, n: n.normalize(), with: w[0] > w[1] && w[0] > w[2] ? v[0] : w[1] > w[2] ? v[1] : v[2] };
   };
-  const [mx, my, half] = face.mouth,
+  const { sleek = 0 } = face,
+    [mx, my, half] = face.mouth,
     b1 = new Vector3(),
     b2 = new Vector3();
   for (let s = Math.min(MOST, Math.round(hair.size * DENSE)); s > 0; s--) {
     const grown = spot(hair),
       { at, n } = grown;
+    if (sleek) {
+      // it lies along the head, not along every bump of it
+      m.copy(n);
+      for (const k of boxes.get(box(at.x, at.y, at.z)) ?? []) {
+        d.fromBufferAttribute(normal, k);
+        if (d.dot(n) > 0) m.addScaledVector(d, sleek);
+      }
+      n.copy(m).normalize();
+    }
     // which way the surface bends least: along the locks
     b1.set(Math.abs(n.y) > 0.8 ? 1 : 0, Math.abs(n.y) > 0.8 ? 0 : 1, 0);
     b1.addScaledVector(n, -b1.dot(n)).normalize();
@@ -202,7 +214,8 @@ export function strands(body: BufferGeometry, face: Hairy): BufferGeometry | nul
           }
     const turn = 0.5 * Math.atan2(2 * xy, xx - yy) + Math.PI / 2,
       sure = clamp((Math.hypot(xx - yy, 2 * xy) / (sum || 1)) * 2.4 - 0.25),
-      beard = at.z > 0.03 && at.y < face.brow - 0.035 && at.y < face.chin + 0.105,
+      // long hair hangs there too
+      beard = !sleek && at.z > 0.03 && at.y < face.brow - 0.035 && at.y < face.chin + 0.105,
       lip = beard && at.y > my - 0.004 && Math.abs(at.x - mx) < half * 3,
       up = clamp(n.y),
       way = new Vector3();
@@ -212,16 +225,19 @@ export function strands(body: BufferGeometry, face: Hairy): BufferGeometry | nul
     way.addScaledVector(n, -way.dot(n)).normalize();
     d.copy(b1).multiplyScalar(Math.cos(turn)).addScaledVector(b2, Math.sin(turn));
     if (d.dot(way) < 0) d.negate();
-    way.lerp(d, sure * (lip ? 0.4 : 0.85));
-    const loose = beard && !lip ? 0.5 : 0.26;
+    way.lerp(d, sure * (lip ? 0.4 : 0.85 - 0.6 * sleek));
+    const loose = beard ? (lip ? 0.26 : 0.5) : 0.26 - 0.21 * sleek;
     way.addScaledVector(b1, (roll() - 0.5) * loose).addScaledVector(b2, (roll() - 0.5) * loose);
     // some stand off, most lie close
-    const lift = (lip ? 0.2 : beard ? 0.42 : 0.11) + roll() ** 5 * 0.45,
-      back = lift * 0.55 + (beard ? 0 : 0.12);
+    const lift =
+        (lip ? 0.2 : beard ? 0.42 : 0.11) +
+        roll() ** 5 * (beard ? 0.45 : 0.45 - 0.37 * sleek) -
+        (beard ? 0 : 0.06 * sleek),
+      back = lift * 0.55 + (beard ? 0 : 0.12 + 0.05 * sleek);
     head.push({
       ...grown,
       way,
-      long: (beard ? 0.0085 : 0.019) * (0.55 + roll() * 0.8),
+      long: (beard ? 0.0085 : 0.019 + 0.007 * sleek) * (0.55 + roll() * 0.8),
       thick: beard ? 0.00026 : 0.00031,
       rise: [lift * 0.55 - back * 0.3, lift - back],
     });

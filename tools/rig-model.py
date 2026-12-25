@@ -821,6 +821,7 @@ body["fighter"] = json.dumps({
     # how far each lid turns to meet the other
     "shut": [round(float(np.arcsin((e.top[1] - e.c[1]) / e.R) - np.arcsin((e.low[1] - e.c[1]) / e.R)), 4) for e in face.eyes],
     "brow": face.brow,
+    **({"sleek": rules["sleek"]} if "sleek" in rules else {}),
     "chin": face.chin,
     "mouth": [round(float(x), 5) for x in (face.mid, face.line(face.mid), face.half, (face.line(face.mid) - face.lip[[0, -1], 1].mean()) / face.half**2)],
     "tips": {n: [turn(h.J[i][3] * [h.s, 1, 1]) for i in range(5)] for n, h in hands.items()},
