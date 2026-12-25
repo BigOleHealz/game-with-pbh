@@ -24,6 +24,7 @@ import { Seats, type Mode } from './seats.ts';
 import { save, settings, type Action } from './settings.ts';
 import { gnaw, mess, pull, scorch, type Mess } from './mess.ts';
 import { noInput, OMEN, Sim, SPLAT, type Ev, type Input } from './sim.ts';
+import { skin } from './touch.ts';
 import { Speaker } from './speaker.ts';
 import { Stage } from './stage.ts';
 import { STAGES, type StageDef, type StageId } from './stages.ts';
@@ -318,11 +319,12 @@ export class Game {
     h.height = H * d;
   }
 
-  wave(x: number, y: number, a: number) {
+  /** The air shakes in a ring round a place. `from` is how far out it starts, of 1. */
+  wave(x: number, y: number, a: number, from = 0) {
     const [u, v] = this.cam.toScreen(x, y);
     // up close, a strong one would hide what it comes from
     if (this.fx.close) a *= 0.35;
-    this.p.waves.push([u, v, 0, a]);
+    this.p.waves.push([u, v, from, a]);
     if (this.p.waves.length > 4) this.p.waves.shift();
     this.p.focus = [u, v];
     if (!this.calm) this.world.flash(x, y, a);
@@ -390,7 +392,6 @@ export class Game {
         fx.splash(e.x, 30, 1.5);
         fx.gore.jolt(e.x, 260, 9);
         this.stage.jolt(sim, e.x, 1);
-        fx.ring(e.x, 0, 120, '#ff5a8a');
         this.cam.shake = Math.max(this.cam.shake, 9);
         snd.fall();
         fx.blood(e.x, -10, 1, 14, 0.6, 3);
@@ -437,7 +438,9 @@ export class Game {
           },
           this.views[e.vic ? 0 : 1],
         );
-        const staged = this.staged;
+        const { staged } = this,
+          { armed } = this.views[e.vic ? 0 : 1].look,
+          cut = -0.5 * e.dir + (Math.random() - 0.5);
         this.where(e, ({ x, y }) => {
           fx.blood(x, y, e.dir, 2 + g * 8, 0.7 + g * 0.1);
           fx.gutHit(x, y, e.dir, g);
@@ -445,19 +448,27 @@ export class Game {
           if (g > 2) fx.blood(x, y, -e.dir, g * 3, 0.6);
           fx.mist(x, y, 1 + g, 0.7 + g * 0.1, live ? 30 : 55);
           // a scene knows what they were hit with, and what flies off it
-          if (!staged) fx.sparks(x, y, e.dir, feel.sparks, ['#fff', '#ff5a78', '#ffe14a']);
-          if (e.kind === 'slash')
-            fx.slash(x, y, -0.5 * e.dir + (Math.random() - 0.5), 110 + g * 34, '#ff1f4b');
-          else if (!staged) fx.ring(x, y, 70 + g * 24, '#ffd0a0');
-          if (!counter) return;
-          fx.ring(x, y, 150, '#36f0ff');
-          fx.ring(x, y, 230, '#ffffff');
-          fx.sparks(x, y, -e.dir, 14, ['#36f0ff', '#fff']);
+          if (staged) {
+            this.wave(x, y, 0.25 + g * 0.13);
+            if (e.kind === 'slash') fx.slash(x, y, cut, 110 + g * 34, '#ff1f4b');
+            return;
+          }
+          // the air shakes round the blow, and not on top of it
+          this.wave(x, y, 0.25 + g * 0.13, 0.12);
+          fx.sparks(x, y, e.dir, feel.sparks * 0.7, ['#ffe2c4', '#ff6a4a', '#ff2a30'], 0.5);
+          // a blade leaves a glint, and claws and teeth only what they tear out
+          if (e.kind === 'slash') {
+            if (armed) fx.slash(x, y, cut, 60 + g * 16, '#a00020', 6);
+            fx.burst(x, y, e.dir, 60 + g * 30);
+          }
+          if (counter) {
+            fx.ring(x, y, 170, '#36f0ff');
+            fx.sparks(x, y, -e.dir, 14, ['#36f0ff', '#fff']);
+          }
         });
         this.cam.shake = Math.max(this.cam.shake, feel.shake, g * 3);
         this.p.ca = Math.max(this.p.ca, 0.35 + g * 0.22);
         this.tripKick = Math.min(1, this.tripKick + 0.04 * g);
-        this.wave(e.x, e.y, 0.25 + g * 0.13);
         this.views[e.vic].bloody = Math.min(1, this.views[e.vic].bloody + g * 0.02);
         this.views[e.vic ? 0 : 1].bloody = Math.min(1, this.views[e.vic ? 0 : 1].bloody + g * 0.03);
         this.p.gore = Math.min(1, this.p.gore + g * 0.009);
@@ -1145,11 +1156,13 @@ export class Game {
     const who = vic ? 0 : 1,
       f = sim.f[who],
       v = sim.f[vic],
-      // thrown things, throws and scenes say themselves where they hit
       own =
         f.st === 'attack' && f.mv && f.mv !== 'super' && !f.lock && !v.rot && !moveOf(f.ch, f.mv, f.amp).proj;
+    const { staged } = this;
     this.marks.push(() => {
-      if (!own) return go({ x, y });
+      // a throw and a scene say themselves where they hit. Something that was thrown hits the nearest skin
+      if (staged || v.rot || ['held', 'throw'].includes(v.st) || f.st === 'throw') return go({ x, y });
+      if (!own) return go(skin(this.views[vic].j, y, x - dir * 150, dir, CHARS[v.ch].height / 300));
       this.contact = { who, mv: f.mv!, y, dir, t: 0 };
       go(this.views[who].meet(f, this.views[vic], v, y, dir));
     });

@@ -51,12 +51,13 @@ export function hitFeel(p: Power, counter = false): Feel {
 }
 export const blockFeel = (p: Power): Feel => BLOCK[p];
 
-/** Full-screen impact frames, one a tick. They are over before the pause is, so they never cover a moment
- *  when someone can act. */
+/** Full-screen impact frames, one a tick, for the moments that are rare: a counter hit, and the blow that ends a round.
+ *  They would only be in the way of the gore of any other. They are over before the pause is, so they never cover a
+ *  moment when someone can act. */
 export function impactFrames(p: Power, counter = false): number[] {
   if (p === 'kill') return [1, 1, 2, 2, 3, 3];
-  if (counter) return p === 'light' ? [2, 1] : [2, 2, 1, 1];
-  return p === 'light' ? [] : p === 'heavy' ? [1, 1] : [1, 1, 3, 3];
+  if (!counter) return [];
+  return p === 'light' ? [2] : [2, 2, 1];
 }
 
 /** What a counter hit is worth: damage, and extra ticks of stun. */
