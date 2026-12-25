@@ -205,8 +205,12 @@ export function of(g: BufferGeometry, kind: Kind, color: string, blood = 0, uv =
   return g;
 }
 
+/** How much of its light and of its colour the scenery loses behind the fighters, so that they stand out. */
+export const CALM = { light: 0.34, colour: 0.3 };
 /** Mist that lies on the ground, on top of the haze of distance. Needs vW, the place in the world, and time. */
 export const HAZE = /* glsl */ `
+  float behind = smoothstep(-90., -620., vW.z);
+  gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(dot(gl_FragColor.rgb, vec3(.3, .55, .15))), behind * ${CALM.colour.toFixed(2)}) * (1. - behind * ${CALM.light.toFixed(2)});
   #ifdef USE_FOG
   float haze = 1. - exp(-fogDensity * fogDensity * vFogDepth * vFogDepth);
   float ground = smoothstep(330., -80., vW.y) * smoothstep(1350., 3000., vFogDepth);

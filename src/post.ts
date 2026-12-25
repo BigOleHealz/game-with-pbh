@@ -36,7 +36,8 @@ mat2 rot(float a){ float c=cos(a),s=sin(a); return mat2(c,-s,s,c); }
 @@SKY
 void main(){
   vec4 d=ray*vec4(uv*2.-1.,1.,1.); vec3 v=d.xyz/d.w;
-  o=vec4(clamp(sky(v.xy/max(-v.z,.001)*1.539-vec2(0.,up)),0.,1.),1.);
+  vec3 c=clamp(sky(v.xy/max(-v.z,.001)*1.539-vec2(0.,up)),0.,1.);
+  o=vec4(mix(c,vec3(dot(c,vec3(.3,.55,.15))),.2)*.8,1.); // calmer than the fighters, like the scenery. See CALM in world/stuff.ts
 }`;
 
 /** The scene arrives in linear light. Its alpha is 1 on fighters, less on scenery and 0 on the sky. */
