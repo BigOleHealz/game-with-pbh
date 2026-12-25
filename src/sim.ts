@@ -112,6 +112,8 @@ export interface Fighter {
   combo: number;
   comboT: number;
   comboDmg: number;
+  /** The last attack of theirs that hit. */
+  struck: MoveId | null;
   /** Oldest first, so buttons pressed in quick succession come out in that order. */
   buf: Press[];
   /** Up was pressed this recently, in ticks. */
@@ -241,6 +243,10 @@ const BUFFER = 9;
 /** A combo without an ultimate ends at this many hits or this much health: the victim is knocked away
  *  and can't be hit until they get up. */
 export const COMBO = { hits: 12, dmg: 40 };
+/** How far someone jumping pulls up their feet, so that shots at waist height can be jumped. */
+export const TUCK = 90;
+/** How tall someone is while crouching, next to standing. */
+export const CROUCH = 0.64;
 /** Hits a launched fighter can take before landing. */
 const JUGGLE = 6;
 /** Thrown into the end of the arena this fast, a fighter sticks to the wall for a while. They can be hit
@@ -252,7 +258,7 @@ export const OMEN = 44;
 const REELING: State[] = ['hurt', 'launched', 'splat', 'held', 'asleep'];
 /** Meter to power up a special. Three of these are an ultimate. */
 export const AMP = 33;
-/** Ticks after waking up in which a fighter can't be put to sleep again. */
+/** Ticks after sleeping in which a fighter can't be put to sleep again, even if something woke them early. */
 const AWAKE = 420;
 /** An attack chains into a stronger one, and lights into up to LIGHTS lights. */
 const RANK: Record<MoveId, number> = {
@@ -392,6 +398,7 @@ export class Sim {
       combo: 0,
       comboT: 0,
       comboDmg: 0,
+      struck: null,
       buf: [],
       upT: 0,
       dashDir: 0,
@@ -748,7 +755,7 @@ export class Sim {
         break;
       case 'land':
         f.vx = 0;
-        if (--f.stun <= 0) this.set(f, 'idle');
+        if (--f.stun <= 0) this.stand(f, i);
         break;
       case 'attack':
         this.tickAttack(f, i, live);
@@ -773,7 +780,7 @@ export class Sim {
         break;
       case 'grab':
         f.vx = f.t < GRAB.from ? f.face * 5 : f.vx * 0.7;
-        if (f.t >= GRAB.end) this.set(f, 'idle');
+        if (f.t >= GRAB.end) this.stand(f, i);
         break;
       case 'throw':
         this.toss(f, o);
@@ -782,18 +789,22 @@ export class Sim {
       case 'block':
       case 'part':
         f.vx *= 0.86;
+        // the next blow of a string can be blocked at another height than the last, and from the other side
+        if (f.st === 'block') {
+          f.low = i.d;
+          f.face = o.x >= f.x ? 1 : -1;
+        }
         // pushed off in the air, they come down first
         if (--f.stun <= 0 && f.y >= 0) {
-          this.set(f, 'idle');
+          this.stand(f, i);
           f.safe = SAFE;
         }
         break;
       case 'asleep':
         f.vx *= 0.8;
         if (--f.stun <= 0) {
-          this.set(f, 'idle');
+          this.stand(f, i);
           f.safe = SAFE;
-          f.awake = AWAKE;
         }
         break;
       case 'splat':
@@ -820,12 +831,12 @@ export class Sim {
         f.vx = f.rollDir * ROLL.speed * (k < 1 ? 1 : 0.2);
         // from flat on their back, heels over head and onto their feet
         f.rot = k < 1 ? (f.rollDir === f.face ? 450 * k - 90 : -90 - 270 * k) : 0;
-        if (f.t >= ROLL.end) this.set(f, 'idle');
+        if (f.t >= ROLL.end) this.stand(f, i);
         break;
       }
       case 'getup':
         if (f.t > RISE.up) {
-          this.set(f, 'idle');
+          this.stand(f, i);
           f.safe = SAFE;
         }
         break;
@@ -874,6 +885,14 @@ export class Sim {
     const x = f.x + f.vx;
     f.x = this.arena.clamp(x);
     if (x !== f.x && f.st === 'launched' && f.y < 0) this.splat(f, o);
+  }
+
+  /** Free to act again. An attack can land on this very tick, so they already face whoever it comes from, and
+   *  crouch if down is held: otherwise no way of holding back would block it. */
+  private stand(f: Fighter, i: Input) {
+    f.face = this.f[other(f.id)].x >= f.x ? 1 : -1;
+    f.low = i.d;
+    this.set(f, i.d ? 'crouch' : 'idle');
   }
 
   /** Fighter v flies into the wall. Whoever threw them there gets the credit, within the limits of a combo. */
@@ -1199,8 +1218,7 @@ export class Sim {
       if (next >= 0 && this.start(f, f.buf.splice(0, next + 1)[next])) return;
     }
     if (f.t >= m.s + m.a + m.r) {
-      f.low = i.d;
-      this.set(f, i.d ? 'crouch' : 'idle');
+      this.stand(f, i);
     }
   }
 
@@ -1502,12 +1520,14 @@ export class Sim {
       return [v.x - c.half, v.y - h, c.half * 2, h];
     }
     const h =
-      v.st === 'launched' ? 130 : v.low || v.st === 'crouch' || v.st === 'roll' ? c.height * 0.64 : c.height;
+      v.st === 'launched' ? 130 : v.low || v.st === 'crouch' || v.st === 'roll' ? c.height * CROUCH : c.height;
     return [v.x - c.half, v.y - h, c.half * 2, h];
   }
 
-  private overlap(x: number, y: number, w: number, h: number, v: Fighter) {
-    const [a, b, c, d] = this.hurtbox(v);
+  /** `tuck` is how far up their feet are. */
+  private overlap(x: number, y: number, w: number, h: number, v: Fighter, tuck = 0) {
+    const [a, b, c, full] = this.hurtbox(v),
+      d = full - tuck;
     return x < a + c && x + w > a && y < b + d && y + h > b;
   }
 
@@ -1561,6 +1581,8 @@ export class Sim {
   ): boolean {
     if (this.floored(v) || ['held', 'throw', 'dead'].includes(v.st) || v.hidden || v.lock) return false;
     if (this.spent(v)) return false;
+    // what can't be blocked has to be jumped. That works even for someone it was timed to meet as they get up
+    if (m.lvl === 'crush' && (v.safe || v.st === 'jump' || airborne(v.mv))) return false;
     const now = v.st === 'attack' ? this.move(v) : null;
     if (now?.ghost && v.t >= now.ghost[0] && v.t < now.ghost[1]) return false;
     f.landed = true;
@@ -1655,7 +1677,11 @@ export class Sim {
     this.hitstop = hitFeel(power, counter).stop;
     const pulled = m.pull ? -dir * Math.max(0, Math.abs(v.x - f.x) - 135) : 0;
     if (up || m.kd || air || out) {
+      // the same thing twice in a row, and they fall out of it. All lights from the ground are the same thing
+      const light = (q: MoveId | null) => q === 'lp' || q === 'cl',
+        stale = air && v.reel && (f.struck === mv || (light(f.struck) && light(mv)));
       this.juggle(v);
+      if (stale) v.juggle = JUGGLE;
       v.bounce = !!m.spike && air;
       v.vy = v.bounce ? m.spike! : up ? -up : air ? -9 : -8;
       v.vx = m.pull ? pulled / 18 : dir * (out ? 17 : m.kb * 0.75);
@@ -1668,10 +1694,12 @@ export class Sim {
       if (trait.kind === 'drowsy' && f.pips >= trait.max) {
         this.set(v, 'asleep');
         v.stun = trait.worth!;
+        v.awake = trait.worth! + AWAKE;
         f.pips = 0;
         this.ev.push({ e: 'trait', who: f.id, x: v.x, y: v.y - CHARS[v.ch].height });
       }
     }
+    f.struck = mv;
     // hitting someone in the air keeps you up there with them
     if (air && airborne(f.mv) && mv === f.mv) f.vy = Math.min(f.vy, -5);
     this.damage(f, v, dmg, false);
@@ -1727,8 +1755,9 @@ export class Sim {
       if (p.dead || !live || p.t < (shot.arm ?? 0)) continue;
       const f = this.f[p.owner],
         v = this.f[other(p.owner)],
-        [bx, by, bw, bh] = shot.box;
-      if (this.overlap(p.dir > 0 ? p.x + bx : p.x - bx - bw, p.y + by, bw, bh, v)) {
+        [bx, by, bw, bh] = shot.box,
+        tuck = v.st === 'jump' || airborne(v.mv) ? TUCK : 0;
+      if (this.overlap(p.dir > 0 ? p.x + bx : p.x - bx - bw, p.y + by, bw, bh, v, tuck)) {
         const was = f.landed;
         if (this.connect(f, v, p.mv, m, p.x, p.y + (shot.hitY ?? 0), p.dir, this.open(v))) p.dead = true;
         f.landed = was || f.mv === p.mv;

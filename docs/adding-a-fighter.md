@@ -25,16 +25,16 @@ Nobody shares a punch or a kick, and `npm test` checks that. Give yours a reach 
 **Projectiles.** Give a move a `proj` and it fires instead of hitting with its own `box`:
 
 ```ts
-proj: { y: -170, speed: 14, box: [-25, -80, 50, 150] }
+proj: { y: -150, speed: 14, box: [-25, -50, 50, 110] }
 ```
 
-It works on any move except the air attacks and `super`. When `sp` fires, a fighter can only have one shot out, and pressing special again does `fsp`. A shot can also be a lob (`vy` and `g`), a trap (`speed: 0`, with `at`, `arm` and `life`) or a short-lived cloud (`life`).
+It works on any move except the air attacks and `super`. When `sp` fires, a fighter can only have one shot out, and pressing special again does `fsp`. A shot that flies straight has to leave a way out besides blocking: either high enough to duck (its box ends above -213), or low enough to jump (its box starts below about -205). `test/fair.test.ts` checks that against every fighter. Powered up, it can be too big for that. A shot can also be a lob (`vy` and `g`), a trap (`speed: 0`, with `at`, `arm` and `life`) or a short-lived cloud (`life`).
 
 **Specials.** Give all four a different use, so that no one of them is always the best choice. `test/specials.test.ts` checks that none beats another at everything. These fields make them special, and work for any fighter:
 
 | Field           | What it does                                                       |
 | --------------- | ------------------------------------------------------------------ |
-| `lvl: 'crush'`  | can't be blocked                                                   |
+| `lvl: 'crush'`  | can't be blocked, but any jump gets away from it                   |
 | `pull`          | drags them in instead of pushing them away                         |
 | `blink`         | vanishes, and comes back behind them                               |
 | `ghost`, `duck` | can't be touched, or slides under high attacks                     |
