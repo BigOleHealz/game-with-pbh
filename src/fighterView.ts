@@ -8,12 +8,15 @@ import {
   LEAD,
   looped,
   spring,
+  spread,
   strike,
+  swung,
   wring,
   type Act as Performance,
   type Expr,
   type Extra,
   type Face,
+  type Flare,
   type Sway,
   type Twist,
 } from './acting.ts';
@@ -86,6 +89,9 @@ const PUFFED = 300;
 
 /** Drops that a cutscene can put on someone before most of the rest run off. */
 const SOAKED = 45;
+/** The same in a fight, for someone who is not hurt yet, and how many drops dry up in a tick. */
+const SPLASHED = 9,
+  RUNS_OFF = 0.02;
 
 export class FighterView {
   ch: CharId;
@@ -163,6 +169,7 @@ export class FighterView {
   private been: Joints[] = [];
   aura = 0;
   bloody = 0;
+  flare: Flare = [9, 3.6, 9, 3.6];
   shadow = 0;
   /** Where the near and far hands hold someone, and how firmly, from 0 to 1. */
   hands: [Hand, Hand] = [
@@ -469,6 +476,19 @@ export class FighterView {
       o.bite *= 0.75;
     }
   }
+  /** Elbows and hands to the side, which a pose knows nothing of. */
+  private aside(f: Fighter) {
+    const { guard } = this.look.acting,
+      m = guard && f.st === 'attack' && f.mv && !f.lock ? moveOf(this.ch, f.mv, f.amp) : null,
+      to = m
+        ? swung(f.t, m, this.look.attacks[f.mv!], guard!, this.big(f))
+        : spread(f.lock || this.extra ? '' : f.st, guard);
+    this.flare = this.flare.map((v, i) => {
+      // the guard is never quite still
+      const weave = guard && f.st === 'idle' ? Math.sin(this.lungs * 0.5 + i * 1.9) * 3.5 : 0;
+      return v + (to[i] + weave - v) * (m ? 0.5 : 0.22);
+    }) as Flare;
+  }
   /** Each hand on its way to the shape that the moment asks for. */
   private clasp(f: Fighter) {
     const a = f.st === 'attack' && f.mv ? this.look.attacks[f.mv] : undefined,
@@ -563,7 +583,11 @@ export class FighterView {
     this.body = this.pose;
     this.face = f.face;
     this.filmed = f.lock > 0 || s.phase === 'finisher';
-    if (!this.filmed) this.soaked = 0;
+    // in a fight, blood dries as it lands. A scene leaves them as red as they got
+    if (!this.filmed) {
+      this.soaked = Math.max(0, Math.min(this.soaked, SOAKED) - RUNS_OFF);
+      if (s.phase === 'fight') this.wounds.dry();
+    }
     // health handed back or cut between rounds, or taken when time runs out, is not an injury
     if (s.phase !== 'intro' && s.clock > 0) this.wounds.lost += clamp(this.hp - f.hp, 0, 100);
     this.hp = f.hp;
@@ -571,6 +595,7 @@ export class FighterView {
     this.bloody = Math.max(0, this.bloody - 0.0004);
     this.emote(f, s);
     this.clasp(f);
+    this.aside(f);
     this.watch(f, s);
     this.aura +=
       ((f.mv === 'super' || f.st === 'finish'
@@ -954,9 +979,11 @@ export class FighterView {
     return within(x, y, z, this.j);
   }
   take({ x, y, z, r }: Drop) {
-    // red from head to toe, nobody has a face any more
-    if (this.filmed && ++this.soaked > SOAKED && Math.random() < 0.94) return true;
-    this.wounds.splash({ x, y, z, r: 3 + r }, this.j);
+    // red from head to toe, nobody has a face or clothes any more
+    const most = this.filmed ? SOAKED : SPLASHED + this.dmg * SPLASHED;
+    if (this.soaked > most && Math.random() < 0.94) return true;
+    this.soaked++;
+    this.wounds.splash({ x, y, z, r: this.filmed ? 3 + r : 2 + r * 0.7 }, this.j);
     return true;
   }
   wound(b: Blow, from?: FighterView) {
@@ -1233,22 +1260,23 @@ export class FighterView {
       way = at.slice(from),
       n = way.length - 1;
     if (n < 1) return;
-    // a curve through where it was on each step
-    const line: [x: number, y: number][] = [];
+    // an arm swings about its shoulder, so the way from one step to the next is an arc
+    const line: [x: number, y: number][] = [],
+      { s1, s2 } = this.j,
+      [mx, my] = [(s1.x + s2.x) / 2, (s1.y + s2.y) / 2];
     for (let i = 0; i < n; i++) {
-      const [p, q, r, s] = [way[Math.max(0, i - 1)], way[i], way[i + 1], way[Math.min(n, i + 2)]];
+      const [q, r] = [way[i], way[i + 1]],
+        [from, to] = [q, r].map(({ x, y }) => ({
+          a: Math.atan2(y - my, x - mx),
+          l: Math.hypot(x - mx, y - my),
+        })),
+        turn = to.a - from.a - Math.PI * 2 * Math.round((to.a - from.a) / Math.PI / 2);
       if (Math.hypot(r.x - q.x, r.y - q.y) > 320) line.length = 0;
       else
         for (let k = 0; k < 8; k++) {
-          const t = k / 8,
-            on = (o: 'x' | 'y') =>
-              q[o] +
-              0.5 *
-                t *
-                (r[o] -
-                  p[o] +
-                  t * (2 * p[o] - 5 * q[o] + 4 * r[o] - s[o] + t * (3 * (q[o] - r[o]) + s[o] - p[o])));
-          line.push([on('x'), on('y')]);
+          const a = from.a + (turn * k) / 8,
+            l = from.l + ((to.l - from.l) * k) / 8;
+          line.push([mx + Math.cos(a) * l, my + Math.sin(a) * l]);
         }
     }
     const [head, tail] = [way[n], line[0]];

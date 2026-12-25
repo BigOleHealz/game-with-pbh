@@ -178,27 +178,30 @@ for (const style of STYLES)
         );
   });
 
-test('clothes that hang loose are cut too, but are not flesh, and go on hanging from the same place', () => {
-  // a skirt around the hips, open below, that swings more the lower it goes
-  const N = mannequin.position.length / 3,
-    at0: number[] = [],
-    tris: number[] = [],
-    ROWS = 12,
-    ROUND = 24;
-  for (let r = 0; r <= ROWS; r++)
-    for (let i = 0; i < ROUND; i++) {
-      const a = (i / ROUND) * Math.PI * 2;
-      at0.push(Math.sin(a) * 0.24, 0.3 - r * 0.03, Math.cos(a) * 0.22);
-      if (r === ROWS) continue;
-      const [p, q] = [N + r * ROUND + i, N + r * ROUND + ((i + 1) % ROUND)];
-      tris.push(p, p + ROUND, q, q, p + ROUND, q + ROUND);
+/** The mannequin with tubes of cloth on, open below, that swing more the lower they go. */
+const ROWS = 12,
+  ROUND = 24,
+  dress = (tubes: { x: number; top: number; long: number; r: number }[]): Flesh => {
+    const N = mannequin.position.length / 3,
+      at0: number[] = [],
+      tris: number[] = [];
+    for (const { x, top, long, r } of tubes) {
+      const from = N + at0.length / 3;
+      for (let row = 0; row <= ROWS; row++)
+        for (let i = 0; i < ROUND; i++) {
+          const a = (i / ROUND) * Math.PI * 2;
+          at0.push(x + Math.sin(a) * r, top - (row / ROWS) * long, Math.cos(a) * r);
+          if (row === ROWS) continue;
+          const [p, q] = [from + row * ROUND + i, from + row * ROUND + ((i + 1) % ROUND)];
+          tris.push(p, p + ROUND, q, q, p + ROUND, q + ROUND);
+        }
     }
-  const n = at0.length / 3,
-    longer = (list: Float32Array, size: number, of = (_: number) => 0) =>
-      Float32Array.from([...list, ...Array.from({ length: n * size }, (_, i) => of(i))]),
-    looseBy = new Float32Array((N + n) * 4);
-  for (let i = 0; i < n; i++) looseBy[(N + i) * 4] = Math.floor(i / ROUND) / ROWS;
-  const dressed: Flesh = {
+    const n = at0.length / 3,
+      longer = (list: Float32Array, size: number, of = (_: number) => 0) =>
+        Float32Array.from([...list, ...Array.from({ length: n * size }, (_, i) => of(i))]),
+      looseBy = new Float32Array((N + n) * 4);
+    for (let i = 0; i < n; i++) looseBy[(N + i) * 4] = (Math.floor(i / ROUND) % (ROWS + 1)) / ROWS;
+    return {
       ...mannequin,
       position: longer(mannequin.position, 3, (i) => at0[i]),
       normal: longer(mannequin.normal, 3),
@@ -212,10 +215,14 @@ test('clothes that hang loose are cut too, but are not flesh, and go on hanging 
       solid: [mannequin.near.length, mannequin.far.length],
       looseAt: new Uint8Array((N + n) * 4).fill(3),
       looseBy,
-    },
+    };
+  };
+
+test('clothes that hang loose are cut too, but are not flesh, and go on hanging from the same place', () => {
+  const skirt = dress([{ x: 0, top: 0.3, long: 0.36, r: 0.24 }]),
     plan = planOf(planId('waist'), REST, JOINTS, at),
     bare = cut(planId('waist')),
-    c = carve(dressed, plan, { bones, joint: at });
+    c = carve(skirt, plan, { bones, joint: at });
   assert.equal(c.raw.index.length, bare.raw.index.length, 'the skirt grew flesh');
   assert.deepEqual(c.parts, bare.parts);
   const { part, position, looseAt, looseBy: by } = c.edge;
@@ -229,6 +236,27 @@ test('clothes that hang loose are cut too, but are not flesh, and go on hanging 
     assert.ok(Math.abs(sum - (0.3 - position[v * 3 + 1]) / 0.36) < 1e-3);
   }
   assert.ok(some > ROUND, 'the skirt was not cut');
+});
+
+test('no triangle has corners on two pieces, which would stretch it when they come apart', () => {
+  // a cut through both legs leaves two pieces, and the cloth has to go with the right one
+  const trousers = dress([-0.15, 0.15].map((x) => ({ x, top: -0.1, long: 0.7, r: 0.1 })));
+  for (const style of STYLES) {
+    const c = carve(trousers, planOf(planId(style), REST, JOINTS, at), { bones, joint: at }),
+      own = (v: number) => c.label[v],
+      made = (v: number) => Math.floor(c.edge.skinIndex[v * 4] / JOINTS.length);
+    for (const [name, list, on] of [
+      ['near', c.near, own],
+      ['near, cut', c.edge.near, made],
+      ['far', c.far, own],
+      ['far, cut', c.edge.far, made],
+    ] as const) {
+      let torn = 0;
+      for (let i = 0; i < list.length; i += 3)
+        if (on(list[i]) !== on(list[i + 1]) || on(list[i]) !== on(list[i + 2])) torn++;
+      assert.equal(torn, 0, `${style}, ${name}: ${torn} of ${list.length / 3}`);
+    }
+  }
 });
 
 test('clean cuts, tears and crushing leave different faces', () => {

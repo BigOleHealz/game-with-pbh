@@ -269,6 +269,8 @@ Then add `nova` to `src/fighters` and the roster as above, and to `MODELS` in `s
 
 Meshy exports only colours, so everything on a model shines the same. Two more steps work out what each part is made of and store it in the model. `src/surface.ts` then lights skin, hair, cloth, leather and metal each in their own way, adds pores and weave up close, and leaves out the ink outline and the print dots.
 
+Single hairs need no step of their own. When a fighter loads, `src/world/strands.ts` grows them wherever the model is marked as hair, along the locks it finds there. Eyebrows grow where the skin near `brow` is painted much darker than the rest of the forehead, and lashes along the edges of the eyelids. Hair on something that has none, such as a hat, means that spot has the wrong kind.
+
 1. Work out where each part of the texture is on the body (about 90 seconds). The first file is the original Meshy export:
 
    ```bash
