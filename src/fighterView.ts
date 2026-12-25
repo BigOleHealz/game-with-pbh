@@ -304,7 +304,11 @@ export class FighterView {
     }
     if (f.st === 'grab') return [wrestle(P.idle.slice(6, 10), P.idle[11]).reach, f.t < GRAB.to ? 0.4 : 0.15];
     if (f.st === 'part') return [P.hurt, 0.4];
-    if (f.st === 'roll') return f.rot ? [TUCK, 0.5] : [P.crouch, 0.4];
+    if (f.st === 'roll') {
+      if (f.rot) return [TUCK, 0.5];
+      // off the floor, they are lying already as the roll begins
+      return this.footing && f.t < 2 && Math.abs(this.body[10]) > 60 ? [this.shown, 1] : [P.crouch, 0.28];
+    }
     if (f.st === 'land') return [P.crouch, f.stun > 3 ? 0.4 : 0.25];
     if (this.footing) {
       const ahead = Math.sign(Math.round(f.vx * f.face));
@@ -319,7 +323,10 @@ export class FighterView {
         up = f.st === 'getup' && rise && beatOf(rise, f.t);
       if (up) {
         this.extra = up[3];
-        return [up[1], up[2]];
+        this.risen = this.rising === up ? this.risen + 1 : 1;
+        this.rising = up;
+        // no muscle goes from nothing to its full speed at once
+        return [up[1], up[2] * Math.min(1, this.risen / 4)];
       }
       if (f.st === 'splat' && f.t > 9) return [SAGGING, 0.07];
     }
@@ -445,6 +452,13 @@ export class FighterView {
     return how;
   }
   private flight: Struck | null = null;
+  /** The pose of the last tick as it was drawn, with what the floor, walls and blows did to it. */
+  private shown: Pose = [];
+  /** How far they are propped up by a wall behind them, of 1. */
+  private propped = 0;
+  /** The part of getting up they are in, and for how many ticks. */
+  private rising: unknown = null;
+  private risen = 0;
   /** Bent by the last blow, and slowly coming out of it, `t` ticks later. */
   private struck(f: Fighter, t: number): Pose {
     const { force } = this.blow,
@@ -642,6 +656,7 @@ export class FighterView {
     this.bored = quiet && !s.proj.length ? this.bored + 1 : 0;
     this.guise = undefined;
     this.arrive(f, s);
+    this.shown = this.pose;
     this.pose = this.body;
     const [to, rate] = this.target(f, s),
       // nothing gets ready to be hit: the pause shows them struck already, not on their way to it
@@ -810,9 +825,16 @@ export class FighterView {
     if (scene) recoil.clear();
     let p = f.rot || scene ? [...this.body] : recoil.on(this.body);
     const lying = f.st === 'down' || f.st === 'dead';
-    if (lying && !f.flat && !scene)
-      p = prop(p, s.arena.def.half + f.x * f.face - 12, D.torso + D.neck + D.head);
+    const sits = lying && !f.flat;
+    this.propped = scene ? 0 : this.propped + ((sits ? 1 : 0) - this.propped) * (sits ? 0.3 : 0.2);
+    // slide up the wall behind them and off it again
+    if (this.propped > 0.02 && !scene && !f.rot && (sits || f.st === 'getup')) {
+      const up = prop(p, s.arena.def.half + f.x * f.face - 12, D.torso + D.neck + D.head);
+      p = p.map((v, i) => v + (up[i] - v) * this.propped);
+    }
     this.lean(lying && !f.flat && !scene, f, s);
+    // what they lay on is in the pose already that they roll away in
+    if (f.st === 'roll') this.rests.back = this.rests.legs = 0;
     const { back, legs, over } = this.rests;
     if (!scene && !f.rot) {
       if (back > 0.5) p = sit(p, back);
