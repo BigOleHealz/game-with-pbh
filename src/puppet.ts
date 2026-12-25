@@ -1138,8 +1138,8 @@ export class Puppet {
         u.side.value = o.face;
         // the light behind a fighter is stronger on the side away from the opponent
         const [away, toward] = o.face > 0 ? [u.rimLeft, u.rimRight] : [u.rimRight, u.rimLeft];
-        away.value.set(o.rim).multiplyScalar(3.6);
-        toward.value.set(o.rim).multiplyScalar(1.1);
+        away.value.set(o.rim).multiplyScalar(6);
+        toward.value.set(o.rim).multiplyScalar(3);
         // a powered-up fighter burns round the edges
         u.ink.value = o.ink * (1 + o.aura * 1.6);
         outline.visible = o.ink > 0;
