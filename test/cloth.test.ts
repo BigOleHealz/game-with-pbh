@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Matrix4, Vector3 } from 'three';
-import { Cloth, type Hanging, LINKS } from '../src/cloth.ts';
+import { Cloth, fromTheBody, type Hanging, LINKS } from '../src/cloth.ts';
 
 const hem: Hanging = {
   part: 'hem',
@@ -127,4 +127,31 @@ test('the clothes of someone in pieces come to rest on them', () => {
   assert.ok(was > 0.01);
   for (let i = 0; i < 60; i++) c.settle();
   assert.ok(swing(c) < was * 0.01, `${was} to ${swing(c)}`);
+});
+
+test('a hem under an arm hangs from the body, and a sleeve from the arm', () => {
+  const bones = ['spine', 'chest', 'uarmL', 'farmL'],
+    held = (...b: Hanging['bones']) => fromTheBody([{ ...hem, bones: b }], bones)[0].bones;
+  assert.deepEqual(held([2, 0.6], [1, 0.3], [0, 0.1]), [
+    [1, 0.3 / 0.4],
+    [0, 0.1 / 0.4],
+  ]);
+  assert.deepEqual(held([2, 0.9], [1, 0.1]), [
+    [2, 0.9],
+    [1, 0.1],
+  ]);
+  assert.deepEqual(held([3, 0.7], [2, 0.3]), [
+    [3, 0.7],
+    [2, 0.3],
+  ]);
+});
+
+test('a hem that goes round the body never stands far out from it', () => {
+  const c = new Cloth([
+    { ...hem, beside: 1 },
+    { ...hem, beside: 0 },
+  ]);
+  for (let i = 0; i < 90; i++) c.update(body(0, 190, 1.5), i);
+  const out = moved(c, 1, hem.at[2]).z - hem.at[2][2];
+  assert.ok(out > 0.005 && out < 0.03, `it stands out ${out}`);
 });

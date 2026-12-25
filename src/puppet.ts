@@ -29,7 +29,7 @@ import {
 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { Face, Flare, Twist } from './acting.ts';
-import { Cloth, sway, swayed, type Hanging } from './cloth.ts';
+import { Cloth, fromTheBody, sway, swayed, type Hanging } from './cloth.ts';
 import type { Foot } from './footwork.ts';
 import type { Hold } from './hands.ts';
 import type { Pose } from './poses.ts';
@@ -560,7 +560,10 @@ export class Puppet {
     loose: Loose | null,
     surface?: Surface,
   ) {
-    this.hanging = loose?.chains ?? [];
+    this.hanging = fromTheBody(
+      loose?.chains ?? [],
+      skinned.skeleton.bones.map((b) => b.name),
+    );
     this.solid = loose?.solid;
     this.face = face;
     this.surface = surface;
