@@ -49,6 +49,8 @@ export interface Level {
   amp: number;
   /** Chance of using its fighter's trick, and its surroundings, when the moment is right. */
   trick: number;
+  /** Blocks an attack it keeps seeing on purpose, and hits back the moment it can. */
+  counter?: boolean;
 }
 export const CPU: Record<Difficulty, Level> = {
   easy: { skill: 0.18, see: 28, wait: [22, 20], idle: 0.3, guard: 0.1, punish: 0, amp: 0, trick: 0.1 },
@@ -63,7 +65,7 @@ export const CPU: Record<Difficulty, Level> = {
     trick: 0.35,
   },
   hard: { skill: 0.7, see: 14, wait: [7, 9], idle: 0, guard: 0.65, punish: 0.6, amp: 0.45, trick: 0.7 },
-  nightmare: { skill: 1, see: 11, wait: [4, 5], idle: 0, guard: 0.92, punish: 0.95, amp: 0.65, trick: 1 },
+  nightmare: { skill: 1, see: 11, wait: [4, 5], idle: 0, guard: 0.92, punish: 0.95, amp: 0.65, trick: 1, counter: true },
 };
 
 /** What can be seen of the opponent. It reaches a CPU with a level late. */
@@ -115,8 +117,13 @@ export class AI {
   /** The last few attacks it has seen, and the one they keep repeating, if there is one. */
   private seen: Habit[] = [];
   private habit: Habit | null = null;
-  /** How long since it last attacked. What hits it before then may only be an answer to that. */
+  /** How long since it last attacked, or for one that counters, since they last blocked.
+   *  What comes before then may only be an answer to that. */
   private calm = 0;
+  /** How long since they last attacked. */
+  private quiet = 0;
+  /** Its last blow was blocked, and it has not moved since. */
+  private blocked = false;
   private hitting = false;
   constructor(id: 0 | 1, level: number | Level = 0.55) {
     this.id = id;
@@ -461,13 +468,31 @@ export class AI {
       );
     this.last = seen;
     if (!attack) this.eager = false;
-    this.calm = f.st === 'attack' ? 0 : this.calm + 1;
+    this.calm = (l.counter ? seen.st === 'block' : f.st === 'attack') ? 0 : this.calm + 1;
+    this.quiet = attack ? 0 : this.quiet + 1;
     if (fresh) {
       if (this.calm > 30) this.study(moveOf(o.ch, seen.mv!).proj ? 'shot' : seen.mv!);
       else this.study('answer');
       this.eager = s.rnd() < (this.habit && this.habit !== 'answer' ? Math.max(l.punish, l.trick) : l.punish);
     }
+    const was = this.blocked;
+    this.blocked = f.st === 'block' && f.stun > 0;
     if (s.phase !== 'fight' || !(FREE.includes(f.st) || f.st === 'block')) return null;
+    if (l.counter && was && !this.blocked && this.poke(o)) {
+      const b = (['chp', 'fsp', 'hp', 'lk'] as const).find((q) => !moveOf(f.ch, q).proj && d <= this.reach(f, o, q) - 5);
+      if (b) {
+        const i = noInput();
+        if (b === 'fsp') this.aim(i, b, fwd, back);
+        else {
+          i.d = b === 'chp';
+          i.press = b === 'lk' ? 'lk' : 'hp';
+        }
+        this.combo = new ComboPlayer([]);
+        this.t = 6;
+        this.plan = noInput();
+        return i;
+      }
+    }
     // one look at each shot, taken as soon as it is free to do something about it
     if (volley) this.noticed.add(volley);
     const m = attack ? moveOf(o.ch, seen.mv!, seen.amp) : null,
@@ -547,6 +572,11 @@ export class AI {
     if (this.seen.length > 5) this.seen.shift();
     this.habit = this.seen.filter((q) => q === mv).length > 3 ? mv : null;
   }
+  /** The attack they keep repeating, if it is one to block and answer. */
+  private poke(o: Fighter): MoveId | null {
+    const mv = this.habit;
+    return mv && mv !== 'answer' && mv !== 'shot' && !moveOf(o.ch, mv).blink ? mv : null;
+  }
   /** Beat someone who does the same thing over and over: come in under their shots, and jump over their pokes. */
   private outwit(
     s: Sim,
@@ -571,6 +601,13 @@ export class AI {
     // a blow that quick can't be blocked on sight, so expect it
     const far = d - this.reach(o, f, mv);
     if (far > 120 || !['attack', 'walk', 'idle', 'crouch'].includes(o.st)) return false;
+    if (this.level!.counter) {
+      if (far > 40 || this.quiet > 45) return false;
+      i[back] = true;
+      i.d = moveOf(o.ch, mv).lvl !== 'over';
+      this.t = 4;
+      return true;
+    }
     if (far > 5) {
       i.u = true;
       i[fwd] = true;
