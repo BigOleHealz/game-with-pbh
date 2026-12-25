@@ -1,7 +1,8 @@
 // WISHBONE: overhead, and then in two. Among what comes down is a small one, and that he gets to make a wish on.
 // BACKBONE: he takes the head, and everything it is attached to. The rest of them goes looking for it.
 // It turns out to be just the thing for an itch.
-// SECOND HELPING: he swallows them whole. It repeats on him, and he is left with a toothpick.
+// SECOND HELPING: he swallows them whole. It repeats on him. One of the bones that come back
+// makes a fine flute.
 import type { Encore, Fatality } from '../moves.ts';
 import { CROUCH, wrestle, type Pose } from '../poses.ts';
 import type { Expr } from '../acting.ts';
@@ -21,7 +22,10 @@ const PULLS = [46, 56, 65, 72, 78],
 const HEAVES = [52, 66, 78, 88],
   GULP = 100,
   RUMBLES = [142, 160, 174, 186],
-  BURP = 206;
+  BURP = 206,
+  /** He starts to play, and the last note, which goes wrong. */
+  TUNE = 266,
+  SOUR = 316;
 
 export const endings: Record<Encore, Fatality> = {
   second: {
@@ -70,7 +74,7 @@ export const endings: Record<Encore, Fatality> = {
     ],
     hits: [],
     kill: { at: GULP, style: 'gone', stop: 8 },
-    end: 318,
+    end: 350,
   },
 };
 
@@ -113,8 +117,21 @@ const legs: Pose = [-34, -48, 40, -8],
   full: Pose = [-18, -6, 34, 78, -20, 60, -24, -14, 24, 0, 0, 0],
   queasy: Pose = [22, 10, 40, 96, 26, 88, -20, -36, 30, -12, 0, 0],
   burp: Pose = [30, -34, -60, -30, -80, -50, -40, -56, 52, -6, 0, 0],
-  /** Something is stuck between two of them. */
-  pick = (k: number): Pose => [-6, -12 + k * 5, 62 + k * 4, 156 + k * 8, -24, 30, -18, -26, 22, -2, 0, 0];
+  /** Playing the bone, and swaying along. */
+  play = (k: number): Pose => [
+    2 + k * 7,
+    8 - k * 6,
+    30,
+    128 + k * 4,
+    -4,
+    122 + k * 5,
+    -18,
+    -26,
+    22,
+    -2,
+    0,
+    0,
+  ];
 
 const backboneCut = (P: Record<string, Pose>): Cut => {
   const strains: Cues = times(PULLS, (q, i) => {
@@ -407,8 +424,10 @@ const helping = (P: Record<string, Pose>): Cut => ({
       [BURP - 2, [-30, -30, 10, 60, -10, 50, -34, -30, 34, -4, 0, 0], 0.3],
       [BURP + 26, burp, 0.7],
       [254, full, 0.12],
-      ...Array.from({ length: 6 }, (_, i): [number, Pose, number] => [262 + i * 9, pick(i % 2), 0.3]),
-      [330, [-14, -28, 20, 60, -20, 40, -18, -26, 22, -2, 0, 0], 0.16],
+      ...Array.from({ length: 5 }, (_, i): [number, Pose, number] => [256 + i * 14, play(i % 2), 0.12]),
+      // what was that?
+      [SOUR + 4, [-10, 18, 34, 112, 10, 40, -18, -26, 22, -2, 0, 0], 0.4],
+      [SOUR + 18, [-14, -28, 20, 60, -20, 40, -18, -26, 22, -2, 0, 0], 0.16],
     ],
     faces: [
       [HEAVES[0] - 4, 'smug'],
@@ -420,7 +439,10 @@ const helping = (P: Record<string, Pose>): Cut => ({
       ]),
       [BURP - 1, 'terror'],
       [BURP + 26, 'rage'],
-      [330, 'smug'],
+      // eyes shut: it is a sad one
+      [TUNE - 8, 'asleep'],
+      [SOUR + 2, 'terror'],
+      [SOUR + 18, 'smug'],
     ],
     foeFaces: [
       [16, 'hurt'],
@@ -498,19 +520,19 @@ const helping = (P: Record<string, Pose>): Cut => ({
       },
       { at: BURP - 8, zoom: 1.05, orbit: 0.2, on: 0, ahead: 190, h: 200, rise: -60, cut: true, ease: 0.3 },
       {
-        at: 256,
-        zoom: 3,
-        orbit: 0.85,
+        at: 254,
+        zoom: 2.3,
+        orbit: 0.6,
         on: 0,
         look: 'head',
-        h: -6,
-        ahead: 12,
+        h: -22,
+        ahead: 26,
         cut: true,
-        ease: 0.5,
-        to: { zoom: 3.4, orbit: 0.7 },
+        ease: 0.03,
+        to: { zoom: 2.7, orbit: 0.45 },
       },
       {
-        at: 294,
+        at: SOUR + 16,
         zoom: 1.2,
         orbit: 0.3,
         on: 0,
@@ -632,8 +654,9 @@ const helping = (P: Record<string, Pose>): Cut => ({
         q.blow('bone', 0.3, [[i ? 'snap' : 'skull', 0.9]], { x, y: -26 });
         thump(q, x, 0.1);
       }),
-      ...times([262, 280, 298], (q, i) => q.snd.play([[i % 2 ? 'click' : 'teeth', 0.35]])),
-      [304, (q) => q.cry('own', 'laugh')],
+      [TUNE - 12, (q) => q.snd.hush(1.2)],
+      [TUNE, (q) => q.snd.play([['flute', 0.85]])],
+      [SOUR + 18, (q) => q.cry('own', 'laugh')],
     ],
   },
   each(q, n) {
@@ -652,9 +675,27 @@ const helping = (P: Record<string, Pose>): Cut => ({
   // their skull, still looking surprised
   set({ own, n, dir }): Placed[] {
     if (n < BURP) return [];
-    const hand = palm(own),
-      // one of them never got as far as the floor
-      stick: Placed[] = n < 250 ? [] : [{ id: 'bone', ...hand, s: 0.62, rz: dir > 0 ? 2.5 : 0.64, ry: 0.3 }];
+    // one of them never got as far as the floor. From his lips, through one hand and into the other
+    const lips = { x: own.j.head.x + dir * 27, y: own.j.head.y + 17 },
+      far = palm(own, true),
+      hold = between(palm(own), far, 0.6),
+      long = Math.hypot(hold.x - lips.x, hold.y - lips.y) || 1,
+      way = { x: (hold.x - lips.x) / long, y: (hold.y - lips.y) / long },
+      stick: Placed[] =
+        n < 250
+          ? []
+          : n > SOUR + 3
+            ? [{ id: 'bone', ...palm(own), s: 1.05, rz: dir * -0.5 }] // he has a look at it
+            : [
+                {
+                  id: 'bone',
+                  x: lips.x + way.x * 36,
+                  y: lips.y + way.y * 36,
+                  z: 0,
+                  s: 1.05,
+                  rz: Math.atan2(-way.x, -way.y),
+                },
+              ];
     const x0 = own.j.hip.x + dir * 60,
       k = n - BURP;
     return stick.concat(
