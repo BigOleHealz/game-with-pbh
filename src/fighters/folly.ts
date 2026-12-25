@@ -12,7 +12,7 @@ export const folly: CharDef = {
   jump: 19.5,
   half: 32,
   height: 325,
-  dmgTaken: 0.682,
+  dmgTaken: 0.673,
   moves: {
     // two fingers, to the eyes
     lp: {
@@ -142,6 +142,7 @@ export const folly: CharDef = {
       ...brawler.sp,
       name: 'CUT THE DECK',
       s: 13,
+      r: 28,
       dmg: 7,
       kb: 6,
       hs: 21,

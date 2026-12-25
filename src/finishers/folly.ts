@@ -296,7 +296,7 @@ const balloon = (A: Attacks): Cut => ({
       { at: TWISTS[0] - 6, zoom: 2.5, orbit: 0.35, on: 0, h: 235, ahead: 34, cut: true, to: { zoom: 3, orbit: 0.1 } },
       { at: TWISTS[3], zoom: 3.6, orbit: 0.4, on: 0, look: 'head', h: -14, ahead: 10, cut: true, ease: 0.5, to: { zoom: 3.8 } },
       { at: TADA, zoom: 1.6, orbit: 0.3, on: 0, h: 280, rise: -140, cut: true, to: { orbit: 0, zoom: 1.8 } },
-      { at: BARKS[1] + 4, zoom: 2, orbit: 0.25, on: 0, h: 120, ahead: 90, cut: true, to: { zoom: 2.3, ahead: 150 } },
+      { at: BARKS[1] + 4, zoom: 1.45, orbit: 0.25, on: 0, h: 190, ahead: 80, cut: true, to: { zoom: 1.6, ahead: 120 } },
       { at: 300, zoom: 1.2, orbit: -0.1, on: 0.4, h: 180, cut: true, to: { zoom: 1.35 } },
     ],
     cues: [
