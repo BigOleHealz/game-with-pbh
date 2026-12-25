@@ -186,13 +186,14 @@ export const rich = {
     soft = normalize(mix(normalize(vNormal), normalize(normalMatrix * (vBone * restN)), .45));
     // hair hangs down, more or less
     if (hair > .5) {
-      vec3 lay = vec3(noise(vRest * 60.0) - .5, -1.0, noise(vRest * 60.0 + 7.0) - .5);
-      strand = normalize(normalMatrix * (vBone * (lay - restN * dot(lay, restN))));
-      if (part >= STRAND) {
+      if (part < STRAND) {
+        vec3 lay = vec3(noise(vRest * 60.0) - .5, -1.0, noise(vRest * 60.0 + 7.0) - .5);
+        strand = normalize(normalMatrix * (vBone * (lay - restN * dot(lay, restN))));
+      } else {
         // the way from its root to its tip, as it lies on the screen
         vec3 dx = dFdx(-vViewPosition), dy = dFdy(-vViewPosition), n = cross(dx, dy), r1 = cross(dy, n), r2 = cross(n, dx);
         vec3 on = r1 * dFdx(vPart.z) + r2 * dFdy(vPart.z);
-        if (dot(on, on) > 0.0) strand = normalize(on);
+        strand = dot(on, on) > 0.0 ? normalize(on) : vec3(0, -1, 0);
       }
     }`,
 

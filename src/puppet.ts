@@ -267,7 +267,8 @@ const dress = {
     float raw = -1.0, hole = 0.0, hem = 0.0, sore = 0.0, run = 0.0;
     int which = -1;
     vec3 rawK = vec3(0);
-    if (wounds > 0 && (part == 0 || part > TONGUE)) {
+    // a single hair is too thin to show any of this, and there are thousands
+    if (wounds > 0 && (part == 0 || part > TONGUE) && part < STRAND) {
       float n1 = noise(vRest * 42.0), n2 = noise(vRest * 115.0 + 5.0),
         line = noise(vec3(vRest.x * 95.0, vRest.y * 5.0, vRest.z * 95.0));
       for (int i = 0; i < wounds; i++) {
