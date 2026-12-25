@@ -148,7 +148,7 @@ export const ace: CharDef = {
       s: 19,
       dmg: 9,
       kb: 10,
-      proj: { y: -240, speed: 21, box: [-22, -30, 44, 56] },
+      proj: { y: -262, speed: 21, box: [-22, -18, 44, 50] },
     },
     fsp: { ...brawler.fsp, name: 'LINE DRIVE', s: 11, dmg: 12, adv: 21 },
     // feet first, under anything thrown at his head
@@ -185,7 +185,7 @@ export const ace: CharDef = {
     },
   },
   amped: {
-    sp: { dmg: 13, kd: true, kb: 18, proj: { y: -240, speed: 32, box: [-34, -40, 68, 90] } },
+    sp: { dmg: 13, kd: true, kb: 18, proj: { y: -262, speed: 32, box: [-34, -30, 68, 112] } },
     fsp: { dmg: 17, adv: 26, gore: 6 },
     dsp: { dmg: 11, adv: 21, up: 15, gore: 4 },
     bsp: {

@@ -89,12 +89,13 @@ test('nobody is put to sleep twice in one combo', () => {
 
 test('someone caught in the air by jab after jab falls out after two', () => {
   for (const id of ROSTER) {
+    if (moveOf(id, 'cl').lvl === 'low') continue; // too close to the floor
     const g = setup(id, 'vesna', 120);
     g.step({}, { u: true });
     g.v.y = -60; g.v.vy = 0;
     for (let n = 0; n < 160 && !(g.hits() && g.v.st === 'down'); n++) {
       g.f.x = g.v.x - 120;
-      g.step({ press: g.f.st === 'idle' ? 'lp' : null });
+      g.step({ d: true, press: ['idle', 'crouch'].includes(g.f.st) ? 'lp' : null });
     }
     assert.ok(g.hits() >= 1 && g.hits() <= 2, `${id}: ${g.hits()}`);
   }
