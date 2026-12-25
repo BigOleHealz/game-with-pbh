@@ -126,7 +126,7 @@ export function render(game: Game) {
     ...(game.screen === 'ending' ? endingOf(s.f[0].ch).set(game.tale.n) : []),
     ...game.antics.placed,
   ]);
-  const lit = world.shots.update(s.proj, game.views, game.t);
+  const lit = world.shots.update(s.proj, game.views, game.t, s.arena.def.half);
   if (lit) world.glow(lit);
   world.shots.root.visible = !game.xray;
   world.bleed(fx, game.scale * cam.z, !game.xray);

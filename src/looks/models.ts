@@ -198,26 +198,6 @@ const SCARVES: Poses = [
   [500, [4, 26, 66, 150, -34, 60, ...EASY], 0.12],
 ];
 
-/** A streak behind something thrown. */
-function streak(c: C2, p: Palette, t: number, len: number, w: number) {
-  for (const [col, m] of [
-    [p.glow2, 1],
-    [p.glow, 0.6],
-    ['#ffffff', 0.25],
-  ] as const) {
-    const l = len * (0.85 + 0.15 * Math.sin(t * 0.9 + m * 5));
-    c.fillStyle = col;
-    c.globalAlpha = 0.85;
-    c.beginPath();
-    c.moveTo(-l * (0.5 + m / 2), 0);
-    c.quadraticCurveTo(-l * 0.3, -w * m * 1.2, 0, -w * m);
-    c.lineTo(0, w * m);
-    c.quadraticCurveTo(-l * 0.3, w * m * 1.2, -l * (0.5 + m / 2), 0);
-    c.fill();
-  }
-  c.globalAlpha = 1;
-}
-/** Steel jaws on the floor, which spring open once it is ready. */
 function bearTrap(c: C2, p: Palette, age: number) {
   const open = Math.min(1, age / 18),
     tooth = (x: number, y: number, a: number) =>
@@ -325,24 +305,7 @@ export const MODELS = {
                     ? [hp.hit, 0.8]
                     : after(HEIR, t),
     // a red-hot horseshoe
-    drawShot(c, p, t, { mv, t: age }) {
-      if (mv === 'dsp') return bearTrap(c, p, age);
-      streak(c, p, t, 150, 24);
-      c.rotate(t * 0.35);
-      const s = new Path2D(
-        'M-20,22 L-24,-4 A24,24 0 0 1 24,-4 L20,22 L9,20 L12,-3 A12,12 0 0 0 -12,-3 L-9,20 Z',
-      );
-      inked(c, s, '#ff9a3a');
-      c.fillStyle = '#5a1408';
-      for (const [x, y] of [
-        [-17, 4],
-        [-14, -12],
-        [0, -20],
-        [14, -12],
-        [17, 4],
-      ])
-        c.fillRect(x - 2, y - 2, 4, 5);
-    },
+    drawShot: (c, p, _, { t: age }) => bearTrap(c, p, age),
   },
   ace: {
     height: 362,
@@ -417,16 +380,6 @@ export const MODELS = {
                     ? [chp.hit, 0.8]
                     : after(JUGGLER, t),
     // a baseball on fire
-    drawShot(c, p, t) {
-      streak(c, p, t, 210, 17);
-      c.rotate(t * 0.5);
-      const b = new Path2D();
-      b.arc(0, 0, 17, 0, 7);
-      inked(c, b, '#fff8ec');
-      c.strokeStyle = '#e0203a';
-      c.lineWidth = 3;
-      c.stroke(new Path2D('M-10,-13 Q-2,0 -10,13 M10,-13 Q2,0 10,13'));
-    },
   },
   stache: {
     height: 362,
@@ -580,20 +533,7 @@ export const MODELS = {
                         ? [chp.hit, 0.8]
                         : after(PILLOW, t),
     // his slipper
-    drawShot(c, p, t, { mv, t: age }) {
-      if (mv === 'bsp') return yawn(c, p, age);
-      streak(c, p, t, 110, 22);
-      c.rotate(t * 0.28);
-      inked(
-        c,
-        new Path2D('M-34,10 C-40,-6 -30,-16 -14,-14 C0,-24 30,-20 36,0 C38,10 30,14 20,14 L-26,14 Z'),
-        '#3a3644',
-      );
-      c.fillStyle = '#c9b49a';
-      c.beginPath();
-      c.ellipse(-20, -7, 12, 5, 0.1, 0, 7);
-      c.fill();
-    },
+    drawShot: (c, p, _, { t: age }) => yawn(c, p, age),
   },
   nibbles: {
     height: 233,
@@ -672,30 +612,6 @@ export const MODELS = {
     ultra: nibbles,
     finisher: (t) => after(FEEDING, t),
     // hair, and what else went down that day
-    drawShot(c, p, t) {
-      streak(c, p, t, 90, 26);
-      c.rotate(t * 0.3);
-      const s = new Path2D();
-      for (let i = 0; i < 18; i++) {
-        const a = (i / 18) * Math.PI * 2,
-          r = i % 2 ? 22 : 33 + (i % 3) * 4;
-        s[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r);
-      }
-      s.closePath();
-      inked(c, s, '#6b5648', 4);
-      c.lineWidth = 3;
-      c.strokeStyle = '#3a2a28';
-      c.stroke(new Path2D('M-18,-6 Q0,-20 16,-4 M-14,10 Q4,-2 18,12 M-6,18 Q2,6 12,18'));
-      inked(c, new Path2D('M-26,-14 L6,-2 L4,4 L-28,-8 Z'), '#efe6d0', 3);
-      c.fillStyle = '#fff';
-      c.beginPath();
-      c.arc(12, -10, 8, 0, 7);
-      c.fill();
-      c.fillStyle = '#1a0008';
-      c.beginPath();
-      c.arc(14, -10, 3.4, 0, 7);
-      c.fill();
-    },
   },
   folly: {
     height: 366,
@@ -774,21 +690,7 @@ export const MODELS = {
                   ? [[44, -14, 82, 76, -80, -110, -50, -62, 66, 4, 0, 0], 0.8]
                   : after(SCARVES, t),
     // cards, and a box with somebody in it
-    drawShot(c, p, t, { mv, t: age }) {
-      if (mv === 'dsp') return jack(c, p, age, t);
-      streak(c, p, t, 170, 15);
-      for (const i of [1, 0, -1]) {
-        c.save();
-        c.translate(-Math.abs(i) * 12, i * 15);
-        c.rotate(t * 0.55 + i * 0.5);
-        const b = new Path2D();
-        b.roundRect(-13, -19, 26, 38, 4);
-        inked(c, b, i ? '#f6efdf' : p.glow, 4);
-        c.fillStyle = i ? '#c4122e' : '#14061f';
-        c.fill(new Path2D('M0,-10 L7,0 L0,10 L-7,0 Z'));
-        c.restore();
-      }
-    },
+    drawShot: (c, p, t, { t: age }) => jack(c, p, age, t),
   },
   gozan: {
     height: 392,
