@@ -481,16 +481,10 @@ export class AI {
     if (l.counter && was && !this.blocked && this.poke(o)) {
       const b = (['chp', 'fsp', 'hp', 'lk'] as const).find((q) => !moveOf(f.ch, q).proj && d <= this.reach(f, o, q) - 5);
       if (b) {
-        const i = noInput();
-        if (b === 'fsp') this.aim(i, b, fwd, back);
-        else {
-          i.d = b === 'chp';
-          i.press = b === 'lk' ? 'lk' : 'hp';
-        }
         this.combo = new ComboPlayer([]);
         this.t = 6;
         this.plan = noInput();
-        return i;
+        return this.hit(b, fwd);
       }
     }
     // one look at each shot, taken as soon as it is free to do something about it
@@ -507,19 +501,19 @@ export class AI {
       FREE.includes(f.st)
     ) {
       const left = m.s + m.a + m.r - now;
-      const b = (['hp', 'lk', 'lp'] as const).find((b) => {
-        const q = moveOf(f.ch, b);
-        return q.s < left && d <= this.reach(f, o, b);
-      });
+      const b = (l.counter && !m.proj ? (['hp', 'chp', 'fsp', 'lk', 'lp'] as const) : (['hp', 'lk', 'lp'] as const)).find(
+        (b) => {
+          const q = moveOf(f.ch, b);
+          return !q.proj && q.s < left && d <= this.reach(f, o, b);
+        },
+      );
       if (b) {
         this.eager = false;
-        const i = noInput();
-        i.press = b;
         const c = this.pick(f, () => s.rnd());
         this.combo = new ComboPlayer(c[0] === b ? c.slice(1) : []);
         this.t = 6;
         this.plan = noInput();
-        return i;
+        return this.hit(b, fwd);
       }
     }
     // duck a shot at head height
@@ -571,6 +565,14 @@ export class AI {
     this.seen.push(mv);
     if (this.seen.length > 5) this.seen.shift();
     this.habit = this.seen.filter((q) => q === mv).length > 3 ? mv : null;
+  }
+  /** The buttons for one blow. */
+  private hit(mv: 'lp' | 'lk' | 'hp' | 'chp' | 'fsp', fwd: 'l' | 'r'): Input {
+    const i = noInput();
+    i.d = mv === 'chp';
+    i[fwd] = mv === 'fsp';
+    i.press = mv === 'fsp' ? 'sp' : mv === 'chp' ? 'hp' : mv;
+    return i;
   }
   /** The attack they keep repeating, if it is one to block and answer. */
   private poke(o: Fighter): MoveId | null {
