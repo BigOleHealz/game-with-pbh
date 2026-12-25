@@ -183,6 +183,7 @@ export function modelLook(m: Puppet, d: ModelLook): Look {
     turn: 42,
     headTurn: 42,
     twist: v.twist,
+    flare: v.flare,
     hold: v.grasp,
     gaze: v.gaze,
     alt: v.pal === look.pal[1],

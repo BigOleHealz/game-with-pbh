@@ -4,6 +4,7 @@ import type { Fighter, Phase, Sim } from './sim.ts';
 import type { Gait } from './footwork.ts';
 import type { Shape } from './hands.ts';
 import type { Atk, Pose } from './poses.ts';
+import { clamp } from './rig.ts';
 
 export type Expr = 'cool' | 'strain' | 'hurt' | 'rage' | 'dead' | 'smug' | 'terror' | 'asleep' | 'yawn';
 
@@ -78,8 +79,14 @@ export interface Extra {
 /** Poses in order, each with the frame it lasts until and how fast to blend into it. */
 export type Act = [until: number, pose: Pose, rate: number, extra?: Extra][];
 
+/** How far the upper arm and the forearm of the near and the far arm point away from the body to the side, in degrees.
+ *  A pose only says how they lie seen from the side. A minus brings a forearm back in front of the body. */
+export type Flare = [upNear: number, foreNear: number, upFar: number, foreFar: number];
+
 /** The things a fighter does that nobody else would. */
 export interface Acting {
+  /** Where their elbows and hands are when they stand ready. */
+  guard?: Flare;
   /** Breathing while they stand and wait: how fast, and what it moves. */
   breath: { speed: number; by: Pose };
   /** Now and then, when nobody is near. Also as a round begins. */
@@ -137,11 +144,49 @@ export function strike(t: number, m: Timing, a: Atk, from: Pose, big: boolean): 
     if (t >= m.s - LEAD) for (let i = 6; i < 10; i++) coil[i] = a.hit[i];
     return [coil, 0.34];
   }
-  if (t < m.s + m.a) return [a.hit, big ? 0.8 : 0.62];
-  if (t < m.s + m.a + m.r * 0.45)
-    return [a.follow ?? (plain ? a.hit : beyond(a.wind, a.hit, 0.16, 0.06)), plain ? 0.35 : 0.3];
+  if (t < m.s + m.a)
+    return [plain ? a.hit : beyond(a.wind, a.hit, 0.03 * Math.max(0, t - m.s)), big ? 0.8 : 0.62];
+  if (t < m.s + m.a + m.r * 0.45) {
+    const past = a.follow ?? (plain ? a.hit : beyond(a.wind, a.hit, 0.16, 0.06));
+    if (m.parry || m.rest || m.duck || a.wind[10] || a.hit[10]) return [past, 0.35];
+    // nothing stops at the end of its way: elbows and knees fold at once, and draw the rest home after them
+    const k = ease((t - m.s - m.a) / (m.r * 0.45));
+    return [past.map((v, i) => v + (from[i] - v) * k * (i > 1 && i < 10 && i % 2 ? 0.95 : 0.5)), 0.32];
+  }
   return null;
 }
+const ease = (k: number) => k * k * (3 - 2 * k);
+
+const ASIDE: Flare = [9, 3.6, 9, 3.6];
+/** Which arm does the work in a blow: 0 is the near one, 1 the far one. */
+const working = ({ wind, hit }: Atk) => {
+  const [near, far] = [2, 4].map((i) => Math.abs(hit[i] - wind[i]) + Math.abs(hit[i + 1] - wind[i + 1]));
+  return near >= far ? 0 : 1;
+};
+/** Where the elbows go in a blow: out as the arm is drawn back, in behind the fist, and round in an arc on its way home. */
+export function swung(t: number, m: Timing, a: Atk, guard: Flare, big: boolean): Flare {
+  const to: Flare = [...guard],
+    n = working(a) * 2,
+    k = clamp((t - m.s - m.a) / (m.r * 0.6));
+  [to[n], to[n + 1]] =
+    t < m.s - 1
+      ? [big ? 46 : 26, big ? 14 : 4]
+      : t < m.s + m.a
+        ? [6, 0]
+        : [36 + (guard[n] - 36) * k, -14 + (guard[n + 1] + 14) * k];
+  return to;
+}
+/** And whenever they are not hitting anyone. */
+export const spread = (st: string, guard: Flare | undefined): Flare =>
+  !guard
+    ? ASIDE
+    : ['idle', 'walk', 'crouch', 'block', 'land', 'dash', 'getup'].includes(st)
+      ? guard
+      : st === 'jump'
+        ? [26, 6, 30, 8]
+        : ['hurt', 'launched', 'splat'].includes(st)
+          ? [32, 16, 30, 14]
+          : ASIDE;
 
 /** On the losing side of an ultimate or a finisher, or about to be. */
 const doomed = (f: Fighter, s: Sim) =>
