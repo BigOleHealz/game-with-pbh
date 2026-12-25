@@ -164,6 +164,20 @@ export const VOICES: Record<CharId, Voice> = {
       line('Pet me. I dare you.', 'p eh1 t m iy2 _ ay d eh1 r y uw2', [1.3, 1.2, 1, 0.8]),
     ],
   },
+  folly: {
+    throat: { pitch: 168, size: 1.06, growl: 0.16, breath: 0.22, speed: 1.14, drive: 2 },
+    name: 'f aa1 l iy',
+    finisher: line('Sawn in half!', 's ao1 n ih n hh ae2 f'),
+    endings: {
+      second: line('Hand puppet!', 'hh ae1 n d p ah2 p ih t'),
+      secret: line('Balloon animal!', 'b ax l uw1 n ae2 n ih m ax l'),
+    },
+    lines: [
+      line('Pick a card. Any card.', 'p ih1 k ax k aa1 r d _ eh1 n iy k aa2 r d', [1, 1.3, 1.1, 1.5, 0.9]),
+      line('Nothing up my sleeve!', 'n ah1 th ih ng ah1 p m ay s l iy2 v', [1, 1.2, 1.4, 1]),
+      line('Why so quiet?', 'w ay1 s ow k w ay2 ax t', [1.1, 1, 1.5]),
+    ],
+  },
   swine: {
     throat: { pitch: 47, size: 0.66, growl: 0.6, breath: 0.3, speed: 0.8, drive: 2.8 },
     name: 's w ay1 n d ih v ay2 n',

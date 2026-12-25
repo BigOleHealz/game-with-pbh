@@ -1,5 +1,6 @@
 import { ace } from './fighters/ace.ts';
 import { dusty } from './fighters/dusty.ts';
+import { folly } from './fighters/folly.ts';
 import { gozan } from './fighters/gozan.ts';
 import { nibbles } from './fighters/nibbles.ts';
 import { snooze } from './fighters/snooze.ts';
@@ -10,7 +11,7 @@ import type { Power } from './impact.ts';
 import type { Angle } from './ultimates/show.ts';
 
 /** The roster, in fighter select order. docs/adding-a-fighter.md explains how to add to it. */
-const roster = { vesna, gozan, dusty, ace, stache, snooze, nibbles };
+const roster = { vesna, gozan, dusty, ace, stache, snooze, nibbles, folly };
 /** Waits at the top of the ladder, and can't be picked. */
 const bosses = { swine };
 export type CharId = keyof typeof roster | keyof typeof bosses;
@@ -56,7 +57,7 @@ export interface Move {
   proj?: Shot;
   /** Drags whoever it hits up close instead of pushing them away. */
   pull?: boolean;
-  /** Vanishes, and comes back this far behind the opponent just before it strikes. */
+  /** Vanishes, and comes back this far behind the opponent (or in front, below 0) just before it strikes. */
   blink?: number;
   /** Nothing can touch the fighter between these frames. */
   ghost?: [from: number, to: number];
@@ -94,15 +95,16 @@ export interface Trait {
    * - temper: anger from being hurt. When full, the next special is powered up for free.
    * - drowsy: how tired the opponent is. When full, they fall asleep for `worth` ticks. It wears off.
    * - hunger: what they have eaten. When full, it goes down, and gives back `worth` health.
+   * - swaps: setting a second trap changes places with the first instead, and uses one. They grow back.
    */
-  kind: 'wounds' | 'plates' | 'ammo' | 'count' | 'temper' | 'drowsy' | 'hunger';
+  kind: 'wounds' | 'plates' | 'ammo' | 'count' | 'temper' | 'drowsy' | 'hunger' | 'swaps';
   name: string;
   /** One line for the move list. */
   tip: string;
   max: number;
   /** Marks that each move adds when it hits. */
   from?: Partial<Record<MoveId, number>>;
-  /** Ticks to gain a mark (plates, ammo) or lose one (drowsy), or the damage that adds one (temper). */
+  /** Ticks to gain a mark (plates, ammo, swaps) or lose one (drowsy), or the damage that adds one (temper). */
   every?: number;
   spend?: SpecialId;
   worth?: number;

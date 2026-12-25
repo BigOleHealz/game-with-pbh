@@ -57,7 +57,7 @@ amped: {
 }
 ```
 
-**Signature mechanic.** `trait` is the one thing this fighter has that others don't, shown as marks under the health bar. There are seven kinds: `wounds`, `plates`, `ammo`, `count`, `temper`, `drowsy` and `hunger`. `Trait` in `src/moves.ts` explains each one. Its `tip` is a line in the pause menu's move list. A new kind needs its rule in `src/sim.ts`, a colour in `src/hud.ts`, and a reaction in `src/main.ts`.
+**Signature mechanic.** `trait` is the one thing this fighter has that others don't, shown as marks under the health bar. There are eight kinds: `wounds`, `plates`, `ammo`, `count`, `temper`, `drowsy`, `hunger` and `swaps`. `Trait` in `src/moves.ts` explains each one. Its `tip` is a line in the pause menu's move list. A new kind needs its rule in `src/sim.ts`, a colour in `src/hud.ts`, and a reaction in `src/main.ts`.
 
 **Combos.** Three lists of moves, `easy` (three hits), `medium` (starts with a launcher) and `hard`. `'jump'` means holding up after the launcher hits. The CPU plays them, and `npm test` checks that every one works on every fighter, in the middle and in both corners.
 
@@ -211,9 +211,9 @@ Nothing in `src/fighters` depends on this file, so the drawing can change comple
 
 ## 3D fighters
 
-Dusty, Ace, Stache and Snooze are 3D models instead of drawings. Their moves work the same way, but their looks are entries in `src/looks/models.ts`. `src/looks/model.ts` holds the poses they share, and `src/puppet.ts` does the 3D drawing.
+Dusty, Ace, Stache, Snooze and Folly are 3D models instead of drawings. Their moves work the same way, but their looks are entries in `src/looks/models.ts`. `src/looks/model.ts` holds the poses they share, and `src/puppet.ts` does the 3D drawing.
 
-The models are likenesses of real people, so they are not in this repository. They belong in `models/`, which git ignores. Without its model, or with one from an older version of the tool below, a fighter is left off fighter select and the game says so. The rest of the game runs as usual. A published game without any models says nothing.
+Except for Folly's, the models are likenesses of real people, so they are not in this repository. They belong in `models/`, which git ignores. Without its model, or with one from an older version of the tool below, a fighter is left off fighter select and the game says so. The rest of the game runs as usual. A published game says nothing about it.
 
 Nibbles is made up, so that model is here: `src/looks/nibbles.glb`, built from nothing by `tools/build-nibbles.py`. It needs Python with the packages named at its top. A creature that isn't built like a person has a few switches of its own in `src/looks/models.ts`: `coat` dyes all of the fur for the second player, `bust` frames the portrait, and `gape` and `ajar` in the model's face say how far the jaw drops.
 
@@ -300,6 +300,22 @@ Meshy exports only colours, so everything on a model shines the same. Two more s
 
    `check.png` shows every material in its own colour. If a part is wrong, change the zones or colours, rig the model again and repeat this step.
 
+### A fighter nobody modelled
+
+Folly has no Meshy export: `tools/sculpt-folly.py` builds the body out of simple shapes melted together, unwraps it and paints it. It also saves what each spot is made of, and `"kinds"` in `models/folly.surface.json` points there instead of listing colours. Everything after that is the same as for the others:
+
+```bash
+B="/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P"
+$B tools/sculpt-folly.py -- models/folly/raw.glb models/folly/kinds.npz
+$B tools/rig-model.py -- models/folly/raw.glb models/folly.glb models/folly.face.json
+$B tools/bake-surface.py -- models/folly/raw.glb models/folly.glb models/folly/maps.npz
+python tools/paint-surface.py models/folly.glb models/folly/maps.npz models/folly.surface.json
+mv models/folly.glb models/folly/painted.glb
+python tools/loosen.py models/folly/painted.glb models/folly.cloth.json models/folly.glb
+```
+
+It can start as a copy for the next made-up fighter. Keep the joints where they are, and the eyes and mouth close to where Folly has them, and the rig fits. Git ignores `models/`, so add a finished model that is nobody's likeness with `git add -f`.
+
 ### Hair and clothes that swing
 
 The last step cuts loose what should hang loose, and `src/cloth.ts` swings it in the fight. A fighter without this step works, but its clothes stay stiff. Keep the painted model somewhere else, because a loosened one can't be loosened again:
@@ -368,4 +384,4 @@ What to look for before a fighter is done:
 - The likeness, moves, wounds, second player colours and power-up glow are as before.
 - Clothes and hair trail behind a dash and settle within a second, no body shows through them, and strings end up hanging straight down.
 - The same fighter on both sides holds 60 frames a second at 2560 x 1440.
-- Nothing from `models/`, and no picture of these fighters, is in the commit.
+- Nothing from `models/` but Folly, and no picture of the fighters who are real people, is in the commit.

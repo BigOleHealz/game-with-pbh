@@ -69,6 +69,45 @@ export const ENDINGS: Partial<Record<CharId, Epilogue>> = {
     ],
     every: [150, 'step'],
   },
+  folly: {
+    arena: 'carnival',
+    lines: [
+      'FOLLY ASKED SWINE DIVINE TO PICK A CARD.',
+      'THAT WAS NINE YEARS AGO. IT IS STILL NOT THE RIGHT CARD.',
+      'THE DUCKS HAVE STARTED TO CLAP. NOBODY LEAVES BEFORE THE ENCORE.',
+    ],
+    shots: shots(0.9, 220),
+    set: (n) => [
+      // the deck goes round and round
+      ...range(36).map((i): Placed => {
+        const a = i * 0.349 + n * 0.022,
+          up = ramp(n, 20 + i * 4, 80 + i * 4);
+        return {
+          id: 'card',
+          x: Math.cos(a) * 250,
+          y: -40 - up * (170 + Math.sin(a * 3 + n * 0.03) * 70),
+          z: Math.sin(a) * 190,
+          ry: -a + Math.PI / 2,
+          rz: Math.sin(n * 0.05 + i) * 0.4,
+          s: 1.7 * up,
+        };
+      }),
+      // the best seats
+      ...range(7).map((i): Placed => ({
+        id: 'duck',
+        x: -420 + i * 140,
+        y: 200 * (1 - ramp(n, 200 + i * 12, 240 + i * 12)) - Math.max(0, Math.sin(n * 0.16 + i * 1.7)) * 16,
+        z: 170,
+        s: 0.7,
+        ry: facing(i < 3 ? 1 : -1, 1.1),
+      })),
+    ],
+    sounds: [
+      [250, 'quack'],
+      [400, 'quack'],
+    ],
+    every: [140, 'quack'],
+  },
   gozan: {
     arena: 'lake',
     lines: [

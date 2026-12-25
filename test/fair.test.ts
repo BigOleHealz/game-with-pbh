@@ -121,11 +121,13 @@ test('every plain shot that flies straight can be ducked or jumped by everyone',
 });
 
 test('the hardest CPU has an answer to one shot over and over', () => {
-  for (const id of ['ace', 'vesna', 'dusty'] as const) {
+  // by name, so that a new fighter doesn't change which matches these are
+  const as: CharId[] = ['vesna', 'gozan', 'dusty', 'ace', 'stache', 'snooze'];
+  for (const id of ['ace', 'vesna', 'dusty', 'folly'] as const) {
     let won = 0;
     const N = ROSTER.length * 4; // everybody as often as the next
     for (let seed = 1; seed <= N; seed++) {
-      const s = new Sim(id, ROSTER[seed % ROSTER.length], seed), cpu = new AI(1, CPU.nightmare);
+      const s = new Sim(id, as[seed % as.length], seed), cpu = new AI(1, CPU.nightmare);
       for (let n = 0; n < 72000 && s.f.every((f) => f.wins < 2); n++) {
         s.step([{ ...noInput(), press: n % 12 ? null : 'sp' }, cpu.think(s)]);
         s.ev.length = 0;
@@ -156,5 +158,28 @@ test('the hardest CPU is not fooled by someone who only blocks and hits back', (
       lost += +(f.wins >= 2);
     }
     assert.ok(lost <= N / 4, `${id} beat it ${lost} times out of ${N}`);
+  }
+});
+
+test('the hardest CPU blocks a poke that keeps coming, and hits back', () => {
+  for (const [id, mv] of [['dusty', 'lp'], ['snooze', 'cl'], ['snooze', 'lk'], ['stache', 'lk']] as const) {
+    let lost = 0;
+    const N = 12, m = CHARS[id].moves[mv];
+    for (let seed = 1; seed <= N; seed++) {
+      const s = new Sim(id, ROSTER[seed % ROSTER.length], seed), cpu = new AI(1, CPU.nightmare), [f, o] = s.f;
+      const range = m.box[0] + m.box[2] + (m.adv ?? 0) * m.a + CHARS[o.ch].half - 15;
+      for (let n = 0; n < 72000 && s.f.every((q) => q.wins < 2); n++) {
+        const i = noInput();
+        if (Math.abs(o.x - f.x) > range) i[o.x > f.x ? 'r' : 'l'] = true;
+        else if (['idle', 'walk', 'crouch'].includes(f.st) && !f.buf.length) {
+          i.d = mv === 'cl';
+          i.press = mv === 'lk' ? 'lk' : 'lp';
+        }
+        s.step([i, cpu.think(s)]);
+        s.ev.length = 0;
+      }
+      lost += +(f.wins >= 2);
+    }
+    assert.ok(lost <= N / 4, `${mv} from ${id} beat it ${lost} times out of ${N}`);
   }
 });
