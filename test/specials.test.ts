@@ -379,3 +379,29 @@ test('the CPU uses all four specials of every fighter, and powers some up', () =
     assert.ok(amps, id);
   }
 });
+
+test('whoever swaps trades places with their own trap, which then takes a moment to work again', () => {
+  const g = setup('folly', 'vesna', 420);
+  const swaps = () => g.only('blink').length;
+  g.use('dsp');
+  g.until(() => g.f.st === 'idle');
+  assert.deepEqual([g.s.proj.length, swaps(), g.f.pips], [1, 0, 2], 'the first time it is only set');
+  const box = g.s.proj[0], put = box.x;
+  // they walk past it, and are shut in between the two
+  g.v.x = put + 170;
+  for (let i = 0; i < 40; i++) g.step();
+  const was = g.f.x;
+  g.use('dsp');
+  const quick = g.until(() => swaps() > 0) + g.until(() => g.f.st === 'idle');
+  assert.ok(Math.abs(g.f.x - put) < 40 && Math.abs(box.x - was) < 40, 'they changed places');
+  assert.deepEqual([g.s.proj.length, g.f.pips], [1, 1], 'still one box, and one swap spent');
+  assert.equal(g.f.face, 1, 'facing them');
+  assert.ok(quick < CHARS.folly.moves.dsp.s + CHARS.folly.moves.dsp.r, 'quicker than setting one');
+  // out of swaps, a new box takes the place of the old one
+  g.use('dsp'); g.until(() => g.f.st === 'idle');
+  assert.equal(g.f.pips, 0);
+  const before = g.f.x;
+  g.use('dsp'); g.until(() => g.f.st === 'idle');
+  assert.equal(swaps(), 2);
+  assert.ok(Math.abs(g.f.x - before) < 5 && g.s.proj.length === 1);
+});

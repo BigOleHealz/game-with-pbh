@@ -6,6 +6,7 @@ Writes a figure in the A-pose, ready for tools/rig-model.py, and what each spot 
 tools/paint-surface.py. x is to the side, f to the front and z up, on a body 1.9 tall whose middle is at 0.
 """
 import sys
+from concurrent.futures import ThreadPoolExecutor
 
 import bpy
 import numpy as np
@@ -343,21 +344,21 @@ group("toe bell", [ball(A(toe[-1]) + [0, -0.008, 0.012], 0.0135)], 0.002)
 NAMES = [g[0] for g in G]
 
 
-def body(p, only=None):
+def body(p, wide=0.05):
     """Distance to the figure, and which group is nearest."""
     q = np.column_stack([abs(p[:, 0]), p[:, 1], p[:, 2]])
     c = (q.min(0) + q.max(0)) / 2
     reach = np.linalg.norm(q - c, axis=1).max()
     best, who = np.full(len(p), 0.2), np.zeros(len(p), int)
     for i, (_, shapes, k, cut, more, own, at) in enumerate(G):
-        if all(np.linalg.norm(A(m) - c) > r + reach + 0.03 for m, r in at):
+        if all(np.linalg.norm(A(m) - c) > r + reach + wide for m, r in at):
             continue
         if own:
             d = own(q)
         else:
             d = np.full(len(p), 0.3)
             for f, m, r in shapes:
-                if np.linalg.norm(m - c) < r + reach + 0.05:
+                if np.linalg.norm(m - c) < r + reach + wide:
                     d = melt(d, f(q), k)
             for (f, m, r), soft in cut:
                 if np.linalg.norm(m - c) < r + reach + 0.03:
@@ -385,12 +386,12 @@ n = np.ceil((hi - lo) / size).astype(int)
 cells = np.stack(np.meshgrid(*[np.arange(k) for k in n], indexing="ij"), -1).reshape(-1, 3)
 grid = openvdb.FloatGrid(step)
 off = np.stack(np.meshgrid(*[np.arange(B)] * 3, indexing="ij"), -1).reshape(-1, 3) * VOXEL
-kept = 0
+todo = []
 near = {}
 for c in cells:
     four = tuple(c // 4)
     if four not in near:
-        near[four] = body(small((lo + (A(four) * 4 + 2) * size)[None]))[0][0] < 0.16
+        near[four] = body(small((lo + (A(four) * 4 + 2) * size)[None]), 0.17)[0][0] < 0.15
     if not near[four]:
         continue
     base = lo + c * size
@@ -402,22 +403,29 @@ for c in cells:
     if d < -size * 1.25:
         grid.fill(at, tuple(v + B - 1 for v in at), -step)
         continue
-    kept += 1
-    u = base + off
+    todo.append((at, base))
+
+
+def fill(job):
+    u = job[1] + off
     s = np.interp(u[:, 2], zs, grow)
-    grid.copyFromArray(np.clip(body(small(u))[0] / s, -step, step).reshape(B, B, B).astype(np.float32), ijk=at)
+    return job[0], np.clip(body(small(u))[0] / s, -step, step).reshape(B, B, B).astype(np.float32)
+
+
+pool = ThreadPoolExecutor(5)
+for at, block in pool.map(fill, todo):
+    grid.copyFromArray(block, ijk=at)
 V, Q = grid.convertToQuads(isovalue=0)
 U = lo + V.astype(float) * VOXEL
 F = np.vstack([Q[:, [0, 1, 2]], Q[:, [0, 2, 3]]]).astype(np.int64)
-print("BLOCKS", kept, "of", len(cells), "POINTS", len(U), "TRIANGLES", len(F), flush=True)
+print("BLOCKS", len(todo), "of", len(cells), "POINTS", len(U), "TRIANGLES", len(F), flush=True)
 
 
 def by_block(P, go, wide=0.05):
     key = np.floor((P + 3) / wide).astype(np.int64)
     order = np.lexsort(key.T)
     cuts = np.flatnonzero((np.diff(key[order], axis=0) != 0).any(1)) + 1
-    for i in np.split(order, cuts):
-        go(i)
+    list(pool.map(go, np.split(order, cuts)))
 
 
 # largest piece only: a stray bubble inside would confuse the rigging

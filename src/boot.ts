@@ -1,4 +1,5 @@
-// Loads the 3D fighters, then starts the game. A fighter whose model isn't on this computer is left out.
+// Loads the 3D fighters, then starts the game. A fighter whose model isn't on this computer is left out, and only
+// Folly's is in the repository: the others are of real people.
 import { LOOKS } from './looks/index.ts';
 import { ROSTER, type CharId } from './moves.ts';
 
@@ -18,8 +19,6 @@ function notice(lines: string[]) {
 
 async function loadModels() {
   const urls = new Map(Object.entries(files).map(([path, url]) => [path.slice(8, -4), url]));
-  // a published game never has the models, so there it is not worth a message
-  if (!urls.size && !import.meta.env.DEV) return;
   const [{ Puppet }, { modelLook }, { MODELS }] = await Promise.all([
     import('./puppet.ts'),
     import('./looks/model.ts'),
@@ -43,7 +42,8 @@ async function loadModels() {
     lines = [];
   if (missing.length) lines.push(`Left out: ${list(missing)}. No 3D model in the models folder.`);
   if (broken.length) lines.push(`Left out: ${list(broken)}. The 3D model is out of date or damaged.`);
-  if (lines.length) notice([...lines, 'Put the current files in the models folder, then reload.']);
+  // a published game never has the private ones, so there it is not worth a message
+  if (lines.length && import.meta.env.DEV) notice([...lines, 'Put the current files in the models folder, then reload.']);
 }
 
 await loadModels();

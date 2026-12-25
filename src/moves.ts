@@ -56,7 +56,7 @@ export interface Move {
   proj?: Shot;
   /** Drags whoever it hits up close instead of pushing them away. */
   pull?: boolean;
-  /** Vanishes, and comes back this far behind the opponent just before it strikes. */
+  /** Vanishes, and comes back this far behind the opponent (or in front, below 0) just before it strikes. */
   blink?: number;
   /** Nothing can touch the fighter between these frames. */
   ghost?: [from: number, to: number];

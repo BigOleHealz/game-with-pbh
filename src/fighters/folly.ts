@@ -12,7 +12,7 @@ export const folly: CharDef = {
   jump: 19.5,
   half: 32,
   height: 325,
-  dmgTaken: 0.76,
+  dmgTaken: 0.69,
   moves: {
     // two fingers, to the eyes
     lp: {
@@ -148,7 +148,7 @@ export const folly: CharDef = {
       kind: 'slash',
       proj: { y: -205, speed: 19, box: [-28, -30, 56, 64] },
     },
-    // gone, and behind them
+    // gone, and right in their face
     fsp: {
       name: 'VANISHING ACT',
       s: 23,
@@ -156,11 +156,11 @@ export const folly: CharDef = {
       r: 22,
       dmg: 9,
       box: [0, -290, 150, 250],
-      kb: 10,
+      kb: 12,
       hs: 25,
       gore: 3,
       kind: 'slash',
-      blink: 105,
+      blink: -95,
       ghost: [9, 20],
       kd: true,
     },
@@ -198,7 +198,8 @@ export const folly: CharDef = {
   },
   amped: {
     sp: { dmg: 11, kd: true, gore: 4, proj: { y: -205, speed: 27, box: [-40, -70, 80, 140] } },
-    fsp: { dmg: 13, up: 16, gore: 5 },
+    // and then from behind
+    fsp: { dmg: 13, up: 16, gore: 5, blink: 105 },
     dsp: {
       dmg: 12,
       up: 20,
