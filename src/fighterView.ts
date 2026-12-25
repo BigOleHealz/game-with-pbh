@@ -30,6 +30,7 @@ import {
   bent,
   clear,
   drape,
+  flung,
   leap,
   legsUp,
   prop,
@@ -308,7 +309,11 @@ export class FighterView {
     if (this.footing) {
       const ahead = Math.sign(Math.round(f.vx * f.face));
       if (f.st === 'jump') return [leap(P.jump, f.t, f.vy, ahead), f.t < 5 ? 0.42 : 0.2];
-      if (f.st === 'launched') return [tumble(P.launched, f.vx, f.vy, f.face), 0.26];
+      if (f.st === 'launched') {
+        const how = this.how(f);
+        // a boxed ear or a push from behind throws them any old way
+        return [tumble(flung(P.launched, how, f.vy), f.vx, f.vy, f.face, how === 'behind' ? 1 : 0.35), 0.3];
+      }
       if (f.st === 'dash') return this.dash(f, ahead);
       const { rise } = this.look.acting,
         up = f.st === 'getup' && rise && beatOf(rise, f.t);
@@ -421,20 +426,30 @@ export class FighterView {
     return [q, rate];
   }
 
+  /** What the last blow did to them. In the air it is decided once, since which way they fly may change. */
+  private how(f: Fighter): Struck {
+    const { at, up } = this.blow,
+      flying = f.st === 'launched';
+    if (flying && f.t && this.flight) return this.flight;
+    const how: Struck =
+      f.vx * f.face > 1
+        ? 'behind'
+        : at === 'low'
+          ? flying
+            ? 'trip'
+            : 'low'
+          : (up && at === 'high') || (flying && f.vy < -11)
+            ? 'up'
+            : at;
+    this.flight = flying ? how : null;
+    return how;
+  }
+  private flight: Struck | null = null;
   /** Bent by the last blow, and slowly coming out of it, `t` ticks later. */
   private struck(f: Fighter, t: number): Pose {
-    const { at, force, up } = this.blow,
+    const { force } = this.blow,
       flying = f.st === 'launched',
-      how: Struck =
-        f.vx * f.face > 1
-          ? 'behind'
-          : at === 'low'
-            ? flying
-              ? 'trip'
-              : 'low'
-            : (up && at === 'high') || (flying && f.vy < -11)
-              ? 'up'
-              : at,
+      how = this.how(f),
       // they stay bent for a moment, and longer after a big one
       over = clamp((t - 3 - force * 6) / Math.max(8, f.stun * 0.8)),
       { idle } = this.look.poses,
