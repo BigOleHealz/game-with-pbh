@@ -89,6 +89,10 @@ const PUFFED = 300;
 
 /** Drops that a cutscene can put on someone before most of the rest run off. */
 const SOAKED = 45;
+/** And how many can land on their face. */
+const MASKED = 2;
+/** World units that nobody covers in a frame or two without having disappeared. */
+const LEAPT = 150;
 /** The same in a fight, for someone who is not hurt yet, and how many drops dry up in a tick. */
 const SPLASHED = 9,
   RUNS_OFF = 0.02;
@@ -122,8 +126,12 @@ export class FighterView {
   /** In a cutscene, and how many drops have landed on them in it. */
   private filmed = false;
   private soaked = 0;
+  private masked = 0;
   /** The shape of the near and the far hand. */
   grasp: [Hold, Hold] = [HANDS.fist, HANDS.fist];
+  /** How firmly the far hand holds the sword too, and how far that is in its scabbard while it goes there. */
+  both = 0;
+  sheathed?: { by: number; hand: number };
   /** Degrees the eyes turn towards the opponent, and up. */
   gaze: [ahead: number, up: number] = [0, 0];
   /** Degrees the head is turned towards the lens, for a face that a hood would hide from it. */
@@ -242,6 +250,17 @@ export class FighterView {
     const ult = this.act(f, s),
       beats = ult?.mine ? ult.act.poses : ult?.act.foe,
       beat = beats?.find(([until]) => ult!.n < until) ?? (s.phase === 'end' ? beats?.at(-1) : undefined);
+    const away =
+      ult?.mine && ult.act.sheathe?.find(([from, , out = Infinity]) => ult.n >= from && ult.n < out);
+    if (away) {
+      const [from, home, out = Infinity] = away;
+      this.sheathed = {
+        // most of it at once, and the last of it slowly
+        by: 1 - (1 - clamp((ult.n - from) / (home - from))) ** 1.5,
+        // back on the hilt in time to draw it
+        hand: Math.max(1 - clamp((ult.n - home - 8) / 14), clamp((ult.n - out + 14) / 10)),
+      };
+    }
     if (ult?.mine) this.guise = ult.act.faces?.find(([until]) => ult.n < until)?.[1];
     else if (ult)
       this.guise = this.spent
@@ -502,16 +521,25 @@ export class FighterView {
         (f.st === 'smash' && f.t < SMASH.from),
       reaching =
         f.st === 'grab' || f.st === 'part' || f.st === 'hurl' || (this.expr === 'hurt' && this.sting < 12);
+    if (this.look.armed && this.j) {
+      // the far hand takes hold of the hilt when the pose brings it there
+      const { h2, grip } = this.j,
+        near = this.hands[1].k < 0.2 && Math.hypot(h2.x - grip.x, h2.y - grip.y) < 34;
+      this.both += ((near ? 1 : 0) - this.both) * 0.45;
+    }
     this.grasp = this.grasp.map((now, n) => {
-      const to = named
-        ? HANDS[typeof named === 'string' ? named : named[n]]
-        : fist !== undefined
-          ? closed(fist)
-          : busy || this.hands[n].k > 0.2
-            ? HANDS.grip
-            : reaching
-              ? HANDS.splay
-              : closed(LIMP[this.expr]);
+      const to =
+        this.look.armed && (n ? this.both > 0.5 : (this.sheathed?.hand ?? 1) > 0.3)
+          ? HANDS.hilt
+          : named
+            ? HANDS[typeof named === 'string' ? named : named[n]]
+            : fist !== undefined
+              ? closed(fist)
+              : busy || this.hands[n].k > 0.2
+                ? HANDS.grip
+                : reaching
+                  ? HANDS.splay
+                  : closed(LIMP[this.expr]);
       return mixed(now, to, f.st === 'attack' || this.sting < 4 ? 0.55 : 0.3);
     }) as [Hold, Hold];
   }
@@ -552,6 +580,7 @@ export class FighterView {
     this.time++;
     this.sting++;
     this.extra = undefined;
+    this.sheathed = undefined;
     const foe = s.f[f.id ? 0 : 1],
       quiet = s.phase === 'fight' && f.st === 'idle' && foe.st !== 'attack' && Math.abs(foe.x - f.x) > 250;
     this.bored = quiet && !s.proj.length ? this.bored + 1 : 0;
@@ -585,6 +614,7 @@ export class FighterView {
     this.filmed = f.lock > 0 || s.phase === 'finisher';
     // in a fight, blood dries as it lands. A scene leaves them as red as they got
     if (!this.filmed) {
+      this.masked = 0;
       this.soaked = Math.max(0, Math.min(this.soaked, SOAKED) - RUNS_OFF);
       if (s.phase === 'fight') this.wounds.dry();
     }
@@ -625,7 +655,11 @@ export class FighterView {
     const on =
       (!!a && !this.look.attacks[f.mv!].still && (f.lock > 0 || (f.t > a.s * 0.55 && f.t < a.s + a.a + 5))) ||
       (f.st === 'finish' && !!swing && s.pt > swing[0] && s.pt < swing[1]);
-    this.trail.push({ ...this.look.trail(this.j), on });
+    // nothing was swung between where they were and where they appear next
+    const [before] = this.been;
+    if (before && Math.hypot(this.j.hip.x - before.hip.x, this.j.hip.y - before.hip.y) > LEAPT)
+      this.trail = [];
+    this.trail.push({ ...this.look.trail(this.j), on: on && !this.sheathed });
     if (this.trail.length > 9) this.trail.shift();
   }
 
@@ -983,6 +1017,11 @@ export class FighterView {
     const most = this.filmed ? SOAKED : SPLASHED + this.dmg * SPLASHED;
     if (this.soaked > most && Math.random() < 0.94) return true;
     this.soaked++;
+    const { head } = this.j;
+    if (this.filmed && Math.hypot(x - head.x, y - head.y) < 46) {
+      if (++this.masked > MASKED) return true;
+      r = r * 0.4 - 1;
+    }
     this.wounds.splash({ x, y, z, r: this.filmed ? 3 + r : 2 + r * 0.7 }, this.j);
     return true;
   }

@@ -1,0 +1,222 @@
+{
+ "groups": "models/vesna/groups.npz",
+ "parts": [
+  {
+   "name": "ponytail",
+   "group": "ponytail",
+   "kind": "soft",
+   "free": 0.5,
+   "fade": 0.03,
+   "axis": [
+    [
+     0,
+     0.84,
+     -0.19
+    ],
+    [
+     -0.005,
+     0.05,
+     -0.2
+    ]
+   ],
+   "links": 6,
+   "stiff": 0.012,
+   "drag": 0.13,
+   "limit": 16,
+   "weight": 1,
+   "out": [
+    0,
+    0,
+    -1
+   ],
+   "slack": 0.03,
+   "behind": "chest"
+  },
+  {
+   "name": "scarf",
+   "group": "scarf tail",
+   "kind": "soft",
+   "free": 0.5,
+   "fade": 0.03,
+   "mirror": true,
+   "box": {
+    "side": [
+     0,
+     0.3
+    ]
+   },
+   "axis": [
+    [
+     0.03,
+     0.6,
+     -0.09
+    ],
+    [
+     0.118,
+     -0.17,
+     -0.146
+    ]
+   ],
+   "links": 5,
+   "stiff": 0.012,
+   "drag": 0.12,
+   "limit": 20,
+   "weight": 0.6,
+   "out": [
+    0,
+    0,
+    -1
+   ],
+   "slack": 0.03,
+   "behind": "chest"
+  },
+  {
+   "name": "front panel",
+   "group": "skirt",
+   "kind": "soft",
+   "free": 0.5,
+   "fade": 0.03,
+   "mirror": true,
+   "box": {
+    "side": [
+     0,
+     0.3
+    ],
+    "front": [
+     0,
+     0.3
+    ]
+   },
+   "axis": [
+    [
+     0,
+     0.1,
+     0
+    ],
+    [
+     0,
+     -0.41,
+     0
+    ]
+   ],
+   "columns": [
+    20,
+    52,
+    84
+   ],
+   "bin": 16,
+   "links": 3,
+   "stiff": 0.05,
+   "drag": 0.06,
+   "limit": 24,
+   "weight": 0.5,
+   "slack": 0.03
+  },
+  {
+   "name": "back panel",
+   "group": "skirt",
+   "kind": "soft",
+   "free": 0.5,
+   "fade": 0.03,
+   "mirror": true,
+   "box": {
+    "side": [
+     0,
+     0.3
+    ],
+    "front": [
+     -0.3,
+     0
+    ]
+   },
+   "axis": [
+    [
+     0,
+     0.1,
+     0
+    ],
+    [
+     0,
+     -0.41,
+     0
+    ]
+   ],
+   "columns": [
+    98,
+    134,
+    170
+   ],
+   "bin": 16,
+   "links": 3,
+   "stiff": 0.04,
+   "drag": 0.06,
+   "limit": 26,
+   "weight": 0.5,
+   "slack": 0.03
+  },
+  {
+   "name": "lock",
+   "group": "locks",
+   "kind": "soft",
+   "free": 0.5,
+   "fade": 0.03,
+   "mirror": true,
+   "box": {
+    "side": [
+     0.03,
+     0.12
+    ],
+    "front": [
+     0.035,
+     0.1
+    ],
+    "up": [
+     0.6,
+     0.8
+    ]
+   },
+   "axis": [
+    [
+     0.073,
+     0.8,
+     0.05
+    ],
+    [
+     0.059,
+     0.655,
+     0.061
+    ]
+   ],
+   "links": 2,
+   "stiff": 0.09,
+   "drag": 0.06,
+   "limit": 18,
+   "weight": 0.5
+  },
+  {
+   "name": "sleeve",
+   "group": "bell",
+   "kind": "soft",
+   "free": 0.5,
+   "fade": 0.03,
+   "mirror": true,
+   "axis": [
+    [
+     0.288,
+     0.272,
+     -0.02
+    ],
+    [
+     0.36,
+     0.135,
+     0.02
+    ]
+   ],
+   "links": 2,
+   "stiff": 0.1,
+   "drag": 0.06,
+   "limit": 16,
+   "weight": 0.5
+  }
+ ]
+}

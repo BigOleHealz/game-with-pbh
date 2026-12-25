@@ -64,15 +64,15 @@ export const ultra: Ultra = {
   },
 };
 
-const kneel: Pose = [40, -14, 20, -28, 44, -10, 70, -16, -44, -70, 0, 262];
-const sheathe: Pose = [6, 10, -30, 20, 70, 96, 14, 0, -14, -14, 0, 236];
-const vigil: Pose = [2, 16, -22, 14, 40, 74, 10, 0, -10, -8, 0, 236];
+const kneel: Pose = [40, -14, 20, -28, 44, -10, -44, -70, 70, -16, 0, 262];
+const sheathe: Pose = [6, 10, -30, 20, 70, 96, -14, -14, 14, 0, 0, 236];
+const vigil: Pose = [2, 16, -22, 14, 40, 74, -10, -8, 10, 0, 0, 236];
 
 export const show = (A: Record<MoveId, Atk>, P: Record<string, Pose>): Show => ({
   dye: [2.5, 2.7, 2.9],
   wash: 0.88,
   kal: 0,
-  omen: { pose: [4, 4, 62, 158, 30, 90, 22, -6, -22, -36, 0, 92], zoom: 1.95, h: 214, orbit: 0.3 },
+  omen: { pose: [4, 4, 62, 158, 30, 90, -22, -36, 22, -6, 0, 92], zoom: 1.95, h: 214, orbit: 0.3 },
   scene: {
     poses: [
       [11, A.fsp.wind, 0.6],
@@ -84,7 +84,7 @@ export const show = (A: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
         3,
       ),
       [79, A.ahp.wind, 0.8],
-      [90, [66, 0, 40, 20, 50, 26, 86, -20, 0, -76, 0, 20], 0.8],
+      [90, [66, 0, 40, 20, 50, 26, 0, -76, 86, -20, 0, 20], 0.8],
       [98, kneel, 0.7],
       [CLICK, sheathe, 0.07],
       [CLICK + 60, vigil, 0.4],
@@ -94,13 +94,35 @@ export const show = (A: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
       [80, LIMP, 0.2],
       [200, [-6, -34, -40, -24, 44, 30, 6, -10, -8, -20, 0, 10], 0.08],
     ],
+    // they know, long before it happens
+    foeFaces: [
+      [90, null],
+      [CLICK + 2, 'terror'],
+    ],
+    faces: [
+      [88, 'rage'],
+      [CLICK + 60, 'cool'],
+    ],
+    sheathe: [[93, CLICK]],
     shots: [
       { at: 0, zoom: 1.35, orbit: -0.25, on: 0.6 },
       { at: 14, zoom: 1.2, orbit: 0.3, on: 1, h: 190, cut: true, ease: 0.05 },
       { at: 43, zoom: 1.32, orbit: -0.32, on: 1, h: 230, cut: true, ease: 0.05 },
       { at: 70, zoom: 0.98, orbit: 0, on: 1, h: 260, rise: -150, ease: 0.3 },
       { at: 91, zoom: 1.34, orbit: 0.42, on: 0.4, h: 222, rise: -110, cut: true, ease: 0.025 },
-      { at: CLICK, zoom: 1.16, orbit: 0.2, on: 0.7, h: 225, ease: 0.4 },
+      // the last hand's breadth of steel
+      {
+        at: 104,
+        zoom: 4.6,
+        orbit: 0.3,
+        on: 0,
+        look: 'belly',
+        h: -14,
+        cut: true,
+        ease: 0.3,
+        to: { zoom: 5.4, orbit: 0.45 },
+      },
+      { at: CLICK, zoom: 1.16, orbit: 0.2, on: 0.7, h: 225, cut: true, ease: 0.4 },
     ],
     cues: [
       [
@@ -180,9 +202,63 @@ export const show = (A: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
       [190, P.win, 0.06],
     ],
     foe: [[60, [-10, -40, -60, -50, 64, 54, 6, -10, -8, -20, 0, 10], 0.1]],
+    foeFaces: [
+      [12, null],
+      [44, 'terror'],
+    ],
+    faces: [
+      [116, 'cool'],
+      [190, 'smug'],
+    ],
+    // still in its scabbard, until there is nobody left to put it away for
+    sheathe: [[-2, -1, 118]],
     shots: [
       { at: 0, zoom: 1.5, orbit: 0.3, on: 1, h: 270, rise: -60, ease: 0.06 },
-      { at: 44, zoom: 0.94, orbit: 0.1, on: 0.6, rise: 20, ease: 0.12 },
+      // their eyes go from one cut to the next
+      {
+        at: 12,
+        zoom: 3.7,
+        orbit: 0.2,
+        on: 1,
+        look: 'head',
+        h: -8,
+        cut: true,
+        ease: 0.5,
+        to: { zoom: 3.95, roll: 0.08 },
+      },
+      {
+        at: 29,
+        zoom: 1.45,
+        orbit: -0.4,
+        on: 0.9,
+        h: 230,
+        rise: -90,
+        cut: true,
+        to: { orbit: 0.1, zoom: 1.25 },
+      },
+      { at: 43, zoom: 0.98, orbit: 0.1, on: 0.6, h: 215, cut: true, ease: 0.2 },
+      // she doesn't look round
+      {
+        at: 78,
+        zoom: 3.3,
+        orbit: 0.35,
+        on: 0,
+        look: 'head',
+        h: -6,
+        cut: true,
+        ease: 0.4,
+        to: { orbit: 0.15 },
+      },
+      {
+        at: 116,
+        zoom: 1.4,
+        orbit: -0.3,
+        on: 0.2,
+        h: 200,
+        rise: -120,
+        cut: true,
+        to: { orbit: 0.2, zoom: 1.2 },
+      },
     ],
     cues: [
       [6, (q) => q.cry('foe', 'gurgle')],

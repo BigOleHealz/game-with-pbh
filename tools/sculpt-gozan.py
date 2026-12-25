@@ -601,8 +601,7 @@ if PAINT:
     by_block(T, paint)
     picture, kinds = np.zeros(hit.shape + (3,), np.uint8), np.zeros(hit.shape, np.uint8)
     picture[hit], kinds[hit] = col * 255 + 0.5, kind
-    # from the bottom up, as Blender has its pictures
-    np.savez_compressed(KINDS, colour=picture[::-1], kind=kinds[::-1])
+    np.savez_compressed(KINDS, colour=(picture / 255).astype(np.float16), kind=kinds)
     print("PAINTED", len(T), flush=True)
     sys.exit()
 

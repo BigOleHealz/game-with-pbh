@@ -15,6 +15,7 @@ import * as acts from './acts.ts';
 import * as basics from './basics.ts';
 import { gozan as drawn } from './gozan.ts';
 import { brawler, strikes, type ModelLook } from './model.ts';
+import { vesna } from './vesna.ts';
 
 /** Shut and rattling at first, and then with the lid ajar and something looking out. */
 function jack(c: C2, p: Palette, age: number, t: number) {
@@ -811,7 +812,7 @@ export const MODELS = {
     poses: acts.stances(acts.gozan),
     skin: '#7f9fb4',
     bust: { eyes: 0.84, half: 0.4 },
-    dyes: ['#c2465a', '#2ad6b4', '#2c2b45'],
+    tones: ['#c2465a', '#2ad6b4', '#2c2b45'],
     pal: [drawn.pal[0], drawn.pal[1]],
     // on the shoulder without the iron, over the heart, and round the ribs
     crust: [
@@ -878,5 +879,6 @@ export const MODELS = {
     finisher: wishbone,
     drawShot: drawn.drawShot,
   },
+  vesna,
 } satisfies Partial<Record<CharId, ModelLook>>;
 export type ModelId = keyof typeof MODELS;

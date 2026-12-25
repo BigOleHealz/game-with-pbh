@@ -85,6 +85,9 @@ export interface Act {
   /** The victim's, on the frames where it matters that they see it coming, or can't believe it. The rest of the
    *  time, and where it says null, they feel whatever acting.ts says. */
   foeFaces?: [until: number, face: Expr | null][];
+  /** The sword goes into its scabbard between two frames, and comes out again on a third. The hand lets go of it
+   *  once it is home. */
+  sheathe?: [from: number, home: number, out?: number][];
   shots: Angle[];
   cues: [at: number, go: (q: Cue) => void][];
 }
@@ -98,6 +101,8 @@ export interface Show {
   omen: { pose: Pose; zoom: number; h: number; orbit?: number };
   scene: Act;
   fatal: Act;
+  /** What the winner has at the end of `fatal` is still there on the results screen. */
+  keeps?: true;
   /** Solid props, for frame p.n. The same n as for draw. */
   set?(p: Prop): Placed[];
   /** Props, drawn in world units over the fighters. n counts from the start of the move until it connects, then

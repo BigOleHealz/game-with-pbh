@@ -1,14 +1,15 @@
 // SAWN IN HALF: a classic. There is no trick to it. Then the one with the endless scarves.
-// HAND PUPPET: up through the back, and a few words from tonight's guest.
+// HAND PUPPET: up through the back, a few words from tonight's guest, and a hand for them. Out of the mouth.
 // BALLOON ANIMAL: not made of balloon.
 import type { Layer } from '../audio.ts';
 import { severed } from '../gore.ts';
 import type { Encore, Fatality } from '../moves.ts';
 import type { Pose } from '../poses.ts';
+import type { C2 } from '../rig.ts';
 import type { Place } from '../shown.ts';
 import { between, build, FLOORED, LIMP, palm, type Cut, type Prop, snaps } from '../ultimates/show.ts';
 import type { Cuts } from './index.ts';
-import { erupt, give, guts, organ, ramp, thump, times, type Attacks } from './kit.ts';
+import { backbone, erupt, give, guts, organ, ramp, thump, times, type Attacks } from './kit.ts';
 
 /** Of the first one: every stroke, and the last. */
 const STROKES = [62, 73, 84, 95, 106, 117, 128],
@@ -18,12 +19,18 @@ const STROKES = [62, 73, 84, 95, 106, 117, 128],
   PULLS = [186, 198, 210, 222, 234, 246],
   FLING = 258,
   CURTAIN = 270;
-/** Behind them, in, and the show. */
+/** Behind them, in, a speech, which is mostly dinner, and a wave to the back row. Then the hand comes all the way
+ *  up, says hello, and goes home with everything it can carry. The next act is made of that. */
 const GONE = 26,
   IN = 62,
-  WORDS = [118, 132, 146, 166, 178, 190],
-  BOWS = 214,
-  DROP = 256;
+  WORDS = [112, 125, 138],
+  WAVES = [154, 165, 176],
+  HELLO = 194,
+  HANDS = [208, 219, 230],
+  GULP = 240,
+  DROP = 250,
+  SOCK = 282,
+  YAPS = [290, 297, 304, 318, 325];
 const POKE = 24,
   REACH = 52,
   YANK = 84,
@@ -42,7 +49,7 @@ export const endings: Record<Encore, Fatality> = {
       { at: 52, x: 118, behind: true },
       { at: IN, x: 74, behind: true },
       { at: DROP, x: 74, behind: true },
-      { at: DROP + 14, x: 96, behind: true },
+      { at: DROP + 12, x: 128, behind: true },
     ],
     foe: [
       { at: 0, x: 0 },
@@ -54,7 +61,7 @@ export const endings: Record<Encore, Fatality> = {
     ],
     hits: [],
     kill: { at: IN, style: 'stays', stop: 18 },
-    end: 330,
+    end: 340,
   },
   secret: {
     name: 'BALLOON ANIMAL',
@@ -82,8 +89,11 @@ const LEGS = [-14, -16, 18, 0, 0, 0],
   drawBack: Pose = [-14, -4, -80, 20, 60, 120, -30, -46, 38, -14, 0, 0],
   thrust: Pose = [22, -10, 84, 104, 40, 110, -40, -54, 56, -4, 0, 0],
   operate: Pose = [4, 6, 78, 122, 30, 116, -20, -28, 28, -4, 0, 0],
+  reach: Pose = [30, -12, 92, 96, -30, 40, -40, -54, 56, -4, 0, 0],
+  spoils: Pose = [-18, -20, 134, 160, -50, 30, -30, -40, 36, -10, 0, 0],
+  /** Face to face with it. */
+  chat = (k: number): Pose => [2, 4 + k * 8, 70, 128 + k * 10, -30, 46, ...LEGS],
   peek: Pose = [14, -16, 78, 122, -20, 60, -22, -32, 32, -4, 0, 0],
-  bow: Pose = [58, 16, 34, 84, -100, -70, -10, -18, 26, 2, 0, 0],
   jab: Pose = [26, -4, 80, 88, -40, 40, -36, -52, 50, -2, 0, 0],
   rummage: Pose = [30, 4, 66, 88, 50, 80, -34, -50, 50, -4, 0, 0],
   yank: Pose = [-26, -14, 74, 146, 66, 138, -34, -30, 30, -20, 0, 0],
@@ -106,8 +116,27 @@ const say = (k: number): Pose => [
     0,
   ],
   wave = (k: number): Pose => [-4, -8, 146, 176 + k * 34, -10, 16, 2, -12, -8, -20, 0, 0],
-  curtsy: Pose = [54, 30, 20, 60, -90, -60, 14, -20, -6, -26, 0, 0];
+  /** Head back, and full to the top. */
+  stuffed = (k: number): Pose => [
+    -4 - k * 8,
+    -6 - k * 8,
+    20 + k * 50,
+    40 + k * 40,
+    -16 - k * 50,
+    10,
+    2,
+    -12,
+    -8,
+    -20,
+    0,
+    0,
+  ];
 
+/** Someone's mouth, near enough. */
+const lips = (v: Prop['foe']): Required<Place> => {
+  const k = v.look.dim.head / 32;
+  return { x: v.j.head.x + v.face * 15 * k, y: v.j.head.y + 25 * k, z: 24 * k };
+};
 const belly = ({ hip, chest }: Prop['foe']['j']) => between(hip, chest, 0.45);
 
 const puppet: Cut = {
@@ -121,36 +150,51 @@ const puppet: Cut = {
       [44, behind, 0.3],
       [IN - 4, drawBack, 0.3],
       [IN + 24, thrust, 0.9],
-      ...WORDS.flatMap((at): [number, Pose, number][] => [
+      ...[...WORDS, ...WAVES].flatMap((at): [number, Pose, number][] => [
         [at, operate, 0.3],
         [at + 7, peek, 0.35],
       ]),
-      [BOWS, operate, 0.2],
-      [DROP - 6, bow, 0.16],
-      [DROP + 16, drawBack, 0.6],
-      [345, taDa, 0.14],
+      [HELLO - 8, drawBack, 0.12],
+      // to the shoulder
+      [HELLO + 10, thrust, 0.8],
+      [GULP, reach, 0.2],
+      [DROP + 2, thrust, 0.3],
+      [DROP + 26, spoils, 0.55],
+      [SOCK, chat(0), 0.4],
+      ...YAPS.map((at, i): [number, Pose, number] => [at + 5, chat(i % 2 ? 1 : 0.3), 0.3]),
+      [420, chat(0.5), 0.14],
     ],
     foe: [
       [GONE, LIMP, 0.3],
       [IN, [-2, -4, 20, 60, 30, 70, 2, -12, -8, -20, 0, 0], 0.2],
       [96, [-30, -40, -100, -120, 100, 130, 24, -10, -20, -50, 0, 0], 0.7],
       [WORDS[0] - 4, LIMP, 0.3],
-      ...WORDS.slice(0, 3).flatMap((at): [number, Pose, number][] => [
-        [at + 7, say(1), 0.45],
-        [at + 13, say(0), 0.4],
+      ...WORDS.flatMap((at): [number, Pose, number][] => [
+        [at + 6, say(1), 0.45],
+        [at + 12, say(0), 0.4],
       ]),
-      ...WORDS.slice(3).flatMap((at): [number, Pose, number][] => [
-        [at + 6, wave(1), 0.45],
-        [at + 12, wave(-0.4), 0.45],
+      ...WAVES.flatMap((at): [number, Pose, number][] => [
+        [at + 5, wave(1), 0.45],
+        [at + 11, wave(-0.4), 0.45],
       ]),
-      [DROP - 4, curtsy, 0.16],
-      [345, FLOORED, 0.3],
+      [HELLO - 1, stuffed(0), 0.2],
+      [HELLO + 8, stuffed(1), 0.8],
+      ...HANDS.flatMap((at): [number, Pose, number][] => [
+        [at, stuffed(0.7), 0.4],
+        [at + 5, stuffed(0.4), 0.4],
+      ]),
+      [GULP + 4, stuffed(-0.6), 0.7],
+      [DROP - 2, stuffed(0), 0.3],
+      [420, FLOORED, 0.3],
     ],
     faces: [
       [12, 'smug'],
       [IN - 6, 'cool'],
       [IN + 30, 'rage'],
-      [345, 'smug'],
+      [HELLO, 'strain'],
+      [DROP, 'smug'],
+      [SOCK, 'rage'],
+      [420, 'smug'],
     ],
     foeFaces: [
       [GONE, 'hurt'],
@@ -161,7 +205,9 @@ const puppet: Cut = {
         [at, 'dead'],
         [at + 7, 'yawn'],
       ]),
-      [345, 'dead'],
+      [HELLO - 14, 'dead'],
+      [GULP + 5, 'yawn'],
+      [420, 'dead'],
     ],
     shots: [
       { at: 0, zoom: 1.3, orbit: 0.3, on: 0.3, h: 240, to: { zoom: 1.5, orbit: 0.15 } },
@@ -198,37 +244,62 @@ const puppet: Cut = {
         ease: 0.5,
         to: { zoom: 2.9, orbit: -0.5 },
       },
-      { at: 98, zoom: 1.75, orbit: -0.35, on: 0.7, h: 240, cut: true, to: { zoom: 2 } },
       {
-        at: WORDS[1] - 2,
-        zoom: 3.6,
+        at: WORDS[0] - 6,
+        zoom: 2.7,
         orbit: -0.35,
         on: 1,
         look: 'head',
-        h: -8,
+        h: -26,
         cut: true,
         ease: 0.5,
-        to: { zoom: 4 },
+        to: { zoom: 3.1 },
       },
+      // hello, back row
       {
-        at: WORDS[3] - 2,
-        zoom: 1.5,
-        orbit: -0.1,
+        at: WAVES[0] - 3,
+        zoom: 1.75,
+        orbit: -0.15,
         on: 0.6,
-        h: 230,
-        cut: true,
-        to: { orbit: -0.4, zoom: 1.7 },
-      },
-      { at: BOWS, zoom: 1.15, orbit: 0, on: 0.6, h: 210, cut: true, to: { zoom: 1.3 } },
-      {
-        at: DROP + 20,
-        zoom: 1.6,
-        orbit: -0.35,
-        on: 0,
-        h: 220,
+        h: 235,
         rise: -120,
         cut: true,
-        to: { orbit: 0, zoom: 1.9 },
+        to: { orbit: -0.45, zoom: 1.95 },
+      },
+      // something is coming up
+      {
+        at: HELLO - 8,
+        zoom: 3.2,
+        orbit: -0.5,
+        on: 1,
+        ahead: -16,
+        look: 'head',
+        h: -10,
+        cut: true,
+        ease: 0.5,
+        to: { zoom: 2.8, orbit: -0.3 },
+      },
+      {
+        at: DROP - 3,
+        zoom: 1.35,
+        orbit: -0.2,
+        on: 0.4,
+        h: 200,
+        cut: true,
+        ease: 0.3,
+        to: { zoom: 1.6, orbit: 0.05, on: 0.1 },
+      },
+      {
+        at: SOCK,
+        zoom: 3,
+        orbit: -0.35,
+        on: 0,
+        ahead: -30,
+        look: 'head',
+        h: -14,
+        cut: true,
+        ease: 0.5,
+        to: { zoom: 3.3, orbit: -0.15 },
       },
     ],
     cues: [
@@ -296,24 +367,112 @@ const puppet: Cut = {
       ),
       [98, (q) => q.cry('foe', 'gurgle')],
       [110, (q) => q.cry('foe', null)],
-      // it has something to say, in somebody else's voice
+      // it has something to say, in somebody else's voice, and with its mouth full
       ...times(WORDS, (q, i) => {
-        q.snd.play([[i % 2 ? 'squish' : 'click', 0.5]]);
-        q.cry('own', i % 3 === 2 ? 'laugh' : 'effort');
+        const { x, y } = lips(q.foe);
+        q.blow(
+          'flesh',
+          0.22 + i * 0.05,
+          [
+            [(['slurp', 'squish', 'gush'] as const)[i], 0.9],
+            [(['wet', 'gulp', 'teeth'] as const)[i], 0.7, 0.03],
+          ],
+          { x, y },
+        );
+        q.fx.blood(x, y, q.foe.face, 20, 0.7, 1.4);
+        q.fx.gore.spill(
+          x,
+          y,
+          q.foe.face,
+          3,
+          0.6,
+          (
+            [
+              ['strip', 'meat', 'kidney'],
+              ['liver', 'strip', 'meat'],
+              ['lung', 'tooth', 'tooth'],
+            ] as const
+          )[i].slice(),
+        );
+        if (i === 1) q.fx.gore.rope(x, y, 14, q.foe.face * 4, -2);
+        q.cry('own', i === 2 ? 'laugh' : 'effort');
       }),
-      [BOWS + 8, (q) => q.snd.cheer()],
+      ...times(WAVES, (q, i) => {
+        q.snd.play([
+          [i % 2 ? 'springs' : 'click', 0.5],
+          ['squish', 0.5],
+        ]);
+        q.fx.gore.spill(q.gut.x, q.gut.y, -q.dir, 2, 0.5, i % 2 ? ['strip', 'meat'] : ['stomach', 'strip']);
+      }),
+      [HELLO - 14, (q) => q.snd.play([['stretch', 0.9]])],
       [
-        DROP,
-        (q) => (
+        HELLO,
+        (q) => {
+          const at = lips(q.foe);
+          q.blow(
+            'flesh',
+            0.8,
+            [
+              ['pop', 1],
+              ['teeth', 1, 0.01],
+              ['squish', 0.9, 0.02],
+              ['snap', 0.7, 0.03],
+            ],
+            at,
+          );
+          q.fx.blood(at.x, at.y, q.foe.face, 60, 1, 1.4);
+          q.fx.burst(at.x, at.y, q.foe.face, 200);
+          q.fx.gore.spill(at.x, at.y, q.foe.face, 8, 0.9, [
+            'tooth',
+            'tooth',
+            'strip',
+            'tooth',
+            'eye',
+            'tooth',
+          ]);
+          q.wave(at, 0.9);
+        },
+      ],
+      ...times(HANDS, (q, i) =>
+        q.snd.play([
+          ['squish', 0.6],
+          [i === 1 ? 'clink' : 'springs', 0.5],
+        ]),
+      ),
+      [HANDS[0] + 4, (q) => q.snd.cheer()],
+      [
+        GULP,
+        (q) => {
           q.snd.play([
-            ['slurp', 1],
-            ['pop', 0.8, 0.1],
-          ]),
-          q.fx.blood(q.gut.x, q.gut.y, -q.dir, 30, 0.8, 1.6)
-        ),
+            ['gulp', 1],
+            ['slurp', 1, 0.05],
+          ]);
+        },
       ],
       [
-        DROP + 10,
+        DROP,
+        (q) => {
+          const at = { x: q.gut.x + q.dir * 24, y: q.gut.y };
+          q.blow(
+            'bone',
+            0.85,
+            [
+              ['spine', 1],
+              ['rip', 0.9, 0.01],
+              ['slurp', 0.9, 0.03],
+              ['gush', 0.8, 0.06],
+            ],
+            at,
+          );
+          q.fx.blood(at.x, at.y, q.dir, 70, 1.1, 1.8);
+          q.fx.burst(at.x, at.y, q.dir, 240);
+          q.fx.gore.spill(at.x, at.y, q.dir, 9, 1.1, ['ribs', 'lung', 'liver', 'strip', 'heart', 'meat']);
+          for (const v of [3, 6]) q.fx.gore.rope(at.x, at.y, 22, q.dir * v, -7);
+          q.shake(18);
+        },
+      ],
+      [
+        DROP + 12,
         (q) => {
           q.blow(
             'blunt',
@@ -327,34 +486,113 @@ const puppet: Cut = {
           thump(q, q.gut.x, 0.6);
         },
       ],
-      [DROP + 34, (q) => q.cry('own', 'laugh')],
+      [DROP + 18, (q) => q.cry('own', 'laugh')],
+      // the next act
+      ...times(YAPS, (q, i) => {
+        q.snd.play([
+          [i % 2 ? 'squish' : 'wet', 0.7],
+          ['teeth', 0.4, 0.02],
+        ]);
+        const { x, y } = palm(q.own);
+        q.fx.blood(x, y - 20, q.own.face, 5, 0.3, 0.8);
+      }),
+      [YAPS[3], (q) => q.cry('own', 'laugh')],
     ],
   },
   each(q, n) {
     if (n > IN && n < DROP && n % 6 === 0)
       q.fx.blood(q.gut.x - q.dir * 18, q.gut.y + 20, n % 12 ? 1 : -1, 4, 0.35, 0.8);
   },
-  // what came out of the front
-  draw(c, { foe, n, t }) {
+  // it has come a long way
+  set({ foe, n }) {
+    if (n < HELLO || n > GULP + 4) return [];
+    // someone this short has the real one sticking out of them
+    if (foe.look.dim.thigh + foe.look.dim.shin < 100) return [];
+    const out = Math.min(1, (n - HELLO) / 4) * (1 - ramp(n, GULP, GULP + 4)),
+      hi = n < HANDS[0] - 6 ? 0 : Math.sin((n - HANDS[0]) * 0.57) * 0.5,
+      { x, y, z } = lips(foe),
+      // the way the face looks, which is half towards the viewer
+      yaw = foe.face > 0 ? -0.6 : Math.PI + 0.6;
+    return [
+      {
+        id: 'glove',
+        x: x - foe.face * 26 * (1 - out),
+        y,
+        z: z - 20 * (1 - out),
+        s: 0.35 + 0.45 * out,
+        ry: yaw,
+        rz: hi - 0.1,
+      },
+    ];
+  },
+  // what came out of the front, and then what came out of the back
+  draw(c, { own, foe, n, t }) {
     if (n < IN) return;
-    const gut = belly(foe.j),
-      down = ramp(n, DROP, DROP + 10);
-    for (const [x, l, z] of [
-      [-10, 66, 30],
-      [6, 92, 34],
-      [14, 48, 28],
-    ])
-      guts(
-        c,
-        Array.from({ length: 8 }, (_, i) => ({
-          x: gut.x + x + Math.sin(i * 0.9 + t * 0.1 + x) * 6 + (i / 7) * l * down,
-          y: gut.y + 12 + (i / 7) * l * (1 - down),
-          z,
-        })),
-        11,
-      );
+    if (n >= DROP) {
+      const hand = palm(own);
+      if (n < SOCK) {
+        backbone(c, hand, 0.1, 9, Math.sin(t * 0.14) * 0.12, 1.15);
+        for (const s of [1, -1])
+          guts(
+            c,
+            Array.from({ length: 8 }, (_, i) => ({
+              x: hand.x + s * (6 + i * 5) + Math.sin(t * 0.13 + i * 0.8 + s) * i * 2,
+              y: hand.y + i * (s > 0 ? 17 : 12),
+              z: hand.z + s * 8,
+            })),
+            15,
+          );
+        return sock(c, foe, n, t);
+      }
+      // a liver, two eyes, a jaw, and a great deal to say
+      const yap = YAPS.some((at) => n >= at && n < at + 4) || (n > 344 && n % 34 < 5) ? 1 : 0,
+        f = own.face,
+        { x } = hand,
+        y = hand.y - 26,
+        z = hand.z + 8;
+      organ(c, 'liver', { x, y, z }, 1.15, f * 0.5);
+      organ(c, 'jaw', { x: x + f * 14, y: y + 16 + yap * 9, z: z + 10 }, 0.85, f * (0.1 + yap * 0.35));
+      for (const s of [0, 1])
+        organ(
+          c,
+          'eye',
+          { x: x + f * (2 + s * 19), y: y - 21 - s * 2 - yap * 4, z: z + 12 - s * 3 },
+          1.15,
+          f * 0.2,
+        );
+      for (const s of [1, -1])
+        guts(
+          c,
+          Array.from({ length: 6 }, (_, i) => ({
+            x: x - f * 6 + s * (8 + i * 2) + Math.sin(t * 0.12 + i + s) * i * 1.4,
+            y: y + 18 + i * 13,
+            z: z - 4 + s * 5,
+          })),
+          11,
+        );
+    }
+    sock(c, foe, n, t);
   },
 };
+/** What hangs out of the front of the puppet. */
+function sock(c: C2, foe: Prop['foe'], n: number, t: number) {
+  const gut = belly(foe.j),
+    down = ramp(n, DROP, DROP + 10);
+  for (const [x, l, z] of [
+    [-10, 66, 30],
+    [6, 92, 34],
+    [14, 48, 28],
+  ])
+    guts(
+      c,
+      Array.from({ length: 8 }, (_, i) => ({
+        x: gut.x + x + Math.sin(i * 0.9 + t * 0.1 + x) * 6 + (i / 7) * l * down,
+        y: gut.y + 12 + (i / 7) * l * (1 - down),
+        z,
+      })),
+      11,
+    );
+}
 
 /** A dog, in the one line that a balloon allows: how far along it each twist gets, nose to tail. */
 const DOG: [number, number, number][] = [

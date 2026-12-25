@@ -233,6 +233,7 @@ export class FighterBody {
       }
       actor.bore(view.hollow);
       this.bend(actor);
+      actor.carry();
       this.fast = actor.trace(view.time, view.face, view.halted);
       view.palms.forEach((p, n) => {
         const h = n ? view.j.h2 : view.j.h1,

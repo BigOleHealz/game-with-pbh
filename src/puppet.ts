@@ -45,6 +45,7 @@ import { Bore, boreIn, borePars } from './world/bore.ts';
 import { Crust, type Slab } from './world/crust.ts';
 import { Inside, peekIn, peekPars } from './world/inside.ts';
 import { screen } from './world/screen.ts';
+import { GUARD, POINT, type Carried } from './world/katana.ts';
 import { dress as cover } from './world/covered.ts';
 import { reader, strands, thin } from './world/strands.ts';
 import { swiftMaterial } from './world/swift.ts';
@@ -70,6 +71,8 @@ interface Features {
    *  model already. */
   gape?: number;
   ajar?: number;
+  /** How long and straight the hair is, from 0 to 1. See src/world/strands.ts. */
+  sleek?: number;
   tips: Record<'L' | 'R', [number, number, number][]>;
 }
 /** What tools/loosen.py writes down. */
@@ -212,6 +215,19 @@ const torn = /* glsl */ `
 const PARTS = PART + '\nattribute vec3 _part;',
   WHICH = '\npart = int(vPart.x + .5);';
 /** Changes to three.js's own lit material, so any light, shadow or fog in the scene still works on it. */
+/** For the second player in clothes of several colours, each of which gets a dye of its own, and the hair too. */
+const dyed = /* glsl */ `
+    if (dyes[0].x >= 0.0 && part != EYE && (part == 0 || part > TONGUE)) {
+      vec3 c = diffuseColor.rgb;
+      float g = grey(c), most = max(c.r, max(c.g, c.b)) + .002,
+        red = smoothstep(.45, .75, (c.r - max(c.g, c.b)) / most) * (1.0 - skin),
+        pale = smoothstep(.25, .45, (c.g - c.r) / most) * smoothstep(.02, .12, c.g) * (1.0 - skin) * (1.0 - hair);
+      vec3 to = (sqrt(g) * 1.35 + .05) * dyes[0];
+      to = mix(to, dyes[1] * (c.r * 1.25 + .04), red);
+      to = mix(to, dyes[2] * (g * 1.2 + .1), pale);
+      to = mix(to, dyes[3] * (g * 1.5 + .12), hair);
+      diffuseColor.rgb = mix(c, to, (1.0 - skin) * .94);
+    }`;
 const dress = {
   vertexPars: /* glsl */ `
     varying mat3 vBone;
@@ -225,9 +241,9 @@ const dress = {
     vSmooth = normal;
     vShade = _shade;`,
   fragmentPars: /* glsl */ `
-    uniform vec3 rim, tint, flesh;
-    uniform float dmg, alt, coat, sleeve, side, dyed;
-    uniform vec3 dyes[3]; // for skin, for whatever is red, gold or on fire, and for pale cloth
+    uniform vec3 rim, tint, flesh, dyes[4];
+    uniform float dmg, alt, coat, sleeve, side, toned;
+    uniform vec3 tones[3]; // for skin, for whatever is red, gold or on fire, and for pale cloth
     uniform vec4 iris[2]; // colour, and how big it is
     uniform vec2 gaze, lidAt;
     uniform float pupil, cloudy;
@@ -249,12 +265,12 @@ const dress = {
     float arm = step(.235, abs(vRest.x)) * step(-.2, vRest.y) * (1.0 - smoothstep(sleeve - .01, sleeve + .01, vRest.y));
     float cloth = alt * mix((1.0 - smoothstep(.6, .64, vRest.y)) * (1.0 - arm) * (1.0 - BARE), float(part == 0 || part == LID), coat);
     diffuseColor.rgb = mix(diffuseColor.rgb, (sqrt(grey(diffuseColor.rgb)) * 1.1 + .06) * tint, cloth * .75);
-    if (dyed > .5 && (part == 0 || part >= LID)) {
+    if (toned > .5 && (part == 0 || part >= LID)) {
       // each colour of theirs has one that takes its place, and keeps its light and dark
       vec3 c = diffuseColor.rgb;
       float light = grey(c), warm = smoothstep(.45, .7, (c.r - c.b) / max(c.r, .004)) * step(c.g * .9, c.r);
       if (DYED_CLOTH) warm *= smoothstep(.3, .5, c.g / max(c.r, .004)); // old blood stays blood
-      vec3 to = DYED_SKIN ? mix(dyes[0] * light * 3.6, dyes[1] * light * 4.2, warm) : mix(DYED_CLOTH ? dyes[2] * (.15 + light * 1.7) : c, dyes[1] * light * 4.2, warm);
+      vec3 to = DYED_SKIN ? mix(tones[0] * light * 3.6, tones[1] * light * 4.2, warm) : mix(DYED_CLOTH ? tones[2] * (.15 + light * 1.7) : c, tones[1] * light * 4.2, warm);
       diffuseColor.rgb = to;
     }
     // blood soaks in as health drops, running downwards. Less on faces
@@ -400,11 +416,15 @@ export interface Shot3 {
   /** Fur from head to toe, so all of it is dyed. */
   coat?: boolean;
   /** What the skin, the warm colours and the pale cloth turn into, for someone who is dyed from head to toe. */
-  dyes?: readonly [string, string, string];
+  tones?: readonly [string, string, string];
   /** How far down the arms the clothes go, in model units. Below this they are bare. */
   sleeve: number;
   rim: string;
   tint: string;
+  /** Colours for the second player's clothes, trimmings, seams and hair, for those who don't have one colour all over. */
+  dyes?: readonly string[];
+  /** What is red on the first player, for those who have such a thing. */
+  trim?: string;
   /** Width of the ink outline, in world units. */
   ink: number;
   mood: Face;
@@ -421,6 +441,15 @@ export interface Shot3 {
   feet?: readonly Foot[];
   /** How much of a turn from facing the other way is still to come: 1 is all of it. */
   about?: number;
+  /** For whoever carries a sword. It is in the near hand, and points where the last number of the pose says. */
+  armed?: {
+    /** How bloody it is, from 0 to 1. */
+    blood: number;
+    /** How firmly the far hand holds it too, from 0 to 1. */
+    both: number;
+    /** While it is in its scabbard: how far in, and how firmly the near hand still holds it, from 0 to 1. */
+    sheathed?: { by: number; hand: number };
+  };
 }
 /** One fighter's figure, for a three.js scene. Leave `object` at the root, without a transform of its own. */
 export interface Actor {
@@ -443,6 +472,8 @@ export interface Actor {
   inside: Inside;
   /** Open a hole right through their middle. */
   bore(on: boolean): void;
+  /** Bring what they carry to where the bones are now. pose() does so too, so this is for bones moved after that. */
+  carry(): void;
   /** Blood on the skin. Whoever draws the scene has to update it. */
   blood: SkinBlood;
   /** Free what this figure alone holds on the graphics card. */
@@ -538,6 +569,10 @@ export class Puppet {
   /** How each hand is built: see measure(). */
   private built: Record<'L' | 'R', ReturnType<Puppet['measure']>>;
   private cutter?: Butcher;
+  /** Makes what they carry, for whoever carries something. */
+  carries?: () => Carried;
+  /** Where solve() puts that: from the hand and from the hip. */
+  private held = { hand: '', inHand: new Matrix4(), onHip: new Matrix4() };
   /** The figure that render() photographs. */
   private sitter?: Actor;
 
@@ -786,10 +821,12 @@ export class Puppet {
       tint: { value: new Color() },
       dmg: { value: 0 },
       alt: { value: 0 },
+      // clothes, trimmings, seams and hair
+      dyes: { value: Array.from({ length: 4 }, () => new Color()) },
       coat: { value: 0 },
       sleeve: { value: 0 },
-      dyed: { value: 0 },
-      dyes: { value: [new Color(), new Color(), new Color()] },
+      toned: { value: 0 },
+      tones: { value: [new Color(), new Color(), new Color()] },
       now: { value: 0 },
       side: { value: 1 },
       ink: { value: 1 },
@@ -882,7 +919,7 @@ export class Puppet {
           f = f.replace('#include <roughnessmap_fragment>', rich.roughness + dress.rough);
           f = f.replace('#include <metalnessmap_fragment>', rich.metal);
           f = after(f, 'common', rich.pars);
-          f = after(f, 'map_fragment', WHICH + rich.colour + dress.colour + rich.under + holes);
+          f = after(f, 'map_fragment', WHICH + rich.colour + dyed + dress.colour + rich.under + holes);
           f = after(f, 'lights_physical_pars_fragment', rich.light);
           f = f.replace('#include <normal_fragment_maps>', rich.normal + torn);
           f = after(f, 'lights_fragment_end', rich.finish);
@@ -1002,7 +1039,19 @@ export class Puppet {
     object.add(hollow.object);
     const crust = slabs && new Crust(this.geometry, skeleton, slabs, u.glow);
     if (crust) object.add(crust.object);
+    const carried = this.carries?.(),
+      { held } = this,
+      own = { hand: '', inHand: new Matrix4(), onHip: new Matrix4() };
+    if (carried) object.add(carried.object);
+    const carry = () => {
+      if (!own.hand) return;
+      carried?.place(
+        new Matrix4().multiplyMatrices(bones[this.index[own.hand]].matrixWorld, own.inHand),
+        new Matrix4().multiplyMatrices(bones[this.index.pelvis].matrixWorld, own.onHip),
+      );
+    };
     return {
+      carry,
       object,
       detail: (near, hair = 1) => {
         object.geometry = outline.geometry = near ? this.geometry : this.far;
@@ -1051,6 +1100,7 @@ export class Puppet {
       },
       dispose() {
         inside.dispose();
+        carried?.dispose();
         blood.dispose();
         skeleton.dispose();
         ghost.dispose();
@@ -1060,6 +1110,13 @@ export class Puppet {
         this.solve(o);
         cloth?.update(this.mats, still ? NaN : o.tick);
         bones.forEach((b, i) => b.matrixWorld.copy(this.mats[i]));
+        if (carried) {
+          own.hand = held.hand;
+          own.inHand.copy(held.inHand);
+          own.onHip.copy(held.onHip);
+          carried.dress({ glow: o.glow, tint: o.trim ?? o.tint, blood: o.armed?.blood ?? 0, aura: o.aura });
+          carry();
+        }
         const f = o.mood,
           left = o.face < 0; // the near side of the face is on the model's left when they look left
         u.moodA.value.set(f.open, f.bite, left ? f.near : f.far, left ? f.far : f.near);
@@ -1085,10 +1142,12 @@ export class Puppet {
         u.tint.value.set(o.tint);
         u.dmg.value = o.dmg;
         crust?.set(o.plates ?? 0);
-        u.alt.value = o.alt && !o.dyes ? 1 : 0;
-        u.dyed.value = o.alt && o.dyes ? 1 : 0;
-        o.dyes?.forEach((c, i) => u.dyes.value[i].set(c));
+        u.alt.value = o.alt && !o.dyes && !o.tones ? 1 : 0;
+        u.toned.value = o.alt && o.tones ? 1 : 0;
+        o.tones?.forEach((c, i) => u.tones.value[i].set(c));
         u.now.value = o.tick;
+        if (o.alt && o.dyes) o.dyes.forEach((c, i) => u.dyes.value[i].set(c));
+        else u.dyes.value[0].setRGB(-1, 0, 0);
         u.coat.value = o.coat ? 1 : 0;
         u.sleeve.value = o.sleeve;
         u.side.value = o.face;
@@ -1230,20 +1289,71 @@ export class Puppet {
       this.place(lo + n, this.follow(up + n, lo + n), q);
       return [top, q];
     };
+    const armed = this.carries ? (o.armed ?? { blood: 0, both: 0 }) : undefined,
+      N = new Vector3(0, 0, s).applyQuaternion(round),
+      sword = new Matrix4(),
+      blade = DOWN.clone().applyQuaternion(chain(all, rot(Z, s * p[11])));
+    if (armed) {
+      // worn on the hip across from the hand that draws it, edge up
+      const out = far === 'L' ? 1 : -1,
+        k = 1 / this.scale,
+        way = new Vector3(0.2 * out, -0.55, -0.81).normalize(),
+        edge = new Vector3(0, 1, 0).addScaledVector(way, -way.y).normalize(),
+        { onHip } = this.held;
+      onHip
+        .makeBasis(edge, way, edge.clone().cross(way))
+        .scale(new Vector3(k, k, k))
+        .setPosition(new Vector3(0.158 * out, 0.115, 0.045).addScaledVector(way, -GUARD * k));
+      if (armed.sheathed !== undefined) {
+        sword
+          .multiplyMatrices(this.mats[this.index.pelvis], onHip)
+          .multiply(new Matrix4().makeTranslation(0, -(1 - armed.sheathed.by) * (POINT - GUARD), 0));
+        blade.setFromMatrixColumn(sword, 1).normalize();
+      }
+    }
     for (const [n, i, z] of [
       [near, 2, -1],
       [far, 4, 1],
     ] as const) {
-      const held = o.hands?.[i === 2 ? 0 : 1],
-        [up, fore] = o.flare?.slice(i - 2, i) ?? [9, 3.6],
+      let held = o.hands?.[i === 2 ? 0 : 1];
+      const holds = !armed ? 0 : i === 2 ? (armed.sheathed?.hand ?? 1) : armed.both * (1 - (held?.k ?? 0));
+      if (armed && i === 2 && armed.sheathed !== undefined) {
+        const at = new Vector3().setFromMatrixPosition(sword);
+        held = { x: at.x, y: -at.y, z: at.z, k: armed.sheathed.hand };
+      } else if (armed && i === 4 && holds > 0.02) {
+        const at = new Vector3(0, -19, 0).applyMatrix4(sword);
+        held = { x: at.x, y: -at.y, z: at.z, k: holds };
+      }
+      const [up, fore] = o.flare?.slice(i - 2, i) ?? [9, 3.6],
         q = limb(n, 'uarm', 'farm', 'hand', p[i], p[i + 1], 'chest', [z * up, z * fore], chestTurn, held);
       this.shareOut('uarm' + n, 'farm' + n, chestQ, q[0]);
       // an arm thrown out straight turns the back of the hand up
       const out = 1 - ease(12, 52, Math.abs(p[i + 1] - p[i])),
         level = ease(38, 72, p[i + 1]) * (1 - ease(118, 158, p[i + 1])),
         over = 76 * out * level * (1 - (held?.k ?? 0)) * (n === 'L' ? 1 : -1);
-      this.forearm(n, q[0], q[1], over);
+      if (holds > 0.02) {
+        const own = this.gripping(n, q[1], blade, N),
+          axis = this.rest['hand' + n]
+            .clone()
+            .sub(this.rest['farm' + n])
+            .normalize();
+        this.forearm(n, q[0], q[1], over * (1 - holds) + twisted(q[1], own, axis) * holds);
+        this.wrist[n].slerp(own, holds);
+      } else this.forearm(n, q[0], q[1], over);
       this.grasp(n, o.hold[i === 2 ? 0 : 1]);
+      if (armed && i === 2) {
+        const hand = this.mats[this.index['hand' + n]];
+        if (armed.sheathed === undefined) {
+          const edge = blade.clone().applyQuaternion(new Quaternion().setFromAxisAngle(N, -Math.PI / 2));
+          sword
+            .makeBasis(edge, blade, edge.clone().cross(blade))
+            .setPosition(
+              this.rest['palm' + n].clone().addScaledVector(this.built[n].palm, 0.017).applyMatrix4(hand),
+            );
+        }
+        this.held.hand = 'hand' + n;
+        this.held.inHand.copy(hand).invert().multiply(sword);
+      }
     }
     for (const [n, i, z] of [
       [near, 6, -1],
@@ -1334,6 +1444,29 @@ export class Puppet {
     this.place('farm1' + n, at, chain(q, rot(axis, (over - by) / 2)));
     this.place('farm2' + n, at, chain(q, rot(axis, over)));
     this.wrist[n].copy(chain(q, rot(axis, over)));
+  }
+  /** The hand around the hilt of a sword that points along `blade`. A wrist only bends so far, so the hilt lies aslant
+   *  in the hand when the blade carries on the line of the arm. `N` is what the pose's angles turn about. */
+  private gripping(n: 'L' | 'R', q: Quaternion, blade: Vector3, N: Vector3) {
+    const arm = this.rest['hand' + n]
+        .clone()
+        .sub(this.rest['farm' + n])
+        .normalize()
+        .applyQuaternion(q),
+      off = Math.atan2(N.dot(arm.clone().cross(blade)), arm.dot(blade)) / rad,
+      slant = off - clamp(off - clamp(off, 28, 112), -55, 50),
+      turn = (deg: number) => blade.clone().applyQuaternion(new Quaternion().setFromAxisAngle(N, deg * rad)),
+      along = turn(-slant),
+      thumb = turn(90 - slant),
+      { built } = this,
+      own = new Matrix4().makeBasis(
+        built[n].along,
+        built[n].inner,
+        built[n].along.clone().cross(built[n].inner),
+      );
+    return new Quaternion()
+      .setFromRotationMatrix(new Matrix4().makeBasis(along, thumb, along.clone().cross(thumb)))
+      .multiply(new Quaternion().setFromRotationMatrix(own).invert());
   }
   private wrist = { L: new Quaternion(), R: new Quaternion() };
   /** What a hand is like at rest: which way it points, faces and lies, and how far each finger is bent already. */
