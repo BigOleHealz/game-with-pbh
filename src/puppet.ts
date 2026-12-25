@@ -41,6 +41,7 @@ import { SkinBlood } from './world/blood.ts';
 import type { PlanId } from './world/plans.ts';
 import { Butcher, Remains } from './world/remains.ts';
 import { Bore, boreIn, borePars } from './world/bore.ts';
+import { Crust, type Slab } from './world/crust.ts';
 import { Inside, peekIn, peekPars } from './world/inside.ts';
 import { screen } from './world/screen.ts';
 
@@ -162,7 +163,8 @@ const organs = /* glsl */ `
         diffuseColor.rgb = mix(vec3(.74, .69, .58), vec3(.58, .46, .3), smoothstep(.35, .95, vPart.z));
         gloss = .16;
       }
-      dark = 1.0 - .72 * smoothstep(.35, 1.0, side);
+      // tusks stand outside the lips, where nothing shades them
+      dark = vPart.y > .5 ? 1.0 : 1.0 - .72 * smoothstep(.35, 1.0, side);
     } else if (part == LINING) {
       diffuseColor.rgb = mix(mix(diffuseColor.rgb * .0 + flesh * vec3(.62, .3, .28), vec3(.36, .055, .06), smoothstep(.05, .4, vPart.z)), vec3(.05, .003, .006), smoothstep(.4, .95, vPart.z));
       dark = (1.0 - .8 * smoothstep(.1, .8, vPart.z)) * (1.0 - .8 * smoothstep(.04, .2, vPart.z) * smoothstep(.5, .95, abs(vRest.x - lips.x) / lips.z));
@@ -238,7 +240,8 @@ const dress = {
     vShade = _shade;`,
   fragmentPars: /* glsl */ `
     uniform vec3 rim, tint, flesh;
-    uniform float dmg, alt, coat, sleeve, side;
+    uniform float dmg, alt, coat, sleeve, side, dyed;
+    uniform vec3 dyes[3]; // for skin, for whatever is red, gold or on fire, and for pale cloth
     uniform vec4 iris[2]; // colour, and how big it is
     uniform vec2 gaze, lidAt;
     uniform float pupil, cloudy;
@@ -260,6 +263,13 @@ const dress = {
     float arm = step(.235, abs(vRest.x)) * step(-.2, vRest.y) * (1.0 - smoothstep(sleeve - .01, sleeve + .01, vRest.y));
     float cloth = alt * mix((1.0 - smoothstep(.6, .64, vRest.y)) * (1.0 - arm) * (1.0 - BARE), float(part == 0 || part == LID), coat);
     diffuseColor.rgb = mix(diffuseColor.rgb, (sqrt(grey(diffuseColor.rgb)) * 1.1 + .06) * tint, cloth * .75);
+    if (dyed > .5 && (part == 0 || part >= LID)) {
+      // each colour of theirs has one that takes its place, and keeps its light and dark
+      vec3 c = diffuseColor.rgb;
+      float light = grey(c), warm = smoothstep(.45, .7, (c.r - c.b) / max(c.r, .004)) * step(c.g * .9, c.r);
+      vec3 to = DYED_SKIN ? mix(dyes[0] * light * 3.6, dyes[1] * light * 4.2, warm) : mix(DYED_CLOTH ? dyes[2] * (.15 + light * 1.7) : c, dyes[1] * light * 4.2, warm);
+      diffuseColor.rgb = to;
+    }
     // blood soaks in as health drops, running downwards. Less on faces
     float wet = 0.0;
     if (dmg > .1 && part != EYE) {
@@ -394,6 +404,8 @@ export interface Shot3 {
   alt: boolean;
   /** Fur from head to toe, so all of it is dyed. */
   coat?: boolean;
+  /** What the skin, the warm colours and the pale cloth turn into, for someone who is dyed from head to toe. */
+  dyes?: readonly [string, string, string];
   /** How far down the arms the clothes go, in model units. Below this they are bare. */
   sleeve: number;
   rim: string;
@@ -404,6 +416,8 @@ export interface Shot3 {
   /** How much of a smear there is, and a number that changes with every step of the game. */
   smear: number;
   tick: number;
+  /** How many slabs of hide they have left to break, for someone who has any. */
+  plates?: number;
   /** The outline takes on this colour, by this much. */
   glow: string;
   aura: number;
@@ -754,7 +768,7 @@ export class Puppet {
 
   /** A figure with its own pose, blood and dye. The mesh and textures are shared. One that is `still` is only for
    *  pictures, so nothing on it swings. */
-  actor(still = false): Actor {
+  actor(still = false, slabs?: readonly Slab[]): Actor {
     const cloth = this.hanging.length ? new Cloth(this.hanging) : undefined;
     const blood = new SkinBlood(this.geometry);
     const u = {
@@ -766,6 +780,9 @@ export class Puppet {
       alt: { value: 0 },
       coat: { value: 0 },
       sleeve: { value: 0 },
+      dyed: { value: 0 },
+      dyes: { value: [new Color(), new Color(), new Color()] },
+      now: { value: 0 },
       side: { value: 1 },
       ink: { value: 1 },
       rimLeft: { value: new Color() },
@@ -851,7 +868,7 @@ export class Puppet {
         let f = after(
           s.fragmentShader,
           'common',
-          `#define BARE ${bare}\n${dress.fragmentPars}${holed ? peekPars + borePars : ''}`,
+          `#define BARE ${bare}\n#define DYED_SKIN ${this.surface ? '(skin > .5)' : 'false'}\n#define DYED_CLOTH ${this.surface ? '(floor(kinds.b * 3.0 + .5) > 1.5)' : 'false'}\n${dress.fragmentPars}${holed ? peekPars + borePars : ''}`,
         );
         if (this.surface) {
           s.uniforms.ormMap = { value: this.surface.orm };
@@ -981,6 +998,8 @@ export class Puppet {
     const through = { x: 0, y: this.rest.pelvis.y * 0.42 + this.rest.chest.y * 0.58 },
       hollow = new Bore(this.geometry, skeleton, [through.x, through.y], 0.092);
     object.add(hollow.object);
+    const crust = slabs && new Crust(this.geometry, skeleton, slabs, u.glow);
+    if (crust) object.add(crust.object);
     return {
       object,
       detail: (near) => {
@@ -1074,7 +1093,11 @@ export class Puppet {
         u.rim.value.set(o.rim);
         u.tint.value.set(o.tint);
         u.dmg.value = o.dmg;
-        u.alt.value = o.alt ? 1 : 0;
+        crust?.set(o.plates ?? 0);
+        u.alt.value = o.alt && !o.dyes ? 1 : 0;
+        u.dyed.value = o.alt && o.dyes ? 1 : 0;
+        o.dyes?.forEach((c, i) => u.dyes.value[i].set(c));
+        u.now.value = o.tick;
         u.coat.value = o.coat ? 1 : 0;
         u.sleeve.value = o.sleeve;
         u.side.value = o.face;

@@ -32,9 +32,10 @@ KINDS = {
     "metal": (0.3, 1, 0, (255, 230, 0)),
     "felt": (0.9, 0, 0, (200, 150, 80)),
     "silk": (0.46, 0, 0, (220, 20, 20)),
+    "fire": (0.7, 0, 0, (255, 120, 0)),  # glows by itself. Only for sculpted fighters
 }
 NAMES = list(KINDS)
-SKIN, HAIR, LEATHER = (NAMES.index(n) for n in ("skin", "hair", "leather"))
+SKIN, HAIR, LEATHER, FIRE = (NAMES.index(n) for n in ("skin", "hair", "leather", "fire"))
 RGB_XYZ = np.array([[0.4124, 0.2126, 0.0193], [0.3576, 0.7152, 0.1192], [0.1805, 0.0722, 0.9505]])
 WHITE = np.array([0.9505, 1, 1.089])
 
@@ -130,7 +131,7 @@ crisp = blur(np.where(around, 1.5, np.where(face, 0.8, 0.45)), 2)[..., None]
 colour = np.clip(colour + crisp * (colour - blur(colour, 1.6)), 0, 1)
 # Light painted into the hair goes, and the gaps between locks get darker.
 # Skin painted among the hair on top of the head by mistake is dyed like the hair.
-if hair.any():
+if hair.any() and rules["parts"]:
     locks = [lab(np.array([int(c[i : i + 2], 16) for i in (1, 3, 5)]) / 255) for r in rules["parts"] if r["kind"] == "hair" for c in r["colours"]]
     locks = np.array(locks)
     stray = look - locks.mean(0)
@@ -138,7 +139,7 @@ if hair.any():
     dyed = np.concatenate([np.minimum(look[..., :1], locks[:, 0].max()), np.broadcast_to(locks.mean(0)[1:], look.shape[:2] + (2,))], -1)
     soft = blur(stray, 1.5)[..., None]
     colour = colour * (1 - soft) + rgb(dyed) * soft
-soft = blur(hair, 1)[..., None]
+soft = blur(hair & bool(rules["parts"]), 1)[..., None]
 bright = colour @ [0.3, 0.59, 0.11]
 top = 0.42
 dim = np.where(bright > top, top + (bright - top) * 0.45, bright) / np.maximum(bright, 0.02)
@@ -169,7 +170,8 @@ def texture(picture):
 base.update(store(bytes_(colour), 95))
 pbr.update(metallicRoughnessTexture=texture(spread(ao * (0.55 + 0.45 * cavity), rough, metal)), metallicFactor=1, roughnessFactor=1)
 # glTF has no place for "what is this made of", so it travels as the glow texture, which src/puppet.ts never lights up.
-material.update(emissiveTexture=texture(spread(skin, hair, weave / 3)), emissiveFactor=[1, 1, 1])
+# Both skin and hair at once is what burns.
+material.update(emissiveTexture=texture(spread(skin | (kind == FIRE), hair | (kind == FIRE), weave / 3)), emissiveFactor=[1, 1, 1])
 
 
 def numbers(i):

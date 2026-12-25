@@ -457,3 +457,69 @@ export const folly: Character = {
     beg: [22, 30, 66, 150, 62, 148, -24, -70, 20, -40, 0, 0],
   },
 };
+
+const bellow = (k: number): Pose => [-24 - k * 6, -38 - k * 5, -46 - k * 8, 14 - k * 10, -60 - k * 8, 0 - k * 10, -30, -42, 34, -2, 0, 0],
+  thump = (near: boolean): Pose => [-6, -20, ...(near ? [44, 146, -34, 64] : [-30, 60, 54, 152]), -26, -38, 30, -4, 0, 0];
+/** A beast that has learned to stand up. Knuckles low, head lower, and all of his weight behind both. */
+export const gozan: Character = {
+  idle: [24, -16, 16, 66, 40, 78, -34, -52, 44, -14, 0, 0],
+  walk: [31, -20, 8, 52, 24, 60, 0, 0, 0, 0, 0, 0],
+  jump: [28, -8, -60, -20, -46, -10, 64, -72, 92, -50, 0, 0],
+  faces: {
+    // never quite closes his mouth
+    cool: { brow: -0.75, open: 0.16, bite: 0.7, wide: 0.25 },
+    smug: { open: 0.35, bite: 1, wide: 0.9, near: 0.8, far: 0.8, brow: -0.6 },
+    rage: { open: 1.15, bite: 0.6, wide: 0.5, brow: -1 },
+    strain: { open: 0.35, bite: 1, wide: 1, brow: -1 },
+  },
+  acting: {
+    gait: {
+      // prowls: long, slow and low, shoulders rolling over each step like a big cat's
+      stride: 268,
+      duty: 0.62,
+      apart: 78,
+      wide: 36,
+      lift: 19,
+      heel: 24,
+      bob: 13,
+      tip: 6,
+      turn: 15,
+      arms: 24,
+      nod: 5,
+    },
+    breath: { speed: 0.05, by: [4, 2, 5, 7, 4, 7, 2, -2, -2, -2, 0, 0] },
+    // sniffs the air, knocks his gauntlets together, twice, and bellows
+    fidget: [
+      [22, [4, -34, 10, 50, 26, 60, -30, -46, 38, -10, 0, 0], 0.16],
+      [34, [12, -10, -20, 66, -30, 60, -34, -52, 44, -14, 0, 0], 0.3],
+      [42, [26, -4, 62, 106, 58, 100, -36, -56, 46, -18, 0, 0], 0.65, { face: 'strain' }],
+      [54, [12, -10, -20, 66, -30, 60, -34, -52, 44, -14, 0, 0], 0.3],
+      [64, [26, -4, 62, 106, 58, 100, -36, -56, 46, -18, 0, 0], 0.65, { face: 'strain' }],
+      [98, bellow(0), 0.22, { face: 'rage', hands: 'splay' }],
+    ],
+    win: [
+      [18, [44, 12, 30, 50, 24, 46, 40, -58, 30, -70, 0, 0], 0.25, { face: 'strain' }],
+      [30, bellow(0), 0.45, { face: 'rage', hands: 'splay' }],
+      ...Array.from({ length: 10 }, (_, i): Acting['win'][number] => [34 + i * 4, bellow(i % 2), 0.5, { face: 'rage', hands: 'splay' }]),
+      // on his chest
+      ...Array.from({ length: 8 }, (_, i): Acting['win'][number] => [82 + i * 11, thump(i % 2 > 0), 0.42, { face: 'rage' }]),
+      [220, [4, -16, -10, 34, 10, 44, -26, -38, 34, -8, 0, 0], 0.12, { face: 'smug' }],
+    ],
+    again: 202,
+    // gets as far as his elbows, and claws at the floor
+    loss: [
+      [18, BACK, 0.4],
+      [46, [44, 16, 20, 60, -30, -70, 14, -40, 34, 0, -58, 0], 0.11, { face: 'rage', hands: 'splay' }],
+      [62, [50, 10, 16, 70, -30, -70, 20, -46, 38, 0, -50, 0], 0.1, { face: 'rage', hands: 'grip' }],
+      [400, BACK, 0.34],
+    ],
+    // both fists into the floor, and pushes the world down
+    rise: [
+      [8, [70, -10, -96, -80, 96, 60, 70, -50, 40, -70, -70, 0], 0.34, { face: 'strain' }],
+      [18, [74, -40, 60, 20, 66, 26, 88, -30, 66, -54, 0, 0], 0.34, { face: 'rage' }],
+      [40, [44, -30, 30, 40, 34, 46, 30, -60, 52, -40, 0, 0], 0.26, { face: 'rage' }],
+    ],
+    // down on one knee, held up by a fist
+    beg: [42, 14, 30, 14, 26, 50, 84, -14, 14, -88, 0, 0],
+  },
+};

@@ -177,6 +177,8 @@ export class FighterView {
   hollow = false;
   /** Swollen up to this many times their size. Someone tiny does it like a cat, for as long as a scene has hold of them. */
   puff = 1;
+  /** Slabs of hide that are still whole. See world/crust.ts. */
+  plates = 0;
   /** Past feeling anything, though they may still be on their feet. */
   spent = false;
   /** The face a scene has asked for. */
@@ -437,6 +439,7 @@ export class FighterView {
     return !!f.mv && powerOf(f.mv) !== 'light';
   }
   private emote(f: Fighter, s: Sim) {
+    this.plates = CHARS[this.ch].trait.kind === 'plates' ? f.pips : 0;
     this.expr = this.extra?.face ?? this.guise ?? feeling(f, s, this.big(f), this.sting);
     const m = blend(FACES.cool, { ...FACES[this.expr], ...this.look.faces?.[this.expr] }, 1),
       t = this.time;

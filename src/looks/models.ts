@@ -1,16 +1,19 @@
 // The fighters who are 3D models. Each needs models/<id>.glb, made by tools/rig-model.py.
 import type { CharId } from '../moves.ts';
-import { CROUCH, wrestle, type Atk, type Pose } from '../poses.ts';
+import { WISHED } from '../finishers/gozan.ts';
+import { CROUCH, mix, wrestle, type Atk, type Pose } from '../poses.ts';
 import type { C2, Palette } from '../rig.ts';
 import type { Poses } from '../ultimates/show.ts';
 import { show as ace } from '../ultimates/ace.ts';
 import { show as dusty } from '../ultimates/dusty.ts';
 import { show as nibbles } from '../ultimates/nibbles.ts';
 import { show as folly } from '../ultimates/folly.ts';
+import { show as gozan } from '../ultimates/gozan.ts';
 import { show as snooze } from '../ultimates/snooze.ts';
 import { show as stache } from '../ultimates/stache.ts';
 import * as acts from './acts.ts';
 import * as basics from './basics.ts';
+import { gozan as drawn } from './gozan.ts';
 import { brawler, strikes, type ModelLook } from './model.ts';
 
 /** Shut and rattling at first, and then with the lid ajar and something looking out. */
@@ -56,6 +59,9 @@ const { clinch, hoist } = wrestle([-36, -54, 50, -6]);
 const knee: Pose = [-6, 6, 70, 100, 70, 100, 100, -30, -6, -18, 0, 0];
 const back: Pose = [-22, -20, 80, 90, 80, 90, -20, -40, 36, -10, 0, 0];
 const butt: Pose = [38, 16, 80, 110, 80, 110, -44, -58, 56, -4, 0, 0];
+/** Somebody held by the ankles, on the floor in front of him, and on the floor behind. */
+const onFloor: Pose = [60, -4, 50, 40, 46, 36, ...CROUCH, 0, 0],
+  behindHim: Pose = [-36, -20, 222, 242, 218, 238, -24, -70, 58, -18, 0, 0];
 const slump: Pose = [6, 26, -6, 4, 8, 14, -12, -22, 14, -4, 0, 0];
 
 /** What the winner does with themselves once it is over: the last part of a finisher. */
@@ -94,6 +100,31 @@ const GROOM: Poses = [
     [238 + i * 16, [-2, -6, 40, 172, -6, 24, ...EASY], 0.2],
   ]),
   [300, [-6, -14, 30, 60, -30, 60, ...EASY], 0.16],
+];
+
+/** Over his head with them, and pulls. Then he finds the wishbone, shuts his eyes, and pulls that too. */
+const aloft: Pose = [-8, -30, 166, 186, -164, -186, -26, -38, 28, -6, 0, 0],
+  apart: Pose = [-14, -38, 122, 112, -122, -112, -36, -46, 36, 0, 0, 0],
+  wish: Pose = [6, 8, 62, 112, 58, 108, -16, -26, 22, -6, 0, 0];
+const wishbone = (t: number): [Pose, number] =>
+  t < 24
+    ? [grab, 0.25]
+    : t < 72
+      ? [aloft, 0.12]
+      : t < 140
+        ? [mix(aloft, apart, 0.2 + ((t - 72) / 68) * 0.3 + Math.sin(t * 1.9) * 0.08), 0.4]
+        : t < 172
+          ? [apart, 0.5]
+          : after(WISH, t);
+const WISH: Poses = [
+  // something catches his eye
+  [190, [58, 14, 34, 22, 20, 12, 30, -62, -20, -70, 0, 0], 0.18],
+  [230, wish, 0.16],
+  [WISHED, [4, 14, 66, 118, 62, 114, -16, -26, 22, -6, 0, 0], 0.12],
+  [WISHED + 9, [-4, -14, 84, 74, 34, 60, -20, -30, 26, -4, 0, 0], 0.8],
+  // his is the longer half
+  [WISHED + 34, [-4, -4, 74, 142, 6, 40, -16, -26, 22, -4, 0, 0], 0.2],
+  [340, [-22, -36, 150, 178, -60, -20, -24, -26, 26, 0, 0, 0], 0.2],
 ];
 
 /** Finds something soft, and is asleep on his feet with it a moment later. */
@@ -739,6 +770,82 @@ export const MODELS = {
         c.restore();
       }
     },
+  },
+  gozan: {
+    height: 392,
+    sleeve: 0.45,
+    basics: basics.gozan,
+    acting: acts.gozan.acting,
+    faces: acts.gozan.faces,
+    poses: acts.stances(acts.gozan),
+    skin: '#7f9fb4',
+    bust: { eyes: 0.84, half: 0.4 },
+    dyes: ['#c2465a', '#2ad6b4', '#2c2b45'],
+    pal: [drawn.pal[0], drawn.pal[1]],
+    // on the shoulder without the iron, over the heart, and round the ribs
+    crust: [
+      { at: [0.27, 0.53], way: [0.8, 0.5, 0.4], r: 0.115 },
+      { at: [-0.11, 0.45], way: [-0.1, 0.1, 1], r: 0.1 },
+      { at: [0.17, 0.3], way: [0.75, 0, 0.6], r: 0.1 },
+    ],
+    attacks: {
+      sp: {
+        wind: [-22, -14, 172, 200, 160, 192, -30, -46, 26, -14, 0, 0],
+        hit: [66, 0, 40, 16, 52, 26, -10, -80, 86, -20, 0, 0],
+      },
+      // horns first
+      fsp: {
+        wind: [34, -4, -60, 30, -50, 40, -40, -72, 60, -30, 0, 0],
+        hit: [64, -58, -30, 70, -60, 30, -62, -84, 82, 10, 0, 0],
+      },
+      dsp: {
+        wind: [-18, -4, 120, 170, 110, 164, 118, 6, -8, -22, 0, 0],
+        hit: [38, -6, 30, 76, 40, 80, 44, -12, -30, -62, 0, 0],
+        still: true,
+      },
+      bsp: {
+        wind: [-34, -12, 196, 226, 184, 214, -36, -52, 32, -20, 0, 0],
+        hit: [70, 0, 50, 36, 58, 44, -40, -68, 76, -14, 0, 0],
+      },
+      super: {
+        wind: [38, -10, -60, 20, -70, 10, -46, -74, 66, -20, 0, 0],
+        hit: [50, -32, 100, 80, 84, 72, -62, -82, 80, 14, 0, 0],
+      },
+    },
+    throws: {
+      fwd: {
+        poses: [
+          [14, clinch, 0.35],
+          [31, hoist, 0.2],
+          [49, [4, -10, 60, 100, 60, 100, 40, -70, 60, -50, 0, 0], 0.3],
+          [64, [34, -10, 40, 80, 40, 80, ...CROUCH, 0, 0], 0.6],
+        ],
+        grips: [
+          [0, 15, 'neck', 'both'],
+          [17, 53, 'waist', 'both'],
+        ],
+      },
+      back: {
+        poses: [
+          [14, clinch, 0.35],
+          [27, onFloor, 0.4],
+          [33, hoist, 0.5],
+          [41, behindHim, 0.5],
+          [47, hoist, 0.5],
+          [55, onFloor, 0.5],
+          [61, hoist, 0.5],
+          [72, behindHim, 0.5],
+          [80, [-20, -30, 118, 196, 108, 188, -24, -26, 26, 0, 0, 0], 0.2],
+        ],
+        grips: [
+          [0, 14, 'neck', 'both'],
+          [16, 67, 'foot', 'both'],
+        ],
+      },
+    },
+    ultra: gozan,
+    finisher: wishbone,
+    drawShot: drawn.drawShot,
   },
 } satisfies Partial<Record<CharId, ModelLook>>;
 export type ModelId = keyof typeof MODELS;

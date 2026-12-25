@@ -11,6 +11,8 @@ import {
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
+  Shape,
+  ShapeGeometry,
   SphereGeometry,
   TorusGeometry,
   Vector2,
@@ -351,6 +353,48 @@ const SHAPES = {
     pill(6, 44, BONE),
     ...[-1, 1].flatMap((s) => [ball(9, BONE, -6, s * 27), ball(9, BONE, 6, s * 27)]),
   ],
+  /** A piece of a stone floor that has been broken up, and what burns underneath: a hole with cracks running from it. */
+  flag: () => [
+    ...[
+      [0, 0, 1],
+      [26, 7, 0.62],
+      [-20, 13, 0.5],
+    ].map(([x, z, s], i) => {
+      const g = new CylinderGeometry(34 * s, 37 * s, 15, 5 + i, 1);
+      g.rotateY(i * 1.3 + 0.4);
+      return dye(g.toNonIndexed().scale(1.25, 1, 0.9).translate(x, i * 3, z), ['#4b4552', '#3d3844', '#565060'][i]);
+    }),
+  ],
+  crack: () => {
+    const s = new Shape(),
+      n = 44;
+    for (let i = 0; i < n; i++) {
+      const long = i % 4 === 0 ? 74 + 46 * Math.abs(Math.sin(i * 2.7)) : 17 + 9 * Math.abs(Math.sin(i * 5.1)),
+        a = ((i + 0.35 * Math.sin(i * 9.1)) / n) * Math.PI * 2;
+      if (i) s.lineTo(Math.cos(a) * long, Math.sin(a) * long);
+      else s.moveTo(long, 0);
+    }
+    return [dye(new ShapeGeometry(s).rotateX(-Math.PI / 2).scale(1, 1, 0.6), '#ff5a14')];
+  },
+  /** The ends are what gets pulled. Then what each of the two is left with, from the hand up. */
+  wishbone: () => [
+    ...[1, -1].flatMap((s) => [
+      tube([v(s * 31, -34, 0), v(s * 27, -8, 2), v(s * 13, 18, 1), v(0, 30, 0)], 4.2, BONE),
+      ball(6.4, BONE, s * 31, -35, 0),
+    ]),
+    ball(8, BONE, 0, 33, 0, 0.8, 1.3, 0.6),
+  ],
+  wishLong: () => [
+    tube([v(0, 0, 0), v(4, 26, 2), v(18, 52, 1), v(31, 64, 0)], 4.2, BONE),
+    ball(6.4, BONE, 0, -1, 0),
+    ball(8, BONE, 31, 67, 0, 0.8, 1.3, 0.6),
+    ball(3.4, '#8a1020', 36, 62, 0),
+  ],
+  wishShort: () => [
+    tube([v(0, 0, 0), v(-4, 26, 2), v(-14, 46, 1)], 4.2, BONE),
+    ball(6.4, BONE, 0, -1, 0),
+    ball(3.6, '#8a1020', -14, 46, 1),
+  ],
   skull: () => [
     ball(26, BONE, 0, 8, 0, 1, 1, 0.95),
     dye(at(slab(30, 20, 26, 7), 5, -16, 0), BONE),
@@ -576,7 +620,7 @@ export class Props {
     let kind = this.made.get(id);
     if (!kind) this.made.set(id, (kind = { shape: merge(SHAPES[id]()), all: [] }));
     if (!kind.all[n]) {
-      const m = new Mesh(kind.shape, METAL.has(id) ? this.steel : id === 'shoe' ? this.hot : this.skin);
+      const m = new Mesh(kind.shape, METAL.has(id) ? this.steel : id === 'shoe' || id === 'crack' ? this.hot : this.skin);
       m.castShadow = m.receiveShadow = true;
       m.add(new Mesh(kind.shape, this.ink));
       m.frustumCulled = m.children[0].frustumCulled = false;
