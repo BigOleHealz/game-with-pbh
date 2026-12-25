@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { ankle, bend, coast, Footwork, type Gait, type Ground } from '../src/footwork.ts';
 import { clear, drape, leap, legsUp, prop, Recoil, sit, tumble } from '../src/motion.ts';
 import { beatOf } from '../src/acting.ts';
-import { ace, dusty, snooze, stache } from '../src/looks/acts.ts';
+import { ace, dusty, folly, snooze, stache } from '../src/looks/acts.ts';
 import { rad } from '../src/rig.ts';
 
 /** Flat on their back. */
@@ -135,8 +135,8 @@ test('someone who falls next to a thing rests on it or against it, and out of re
 });
 
 test('every 3D fighter gets up in a way of their own, and is on their feet in time', () => {
-  const ways = [dusty, ace, stache, snooze].map((c) => c.acting.rise!);
-  assert.equal(new Set(ways.map((w) => JSON.stringify(w))).size, 4);
+  const ways = [dusty, ace, stache, snooze, folly].map((c) => c.acting.rise!);
+  assert.equal(new Set(ways.map((w) => JSON.stringify(w))).size, 5);
   for (const way of ways) {
     assert.ok(way[0][1][10] < -80, 'from the floor');
     assert.equal(beatOf(way, 16)![1][10], 0, 'upright before they can be hit');

@@ -344,6 +344,12 @@ export const folly: Character = {
     cool: { near: 0.35, far: 0.35 },
   },
   acting: {
+    // sits up like a puppet, with both arms on strings, and is lifted onto their toes
+    rise: [
+      [7, [2, 16, 128, 92, 116, 84, 82, 0, 74, 0, -88, 0], 0.5, { hands: 'open' }],
+      [15, [4, 22, 134, 74, 124, 62, 12, -20, -6, -14, 0, 0], 0.44, { hands: 'open' }],
+      [40, [18, -14, 58, 130, 34, 120, -10, -48, 28, -24, 0, 0], 0.3],
+    ],
     gait: {
       // a tiptoe that never quite makes up its mind
       stride: 142,
