@@ -322,10 +322,12 @@ export class Splashes {
 const DABS = 8;
 /** Steps out of 255 that blood thins by at once, and the ticks each step stands for. A thick splash lasts 25 s. */
 const FLAKE = 2,
-  SLOW = 6;
+  SLOW = 6,
+  /** How many pixels wide the picture of the blood on a fighter is. */
+  SHARP = 1024;
 /** The blood on one 3D fighter, kept in a picture that is laid out like their other textures. */
 export class SkinBlood {
-  private map = new WebGLRenderTarget(512, 512, { depthBuffer: false, generateMipmaps: false });
+  private map = new WebGLRenderTarget(SHARP, SHARP, { depthBuffer: false, generateMipmaps: false });
   readonly texture = this.map.texture;
   private waiting: Vector4[] = [];
   private dabs = Array.from({ length: DABS }, () => new Vector4());
@@ -358,20 +360,30 @@ export class SkinBlood {
           if (_part.x > .5 && _part.x < 4.5) gl_Position = vec4(2., 2., 2., 1.);
         }`,
       fragmentShader: /* glsl */ `
-        precision highp float; in vec3 p; out vec4 o; uniform vec4 dabs[${DABS}]; ${NOISE}
+        precision highp float; in vec3 p; out vec4 o; uniform vec4 dabs[${DABS}], nudge; ${NOISE}
         void main() {
           float most = 0.;
+          // a copy that is shifted by a pixel still has to paint every drop in the same place, or small ones turn into
+          // crosses
+          vec3 here = p + dFdx(p) * nudge.z + dFdy(p) * nudge.w;
           for (int i = 0; i < ${DABS}; i++) {
             if (dabs[i].w <= 0.) continue;
-            vec3 d = (p - dabs[i].xyz) / dabs[i].w; float a = n2(d.xy * 1.7 + dabs[i].xy * 40.);
+            vec3 d = (here - dabs[i].xyz) / dabs[i].w;
+            if (dot(d, d) > 30.) continue;
+            float a = n2(d.xy * 1.7 + dabs[i].xy * 40.);
             // it runs downwards in threads
             if (d.y < 0.) d.y *= mix(.9, .22, smoothstep(.45, .75, n2(vec2(d.x * 3.4 + dabs[i].y * 60., 3.))));
             float r = length(d);
             most = max(most, 1. - r * (.7 + a * .9));
-            // droplets around it
-            vec2 g = vec2(d.x + d.z * .7, d.y) * 4. + dabs[i].xy * 90., c = floor(g);
-            float size = h2(c + 5.) * .4;
-            most = max(most, step(.5, h2(c)) * step(r, 1.7) * (size - length(fract(g) - .3 - .4 * vec2(h2(c + 1.7), h2(c + 9.1)))) * 1.6);
+            // drops around it, big ones and a fine spray, drawn out the way they flew
+            vec2 flat_ = vec2(d.x + d.z * .7, d.y), way = flat_ / max(length(flat_), .001);
+            for (int k = 0; k < 2; k++) {
+              float fine = k == 0 ? 4. : 9.;
+              vec2 g = flat_ * fine + dabs[i].xy * 90., c = floor(g), q = fract(g) - .3 - .4 * vec2(h2(c + 1.7), h2(c + 9.1));
+              float size = .08 + h2(c + 5.) * .26;
+              q -= way * dot(q, way) * .5;
+              most = max(most, step(k == 0 ? .5 : .62, h2(c)) * step(r, k == 0 ? 1.7 : 2.3) * (size - length(q)) * (k == 0 ? 1.7 : 1.1));
+            }
           }
           o = vec4(clamp(most, 0., 1.));
         }`,
@@ -421,7 +433,7 @@ export class SkinBlood {
           [1, -1],
           [-1, -1],
         ]) {
-          this.nudge.value.set(x / 256, y / 256, 0, 0);
+          this.nudge.value.set((x * 2) / SHARP, (y * 2) / SHARP, x, y);
           gl.render(this.scene, this.camera);
         }
       }
