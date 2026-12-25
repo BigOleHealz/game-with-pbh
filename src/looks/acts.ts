@@ -7,6 +7,10 @@ const EASE = [-10, -14, 14, 0];
 /** Flat on their back. */
 const BACK: Pose = [-4, -30, 165, 150, -60, -90, 6, -30, 28, 4, -89, 0];
 
+/** On the way up from there. Sitting with a hand behind them, one knee drawn in, and down on the other knee. */
+const SIT: Pose = [56, 6, -122, -118, -48, -30, 58, -46, 12, 0, -86, 0],
+  KNEEL: Pose = [36, 4, 58, 34, 4, 22, 86, -4, 2, -84, 0, 0];
+
 interface Character {
   /** Their stance, and how they hold themselves on the move and in the air. Legs come from the stance when walking. */
   idle: Pose;
@@ -83,6 +87,12 @@ export const dusty: Character = {
       [66, [26, 30, 88, 92, -54, -82, 36, -44, 30, 2, -68, 0], 0.1, { face: 'hurt', fist: 0 }],
       [400, [-4, -26, 130, 110, -60, -90, 10, -30, 28, 4, -89, 0], 0.32, { fist: 0.1 }],
     ],
+    // up on one knee, and a push off it
+    rise: [
+      [6, SIT, 0.34, { hands: ['splay', 'open'] }],
+      [14, KNEEL, 0.46, { hands: ['grip', 'open'] }],
+      [40, [20, -2, 34, 40, 14, 60, 34, -40, 10, -40, 0, 0], 0.3],
+    ],
     beg: [26, 16, 82, 96, 34, 112, -16, -36, 22, -8, 0, 0],
   },
 };
@@ -155,6 +165,12 @@ export const ace: Character = {
       [400, [-4, -20, 172, 178, 120, 150, 10, -30, 28, 4, -89, 0], 0.18, { fist: 0.1 }],
     ],
     // whatever you want, man
+    // legs over his head, and up in one kick
+    rise: [
+      [6, [44, 20, 40, 100, 30, 90, 116, 96, 104, 84, -104, 0], 0.42, { fist: 0 }],
+      [11, [-26, -24, 150, 160, 120, 140, 26, -34, 8, -52, -26, 0], 0.46, { fist: 0 }],
+      [40, [30, 2, 34, 120, 56, 118, 52, -50, 34, -66, 0, 0], 0.32],
+    ],
     beg: [6, 18, 58, 154, 50, 150, -14, -34, 20, -10, 0, 0],
   },
 };
@@ -247,6 +263,12 @@ export const stache: Character = {
       [400, BACK, 0.12],
     ],
     // still trying to get his fists up
+    // both hands on the floor, and then on his thighs, and heaves
+    rise: [
+      [7, [60, 12, -124, -120, -112, -108, 62, -40, 50, -48, -84, 0], 0.32, { hands: 'splay' }],
+      [15, [62, -6, 30, 44, 22, 38, 82, -26, 66, -44, 0, 0], 0.32, { hands: 'grip' }],
+      [40, [34, -10, 40, 80, 30, 74, 48, -34, 20, -48, 0, 0], 0.28],
+    ],
     beg: [22, 28, 26, 92, 44, 100, -22, -44, 28, -14, 0, 0],
   },
 };
@@ -363,6 +385,12 @@ export const snooze: Character = {
       [22, BACK, 0.4],
       [50, [2, -8, 140, 220, -30, -50, 10, -30, 34, -10, -89, 0], 0.12, { face: 'yawn', fist: 0.4 }],
       [400, [4, 14, 172, 250, 20, 40, 14, -10, 50, -40, -88, 0], 0.1, { face: 'asleep', fist: 0.3 }],
+    ],
+    // thinks about staying there, and lets his head come last
+    rise: [
+      [8, [38, 34, -118, -112, 40, 10, 40, -40, 8, 0, -87, 0], 0.24, { hands: 'open' }],
+      [15, [46, 44, 34, 20, -2, 6, 84, -6, 4, -84, 0, 0], 0.46, { hands: 'open' }],
+      [40, [30, 36, 16, 26, 6, 22, 36, -36, 14, -38, 0, 0], 0.26, { hands: 'open' }],
     ],
     beg: [20, 34, 4, 10, 8, 14, -12, -30, 18, -8, 0, 0],
   },

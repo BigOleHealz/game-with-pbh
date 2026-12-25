@@ -154,6 +154,10 @@ export class Arena {
     );
     return can.sort((a, b) => far(a) - far(b))[0] ?? null;
   }
+  /** Whatever stands about loose or fixed right now, and would hold up somebody who falls on it. */
+  get standing() {
+    return this.objects.filter((o) => !o.gone && o.age >= GROW && this.still(o));
+  }
   private still(o: StageObject) {
     return o.by === null && o.on === null && o.y === 0 && o.vx === 0;
   }

@@ -388,6 +388,7 @@ export class Game {
       case 'slam':
         fx.splash(e.x, 30, 1.5);
         fx.gore.jolt(e.x, 260, 9);
+        this.stage.jolt(sim, e.x, 1);
         fx.ring(e.x, 0, 120, '#ff5a8a');
         this.cam.shake = Math.max(this.cam.shake, 9);
         snd.fall();
@@ -700,6 +701,12 @@ export class Game {
         scorch(this.tools, e.x);
         break;
       case 'object':
+        if (e.st === 'land') this.stage.jolt(sim, e.x, 0.8);
+        // whoever flew into it folds round it
+        if (e.st === 'crack' || e.st === 'break')
+          for (const f of sim.f)
+            if (f.st === 'launched' && Math.abs(f.vx) > 4 && Math.abs(f.x - e.x) < 200)
+              this.views[f.id].shove({ x: f.x, y: f.y - 95, dir: f.vx > 0 ? -1 : 1, force: 1 });
         if (mess(this.tools, e)) {
           if (e.st === 'break') this.shock(e.x, 0.6);
           break;
