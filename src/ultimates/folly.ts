@@ -256,7 +256,8 @@ export const show = (A: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
         const open = Math.min(1, (n - DEAL + 4) / 16),
           shut = Math.max(0, (n - LAST + 6) / 6);
         for (let i = 0; i < 40; i++) {
-          const a = spread(i) + t * 0.05,
+          // one side is left open, to see who it is about
+          const a = 2.4 + ((spread(i) + t * 0.05) % (Math.PI * 2)) * 0.72,
             h = ((i * 37) % 40) / 40,
             r = (150 + (i % 5) * 34) * open * (1 - shut * 0.9);
           all.push({

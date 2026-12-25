@@ -230,19 +230,22 @@ const puppet: Cut = {
   },
 };
 
-/** A dog, in the one line that a balloon allows. Each part is drawn when its twist has been made. */
-const DOG: [part: number, [number, number, number][]][] = [
-  [0, [[-34, 0, 0], [-12, -6, 0], [14, -6, 0], [34, 0, 0]]],
-  [1, [[-34, 0, 7], [-40, 22, 9], [-36, 42, 9], [-30, 20, 9], [-34, 0, 7]]],
-  [1, [[-34, 0, -7], [-42, 22, -9], [-38, 42, -9], [-32, 20, -9], [-34, 0, -7]]],
-  [2, [[34, 0, 7], [30, 22, 9], [34, 42, 9], [40, 20, 9], [34, 0, 7]]],
-  [2, [[34, 0, -7], [32, 22, -9], [36, 42, -9], [42, 20, -9], [34, 0, -7]]],
-  [3, [[34, 0, 0], [42, -18, 0], [44, -36, 0]]],
-  [4, [[44, -36, 0], [60, -34, 0], [74, -28, 0]]],
-  [4, [[44, -36, 5], [36, -56, 10], [30, -62, 11], [32, -46, 9], [44, -36, 5]]],
-  [4, [[44, -36, -5], [38, -58, -10], [32, -64, -11], [34, -48, -9], [44, -36, -5]]],
-  [0, [[-34, 0, 0], [-46, -18, 0], [-44, -34, 0]]],
-];
+/** A dog, in the one line that a balloon allows: how far along it each twist gets, nose to tail. */
+const DOG: [number, number, number][] = [
+    // snout, both ears, neck
+    ...([[96, -44, 0], [78, -50, 0], [60, -54, 0], [40, -78, 9], [24, -84, 12], [30, -66, 11], [54, -54, 4]] as const),
+    ...([[42, -78, -9], [28, -88, -12], [34, -68, -11], [56, -52, -3], [52, -26, 0], [42, -2, 2]] as const),
+    // front legs
+    ...([[40, 26, 12], [44, 54, 13], [35, 54, 13], [34, 26, 11], [38, 0, 0]] as const),
+    ...([[46, 26, -12], [51, 54, -13], [42, 54, -13], [40, 26, -11], [36, -2, 0]] as const),
+    // back, back legs, tail
+    ...([[14, -6, 0], [-14, -6, 0], [-36, -1, 2]] as const),
+    ...([[-42, 26, 12], [-38, 54, 13], [-47, 54, 13], [-48, 26, 11], [-38, 0, 0]] as const),
+    ...([[-36, 26, -12], [-31, 54, -13], [-40, 54, -13], [-42, 26, -11], [-42, -2, 0]] as const),
+    ...([[-54, -20, 0], [-52, -46, 0]] as const),
+  ].map(([x, y, z]) => [x, y, z]),
+  /** Points of it there are after each twist. */
+  DONE = [7, 13, 23, 36, DOG.length];
 
 const balloon = (A: Attacks): Cut => ({
   dye: [1.0, 0.9, 0.7],
@@ -293,7 +296,7 @@ const balloon = (A: Attacks): Cut => ({
       { at: TWISTS[0] - 6, zoom: 2.5, orbit: 0.35, on: 0, h: 235, ahead: 34, cut: true, to: { zoom: 3, orbit: 0.1 } },
       { at: TWISTS[3], zoom: 3.6, orbit: 0.4, on: 0, look: 'head', h: -14, ahead: 10, cut: true, ease: 0.5, to: { zoom: 3.8 } },
       { at: TADA, zoom: 1.6, orbit: 0.3, on: 0, h: 280, rise: -140, cut: true, to: { orbit: 0, zoom: 1.8 } },
-      { at: BARKS[1] + 8, zoom: 2.7, orbit: 0.25, on: 0, h: 235, ahead: 60, cut: true, to: { zoom: 2.4, ahead: 90 } },
+      { at: BARKS[1] + 4, zoom: 2, orbit: 0.25, on: 0, h: 120, ahead: 90, cut: true, to: { zoom: 2.3, ahead: 150 } },
       { at: 300, zoom: 1.2, orbit: -0.1, on: 0.4, h: 180, cut: true, to: { zoom: 1.35 } },
     ],
     cues: [
@@ -383,24 +386,24 @@ const balloon = (A: Attacks): Cut => ({
     // on its own feet in the end, and off
     const off = ramp(n, BARKS[1] + 6, BARKS[1] + 26),
       hop = off >= 1 ? Math.abs(Math.sin((n - BARKS[1]) * 0.24)) * 26 : 0,
-      s = 1 + 0.35 * ramp(n, TADA - 12, TADA),
+      s = 1 + 0.4 * ramp(n, TADA - 12, TADA),
       x = mid.x + dir * (off * 60 + Math.max(0, n - BARKS[1] - 26) * 1.5),
-      y = mid.y * (1 - off) + (-42 * s - hop) * off - Math.sin(off * Math.PI) * 40,
+      y = mid.y * (1 - off) + (-62 * s - hop) * off - Math.sin(off * Math.PI) * 40,
       lean = (off < 1 ? 0.12 : Math.sin(n * 0.24) * 0.14) * dir;
-    for (const [part, pts] of DOG) {
-      if (part >= made) continue;
-      guts(
-        c,
-        pts.map(([px, py, pz]) => ({
-          x: x + (px * dir * Math.cos(lean) - py * Math.sin(lean)) * s,
-          y: y + (py * Math.cos(lean) + px * dir * Math.sin(lean)) * s,
-          z: (mid.z ?? 0) + 10 + pz * s,
-        })),
-        12 * s,
-      );
-    }
+    // while it is being made, the newest part is the one in their hands
+    const done = DOG.slice(0, DONE[made - 1]),
+      [hx, hy] = done[done.length - 1].map((v) => v * (1 - ramp(n, TADA - 24, TADA - 8)));
+    guts(
+      c,
+      done.map(([px, py, pz]) => ({
+        x: x + ((px - hx) * dir * Math.cos(lean) - (py - hy) * Math.sin(lean)) * s,
+        y: y + ((py - hy) * Math.cos(lean) + (px - hx) * dir * Math.sin(lean)) * s,
+        z: (mid.z ?? 0) + 10 + pz * s,
+      })),
+      9 * s,
+    );
     // it can see
-    if (made > 4) for (const z of [1, -1]) organ(c, 'eye', { x: x + dir * 56 * s, y: y - 42 * s, z: (mid.z ?? 0) + 10 + z * 7 }, 0.45);
+    for (const z of [1, -1]) organ(c, 'eye', { x: x + dir * (64 - hx) * s, y: y - (62 + hy) * s, z: (mid.z ?? 0) + 10 + z * 8 * s }, 0.6);
   },
 });
 
