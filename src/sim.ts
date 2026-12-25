@@ -114,6 +114,8 @@ export interface Fighter {
   comboDmg: number;
   /** The last attack of theirs that hit. */
   struck: MoveId | null;
+  /** Has stepped in a trap, and not got over it yet. */
+  snared: boolean;
   /** Oldest first, so buttons pressed in quick succession come out in that order. */
   buf: Press[];
   /** Up was pressed this recently, in ticks. */
@@ -399,6 +401,7 @@ export class Sim {
       comboT: 0,
       comboDmg: 0,
       struck: null,
+      snared: false,
       buf: [],
       upT: 0,
       dashDir: 0,
@@ -684,6 +687,7 @@ export class Sim {
       o = this.f[other(f.id)];
     f.t++;
     if (f.safe > 0) f.safe--;
+    if (!f.reel) f.snared = false;
     this.tickTrait(f);
     f.lag += (f.hp - f.lag) * (o.comboT > 0 ? 0.004 : 0.06);
     if (f.comboT > 0 && !o.reel && --f.comboT === 0) {
@@ -1725,6 +1729,7 @@ export class Sim {
       }
     }
     f.struck = mv;
+    if (m.proj && !m.proj.speed) v.snared = true;
     // hitting someone in the air keeps you up there with them
     if (air && airborne(f.mv) && mv === f.mv) f.vy = Math.min(f.vy, -5);
     this.damage(f, v, dmg, false);
@@ -1783,6 +1788,11 @@ export class Sim {
         [bx, by, bw, bh] = shot.box,
         tuck = v.st === 'jump' || airborne(v.mv) ? TUCK : 0;
       if (this.overlap(p.dir > 0 ? p.x + bx : p.x - bx - bw, p.y + by, bw, bh, v, tuck)) {
+        // a trap doesn't catch someone who is still reeling from one: it waits, and they have a moment to get off it
+        if (!shot.speed && v.snared) {
+          p.t = Math.max(0, (shot.arm ?? 0) - 10);
+          continue;
+        }
         const was = f.landed;
         if (this.connect(f, v, p.mv, m, p.x, p.y + (shot.hitY ?? 0), p.dir, this.open(v))) p.dead = true;
         f.landed = was || f.mv === p.mv;
