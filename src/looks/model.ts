@@ -7,6 +7,7 @@ import { HANDS } from '../hands.ts';
 import type { Puppet, Shot3 } from '../puppet.ts';
 import { TURNED, type C2, type Grapple, type Look, type Palette } from '../rig.ts';
 import type { Show } from '../ultimates/show.ts';
+import type { Carried } from '../world/katana.ts';
 
 /** What sets one model apart from another. Anything left out comes from the shared brawler below. */
 export interface ModelLook {
@@ -14,6 +15,12 @@ export interface ModelLook {
   height: number;
   /** Where the sleeves end, in model units from the middle of the body. Arms below this are bare skin. */
   sleeve: number;
+  /** The second player's clothes, trimmings, seams and hair each get a colour of their own. */
+  dyes?: readonly string[];
+  /** A sword, in the near hand. Poses say where it points. */
+  carries?: () => Carried;
+  sharp?: boolean;
+  finisherTrail?: Look['finisherTrail'];
   /** How many degrees from straight ahead the face can still be seen, if a hood hides it from further round. */
   hood?: number;
   /** Fur from head to toe: the second player's is dyed all over. */
@@ -125,6 +132,7 @@ export function modelLook(m: Puppet, d: ModelLook): Look {
   const poses = { ...brawler, ...d.poses },
     plain = { ...strikes, ...d.attacks },
     attacks = { ...plain, ...d.basics };
+  m.carries = d.carries;
   /** Select screen portraits, kept because they are large and hold still. */
   const busts = new Map<string, HTMLCanvasElement>();
   const px = (v: number) => v * m.scale;
@@ -154,6 +162,7 @@ export function modelLook(m: Puppet, d: ModelLook): Look {
         gaze: [9, 0],
         alt: v.pal === look.pal[1],
         coat: d.coat,
+        dyes: d.dyes,
         sleeve: d.sleeve,
         rim: v.pal.rim,
         tint: v.pal.a,
@@ -162,6 +171,7 @@ export function modelLook(m: Puppet, d: ModelLook): Look {
         tick: 0,
         glow: v.pal.glow,
         aura: 0,
+        trim: v.pal.b,
       });
       c = document.createElement('canvas');
       c.width = c.height = shot.size;
@@ -191,6 +201,7 @@ export function modelLook(m: Puppet, d: ModelLook): Look {
     gaze: [v.gaze[0] + v.cheat * 0.5, v.gaze[1]],
     alt: v.pal === look.pal[1],
     coat: d.coat,
+    dyes: d.dyes,
     sleeve: d.sleeve,
     rim: v.pal.rim,
     tint: v.pal.a,
@@ -202,6 +213,12 @@ export function modelLook(m: Puppet, d: ModelLook): Look {
     tick: v.time,
     glow: v.pal.glow,
     aura: v.aura,
+    trim: v.pal.b,
+    armed: d.carries && {
+      blood: Math.min(1, v.bloody * 1.2 + Math.max(0, v.dmg - 0.2) * 0.4),
+      both: v.both,
+      sheathed: v.sheathed,
+    },
   });
 
   const look: Look = {
@@ -225,6 +242,9 @@ export function modelLook(m: Puppet, d: ModelLook): Look {
     acting: d.acting,
     faces: d.faces,
     finisher: d.finisher,
+    finisherTrail: d.finisherTrail,
+    sharp: d.sharp,
+    armed: !!d.carries,
     ultra: d.ultra(plain, poses),
     shoulders: [-18, 20, px(0.07)],
     hips: [-8, 8],
@@ -236,6 +256,12 @@ export function modelLook(m: Puppet, d: ModelLook): Look {
     chains: () => ({ back: [], scarf: [], tails: [] }),
     drape: nothing,
     trail(j) {
+      // the outer part of the blade
+      if (d.carries)
+        return {
+          a: { x: j.h1.x + (j.tip.x - j.h1.x) * 0.35, y: j.h1.y + (j.tip.y - j.h1.y) * 0.35 },
+          b: { ...j.tip },
+        };
       const l = Math.hypot(j.h1.x - j.e1.x, j.h1.y - j.e1.y) || 1,
         nx = (-(j.h1.y - j.e1.y) / l) * 17,
         ny = ((j.h1.x - j.e1.x) / l) * 17;

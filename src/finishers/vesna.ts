@@ -82,22 +82,22 @@ export const endings: Record<Encore, Fatality> = {
   },
 };
 
-const lunge: Pose = [30, -10, 58, 78, 60, 100, 56, -4, -44, -60, 0, 92],
-  back: Pose = [2, -6, -40, 30, 70, 100, 30, -4, -30, -46, 0, 96],
-  twist: Pose = [22, -4, 66, 92, 70, 110, 50, -6, -42, -58, 0, 108],
-  tow: Pose = [-22, -4, 60, 96, 40, 100, 48, 14, -30, -28, 0, 84],
-  tow2: Pose = [-28, -2, 74, 112, 54, 116, 40, 10, -36, -36, 0, 98],
-  flick: Pose = [2, -14, 66, 74, 14, 30, 14, 0, -14, -14, 0, 52],
-  over: Pose = [-8, -14, 150, 176, 10, 40, 26, -4, -22, -34, 0, 190],
+const lunge: Pose = [8, -8, 74, 86, 66, 98, -44, -60, 56, -4, 0, 92],
+  back: Pose = [2, -6, -40, 30, 70, 100, -30, -46, 30, -4, 0, 96],
+  twist: Pose = [4, -4, 78, 96, 72, 108, -42, -58, 50, -6, 0, 108],
+  tow: Pose = [-22, -4, 60, 96, 40, 100, -30, -28, 48, 14, 0, 84],
+  tow2: Pose = [-28, -2, 74, 112, 54, 116, -36, -36, 40, 10, 0, 98],
+  flick: Pose = [2, -14, 66, 74, 14, 30, -14, -14, 14, 0, 0, 52],
+  over: Pose = [-8, -14, 150, 176, 10, 40, -22, -34, 26, -4, 0, 190],
   spun: Pose = [2, -20, 78, 92, -80, -94, 6, -6, -6, -10, 0, 0],
   spun2: Pose = [-4, -10, 104, 120, -110, -126, 10, -4, -10, -16, 0, 0],
   pierced: Pose = [26, 14, 50, 90, 40, 86, 12, -14, -14, -34, 0, 0],
-  bow: Pose = [54, 24, 10, 20, 16, 24, 8, -2, -10, -8, 0, 236],
-  kneel: Pose = [40, -14, 20, -28, 44, -10, 70, -16, -44, -70, 0, 262],
-  sheathe: Pose = [6, 10, -30, 20, 70, 96, 14, 0, -14, -14, 0, 236],
-  pinch: Pose = [30, 6, 58, 74, 0, 20, 34, -6, -24, -34, 0, 236],
-  taste: Pose = [-4, 4, 60, 164, 0, 20, 12, 0, -12, -12, 0, 236],
-  bliss: Pose = [-10, -22, 40, 130, -10, 10, 10, 0, -10, -8, 0, 236];
+  bow: Pose = [54, 24, 10, 20, 16, 24, -10, -8, 8, -2, 0, 236],
+  kneel: Pose = [40, -14, 20, -28, 44, -10, -44, -70, 70, -16, 0, 262],
+  sheathe: Pose = [6, 10, -30, 20, 70, 96, -14, -14, 14, 0, 0, 236],
+  pinch: Pose = [30, 6, 58, 74, 0, 20, -24, -34, 34, -6, 0, 236],
+  taste: Pose = [-4, 4, 55, 150, 0, 20, -12, -12, 12, 0, 0, 236],
+  bliss: Pose = [-10, -22, 40, 130, -10, 10, -10, -8, 10, 0, 0, 236];
 
 /** How far round they have been spun, in radians. */
 const spin = (n: number) => {
@@ -110,6 +110,13 @@ const unravelled: Cut = {
   wash: 0.6,
   kal: 0,
   act: {
+    foeFaces: [
+      [14, null],
+      [STAB, 'terror'],
+      [TWISTS[0], null],
+      [SNAP, 'terror'],
+    ],
+    sheathe: [[FLICK + 26, FLICK + 46]],
     poses: [
       [STAB - 3, back, 0.4],
       [STAB + 8, lunge, 0.9],
@@ -147,13 +154,14 @@ const unravelled: Cut = {
       },
       {
         at: 44,
-        zoom: 2.4,
-        orbit: -0.3,
+        zoom: 3.6,
+        orbit: 0.25,
         on: 1,
         look: 'head',
+        h: -8,
         cut: true,
-        ease: 0.4,
-        to: { zoom: 2.7, roll: -0.1 },
+        ease: 0.5,
+        to: { zoom: 3.9, roll: -0.1 },
       },
       {
         at: PULL,
@@ -378,6 +386,14 @@ const omakase = (A: Attacks): Cut => ({
       [BITE + 4, taste, 0.14],
       [340, bliss, 0.12],
     ],
+    foeFaces: [
+      [18, null],
+      [SLICES[0], 'terror'],
+      [72, null],
+      [CLICK - 8, 'cool'],
+      [CLICK, 'terror'],
+    ],
+    sheathe: [[80, CLICK]],
     foe: [
       [36, LIMP, 0.3],
       [72, [-14, -30, -40, -20, 60, 40, 10, -10, -12, -24, 0, 0], 0.4],
@@ -398,14 +414,15 @@ const omakase = (A: Attacks): Cut => ({
         to: { zoom: 2.3, orbit: 0.25 },
       },
       {
-        at: CLICK - 12,
-        zoom: 2.2,
-        orbit: -0.25,
+        at: CLICK - 14,
+        zoom: 3.6,
+        orbit: 0.2,
         on: 1,
         look: 'head',
+        h: -8,
         cut: true,
-        ease: 0.3,
-        to: { zoom: 2.4 },
+        ease: 0.5,
+        to: { zoom: 3.9 },
       },
       { at: CLICK, zoom: 1.1, orbit: 0, on: 1, h: 210, cut: true, ease: 0.3 },
       // over the counter
@@ -429,7 +446,7 @@ const omakase = (A: Attacks): Cut => ({
         look: 'head',
         cut: true,
         ease: 0.3,
-        to: { zoom: 2.9, orbit: 0.15 },
+        to: { zoom: 3.4, orbit: 0.15 },
       },
       { at: BITE + 22, zoom: 1.05, orbit: 0.3, on: 0.6, h: 170, rise: 70, cut: true, to: { orbit: 0 } },
     ],
@@ -544,7 +561,11 @@ const omakase = (A: Attacks): Cut => ({
     if (n < CLICK) return all;
     const { h1, head } = own.j,
       grab = ramp(n, 222, BITE - 4),
-      eaten = n >= BITE;
+      eaten = n >= BITE,
+      // the sticks point at the board, and then at her mouth. Angles go up from the way she faces
+      to = Math.atan2(h1.y - head.y - 12, (head.x + dir * 14 - h1.x) * dir),
+      a = -0.12 + (to + 0.12) * ramp(n, 238, BITE - 8),
+      held = (r: number) => ({ x: h1.x + dir * Math.cos(a) * r, y: h1.y - Math.sin(a) * r });
     return [
       ...all,
       ...COURSE.flatMap(([id, x, z], i) => {
@@ -556,10 +577,10 @@ const omakase = (A: Attacks): Cut => ({
             : [
                 {
                   id,
-                  x: h1.x + dir * 66,
-                  y: h1.y + 24 - (h1.y - head.y) * 0.1,
+                  x: held(52).x,
+                  y: held(52).y + 12,
                   z: 10 + (1 - grab) * 40,
-                  s: 0.7,
+                  s: 0.5,
                 },
               ];
         return [
@@ -575,7 +596,7 @@ const omakase = (A: Attacks): Cut => ({
         ];
       }),
       ...(grab > 0
-        ? [{ id: 'sticks' as PropId, x: h1.x + dir * 34, y: h1.y + 6, z: 8, rz: dir * 0.12, s: 0.8 }]
+        ? [{ id: 'sticks' as PropId, ...held(22), z: 8, rz: dir > 0 ? a : Math.PI - a, s: 0.45 }]
         : []),
     ];
   },
@@ -607,14 +628,53 @@ export const cuts: Cuts = (A) => ({
     kal: 0.6,
     act: {
       poses: [],
+      // over so soon that they feel for a wound, find none, and are pleased with themselves
+      foe: [
+        [47, [-14, -26, 40, 130, 50, 140, -20, -40, 26, -10, 0, 0], 0.4],
+        [112, LIMP, 0.2],
+        [122, [8, 22, 44, 128, 30, 112, -10, -18, 12, -4, 0, 0], 0.3],
+        [131, [-4, -12, 30, 60, 26, 56, -10, -16, 12, -2, 0, 0], 0.25],
+      ],
+      foeFaces: [
+        [28, null],
+        [56, 'terror'],
+        [112, null],
+        [122, 'cool'],
+        [132, 'smug'],
+      ],
+      // it comes out for one stroke, and goes back for the other
+      sheathe: [
+        [4, 26, 45],
+        [104, 132, 176],
+      ],
       shots: [
         { at: 0, zoom: 1.5, orbit: 0.4, on: 0, h: 200, to: { zoom: 2.1, orbit: 0.2 } },
         { at: 30, zoom: 1.3, orbit: -0.3, on: 0.7, h: 200, cut: true, to: { orbit: -0.15 } },
         { at: 47, zoom: 1.05, orbit: 0, on: 0.5, h: 200, cut: true, ease: 0.4 },
         { at: 60, zoom: 1.7, orbit: 0.4, on: 1, h: 230, cut: true, to: { orbit: -0.35, zoom: 1.95 } },
-        { at: 92, zoom: 2.2, orbit: 0.25, on: 1, look: 'head', cut: true, ease: 0.3, to: { zoom: 2.6 } },
-        { at: 110, zoom: 1.6, orbit: -0.35, on: 0, h: 230, cut: true, to: { zoom: 1.8, orbit: -0.2 } },
-        { at: 130, zoom: 1.05, orbit: 0.1, on: 0.6, h: 210, cut: true, ease: 0.3 },
+        {
+          at: 90,
+          zoom: 2.6,
+          orbit: 0.4,
+          on: 0,
+          look: 'belly',
+          h: -10,
+          cut: true,
+          ease: 0.3,
+          to: { zoom: 4.6, orbit: 0.3 },
+        },
+        {
+          at: 113,
+          zoom: 3.6,
+          orbit: 0.2,
+          on: 1,
+          look: 'head',
+          h: -8,
+          cut: true,
+          ease: 0.5,
+          to: { zoom: 3.8 },
+        },
+        { at: 131, zoom: 1.05, orbit: 0.1, on: 0.6, h: 210, cut: true, ease: 0.3 },
         {
           at: 214,
           zoom: 1.5,

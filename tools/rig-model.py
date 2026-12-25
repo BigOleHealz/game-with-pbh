@@ -13,6 +13,7 @@ import json
 import os
 import sys
 
+import bmesh
 import bpy
 import numpy as np
 from mathutils import Vector
@@ -118,6 +119,13 @@ for s, n in ((1, "L"), (-1, "R")):
     J["ankle" + n].y = middle(-0.8, s, 0.02).y
     q = co[(co[:, 2] < -0.88) & (co[:, 0] * s > 0)]
     J["toe" + n] = Vector((J["ankle" + n].x * 1.02, q[:, 1].min(), -0.92))
+# Whoever sculpted the figure may know better: to the side, to the front and up, for the left side of the body.
+for name, (x, front, z) in json.load(open(FACE)).get("joints", {}).items():
+    if name in J:
+        J[name] = Vector((x, -front, z))
+    else:
+        J[name + "L"], J[name + "R"] = Vector((x, -front, z)), Vector((-x, -front, z))
+J["crown"] = Vector((0, J["head"].y, 0.95))
 
 BONES = [("pelvis", "pelvis", "spine", None), ("spine", "spine", "chest", "pelvis"), ("chest", "chest", "neck", "spine"),
          ("neck", "neck", "head", "chest"), ("head", "head", "crown", "neck")]
@@ -138,8 +146,26 @@ hands = {n: Hand(P, F, s, np.array(J["wrist" + n])) for n, s in (("L", 1), ("R",
 c = P[F].mean(1)
 # the lids are made anew on the shape of the face that was there
 some = np.flatnonzero((c[:, 2] > face.chin) & face.at_front(c, 0.08))
+hair = np.zeros(len(F), bool)
+if "groups" in rules:
+    # what hangs in front of a sculpted face is no part of it. tools/sculpt.py wrote down which is which
+    told = np.load(rules["groups"])
+    near_ = told["at"][:, 2] > face.chin
+    known = KDTree(int(near_.sum()))
+    for i, p in enumerate(told["at"][near_]):
+        known.insert(p, i)
+    known.balance()
+    who = told["names"][told["who"][near_]]
+    hair[some] = [who[known.find(p)[1]] != "face" for p in c[some]]
+    some = some[~hair[some]]
 skin = BVHTree.FromPolygons(P.tolist(), F[some].tolist())
-seen = lambda x, z: skin.ray_cast(Vector((x, -1, z)), Vector((0, 1, 0)))
+
+
+def seen(x, z):
+    hit = skin.ray_cast(Vector((x, -1, z)), Vector((0, 1, 0)))
+    return hit if hit[0] is not None else skin.find_nearest(Vector((x, -face.front + 0.03, z)))
+
+
 for e in face.eyes:
     e.made = e.socket(lambda x, z: -seen(x, z)[0].y)
     p, f = e.made[:2]
@@ -163,7 +189,7 @@ for n, h in hands.items():
     f = np.flatnonzero(mine[F].all(1) & (c[:, 0] * h.s > 0.2))
     lab = h.cut_label(c[f] * [h.s, 1, 1])
     label[f] = np.where(lab < 0, -1, lab + (10 if n == "L" else 20))
-keep = ~face.eye_holes(c)
+keep = ~face.eye_holes(c) | hair
 F, UV, label = F[keep], UV[keep], label[keep]
 # a corner shared by two labels becomes two corners, unless something that stays whole meets there too
 corners = np.column_stack([F.ravel(), np.repeat(label, 3)])
@@ -422,7 +448,7 @@ for name, a, b, parent in BONES:
 bpy.ops.object.mode_set(mode="OBJECT")
 # Blender's bone heat gives up on a mesh with holes and cuts, so a whole and simpler copy gets it and passes it on.
 # Clothes in thin layers defeat it too, and then it gets a copy that has them all melted together.
-for melted in (False, True):
+for melted in (True,) if "hangs" in rules else (False, True):
     whole = full.copy()
     whole.data = full.data.copy()
     bpy.context.scene.collection.objects.link(whole)
@@ -431,6 +457,15 @@ for melted in (False, True):
         m = whole.modifiers.new("m", "REMESH")
         m.mode, m.voxel_size = "VOXEL", 0.011
         bpy.ops.object.modifier_apply(modifier="m")
+        # the heat finds no answer at all if some loose piece has no bone in it, so only the body itself gets it
+        whole.data.calc_loop_triangles()
+        part_of = pieces(len(whole.data.vertices), np.array([t.vertices for t in whole.data.loop_triangles]))
+        most = np.bincount(part_of).argmax()
+        edit = bmesh.new()
+        edit.from_mesh(whole.data)
+        bmesh.ops.delete(edit, geom=[v for v in edit.verts if part_of[v.index] != most], context="VERTS")
+        edit.to_mesh(whole.data)
+        edit.free()
     d = whole.modifiers.new("d", "DECIMATE")
     d.ratio = min(1, 60000 / len(whole.data.polygons))
     bpy.ops.object.modifier_apply(modifier="d")
@@ -475,6 +510,28 @@ for n, s in (("L", 1), ("R", -1)):
     W[side * s < 0.1, col["uarm" + n]] = 0
 W[P[:, 2] > 0.74, :] = 0
 W[P[:, 2] > 0.74, col["head"]] = 1
+
+# Things that hang next to one bone and belong to another. tools/sculpt.py wrote down what each spot of the figure is.
+if "hangs" in rules:
+    figure = np.load(rules["groups"])
+    tree = KDTree(len(figure["at"]))
+    for i, p in enumerate(figure["at"]):
+        tree.insert(p, i)
+    tree.balance()
+    group = figure["names"][figure["who"][[tree.find(p)[1] for p in P]]]
+    for name, bones in rules["hangs"].items():
+        m = group == name
+        W[m] = 0
+        for bone, much in bones.items():
+            if isinstance(much, dict):  # more and more of it from one height to another, and not the same in front and behind
+                much = smooth(-much["from"], -much["to"], -P[m, 2]) * np.interp(-P[m, 1], [-0.03, 0.03], [much["back"], much["front"]])
+            if bone in col:
+                W[m, col[bone]] = much
+            else:
+                W[m, col[bone + "L"]], W[m, col[bone + "R"]] = much * (P[m, 0] > 0), much * (P[m, 0] <= 0)
+        if next(iter(bones)) in col:
+            W[m, col[next(iter(bones))]] += np.maximum(1 - W[m].sum(1), 0)
+        print("HANGS", name, int(m.sum()))
 
 for n in "LR":
     for b in ("fing", "fend"):
@@ -610,6 +667,29 @@ d = face.line(P[:, 0]) - P[:, 2]
 u = np.clip(abs(P[:, 0] - face.mid) / face.half, 0, 1)
 lip = np.where(lower == 1, 1, np.where(lower == 2, -1, -np.sign(d))) * np.exp(-((d / 0.0075) ** 2)) * np.sqrt(1 - u**2) * face.at_front(P, 0.04)
 
+# A sculpted figure comes without a texture. Lay it out flat, with twice the room for the head, and a strip for the eyelids.
+if "groups" in rules:
+    much = 1 + smooth(face.chin - 0.09, face.chin, P[:, 2])
+    flat = build("flat", P * much[:, None], F, UV, body.data.materials[0])
+    bpy.ops.object.select_all(action="DESELECT")
+    flat.select_set(True)
+    bpy.context.view_layer.objects.active = flat
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.smart_project(angle_limit=1.15, island_margin=0.0015, area_weight=0.6)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    UV = triangles(flat.data)[1] * [1, 0.94]
+    bpy.data.objects.remove(flat)
+    material_ = body.data.materials[0]
+    bpy.data.objects.remove(body)
+    body = build("body", P, F, UV, material_)
+    for i, e in enumerate(face.eyes):
+        p, f = e.made[:2]
+        q = p[f][:, :, [0, 2]]
+        lo, hi = q.min((0, 1)), q.max((0, 1))
+        print("LIDS", lo.round(4), hi.round(4))
+        e.uv = (0.04 + 0.92 * (q - lo) / (hi - lo)) * [0.055 * (hi - lo)[0] / (hi - lo)[1], 0.055] + [0.002 + 0.2 * i, 0.9425]
+
 # Everything that is not skin
 corner_uv = np.zeros((nv, 2))
 corner_uv[F.ravel()] = UV.reshape(-1, 2)
@@ -741,6 +821,7 @@ body["fighter"] = json.dumps({
     # how far each lid turns to meet the other
     "shut": [round(float(np.arcsin((e.top[1] - e.c[1]) / e.R) - np.arcsin((e.low[1] - e.c[1]) / e.R)), 4) for e in face.eyes],
     "brow": face.brow,
+    **({"sleek": rules["sleek"]} if "sleek" in rules else {}),
     "chin": face.chin,
     "mouth": [round(float(x), 5) for x in (face.mid, face.line(face.mid), face.half, (face.line(face.mid) - face.lip[[0, -1], 1].mean()) / face.half**2)],
     "tips": {n: [turn(h.J[i][3] * [h.s, 1, 1]) for i in range(5)] for n, h in hands.items()},

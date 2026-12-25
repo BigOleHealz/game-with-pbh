@@ -193,6 +193,10 @@ def frame(axis):
     return a, w, u, np.cross(u, w), np.linalg.norm(b - a)
 
 
+def bone_named(name):
+    return next(i for i, n in enumerate(gltf["skins"][0]["joints"]) if gltf["nodes"][n]["name"] == name)
+
+
 def chain(part, line, out, bones, beside=None):
     """Note down a chain of joints. Returns the number of its first link."""
     global joints
@@ -203,6 +207,7 @@ def chain(part, line, out, bones, beside=None):
         "out": np.round(out, 4).tolist(),
         "bones": bones,
         **({} if beside is None else {"beside": beside}),
+        **({"behind": bone_named(part["behind"])} if "behind" in part else {}),
         **{k: part[k] for k in ("stiff", "drag", "limit", "slack", "weight") if k in part},
     })
     joints += len(line) - 1
@@ -223,6 +228,8 @@ def held_by(at, among):
 def region(part, box):
     """Triangles that belong to a part, and those that have any of its colour."""
     ok, some_of_it = skin.copy(), np.zeros(len(F), bool)
+    if "group" in part:
+        ok &= group_of == part["group"]
     for i, k in enumerate(("side", "up", "front")):
         lo, hi = box.get(k, (-9, 9))
         ok &= (middle[:, i] >= lo) & (middle[:, i] <= hi)
@@ -475,6 +482,10 @@ def cord(part, flip):
 
 
 rules = json.load(open(RULES))
+if "groups" in rules:
+    # what each spot is, as tools/sculpt.py wrote it down in Blender's axes
+    figure = np.load(rules["groups"])
+    group_of = figure["names"][figure["who"][cKDTree(figure["at"][:, [0, 2, 1]] * [1, 1, -1]).query(middle)[1]]]
 split = [F.copy(), FAR.copy()]
 # a cord's colour comes from the painted one, so find it before that is gone
 spare = {}
