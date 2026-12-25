@@ -130,7 +130,11 @@ export const rich = {
     float weave = floor(kinds.b * 3.0 + .5);
     fuzz = (1.0 - skin) * (1.0 - hair) * (1.0 - orm.b) * smoothstep(.5, .9, orm.g);
     restN = normalize(texture2D(normalMap, vMapUv).xyz * 2.0 - 1.0);
-    if (part > CAP) {
+    if (part >= STRAND) {
+      restN = normalize(vSmooth);
+      skin = weave = fuzz = 0.0; hair = 1.0;
+      orm = vec3(mix(.45, 1.0, vPart.z), .6, 0.0); shut = min(shut, 1.0) * orm.r;
+    } else if (part > CAP) {
       restN = normalize(vSmooth);
       if (part == LINING_OF_CLOTH) diffuseColor.rgb *= .5;
     } else if (part > 0) {
@@ -141,8 +145,14 @@ export const rich = {
     }
     bump = vec3(0);
     if (hair > .5) {
-      streak = noise(vRest * vec3(460.0, 36.0, 460.0));
-      diffuseColor.rgb *= .72 + .56 * streak;
+      if (part >= STRAND) {
+        streak = (vPart.x - float(part)) / .49;
+        if (part == LASH) diffuseColor.rgb = vec3(.03, .02, .016);
+        diffuseColor.rgb *= (.6 + .8 * streak) * mix(.7, 1.15, vPart.z);
+      } else {
+        streak = noise(vRest * vec3(460.0, 36.0, 460.0));
+        diffuseColor.rgb *= .72 + .56 * streak;
+      }
     }
     if (skin > .5 || weave > .5) {
       // laid on from the two sides that face the surface most, since the body's own texture is cut into scraps
@@ -176,8 +186,15 @@ export const rich = {
     soft = normalize(mix(normalize(vNormal), normalize(normalMatrix * (vBone * restN)), .45));
     // hair hangs down, more or less
     if (hair > .5) {
-      vec3 lay = vec3(noise(vRest * 60.0) - .5, -1.0, noise(vRest * 60.0 + 7.0) - .5);
-      strand = normalize(normalMatrix * (vBone * (lay - restN * dot(lay, restN))));
+      if (part < STRAND) {
+        vec3 lay = vec3(noise(vRest * 60.0) - .5, -1.0, noise(vRest * 60.0 + 7.0) - .5);
+        strand = normalize(normalMatrix * (vBone * (lay - restN * dot(lay, restN))));
+      } else {
+        // the way from its root to its tip, as it lies on the screen
+        vec3 dx = dFdx(-vViewPosition), dy = dFdy(-vViewPosition), n = cross(dx, dy), r1 = cross(dy, n), r2 = cross(n, dx);
+        vec3 on = r1 * dFdx(vPart.z) + r2 * dFdy(vPart.z);
+        strand = dot(on, on) > 0.0 ? normalize(on) : vec3(0, -1, 0);
+      }
     }`,
 
   /** Replaces how one light adds to the surface. */
@@ -222,6 +239,11 @@ export const rich = {
     RE_Direct(extra, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
     // a fighter keeps more of their own colour than the scenery does, however strongly the place is lit
     reflectedLight.indirectDiffuse = mix(reflectedLight.indirectDiffuse, grey(reflectedLight.indirectDiffuse / max(diffuseColor.rgb, vec3(.02))) * diffuseColor.rgb, .6);
+    // the wet front of an eye always catches some light from where the viewer is, or it looks dead
+    if (part == EYE) {
+      float spark = pow(saturate(dot(geometryNormal, normalize(vec3(-.55, 1.0, 1.0) + geometryViewDir * .6))), 1800.0) + .06 * pow(saturate(dot(geometryNormal, normalize(vec3(.45, -.15, 1.0) + geometryViewDir * .6))), 260.0);
+      reflectedLight.directSpecular += spark * 1.3 * (1.0 - cloudy * .8);
+    }
     reflectedLight.directDiffuse *= dark;
     reflectedLight.indirectDiffuse *= dark;
     reflectedLight.directSpecular *= dark;

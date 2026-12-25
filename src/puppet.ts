@@ -44,6 +44,7 @@ import { Butcher, Remains } from './world/remains.ts';
 import { Bore, boreIn, borePars } from './world/bore.ts';
 import { Inside, peekIn, peekPars } from './world/inside.ts';
 import { screen } from './world/screen.ts';
+import { strands, thin } from './world/strands.ts';
 import { swiftMaterial } from './world/swift.ts';
 
 /** Largest picture, in pixels across. */
@@ -86,7 +87,9 @@ const PART = /* glsl */ `
     #define LID 5
     #define CAP 6
     #define UNDER 7 // what clothes that hang loose hide, and cords
-    #define LINING_OF_CLOTH 8`;
+    #define LINING_OF_CLOTH 8
+    #define STRAND 9 // a single hair, see src/world/strands.ts, with its shade behind the point, and how near its tip
+    #define LASH 10`;
 /** The muscles of the face, shared by the skin and its outline. A face at rest is left exactly as it is. */
 const muscles = /* glsl */ `
     uniform vec4 lips, moodA, moodB; // open, bite, corner on the +x side, on the -x side | brow, arch, lids, wide
@@ -104,7 +107,7 @@ const pull = /* glsl */ `
       float bare = moodA.x * (.0022 + moodA.y * .0045);
       by.y += max(_part.y, 0.) * bare + min(_part.y, 0.) * bare * .9;
       by.z += abs(_part.y) * max(-moodB.w, 0.) * .005;
-      if (part == LID) by = vec3(0);
+      if (part == LID || part == LASH) by = vec3(0);
       for (int i = 0; i < 2; i++) {
         float s = i == 0 ? 1. : -1., lift = i == 0 ? moodA.z : moodA.w;
         float corner = hump(vec2(p.x - lips.x - s * lips.z, p.y - lipLine(lips.z)) / .017) * face;
@@ -144,7 +147,7 @@ const organs = /* glsl */ `
       vec2 q = vMapUv - .5;
       float size = iris[i].w, r = length(q) / size, px = fwidth(r), turn = atan(q.y, q.x);
       float ring = noise(vec3(cos(turn) * 9.0, sin(turn) * 9.0, 3.0 + r)), fine = noise(vec3(cos(turn) * 24.0, sin(turn) * 24.0, r * 2.0));
-      vec3 ball = mix(vec3(.70, .655, .60), vec3(.56, .27, .23), smoothstep(2.0, 3.3, r) * .75);
+      vec3 ball = mix(vec3(.56, .51, .47), vec3(.44, .2, .17), smoothstep(1.5, 3.2, r) * .85);
       ball = mix(ball, vec3(.5, .07, .06), smoothstep(.62, .78, noise(vec3(q * 330.0, 1.0)) * .6 + noise(vec3(q * 900.0, 4.0)) * .4) * smoothstep(1.3, 2.4, r) * (.35 + dmg * .5));
       vec3 colour = iris[i].rgb * (.55 + ring * .8 + fine * .5) * mix(1.5, .75, smoothstep(.35, .95, r));
       colour *= 1.0 - .8 * smoothstep(.78, 1.0, r);
@@ -153,7 +156,7 @@ const organs = /* glsl */ `
       ball = mix(colour, ball, smoothstep(1.0 - px - .05, 1.0 + px + .04, r));
       // the upper lid keeps the light off the top of it
       float below = lidAt[i] - (q.y + gaze.y);
-      dark = mix(mix(.3, .7, cloudy), 1.0, smoothstep(-.005, .085, below));
+      dark = mix(mix(.22, .7, cloudy), 1.0, smoothstep(-.01, .11, below));
       ball = mix(ball, vec3(grey(ball)) * vec3(1.12, 1.03, .95), cloudy);
       diffuseColor.rgb = ball;
       gloss = r < 1.1 ? .05 : .16;
@@ -190,6 +193,7 @@ const sink = /* glsl */ `
       vec3 k, q = position - woundAt[i].xyz; float s = woundDist(i, q, k);
       if (s > 1.) continue;
       float hard = abs(woundIn[i].w - 2.5) < 1. ? .16 : .42;
+      if (_part.x > 8.5) { transformed = vec3(0); break; } // where flesh is missing, so is the hair
       transformed -= normal * (_part.x > 7.5 ? -1. : 1.) * woundAt[i].w * hard * woundOpen(i) * (1. - smoothstep(.25, .95, s));
     }`;
 
@@ -263,7 +267,8 @@ const dress = {
     float raw = -1.0, hole = 0.0, hem = 0.0, sore = 0.0, run = 0.0;
     int which = -1;
     vec3 rawK = vec3(0);
-    if (wounds > 0 && (part == 0 || part > TONGUE)) {
+    // a single hair is too thin to show any of this, and there are thousands
+    if (wounds > 0 && (part == 0 || part > TONGUE) && part < STRAND) {
       float n1 = noise(vRest * 42.0), n2 = noise(vRest * 115.0 + 5.0),
         line = noise(vec3(vRest.x * 95.0, vRest.y * 5.0, vRest.z * 95.0));
       for (int i = 0; i < wounds; i++) {
@@ -405,7 +410,7 @@ export interface Shot3 {
 export interface Actor {
   object: Object3D;
   /** Switch between the full model and the lighter one. A new figure starts with the full one. */
-  detail(near: boolean): void;
+  detail(near: boolean, hair?: number): void;
   /** Vertices end up in world units: x right, y up, the ground at 0, z towards the viewer, the fight at z = 0. */
   pose(o: Shot3): void;
   /** The bone that carries the head, those that hang from it, and where the neck is on the model. */
@@ -501,6 +506,8 @@ export class Puppet {
   private geometry: BufferGeometry;
   /** The same body with a third of the triangles, for when the camera is not close. */
   private far: BufferGeometry;
+  /** Single hairs over the hair of the full model. */
+  private hairs: BufferGeometry | null;
   private map: Texture;
   private detail: Texture;
   /** Left out for models that were prepared without one. */
@@ -559,6 +566,7 @@ export class Puppet {
     this.surface = surface;
     this.geometry = skinned.geometry;
     this.far = far;
+    this.hairs = surface ? strands(skinned.geometry, { ...face, kind: surface.kind, map }) : null;
     this.map = map;
     this.detail = detail;
     this.scale = height / 1.9;
@@ -740,6 +748,7 @@ export class Puppet {
       joints: Object.keys(this.index),
       brow: this.face.brow,
       chin: this.face.chin,
+      hairs: this.hairs,
     }));
   }
 
@@ -924,6 +933,13 @@ export class Puppet {
     swift.frustumCulled = false;
     // or three.js measures it in the middle of the fight, which takes 20 ms. See World.begin for the others
     swift.boundingSphere = new Sphere();
+    const hairs = this.hairs && new SkinnedMesh(this.hairs, skin);
+    if (hairs) {
+      hairs.bind(skeleton, new Matrix4());
+      hairs.frustumCulled = false;
+      hairs.receiveShadow = true;
+      object.add(hairs);
+    }
     // never shown. It has World.warm prepare the other material too
     const spare = add(holed);
     spare.visible = false;
@@ -961,9 +977,14 @@ export class Puppet {
     object.add(hollow.object);
     return {
       object,
-      detail: (near) => {
+      detail: (near, hair = 1) => {
         object.geometry = outline.geometry = near ? this.geometry : this.far;
         object.material = worn();
+        if (hairs) {
+          hairs.visible = near;
+          if (near) thin(hairs.geometry, hair);
+          hairs.material = object.material;
+        }
       },
       head: {
         bone: this.index.head,
