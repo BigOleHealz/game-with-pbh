@@ -32,11 +32,11 @@ export const endings: Record<Encore, Fatality> = {
     own: [
       { at: 0, x: -110 },
       { at: 12, x: -110 },
-      { at: GONE, x: 128, blink: true },
-      { at: 52, x: 118 },
-      { at: IN, x: 74 },
-      { at: DROP, x: 74 },
-      { at: DROP + 14, x: 96 },
+      { at: GONE, x: 128, blink: true, behind: true },
+      { at: 52, x: 118, behind: true },
+      { at: IN, x: 74, behind: true },
+      { at: DROP, x: 74, behind: true },
+      { at: DROP + 14, x: 96, behind: true },
     ],
     foe: [
       { at: 0, x: 0 },
