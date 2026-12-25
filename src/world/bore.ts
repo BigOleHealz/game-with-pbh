@@ -11,7 +11,7 @@ import {
   type Skeleton,
 } from 'three';
 import { REAL } from '../post.ts';
-import { NOISE3 } from './raw.ts';
+import { NOISE, withNoise } from '../noise.ts';
 
 /** For the skin: where the middle of the hole is on the model at rest, and how wide it is. 0 is none. */
 export const borePars = /* glsl */ `
@@ -98,14 +98,15 @@ function meat() {
   const m = new MeshStandardMaterial({ side: BackSide, roughness: 0.28, envMapIntensity: 0.6 });
   m.customProgramCacheKey = () => 'bore';
   m.onBeforeCompile = (s) => {
+    withNoise(s);
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec3 way; varying vec3 vWay, vRest;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWay = way; vRest = position;');
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vWay, vRest;\n${NOISE3}`)
+      .replace('#include <common>', `#include <common>\nvarying vec3 vWay, vRest;\n${NOISE}`)
       .replace(
         '#include <color_fragment>',
-        `float k = vWay.z, clump = n3(vRest * 62.), fine = n3(vRest * 240.), string = n3(vec3(vRest.xy * 210., vRest.z * 30.));
+        `float k = vWay.z, clump = noise(vRest * 62.), fine = noise(vRest * 240.), string = noise(vec3(vRest.xy * 210., vRest.z * 30.));
         diffuseColor.rgb = mix(vec3(.16, .006, .010), vec3(.52, .045, .045), clump * .6 + string * .4);
         // fat under the skin at both ends
         float rind = min(k, 1. - k);

@@ -804,7 +804,7 @@ t = one[None] + base_
 nt = np.cross(q.reshape(-1, 3)[t[:, 0, 1]] - q.reshape(-1, 3)[t[:, 0, 0]], q.reshape(-1, 3)[t[:, 0, 2]] - q.reshape(-1, 3)[t[:, 0, 0]])
 if (nt * (rn - side)).sum() < 0:
     one, few = one[:, ::-1], few[:, ::-1]
-far = (few[None] + base_)[::2]
+far = few[None] + base_
 at_, by = hang(root)
 r7 = lambda a: np.repeat(a, 7, 0)
 add(q.reshape(-1, 3), nn.reshape(-1, 3), r7(uv[corner]), r7(w), (SKIN, 0, 0), one[None] + base_, r7(at_), r7(by), loose, far)

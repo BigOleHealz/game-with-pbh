@@ -18,7 +18,7 @@ import {
 } from 'three';
 import { ball, BONE, disc, pill, slab, tube, v } from './clay.ts';
 import { CRITTERS } from './critters.ts';
-import { NOISE3 } from './raw.ts';
+import { NOISE, withNoise } from '../noise.ts';
 import { at, dye, horn, merge } from './shapes.ts';
 
 export interface Placed {
@@ -532,18 +532,19 @@ const METAL = new Set<PropId>(['clock', 'zip', 'tab', 'saw']);
 /** Nothing anyone brings to a killing is new: colours fade in patches, dirt settles in, and old blood stays. */
 function worn(m: MeshStandardMaterial) {
   m.onBeforeCompile = (s) => {
+    withNoise(s);
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vOwn;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvOwn = position;');
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vOwn; float age;\n${NOISE3}`)
+      .replace('#include <common>', `#include <common>\nvarying vec3 vOwn; float age;\n${NOISE}`)
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
-        age = n3(vOwn * .045) * .6 + n3(vOwn * .19 + 4.) * .4;
-        float grit = n3(vOwn * vec3(.5, 1.7, 1.7));
+        age = noise(vOwn * .045) * .6 + noise(vOwn * .19 + 4.) * .4;
+        float grit = noise(vOwn * vec3(.5, 1.7, 1.7));
         diffuseColor.rgb *= .62 + .42 * age + .2 * grit;
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.13, .008, .008), smoothstep(.62, .7, n3(vOwn * .06 + 11.) * .75 + grit * .25) * .8);`,
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.13, .008, .008), smoothstep(.62, .7, noise(vOwn * .06 + 11.) * .75 + grit * .25) * .8);`,
       )
       .replace(
         '#include <roughnessmap_fragment>',

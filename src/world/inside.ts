@@ -17,7 +17,7 @@ import {
 } from 'three';
 import { REAL } from '../post.ts';
 import type { Rest } from './anatomy.ts';
-import { NOISE3 } from './raw.ts';
+import { NOISE, withNoise } from '../noise.ts';
 import type { Splinters } from './skeleton.ts';
 
 /** Where the hole can be. Arms and legs are whichever is nearer to the camera. */
@@ -86,6 +86,7 @@ function lining(peek: Vector4, loose?: Insider['loose']) {
   const m = new MeshStandardMaterial({ side: BackSide, roughness: 0.4, envMapIntensity: 0.3 });
   m.customProgramCacheKey = () => (loose ? 'loose lining' : 'lining');
   m.onBeforeCompile = (s) => {
+    withNoise(s);
     s.uniforms.peek = { value: peek };
     if (loose) s.uniforms.loose = loose;
     s.vertexShader = (loose ? sway(s.vertexShader) : s.vertexShader)
@@ -100,7 +101,7 @@ function lining(peek: Vector4, loose?: Insider['loose']) {
     s.fragmentShader = s.fragmentShader
       .replace(
         '#include <common>',
-        `#include <common>\nvarying vec3 vRest; varying float vWhat;\n${NOISE3}${peekPars}`,
+        `#include <common>\nvarying vec3 vRest; varying float vWhat;\n${NOISE}${peekPars}`,
       )
       .replace(
         '#include <color_fragment>',
@@ -108,7 +109,7 @@ function lining(peek: Vector4, loose?: Insider['loose']) {
         if (vWhat > .5) discard;
         // an arm in front of the hole has one of its own
         if (-vViewPosition.z > (viewMatrix * vec4(peek.xyz, 1.)).z + 9. && toHole(-vViewPosition, vRest) < 0.) discard;
-        float strand = n3(vRest * vec3(190., 26., 190.)), clump = n3(vRest * 34.);
+        float strand = noise(vRest * vec3(190., 26., 190.)), clump = noise(vRest * 34.);
         diffuseColor.rgb = mix(vec3(.035, .001, .002), vec3(.20, .012, .014), strand * .7 + clump * .3);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.36, .16, .11), smoothstep(.76, .88, strand) * .4);`,
       )
@@ -135,6 +136,7 @@ function boneMaterial() {
     m = new MeshStandardMaterial({ roughness: 0.5, envMapIntensity: 0.55 });
   m.customProgramCacheKey = () => 'splinters';
   m.onBeforeCompile = (s) => {
+    withNoise(s);
     Object.assign(s.uniforms, u);
     s.vertexShader = s.vertexShader
       .replace(
@@ -164,17 +166,17 @@ function boneMaterial() {
     s.fragmentShader = s.fragmentShader
       .replace(
         '#include <common>',
-        `#include <common>\nvarying vec3 vRest; varying float vSnapped, vLoose; uniform vec3 hitAt;\n${NOISE3}`,
+        `#include <common>\nvarying vec3 vRest; varying float vSnapped, vLoose; uniform vec3 hitAt;\n${NOISE}`,
       )
       .replace(
         '#include <color_fragment>',
-        `float n1 = n3(vRest * 60.), n2 = n3(vRest * 260.), grain = n3(vRest * vec3(300., 60., 300.));
+        `float n1 = noise(vRest * 60.), n2 = noise(vRest * 260.), grain = noise(vRest * vec3(300., 60., 300.));
         diffuseColor.rgb = mix(vec3(.40, .29, .16), vec3(.66, .54, .37), n1 * .6 + grain * .4) * (.78 + .3 * n2);
         // it gets darker towards the back of the hole
         vec3 seen = -vViewPosition;
         diffuseColor.rgb *= mix(.30, 1., smoothstep(-34., 16., seen.z - (viewMatrix * vec4(hitAt, 1.)).z));
         // sinew and blood cling to it, more of it where it broke
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.26, .012, .012), smoothstep(.58 - vLoose * .1, .72, n3(vRest * 38. + 7.) * .7 + n2 * .3) * .85);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.26, .012, .012), smoothstep(.58 - vLoose * .1, .72, noise(vRest * 38. + 7.) * .7 + n2 * .3) * .85);
         diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.20, .008, .008), vec3(.52, .15, .09), n2), smoothstep(.2, .7, vSnapped));`,
       )
       .replace(

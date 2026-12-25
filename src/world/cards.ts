@@ -19,6 +19,7 @@ import {
 } from 'three';
 import type { Camera } from '../camera.ts';
 import type { FighterView } from '../fighterView.ts';
+import { CHARS } from '../moves.ts';
 import { Undone } from './undone.ts';
 import type { Actor } from '../puppet.ts';
 import type { C2 } from '../rig.ts';
@@ -119,6 +120,8 @@ export class FighterBody {
   private view: FighterView;
   private actor?: Actor;
   private undone = new Undone();
+  /** From which density that is. The triangles of somebody small are small too. */
+  private close: number;
   /** Whether the camera is close enough to show the difference between the full and the lighter model. */
   private near = false;
   /** Whether they have been anywhere yet. */
@@ -131,6 +134,7 @@ export class FighterBody {
 
   constructor(view: FighterView, shared: Shared) {
     this.view = view;
+    this.close = CLOSE * Math.max(1, 300 / CHARS[view.ch].height);
     this.actor = view.look.actor?.();
     if (this.actor) {
       const { object, carve } = this.actor;
@@ -209,7 +213,7 @@ export class FighterBody {
     const { view, actor, card } = this,
       { hip, chest } = view.j;
     if (actor) {
-      this.near = density > (this.near ? CLOSE * 0.9 : CLOSE);
+      this.near = density > (this.near ? this.close * 0.9 : this.close);
       view.look.stand!(view, actor);
       this.stood = true;
       if (view.jolt) {
@@ -262,7 +266,7 @@ export class FighterBody {
   served(density: number) {
     const { view, actor } = this;
     if (!actor || !view.headAt || !this.stood) return false;
-    this.near = density > CLOSE;
+    this.near = density > this.close;
     actor.object.visible = false;
     this.undone.headless(
       actor,

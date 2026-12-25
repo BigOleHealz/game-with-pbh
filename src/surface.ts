@@ -120,6 +120,7 @@ export const rich = {
     uniform highp sampler2DArray grainMap;
     uniform vec3 rimLeft, rimRight;
     float skin, hair, fuzz, shut; // shut: how closed in by other surfaces, 1 is open
+    float streak; // lighter and darker along the hair. Worked out once, not again for every light
     vec3 soft, strand, restN, bump;`,
 
   /** After the colour texture. */
@@ -139,7 +140,10 @@ export const rich = {
       orm = vec3(1.0, part >= LID ? clamp(orm.g, .45, .7) : .2, 0.0);
     }
     bump = vec3(0);
-    if (hair > .5) diffuseColor.rgb *= .72 + .56 * noise(vRest * vec3(460.0, 36.0, 460.0));
+    if (hair > .5) {
+      streak = noise(vRest * vec3(460.0, 36.0, 460.0));
+      diffuseColor.rgb *= .72 + .56 * streak;
+    }
     if (skin > .5 || weave > .5) {
       // laid on from the two sides that face the surface most, since the body's own texture is cut into scraps
       float layer = skin > .5 ? 0.0 : weave;
@@ -171,8 +175,10 @@ export const rich = {
     // light spreads under skin, which blurs the small shapes for the red part of it
     soft = normalize(mix(normalize(vNormal), normalize(normalMatrix * (vBone * restN)), .45));
     // hair hangs down, more or less
-    vec3 lay = vec3(noise(vRest * 60.0) - .5, -1.0, noise(vRest * 60.0 + 7.0) - .5);
-    strand = normalize(normalMatrix * (vBone * (lay - restN * dot(lay, restN))));`,
+    if (hair > .5) {
+      vec3 lay = vec3(noise(vRest * 60.0) - .5, -1.0, noise(vRest * 60.0 + 7.0) - .5);
+      strand = normalize(normalMatrix * (vBone * (lay - restN * dot(lay, restN))));
+    }`,
 
   /** Replaces how one light adds to the surface. */
   light: /* glsl */ `
@@ -191,7 +197,7 @@ export const rich = {
       }
       if (hair > .5) {
         vec3 H = normalize(L + V);
-        float wrapped = saturate((dot(N, L) + .3) / 1.69), tilt = noise(vRest * vec3(460.0, 36.0, 460.0)) - .5; // streaks that run with the hair
+        float wrapped = saturate((dot(N, L) + .3) / 1.69), tilt = streak - .5;
         reflectedLight.directDiffuse += wrapped * directLight.color * BRDF_Lambert(material.diffuseColor);
         float a = dot(normalize(strand + N * (.12 + tilt * .5)), H), b = dot(normalize(strand + N * (-.16 + tilt * .7)), H);
         float s1 = pow(sqrt(max(0.0, 1.0 - a * a)), 90.0), s2 = pow(sqrt(max(0.0, 1.0 - b * b)), 24.0);
