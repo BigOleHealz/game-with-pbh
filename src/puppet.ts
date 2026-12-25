@@ -44,7 +44,8 @@ import { Butcher, Remains } from './world/remains.ts';
 import { Bore, boreIn, borePars } from './world/bore.ts';
 import { Inside, peekIn, peekPars } from './world/inside.ts';
 import { screen } from './world/screen.ts';
-import { strands, thin } from './world/strands.ts';
+import { dress as cover } from './world/covered.ts';
+import { reader, strands, thin } from './world/strands.ts';
 import { swiftMaterial } from './world/swift.ts';
 
 /** Largest picture, in pixels across. */
@@ -569,6 +570,9 @@ export class Puppet {
     this.surface = surface;
     this.geometry = skinned.geometry;
     this.far = far;
+    const kind = surface && reader(surface.kind),
+      colour = surface && reader(map);
+    if (kind && colour) cover(this.geometry, kind, colour);
     this.hairs = surface ? strands(skinned.geometry, { ...face, kind: surface.kind, map }) : null;
     this.map = map;
     this.detail = detail;
