@@ -161,7 +161,7 @@ const ease = (k: number) => k * k * (3 - 2 * k);
 
 const ASIDE: Flare = [9, 3.6, 9, 3.6];
 /** Which arm does the work in a blow: 0 is the near one, 1 the far one. */
-const working = ({ wind, hit }: Atk) => {
+export const working = ({ wind, hit }: Atk) => {
   const [near, far] = [2, 4].map((i) => Math.abs(hit[i] - wind[i]) + Math.abs(hit[i + 1] - wind[i + 1]));
   return near >= far ? 0 : 1;
 };

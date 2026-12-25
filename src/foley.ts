@@ -519,6 +519,23 @@ const RECIPES = {
     t.noise(0, 0.9, 'band', 900, 1300, 3, 0.5, swell(0.3));
     t.ring(0.88, 0.05, [900, 1460], 0.8);
   }),
+  /** A slow tune on a hollow bone, by someone who means it, up to the last note. */
+  flute: recipe(1.25, 2, 1.3, (t) => {
+    const tune: [at: number, len: number, from: number, to: number][] = [
+      [0, 0.24, 587, 587],
+      [0.21, 0.14, 622, 622],
+      [0.33, 0.25, 784, 784],
+      [0.56, 0.3, 880, 932],
+      [0.84, 0.36, 1180, 1420],
+    ];
+    tune.forEach(([at, len, from, to], i) => {
+      const sour = i === tune.length - 1;
+      // breath first, and then the note comes out of it
+      t.noise(at, len, 'band', from * 1.02, to * 1.02, 1.6, 0.35, swell(0.2));
+      t.noise(at, len, 'band', from, to, sour ? 14 : 45, sour ? 5 : 9, swell(0.35));
+      if (sour) t.noise(at + 0.04, len - 0.06, 'band', from * 1.51, to * 1.43, 18, 4, swell(0.3));
+    });
+  }),
   /** Better luck next time. */
   sad: recipe(1.1, 2, 1.7, (t) => {
     [311, 294, 277].forEach((f, i) => {

@@ -349,3 +349,57 @@ export const nibbles: Basics = {
     hands: 'splay',
   },
 };
+
+/** Low and wide. Everything comes from the hips and through a gauntlet, or straight down. */
+export const gozan: Basics = {
+  // spikes first, off the back shoulder
+  lp: {
+    wind: [18, -10, -58, 26, 40, 90, -28, -46, 34, -12, 0, 0],
+    hit: [38, -22, 92, 84, -10, 50, -46, -60, 58, -4, 0, 0],
+  },
+  // over the top with an open claw, and on down to the floor
+  hp: {
+    wind: [-26, -6, 206, 236, 54, 80, -24, -44, 26, -18, 0, 0],
+    hit: [48, -20, 96, 78, -66, -30, -52, -66, 74, -8, 0, 0],
+    follow: [70, -16, 40, 14, -84, -50, -56, -74, 78, -12, 0, 0],
+    hands: ['splay', 'fist'],
+  },
+  // the whole leg, like something that hates doors
+  lk: {
+    wind: [14, -10, -30, 40, 40, 90, 124, -4, -14, -32, 0, 0],
+    hit: [-22, 6, -60, -10, -70, -20, 98, 90, -10, -24, 0, 0],
+    still: true,
+  },
+  // both fists through the ground floor
+  cl: {
+    wind: [40, -20, -40, 40, 20, 70, ...CROUCH, 0, 0],
+    hit: [58, -34, 76, 80, 30, 60, ...CROUCH, 0, 0],
+  },
+  // takes hold of something with roots, and stands up
+  chp: {
+    wind: [70, -10, 20, 6, 24, 10, 88, -36, 48, -80, 0, 0],
+    hit: [-20, -34, 156, 176, 146, 166, -30, -44, 34, 0, 0, 0],
+    follow: [-32, -44, 186, 214, 176, 204, -26, -40, 30, 2, 0, 0],
+    hands: 'grip',
+  },
+  // an axe with a shin for a blade
+  clk: {
+    wind: [38, -14, 60, 30, -40, 20, -50, -96, 62, -40, 0, 0],
+    hit: [-20, 6, -70, -30, -50, -14, 78, 80, 50, -92, 0, 0],
+    still: true,
+  },
+  alp: {
+    wind: [20, -10, -70, 40, 30, 90, 40, -74, 80, -52, 0, 0],
+    hit: [56, -34, 74, 50, -30, 40, 10, -86, 60, -64, 0, 0],
+  },
+  // both knees, with all of him on top
+  alk: {
+    wind: [6, -10, 60, 110, 60, 110, 90, -40, 84, -50, 0, 0],
+    hit: [-10, 10, -70, -30, -80, -40, 92, 20, 84, 8, 0, 0],
+    still: true,
+  },
+  ahp: {
+    wind: [-30, -16, 196, 230, 186, 220, 30, -76, 60, -60, 0, 0],
+    hit: [62, -10, 52, 30, 58, 38, -10, -84, 40, -72, 0, 0],
+  },
+};

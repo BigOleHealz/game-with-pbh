@@ -66,6 +66,11 @@ export class Recoil {
     this.give.v += by * 6 * (1 - low * 0.6);
     this.dip.v += force * (1.5 + low * 3.5 - up * 4);
   }
+  /** The part of a blow that shows at once: the hips are knocked back and the knees give. */
+  jar({ ahead, force, at }: Push) {
+    this.give.x += ahead * force * 16;
+    this.dip.x += force * (at < -0.2 ? 30 : 10);
+  }
   /** The floor stops the body, and the arms, legs and head carry on. */
   drop(speed: number) {
     const j = this.joints,
@@ -89,6 +94,26 @@ export class Recoil {
   on(p: Pose): Pose {
     return p.map((v, i) => (i < 10 ? v + clamp(this.joints[i].x, -75, 75) : v));
   }
+}
+
+/** Where a blow landed, and how: 'up' is one that comes from below, 'trip' one that takes their legs away. */
+export type Struck = 'high' | 'up' | 'mid' | 'low' | 'trip' | 'behind';
+/** The body at the moment a blow lands, as hard as they come. Lean, head and arms, then the legs where they matter. */
+const STRUCK: Record<Struck, number[]> = {
+  // the face goes first, and the arms are left behind
+  high: [-38, -70, 44, 74, 10, 40],
+  up: [-30, -84, -26, -4, -52, -20],
+  // folded round a fist, with everything else thrown forwards over it
+  mid: [58, 26, 84, 98, 70, 88],
+  low: [40, 34, 52, 20, -30, 26],
+  trip: [-30, 40, 110, 150, -96, -60, 104, 70, 60, -30],
+  behind: [30, -58, -46, -14, -64, -28],
+};
+/** How far each strength of blow bends them, from the force that it has. */
+export const bent = (force: number) => clamp(0.4 + force * 0.85, 0.4, 1.2);
+/** A body that has just been struck. `rest` is how it stood. */
+export function struck(rest: Pose, how: Struck, by: number): Pose {
+  return rest.map((v, i) => (i in STRUCK[how] ? v + (STRUCK[how][i] - v) * by : v));
 }
 
 /**

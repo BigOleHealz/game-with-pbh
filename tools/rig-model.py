@@ -29,6 +29,12 @@ SRC, OUT, FACE = args[:3]
 TRIS = int(args[3]) if len(args) > 3 else 92000
 TEX = int(args[4]) if len(args) > 4 else 2048
 
+rules = json.load(open(FACE))
+# a fighter sculpted by a script may be the right size already, with every joint given, and say how big the hands are
+BUILT, HAND = rules["joints"] if rules.get("asis") else None, rules.get("hand", 1)
+# how far out a point has to be to belong to a forearm or an upper arm, how far out legs go, and where the head starts
+OUT_ARM, OUT_UPPER, OUT_LEG, HEAD_UP, HEAD_OUT = (rules.get("limits", {}).get(n, v) for n, v in (("forearm", 0.235), ("arm", 0.1), ("leg", 0.3), ("head", 0.74), ("headSide", 9)))
+
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=SRC)
 full = next(o for o in bpy.data.objects if o.type == "MESH")
@@ -69,12 +75,13 @@ def build(name, P, F, UV, material):
     return o
 
 
-# Stand on the ground, 1.9 units tall, whatever size it came in.
+# Stand on the ground, 1.9 units tall, whatever size it came in. A sculpted one with joints is the right size already.
 co = points(full.data)
-lo, hi = co.min(0), co.max(0)
-k = 1.9 / (hi[2] - lo[2])
-co = (co - [(lo[0] + hi[0]) / 2, 0, (lo[2] + hi[2]) / 2]) * k
-full.data.vertices.foreach_set("co", co.ravel().astype(np.float32))
+if not BUILT:
+    lo, hi = co.min(0), co.max(0)
+    k = 1.9 / (hi[2] - lo[2])
+    co = (co - [(lo[0] + hi[0]) / 2, 0, (lo[2] + hi[2]) / 2]) * k
+    full.data.vertices.foreach_set("co", co.ravel().astype(np.float32))
 
 bpy.ops.object.mode_set(mode="EDIT")
 bpy.ops.mesh.select_all(action="SELECT")
@@ -102,30 +109,37 @@ def torso(z):
     q = co[(abs(co[:, 2] - z) < 0.02) & (abs(co[:, 0]) < 0.1)]
     return Vector((0, (np.percentile(q[:, 1], 2) + np.percentile(q[:, 1], 98)) / 2, z))
 
-J = {"pelvis": torso(0.0), "spine": torso(0.14), "chest": torso(0.34), "neck": torso(0.6)}
-J["pelvis"].y = J["spine"].y = J["chest"].y = (J["pelvis"].y + J["spine"].y + J["chest"].y) / 3
-J["neck"].y = J["chest"].y * 0.5 + 0.0
-skull = co[(co[:, 2] > 0.72) & (co[:, 2] < 0.78) & (abs(co[:, 0]) < 0.09)]
-J["head"] = Vector((0, float(np.median(skull[:, 1])) * 0.6, 0.69))
-J["crown"] = Vector((0, J["head"].y, 0.95))
-for s, n in ((1, "L"), (-1, "R")):
-    J["shoulder" + n] = Vector((0.185 * s, middle(0.47, s, 0.22, 0.32).y, 0.53))
-    J["elbow" + n] = arm(0.27, s)
-    J["wrist" + n] = arm(0.045, s)
-    J["tip" + n] = arm(-0.105, s)
-    J["hip" + n] = Vector((0.1 * s, J["pelvis"].y, -0.04))
-    J["knee" + n] = middle(-0.45, s, 0.02)
-    J["ankle" + n] = middle(-0.86, s, 0.02)
-    J["ankle" + n].y = middle(-0.8, s, 0.02).y
-    q = co[(co[:, 2] < -0.88) & (co[:, 0] * s > 0)]
-    J["toe" + n] = Vector((J["ankle" + n].x * 1.02, q[:, 1].min(), -0.92))
-# Whoever sculpted the figure may know better: to the side, to the front and up, for the left side of the body.
-for name, (x, front, z) in json.load(open(FACE)).get("joints", {}).items():
-    if name in J:
-        J[name] = Vector((x, -front, z))
-    else:
-        J[name + "L"], J[name + "R"] = Vector((x, -front, z)), Vector((-x, -front, z))
-J["crown"] = Vector((0, J["head"].y, 0.95))
+if BUILT:
+    # given as side, front and up, for the left of the body
+    J = {}
+    for name, (x, f, z) in BUILT.items():
+        for s, n in ((1, "L"), (-1, "R")) if x else ((1, ""),):
+            J[name + n] = Vector((x * s, -f, z))
+else:
+    J = {"pelvis": torso(0.0), "spine": torso(0.14), "chest": torso(0.34), "neck": torso(0.6)}
+    J["pelvis"].y = J["spine"].y = J["chest"].y = (J["pelvis"].y + J["spine"].y + J["chest"].y) / 3
+    J["neck"].y = J["chest"].y * 0.5 + 0.0
+    skull = co[(co[:, 2] > 0.72) & (co[:, 2] < 0.78) & (abs(co[:, 0]) < 0.09)]
+    J["head"] = Vector((0, float(np.median(skull[:, 1])) * 0.6, 0.69))
+    J["crown"] = Vector((0, J["head"].y, 0.95))
+    for s, n in ((1, "L"), (-1, "R")):
+        J["shoulder" + n] = Vector((0.185 * s, middle(0.47, s, 0.22, 0.32).y, 0.53))
+        J["elbow" + n] = arm(0.27, s)
+        J["wrist" + n] = arm(0.045, s)
+        J["tip" + n] = arm(-0.105, s)
+        J["hip" + n] = Vector((0.1 * s, J["pelvis"].y, -0.04))
+        J["knee" + n] = middle(-0.45, s, 0.02)
+        J["ankle" + n] = middle(-0.86, s, 0.02)
+        J["ankle" + n].y = middle(-0.8, s, 0.02).y
+        q = co[(co[:, 2] < -0.88) & (co[:, 0] * s > 0)]
+        J["toe" + n] = Vector((J["ankle" + n].x * 1.02, q[:, 1].min(), -0.92))
+    # Whoever sculpted the figure may know better: to the side, to the front and up, for the left side of the body.
+    for name, (x, front, z) in json.load(open(FACE)).get("joints", {}).items():
+        if name in J:
+            J[name] = Vector((x, -front, z))
+        else:
+            J[name + "L"], J[name + "R"] = Vector((x, -front, z)), Vector((-x, -front, z))
+    J["crown"] = Vector((0, J["head"].y, 0.95))
 
 BONES = [("pelvis", "pelvis", "spine", None), ("spine", "spine", "chest", "pelvis"), ("chest", "chest", "neck", "spine"),
          ("neck", "neck", "head", "chest"), ("head", "head", "crown", "neck")]
@@ -140,9 +154,8 @@ for n in "LR":
 # Cut what has to come apart: the fingers, the lips, and holes for the eyes.
 P = co
 F, UV = triangles(full.data)
-rules = json.load(open(FACE))
 face = Face(rules, P)
-hands = {n: Hand(P, F, s, np.array(J["wrist" + n])) for n, s in (("L", 1), ("R", -1))}
+hands = {n: Hand(P, F, s, np.array(J["wrist" + n]), HAND) for n, s in (("L", 1), ("R", -1))}
 c = P[F].mean(1)
 # the lids are made anew on the shape of the face that was there
 some = np.flatnonzero((c[:, 2] > face.chin) & face.at_front(c, 0.08))
@@ -229,6 +242,48 @@ bpy.ops.object.modifier_apply(modifier="d")
 
 P = points(body.data)
 F, UV = triangles(body.data)
+if rules.get("unwrap"):
+    # The texture gets a new layout, made for these triangles: the old one has seams that they run across. The lids come
+    # along, and the head is laid out at twice the size, so that it gets more of the picture.
+    n = len(F)
+    allp, allf = [P], [F]
+    for e in face.eyes:
+        allf.append(np.asarray(e.made[1], int) + sum(len(p) for p in allp))
+        allp.append(np.asarray(e.made[0], float))
+    q, f = np.concatenate(allp), np.concatenate(allf)
+    # evened out first: every bump would become a piece of its own
+    ends = np.concatenate([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]])
+    ends = np.unique(np.sort(ends, axis=1), axis=0)
+    share = np.maximum(np.bincount(ends.ravel(), minlength=len(q)), 1)[:, None]
+    for _ in range(6):
+        total = np.zeros_like(q)
+        np.add.at(total, ends[:, 0], q[ends[:, 1]])
+        np.add.at(total, ends[:, 1], q[ends[:, 0]])
+        q = 0.4 * q + 0.6 * total / share
+    height = np.linspace(-2, 2, 4001)
+    grown = 1 + smooth(face.chin - 0.07, face.chin + 0.01, height)
+    q *= np.column_stack([np.interp(q[:, 2], height, grown)] * 2 + [np.ones(len(q))])
+    q[:, 2] = np.interp(q[:, 2], height, np.cumsum(grown) * 0.001)
+    flat = build("flat", q, f, np.zeros((len(f), 3, 2)), full.data.materials[0])
+    bpy.ops.object.select_all(action="DESELECT")
+    flat.select_set(True)
+    bpy.context.view_layer.objects.active = flat
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.smart_project(angle_limit=1.3, island_margin=0.001, area_weight=0.6)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    new_uv = triangles(flat.data)[1]
+    bpy.data.objects.remove(flat)
+    UV = new_uv[:n]
+    for e in face.eyes:
+        e.uv, n = new_uv[n : n + len(e.made[1])], n + len(e.made[1])
+    corner = np.empty(len(F) * 3, np.int32)
+    body.data.loop_triangles.foreach_get("loops", corner)
+    laid = np.zeros((len(body.data.loops), 2), np.float32)
+    laid[corner] = UV.reshape(-1, 2)
+    body.data.uv_layers.active.data.foreach_set("uv", laid.ravel())
+    body.data.update()
+    print("UNWRAPPED", len(F))
 tags = np.zeros((len(P), 30))
 of = {g.index: int(g.name[1:]) for g in body.vertex_groups if g.name[0] == "t"}
 for vert in body.data.vertices:
@@ -375,7 +430,7 @@ new = []  # (points, triangles, part, lip, extra, skin vertex to copy weights an
 mids = P[rim].mean(1)
 at_hand = np.zeros(len(rim), bool)
 for h in hands.values():
-    at_hand |= (mids[:, 0] * h.s > h.wrist[0] * h.s - 0.075) & (mids[:, 2] < h.wrist[2] + 0.02) & (mids[:, 2] > h.wrist[2] - 0.26)
+    at_hand |= (mids[:, 0] * h.s > h.wrist[0] * h.s - 0.075 * HAND) & (mids[:, 2] < h.wrist[2] + 0.02) & (mids[:, 2] > h.wrist[2] - 0.26 * HAND)
 rounds = [r for line in loops(rim[at_hand & (owner != 1) & (owner != 2)]) if (finger[line] >= 0).any() for r in by_finger(line)]
 times = np.bincount(np.concatenate([line for line, _ in rounds]), minlength=len(P))
 for line, t in rounds:
@@ -504,12 +559,13 @@ for n, s in (("L", 1), ("R", -1)):
     for b in ("uarm", "farm", "hand", "thigh", "shin", "foot"):
         W[(side * s) < -0.02, col[b + n]] = 0
     for b in ("thigh", "shin", "foot"):
-        W[(P[:, 2] > 0.14) | (abs(P[:, 0]) > 0.3), col[b + n]] = 0
+        W[(P[:, 2] > 0.14) | (abs(P[:, 0]) > OUT_LEG), col[b + n]] = 0
     for b in ("farm", "hand"):
-        W[side * s < 0.235, col[b + n]] = 0
-    W[side * s < 0.1, col["uarm" + n]] = 0
-W[P[:, 2] > 0.74, :] = 0
-W[P[:, 2] > 0.74, col["head"]] = 1
+        W[side * s < OUT_ARM, col[b + n]] = 0
+    W[side * s < OUT_UPPER, col["uarm" + n]] = 0
+skull = (P[:, 2] > HEAD_UP) & (abs(P[:, 0]) < HEAD_OUT)
+W[skull, :] = 0
+W[skull, col["head"]] = 1
 
 # Things that hang next to one bone and belong to another. tools/sculpt.py wrote down what each spot of the figure is.
 if "hangs" in rules:
@@ -628,7 +684,7 @@ for n, h in hands.items():
     label_of[F[m].ravel()] = np.repeat(label[m] % 10, 3)
     lab = np.where(label_of[mine] >= 0, label_of[mine], lab)
     G = np.zeros((len(mine), 16))  # the hand, then three for each finger
-    step = lambda p, a, b, soft: smooth(-soft, soft, (q - p) @ ((b - a) / np.linalg.norm(b - a)))
+    step = lambda p, a, b, soft: smooth(-soft * HAND, soft * HAND, (q - p) @ ((b - a) / np.linalg.norm(b - a)))
     for i in range(1, 5):
         k0, k1, k2, tip = h.J[i]
         w1 = step(k0, k0, k1, 0.012)
@@ -639,8 +695,8 @@ for n, h in hands.items():
     root, k1, k2, tip = h.J[0]
     seg = lambda a, b: np.linalg.norm(q - (a + np.clip(((q - a) @ (b - a)) / ((b - a) @ (b - a)), 0, 1)[:, None] * (b - a)), axis=1)
     palm = np.minimum(seg(h.wrist * [h.s, 1, 1], h.J[1][0]), seg(h.wrist * [h.s, 1, 1], h.J[2][0]))
-    own = np.where(label_of[mine] == 0, 1, np.where(label_of[mine] > 0, 0, smooth(-0.012, 0.014, palm - seg(root, k1))))
-    w1 = own * smooth(-0.004, 0.026, (q - root) @ ((k1 - root) / np.linalg.norm(k1 - root)))
+    own = np.where(label_of[mine] == 0, 1, np.where(label_of[mine] > 0, 0, smooth(-0.012 * HAND, 0.014 * HAND, palm - seg(root, k1))))
+    w1 = own * smooth(-0.004 * HAND, 0.026 * HAND, (q - root) @ ((k1 - root) / np.linalg.norm(k1 - root)))
     w2, w3 = step(k1, root, k2, 0.009), step(k2, k1, tip, 0.006)
     G *= (1 - w1)[:, None]
     G[:, 1], G[:, 2], G[:, 3] = w1 * (1 - w2), w1 * w2 * (1 - w3), w1 * w2 * w3
@@ -658,6 +714,22 @@ for n, h in hands.items():
     for i, finger in enumerate(FINGERS):
         for j in range(3):
             V[:, at_[f"{finger}{j + 1}{n}"]] = hand * H[:, 1 + i * 3 + j]
+
+# Armour that must not bend goes with one bone: whatever is of these kinds inside a box.
+for plate in rules.get("rigid", []):
+    made_of = np.load(rules["kinds"])
+    spots = KDTree(len(made_of["points"]))
+    for i, p in enumerate(made_of["points"]):
+        spots.insert(p, i)
+    spots.balance()
+    kind = made_of["kind"][[spots.find(p)[1] for p in P]]
+    stiff = np.isin(kind, plate["kinds"])
+    for axis, n in ((P[:, 0], "side"), (-P[:, 1], "front"), (P[:, 2], "up")):
+        low, high = plate["box"].get(n, (-9, 9))
+        stiff &= (axis >= low) & (axis <= high)
+    print("RIGID", plate["bone"], int(stiff.sum()))
+    V[stiff] = 0
+    V[stiff, at_[plate["bone"]]] = 1
 
 # The face
 jaw = face.jaw(P, lower) * V[:, at_["head"]]
@@ -729,8 +801,9 @@ def behind(p, first=0, corners=0.0):
     return p
 
 
-for p, f, kind, l, x, weights, *flat in [*face.eyeballs(), *face.lining(top, low), *face.teeth(low), *face.tongue(low)]:
-    if kind != EYE:
+for p, f, kind, l, x, weights, *flat in [*face.eyeballs(), *face.lining(top, low), *face.teeth(low), *face.tusks(), *face.tongue(low)]:
+    tusk = kind == TOOTH and l[0] > 0
+    if kind != EYE and not tusk:
         # the first ring of the lining is the edge of the lips itself
         behind(p, len(p) // 3 if kind == LINING else 0, 0.011 if kind == TOOTH else 0)
     w = np.zeros((len(p), len(NAMES)))
@@ -746,6 +819,8 @@ for p, f, kind, l, x, weights, *flat in [*face.eyeballs(), *face.lining(top, low
     else:
         want = m - p.mean(0)
     wrong = (n_ * want).sum(1) < 0
+    if tusk:
+        wrong[:] = False
     if kind == LINING:
         # its folds would fool a test of single triangles, but the palate faces down and the floor of the mouth up
         wrong[:] = n_[np.asarray(x)[f].min(1) > 0.55, 2].sum() * np.sum(l) > 0

@@ -1,7 +1,7 @@
 // The boss has the appetite of the oni, and the reach of a much bigger animal.
 import type { Encore, Fatality, Spot } from '../moves.ts';
 import type { Cut } from '../ultimates/show.ts';
-import { cuts as oni, endings as scenes } from './gozan.ts';
+import { cuts as oni, endings as scenes, WISHES } from './gozan.ts';
 import type { Cuts } from './index.ts';
 
 const taller = (s: Spot): Spot => ({ ...s, x: s.x * 1.2, y: s.y && s.y * 1.28 });
@@ -32,5 +32,17 @@ const holy = (c: Cut): Cut => ({
 });
 export const cuts: Cuts = (attacks, poses) => {
   const { first, second, secret } = oni(attacks, poses);
-  return { first: holy(first), second: holy(second), secret: holy(secret) };
+  // hooves can't hold a wishbone, so the scene ends on the kill
+  const { act } = first,
+    whole: Cut = {
+      ...first,
+      set: undefined,
+      act: {
+        ...act,
+        shots: act.shots.filter((s) => s.at < WISHES),
+        cues: act.cues.filter(([at]) => at < WISHES),
+        faces: act.faces?.filter(([at]) => at < WISHES),
+      },
+    };
+  return { first: holy(whole), second: holy(second), secret: holy(secret) };
 };

@@ -11,6 +11,7 @@ import {
   spread,
   strike,
   swung,
+  working,
   wring,
   type Act as Performance,
   type Expr,
@@ -24,8 +25,20 @@ import { ankle, bend, Footwork, type Spot } from './footwork.ts';
 import { closed, HANDS, mixed, type Hold } from './hands.ts';
 import { powerOf } from './impact.ts';
 import { LOOKS } from './looks/index.ts';
-import { CHARS, isSpecial, moveOf, type CharId, type Move } from './moves.ts';
-import { clear, drape, leap, legsUp, prop, Recoil, sit, tumble } from './motion.ts';
+import { CHARS, isSpecial, moveOf, type CharId, type Move, type MoveId } from './moves.ts';
+import {
+  bent,
+  clear,
+  drape,
+  leap,
+  legsUp,
+  prop,
+  Recoil,
+  sit,
+  struck,
+  tumble,
+  type Struck,
+} from './motion.ts';
 import { HEAVE, mix, PINNED, SAGGING, TUCK, wrestle, type Pose } from './poses.ts';
 import {
   clamp,
@@ -45,6 +58,7 @@ import {
 } from './rig.ts';
 import { drawScars } from './scars.ts';
 import { GRAB, HURL, LIFT, SMASH, type Fighter, type Sim } from './sim.ts';
+import { share, skin } from './touch.ts';
 import type { Act } from './ultimates/show.ts';
 import { reel } from './cinema.ts';
 import type { Lips } from './voice.ts';
@@ -60,6 +74,11 @@ export interface Hand extends Pt {
   z: number;
   k: number;
 }
+
+/** The end of an arm or a leg that hits someone. */
+type Striker = 'h1' | 'h2' | 'f1' | 'f2';
+/** Ticks after the pause in which a fist or foot is kept out of the body that it hit. */
+export const PARTING = 8;
 
 export interface Warp {
   turn: number;
@@ -140,7 +159,7 @@ export class FighterView {
   cheat = 0;
   /** Frames since the last blow, and how it bent them. */
   private sting = 99;
-  private blow = { at: 'high' as 'high' | 'mid' | 'low', force: 0 };
+  private blow = { at: 'high' as 'high' | 'mid' | 'low', force: 0, up: false };
   /** The whole body leans back before a heavy blow and into it. In world units, forwards. */
   private lunge = 0;
   /** The pose one frame ago, which gives everything its momentum. */
@@ -199,6 +218,8 @@ export class FighterView {
   hollow = false;
   /** Swollen up to this many times their size. Someone tiny does it like a cat, for as long as a scene has hold of them. */
   puff = 1;
+  /** Slabs of hide that are still whole. See world/crust.ts. */
+  plates = 0;
   /** Past feeling anything, though they may still be on their feet. */
   spent = false;
   /** The face a scene has asked for. */
@@ -364,16 +385,14 @@ export class FighterView {
       q[0] += breathe * 3;
       q[1] += breathe * 3;
     }
-    if (f.st === 'hurt' && !f.low) {
+    if (f.st === 'hurt' && this.footing) q.splice(0, 6, ...this.struck(f, f.t).slice(0, 6));
+    else if (f.st === 'hurt' && !f.low) {
       const { at, force } = this.blow,
         // folded round a fist in the belly, or the head thrown back
         to =
-          this.footing && f.vx * f.face > 1
-            ? // struck in the back
-              [20, -44, -36, -4, -54, -18, ...P.hurt.slice(6)]
-            : at === 'mid'
-              ? [38, 16, 58, 116, 46, 106, ...P.hurt.slice(6)]
-              : P.hurt.map((v, i) => v + (at === 'high' ? ([-6, -20][i] ?? 0) : ([30, 22][i] ?? 0)));
+          at === 'mid'
+            ? [38, 16, 58, 116, 46, 106, ...P.hurt.slice(6)]
+            : P.hurt.map((v, i) => v + (at === 'high' ? ([-6, -20][i] ?? 0) : ([30, 22][i] ?? 0)));
       q.splice(0, 12, ...mix(P.idle, to, Math.min(1.12, 0.7 + force * 0.6)));
     }
     if (f.st === 'hurt' && f.low) {
@@ -400,6 +419,28 @@ export class FighterView {
               ? 0.4
               : 0.24;
     return [q, rate];
+  }
+
+  /** Bent by the last blow, and slowly coming out of it, `t` ticks later. */
+  private struck(f: Fighter, t: number): Pose {
+    const { at, force, up } = this.blow,
+      flying = f.st === 'launched',
+      how: Struck =
+        f.vx * f.face > 1
+          ? 'behind'
+          : at === 'low'
+            ? flying
+              ? 'trip'
+              : 'low'
+            : (up && at === 'high') || (flying && f.vy < -11)
+              ? 'up'
+              : at,
+      // they stay bent for a moment, and longer after a big one
+      over = clamp((t - 3 - force * 6) / Math.max(8, f.stun * 0.8)),
+      { idle } = this.look.poses,
+      // already in the air, their legs and the way they are turned stay as they are
+      rest = flying && f.y < -20 ? idle.map((v, i) => (i < 6 ? v : this.body[i])) : idle;
+    return struck(rest, how, bent(force) * (1 - 0.6 * over * over * (3 - 2 * over)));
   }
 
   /** Walking, from the hips up. The feet see to themselves. */
@@ -470,6 +511,7 @@ export class FighterView {
     return !!f.mv && powerOf(f.mv) !== 'light';
   }
   private emote(f: Fighter, s: Sim) {
+    this.plates = CHARS[this.ch].trait.kind === 'plates' ? f.pips : 0;
     this.expr = this.extra?.face ?? this.guise ?? feeling(f, s, this.big(f), this.sting);
     const m = blend(FACES.cool, { ...FACES[this.expr], ...this.look.faces?.[this.expr] }, 1),
       t = this.time;
@@ -586,9 +628,13 @@ export class FighterView {
     this.guise = undefined;
     this.arrive(f, s);
     this.pose = this.body;
-    const aim = this.target(f, s),
-      t = aim[0];
-    let k = aim[1];
+    const [to, rate] = this.target(f, s),
+      // nothing gets ready to be hit: the pause shows them struck already, not on their way to it
+      hit = !!this.footing && this.sting === 1 && !f.rot && (f.st === 'hurt' || f.st === 'launched'),
+      t = hit && f.st === 'launched' ? this.struck(f, 0) : to;
+    let k = hit ? 0.94 : rate;
+    // a sweep takes the feet off the floor there and then
+    if (hit && f.st === 'launched' && this.blow.at === 'low') this.footing!.lose();
     // let go of upside down, they go on turning the shorter way. Swung face down, they landed facing away
     if (!f.rot) {
       if (f.st === 'launched' && f.t < 2 && this.face !== f.face) this.pose[10] *= -1;
@@ -599,7 +645,7 @@ export class FighterView {
     if (!rest) this.easing = ['crouch', 'land', 'dash', 'walk'].includes(f.st) ? 0 : 9;
     else if (this.footing && this.easing < 4) k *= [0.3, 0.55, 0.8, 1][this.easing++];
     // free to move, they overshoot a little and settle, and the arms come after the body
-    const loose = this.loose(f) || (k < 0.6 && !f.rot ? 0.25 : 0),
+    const loose = hit ? 0 : this.loose(f) || (k < 0.6 && !f.rot ? 0.25 : 0),
       was = this.last;
     this.last = [...this.pose];
     this.pose = this.pose.map((v, i) =>
@@ -849,12 +895,106 @@ export class FighterView {
       this.sunk += (sink - this.sunk) * (sink > this.sunk ? 0.7 : 0.4);
       this.hips = this.low - this.sunk - (m?.leap ? f.lift : 0);
     } else this.hips = this.low - f.y - f.lift - (this.sunk *= 0.6);
-    footing.feet.forEach((q, i) => {
+    this.stand(p, f);
+  }
+
+  /** Bend the legs so that the feet are where they were put, wherever the hips have gone. */
+  private stand(p: Pose, f: Fighter, again = false) {
+    const { look } = this,
+      hipX = f.x + (this.lunge + this.recoil.give.x) * f.face;
+    if (this.hips === undefined) return;
+    this.footing!.feet.forEach((q, i) => {
+      // on its way up, it has been held back once already
+      if (again && !this.footing!.down(i)) return;
       const at = ankle(q, f.face),
-        [a, b] = bend((at.x - hipX) * f.face - look.hips[i], this.hips! - 4 - ANKLE - at.up, D.thigh, D.shin),
+        [a, b] = bend(
+          (at.x - hipX) * f.face - look.hips[i],
+          this.hips! - 4 - ANKLE - at.up,
+          look.dim.thigh,
+          look.dim.shin,
+        ),
         n = 6 + i * 2;
       p[n] += (a - p[n]) * q.k;
       p[n + 1] += (b - p[n + 1]) * q.k;
+    });
+  }
+  /** Knocked aside by this much, along the floor. Their feet stay where they are. */
+  private slide(f: Fighter, by: number) {
+    this.recoil.give.x += by * f.face;
+    this.stand(this.pose, f, true);
+    this.solve(f);
+  }
+
+  /** The arm or leg that does the work in a blow: the one furthest ahead that isn't being stood on. The arm that swings
+   *  counts for more, since a rising fist is over their head by the time that the other one is in front. */
+  private striker(mv: MoveId): Striker {
+    const a = this.look.attacks[mv],
+      arm = working(a) ? 'h2' : 'h1',
+      feet: Striker[] = ['f1', 'f2'],
+      ahead = (k: Striker) => this.j[k].x * this.face + (k === arm ? 80 : 0),
+      kick = feet.filter((_, i) => a.still && !this.footing!.down(i)),
+      all: Striker[] = ['lk', 'clk', 'alk'].includes(mv) ? feet : ['h1', 'h2', ...kick];
+    return all.reduce((best, k) => (ahead(k) > ahead(best) ? k : best));
+  }
+  /**
+   * Bring a blow and the body it hit together, once both have been posed: the fist or foot stops on the skin, and both
+   * bodies give a little. Returns where that is. `y` is how high up the rules say it landed. Later, `t` ticks after the
+   * pause, it only keeps the limb out of the body while they part.
+   */
+  meet(f: Fighter, foe: FighterView, v: Fighter, y: number, dir: number, t = 0): Pt {
+    const size = CHARS[foe.ch].height / 300,
+      { look } = this,
+      place = (y: number) => skin(foe.j, y, f.x, dir, size);
+    if (!this.footing || moveOf(this.ch, f.mv!, f.amp).roll || f.rot) return place(y);
+    const limb = this.striker(f.mv!),
+      foot = limb[0] === 'f',
+      end = this.j[limb],
+      chin = foe.j.head.y + 12 * size,
+      // a rising fist is past the chin by now, and a falling one is on its way to the floor
+      high =
+        end.y < chin && y < foe.j.hip.y - 20
+          ? Math.max(chin, y - 80)
+          : clamp((end.y + y) / 2, y - 46, y + 40);
+    let at = place(high);
+    // a blade goes on through
+    if (look.armed && !foot) return at;
+    const reach = foot ? 24 : 12,
+      over = () => (this.j[limb].x - (at.x - dir * reach)) * dir;
+    if (t && over() <= 0) return at;
+    if (!t) {
+      const { own, theirs } = share(over());
+      this.lunge += own;
+      if (f.y >= 0) this.stand(this.pose, f, true);
+      this.solve(f);
+      if (theirs && foe.footing) foe.slide(v, theirs * dir);
+      at = place(high);
+    }
+    this.reach(limb, { x: at.x - dir * reach, y: at.y }, 1 - (t / PARTING) ** 2);
+    this.solve(f);
+    return at;
+  }
+  /** Bend an arm or a leg so that its end is somewhere, or points there if that is too far away. */
+  private reach(limb: Striker, to: Pt, k: number) {
+    const leg = limb[0] === 'f',
+      n = limb[1] === '1' ? 0 : 1,
+      at = (leg ? 6 : 2) + n * 2,
+      { dim: D } = this.look,
+      p = this.pose,
+      up = (leg ? D.thigh : D.ua) * this.puff,
+      low = (leg ? D.shin : D.fa) * this.puff,
+      joint = this.j[leg ? (n ? 'k2' : 'k1') : n ? 'e2' : 'e1'],
+      whole = (p[at] - p[10]) * rad,
+      dx = (to.x - joint.x) * this.face + Math.sin(whole) * up,
+      dy = to.y - joint.y + Math.cos(whole) * up,
+      long = clamp(Math.hypot(dx, dy) / (up + low), 0.45, 0.995) * (up + low),
+      // knees bend one way, and elbows the other
+      bent = Math.acos(clamp((up * up + long * long - low * low) / (2 * up * long), -1, 1)) * (leg ? 1 : -1),
+      way = Math.atan2(dx, dy),
+      a = way + bent,
+      b = Math.atan2(Math.sin(way) * long - Math.sin(a) * up, Math.cos(way) * long - Math.cos(a) * up);
+    [a, b].forEach((w, i) => {
+      const turn = w / rad + p[10] - p[at + i];
+      p[at + i] += (turn - 360 * Math.round(turn / 360)) * k;
     });
   }
 
@@ -1059,12 +1199,17 @@ export class FighterView {
   wound(b: Blow, from?: FighterView) {
     this.wounds.strike(b, this.j);
     this.sting = 0;
+    const chestY = this.j.chest.y,
+      hipY = this.j.hip.y;
     this.blow = {
-      at: b.y < this.j.chest.y + 6 ? 'high' : b.y < this.j.hip.y + 10 ? 'mid' : 'low',
+      // a blow at the collar takes the head with it
+      at: b.y < chestY + (hipY - chestY) * 0.42 ? 'high' : b.y < this.j.hip.y + 10 ? 'mid' : 'low',
       force: b.force,
+      up: false,
     };
     // the blow spins whatever it hit: away from the arm or leg it came with, or else one way and then the other
     const way = from?.swing(b.x, b.y);
+    this.blow.up = !!way && way.y < -0.55;
     this.spun = way?.side ?? -this.spun;
     const by = this.spun * Math.min(1.6, 0.5 + b.force),
       { hips, chest, head, roll } = this.sway;
@@ -1072,18 +1217,23 @@ export class FighterView {
     if (this.blow.at === 'low') hips.v += by * 9;
     else chest.v += by * 9;
     roll.v += by * 3;
+    // and it has turned already when the pause shows it
+    head.x += by * (this.blow.at === 'high' ? 20 : 6);
+    chest.x += by * 10;
     this.shove(b, way);
   }
   /** A push that leaves no mark, like a blow on a raised guard. */
   shove({ x, y, dir, force }: Pick<Blow, 'x' | 'y' | 'dir' | 'force'>, way = { x: dir, y: 0 }) {
     if (!this.footing) return;
     const { hip, chest } = this.j;
-    this.recoil.push({
+    const push = {
       ahead: (Math.abs(way.x) < 0.3 ? 0.3 * dir : way.x) * this.face,
       up: -way.y,
       force: 0.35 + force * 0.85,
       at: clamp((hip.y - y) / Math.max(40, hip.y - chest.y), -1, 1.5),
-    });
+    };
+    this.recoil.push(push);
+    this.recoil.jar(push);
   }
   /** The way a hand or foot of theirs is moving that has just reached a place, and which side of the body it is on. */
   private swing(x: number, y: number) {

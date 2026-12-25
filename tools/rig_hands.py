@@ -35,10 +35,12 @@ def pieces(n, F):
 
 
 class Hand:
-    def __init__(self, P, F, s, wrist):
-        """P and F are the whole body, s is 1 for the hand on the +x side and -1 for the other."""
-        self.s, self.wrist = s, wrist
-        Q = P * [s, 1, 1]
+    def __init__(self, P, F, s, wrist, size=1):
+        """P and F are the whole body, s is 1 for the hand on the +x side and -1 for the other. `size` is how much bigger
+        the hand is than most: it is measured as if it were not."""
+        self.s, self.wrist, self.size = s, wrist / size, size
+        Q = P / size * [s, 1, 1]
+        wrist = self.wrist
         near = (Q[:, 2] < wrist[2] + 0.02) & (Q[:, 0] > wrist[0] * s - 0.075) & (Q[:, 2] > wrist[2] - 0.26)
         faces = F[near[F].all(1)]
         # the hand is the piece with the furthest reach; the rest is trousers or a coat
@@ -50,6 +52,9 @@ class Hand:
         self.split_thumb()
         self.find_seams()
         self.joints()
+        # from here on in real measures, except for what label() works with
+        self.small, self.J = self.J, {n: [np.asarray(p) * size for p in j] for n, j in self.J.items()}
+        self.wrist = self.wrist * size
 
     def split_thumb(self):
         """The thumb is on its own below some height. Find that height."""
@@ -156,6 +161,7 @@ class Hand:
 
     def label(self, q):
         """Which finger each point (measured on this hand) belongs to, 0 to 4, carried on up into the palm."""
+        q = q / self.size
         row = ((q[:, 2] - self.zs[0]) / STEP).round().astype(int)
         i = np.clip(row, 0, len(self.zs) - 1)
         j = np.clip(((q[:, 1] - self.ys[0]) / STEP).round().astype(int), 0, len(self.ys) - 1)
@@ -180,17 +186,18 @@ class Hand:
     def cut_label(self, q):
         """The same, but -1 for whatever is above the web between two fingers and has to stay in one piece."""
         lab = self.label(q)
+        q = q / self.size
         web = np.array(self.webs)[self.near_seam.argmin(1)]
         # there is no seam to follow round the tip of the little finger, so there the closer bone decides
         def far(n, p):
             out = np.full(len(p), 9.0)
-            for a, b in zip(self.J[n], self.J[n][1:]):
+            for a, b in zip(self.small[n], self.small[n][1:]):
                 t = np.clip((p - a) @ (b - a) / ((b - a) @ (b - a)), 0, 1)[:, None]
                 out = np.minimum(out, np.linalg.norm(p - a - t * (b - a), axis=1))
             return out
 
-        tip = np.flatnonzero((lab > 2) & (q[:, 2] < self.J[4][3][2] + 0.004))
-        lab[tip] = np.where((far(4, q[tip]) < far(3, q[tip])) & (q[tip, 2] > self.J[4][3][2] - 0.0035), 4, 3)
+        tip = np.flatnonzero((lab > 2) & (q[:, 2] < self.small[4][3][2] + 0.004))
+        lab[tip] = np.where((far(4, q[tip]) < far(3, q[tip])) & (q[tip, 2] > self.small[4][3][2] - 0.0035), 4, 3)
         return np.where((lab > 0) & (q[:, 2] > web), -1, np.where((lab == 0) & (q[:, 2] > self.crotch), -1, lab))
 
     @staticmethod

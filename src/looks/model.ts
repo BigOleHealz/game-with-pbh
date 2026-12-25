@@ -7,6 +7,7 @@ import { HANDS } from '../hands.ts';
 import type { Puppet, Shot3 } from '../puppet.ts';
 import { TURNED, type C2, type Grapple, type Look, type Palette } from '../rig.ts';
 import type { Show } from '../ultimates/show.ts';
+import type { Slab } from '../world/crust.ts';
 import type { Carried } from '../world/katana.ts';
 
 /** What sets one model apart from another. Anything left out comes from the shared brawler below. */
@@ -27,6 +28,10 @@ export interface ModelLook {
   hood?: number;
   /** Fur from head to toe: the second player's is dyed all over. */
   coat?: boolean;
+  /** For a second player who is another colour all over: what the skin, the reds and golds, and the pale cloth become. */
+  tones?: Shot3['tones'];
+  /** Where the slabs of a fighter with the `plates` trait grow, the first to go last. */
+  crust?: readonly Slab[];
   /** What a portrait shows: how high up the eyes are, and half its height. In model units. */
   bust?: { eyes: number; half: number };
   /** Skin that shows through torn clothes, if it differs from the shared one. */
@@ -165,6 +170,7 @@ export function modelLook(m: Puppet, d: ModelLook): Look {
         alt: v.pal === look.pal[1],
         coat: d.coat,
         dyes: d.dyes,
+        tones: d.tones,
         sleeve: d.sleeve,
         rim: v.pal.rim,
         tint: v.pal.a,
@@ -204,6 +210,7 @@ export function modelLook(m: Puppet, d: ModelLook): Look {
     alt: v.pal === look.pal[1],
     coat: d.coat,
     dyes: d.dyes,
+    tones: d.tones,
     sleeve: d.sleeve,
     rim: v.pal.rim,
     tint: v.pal.a,
@@ -213,6 +220,7 @@ export function modelLook(m: Puppet, d: ModelLook): Look {
     about: v.about,
     mood: v.mood,
     tick: v.time,
+    plates: v.plates,
     glow: v.pal.glow,
     aura: v.aura,
     trim: v.pal.b,
@@ -269,7 +277,7 @@ export function modelLook(m: Puppet, d: ModelLook): Look {
         ny = ((j.h1.x - j.e1.x) / l) * 17;
       return { a: { x: j.h1.x + nx, y: j.h1.y + ny }, b: { x: j.h1.x - nx, y: j.h1.y - ny } };
     },
-    actor: () => m.actor(),
+    actor: () => m.actor(false, d.crust),
     butcher: () => m.butcher,
     stand: (v, a) => a.pose(figure(v)),
     drawBody(v, c) {
