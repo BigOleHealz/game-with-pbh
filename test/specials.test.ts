@@ -380,6 +380,40 @@ test('the CPU uses all four specials of every fighter, and powers some up', () =
   }
 });
 
+test('Nibbles swallows after five marks, and gets health back', () => {
+  const g = setup('nibbles', 'gozan', 120), { max, worth } = CHARS.nibbles.trait;
+  g.f.hp = 50;
+  for (let n = 0; g.f.hp === 50; n++) {
+    assert.ok(n <= max, 'should have swallowed by now');
+    g.v.hp = 100;
+    g.until(() => g.v.st === 'idle' && g.f.st === 'idle');
+    g.v.x = g.f.x + 120;
+    g.step({ press: 'hp' });
+    g.until(() => g.f.landed);
+  }
+  assert.deepEqual([g.f.hp, g.f.pips], [50 + worth!, 0]);
+});
+
+test('nobody has a punch or kick that goes over the head of the smallest', () => {
+  for (const id of ROSTER)
+    for (const [k, d] of [['lp', false], ['hp', false], ['lk', false], ['lp', true], ['hp', true], ['lk', true]] as const) {
+      const g = setup(id, 'nibbles', 110);
+      g.step({ press: k, d });
+      g.until(() => g.f.st === 'idle' || g.f.landed);
+      assert.ok(g.f.landed, `${id} ${d ? 'low ' : ''}${k}`);
+    }
+});
+
+test('no shot flies over the head of the smallest', () => {
+  for (const id of ROSTER) {
+    const g = setup(id, 'nibbles', 420), { proj } = CHARS[id].moves.sp;
+    if (!proj || !proj.speed) continue;
+    g.use('sp');
+    g.until(() => g.f.landed || !g.s.proj.length && g.f.st === 'idle');
+    assert.ok(g.v.hp < 100, id);
+  }
+});
+
 test('whoever swaps trades places with their own trap, which then takes a moment to work again', () => {
   const g = setup('folly', 'vesna', 420);
   const swaps = () => g.only('blink').length;

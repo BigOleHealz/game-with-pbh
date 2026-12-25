@@ -3,7 +3,11 @@
 import { LOOKS } from './looks/index.ts';
 import { ROSTER, type CharId } from './moves.ts';
 
-const files = import.meta.glob<string>('/models/*.glb', { query: '?url', import: 'default', eager: true });
+const files = import.meta.glob<string>(['/models/*.glb', '/src/looks/*.glb'], {
+  query: '?url',
+  import: 'default',
+  eager: true,
+});
 
 /** Says on screen which fighters are left out and why. A click closes it. */
 function notice(lines: string[]) {
@@ -18,7 +22,7 @@ function notice(lines: string[]) {
 }
 
 async function loadModels() {
-  const urls = new Map(Object.entries(files).map(([path, url]) => [path.slice(8, -4), url]));
+  const urls = new Map(Object.entries(files).map(([path, url]) => [path.slice(path.lastIndexOf('/') + 1, -4), url]));
   const [{ Puppet }, { modelLook }, { MODELS }] = await Promise.all([
     import('./puppet.ts'),
     import('./looks/model.ts'),
@@ -42,8 +46,8 @@ async function loadModels() {
     lines = [];
   if (missing.length) lines.push(`Left out: ${list(missing)}. No 3D model in the models folder.`);
   if (broken.length) lines.push(`Left out: ${list(broken)}. The 3D model is out of date or damaged.`);
-  // a published game never has the private ones, so there it is not worth a message
-  if (lines.length && import.meta.env.DEV) notice([...lines, 'Put the current files in the models folder, then reload.']);
+  // a published game never has the private models, so there it is not worth a message
+  if (lines.length && (import.meta.env.DEV || broken.length)) notice([...lines, 'Put the current files in the models folder, then reload.']);
 }
 
 await loadModels();

@@ -2,6 +2,7 @@ import { ace } from './fighters/ace.ts';
 import { dusty } from './fighters/dusty.ts';
 import { folly } from './fighters/folly.ts';
 import { gozan } from './fighters/gozan.ts';
+import { nibbles } from './fighters/nibbles.ts';
 import { snooze } from './fighters/snooze.ts';
 import { stache } from './fighters/stache.ts';
 import { swine } from './fighters/swine.ts';
@@ -10,7 +11,7 @@ import type { Power } from './impact.ts';
 import type { Angle } from './ultimates/show.ts';
 
 /** The roster, in fighter select order. docs/adding-a-fighter.md explains how to add to it. */
-const roster = { vesna, gozan, dusty, ace, stache, snooze, folly };
+const roster = { vesna, gozan, dusty, ace, stache, snooze, nibbles, folly };
 /** Waits at the top of the ladder, and can't be picked. */
 const bosses = { swine };
 export type CharId = keyof typeof roster | keyof typeof bosses;
@@ -64,6 +65,10 @@ export interface Move {
   duck?: number;
   /** Leaves the ground by this much. Only for show. */
   hop?: number;
+  /** Throws themselves this far ahead as well, and back again. Only for show. */
+  leap?: number;
+  /** Goes head over heels all the way. Only for show. */
+  roll?: boolean;
   /** Takes hits without flinching while the 'plates' trait has a plate left. */
   armor?: boolean;
   /** Does nothing by itself. Struck while active, it answers with this move's hit. */
@@ -89,9 +94,10 @@ export interface Trait {
    * - count: hits so far. The last one does `worth` times the damage and sends the opponent flying.
    * - temper: anger from being hurt. When full, the next special is powered up for free.
    * - drowsy: how tired the opponent is. When full, they fall asleep for `worth` ticks. It wears off.
+   * - hunger: what they have eaten. When full, it goes down, and gives back `worth` health.
    * - swaps: setting a second trap changes places with the first instead, and uses one. They grow back.
    */
-  kind: 'wounds' | 'plates' | 'ammo' | 'count' | 'temper' | 'drowsy' | 'swaps';
+  kind: 'wounds' | 'plates' | 'ammo' | 'count' | 'temper' | 'drowsy' | 'hunger' | 'swaps';
   name: string;
   /** One line for the move list. */
   tip: string;

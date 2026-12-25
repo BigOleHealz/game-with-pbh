@@ -400,7 +400,7 @@ function chunks(
   parts: number,
 ): Chunk[] {
   const STEP = 3,
-    kinds = Math.max(...Array.from(limbs)) + 1,
+    kinds = Array.from(limbs).reduce((a, b) => Math.max(a, b), 0) + 1,
     all: (Chunk & { n: number; far: number[] })[] = [],
     whole = new Array<number>(kinds).fill(0);
   for (let l = 0; l < parts * kinds; l++)
@@ -603,9 +603,9 @@ function slice(
     thin = redo(thin, 'thin');
     raw = redo(raw, 'raw');
     if (inside && line.length > 2)
-      raw.push(
-        ...face(store, line, c, seed, [n, U, V], [P, Q], inside, (v) => [along(v, U), along(v, V)], mouths),
-      );
+      // one at a time: a cut through a lot of fur has more of them than a call can take
+      for (const v of face(store, line, c, seed, [n, U, V], [P, Q], inside, (v) => [along(v, U), along(v, V)], mouths))
+        raw.push(v);
   });
   const left = whole.filter((_, i) => whole[i - (i % 3)] !== whole[i - (i % 3) + 1]);
   return { parts, label, whole: left, store, skin, thin, raw, mouths };

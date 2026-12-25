@@ -150,6 +150,20 @@ export const VOICES: Record<CharId, Voice> = {
       line('Wake me when it is over.', 'w ey1 k m iy w eh n ih t s ow1 v er', [1, 0.95, 0.9, 0.7]),
     ],
   },
+  nibbles: {
+    // far too deep for the size of them
+    throat: { pitch: 58, size: 0.86, growl: 0.55, breath: 0.2, speed: 0.94, drive: 2.4 },
+    name: 'n ih1 b ax l z',
+    finisher: line('Bite sized!', 'b ay1 t s ay2 z d'),
+    endings: {
+      second: line('Inside job!', 'ih1 n s ay2 d d sh ao2 b'),
+      secret: line('Puppet show!', 'p ah1 p ih t sh ow2'),
+    },
+    lines: [
+      line('You look delicious.', 'y uw1 l uh1 k d ax l ih2 sh ax s', [1.2, 1.1, 1.35, 0.9]),
+      line('Pet me. I dare you.', 'p eh1 t m iy2 _ ay d eh1 r y uw2', [1.3, 1.2, 1, 0.8]),
+    ],
+  },
   folly: {
     throat: { pitch: 168, size: 1.06, growl: 0.16, breath: 0.22, speed: 1.14, drive: 2 },
     name: 'f aa1 l iy',

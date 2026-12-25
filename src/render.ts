@@ -33,7 +33,8 @@ function projectiles(game: Game, c: CanvasRenderingContext2D) {
 function lasso(game: Game, c: CanvasRenderingContext2D) {
   for (const f of game.sim.f) {
     const m = f.st === 'attack' && f.mv && !f.lock ? moveOf(f.ch, f.mv, f.amp) : null;
-    if (!m?.pull || f.t > m.s + m.a + m.r * 0.6 || (f.mv === 'super' && f.landed)) continue;
+    // a rope, or whatever it is. Not for someone who does it with their teeth
+    if (!m?.pull || m.leap || f.t > m.s + m.a + m.r * 0.6 || (f.mv === 'super' && f.landed)) continue;
     const from = game.views[f.id].j.h1;
     if (f.landed) {
       rope(c, from, game.views[f.id ? 0 : 1].j.chest, [40, 13]);

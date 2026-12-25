@@ -28,14 +28,14 @@ export const stache: CharDef = {
       gore: 1,
       kind: 'blunt',
     },
-    // an overhand, over the top
+    // an overhand, over the top. Somebody very small can duck it
     hp: {
       name: 'OVERHAND RIGHT',
       s: 15,
       a: 4,
       r: 23,
       dmg: 14.5,
-      box: [10, -310, 155, 185],
+      box: [10, -310, 155, 155],
       kb: 14,
       hs: 27,
       gore: 3,
@@ -161,7 +161,7 @@ export const stache: CharDef = {
       a: 8,
       r: 36,
       dmg: 11,
-      box: [10, -350, 105, 290],
+      box: [10, -350, 105, 195],
       kb: 7,
       hs: 30,
       gore: 4,

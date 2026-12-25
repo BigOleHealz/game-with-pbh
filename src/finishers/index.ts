@@ -6,10 +6,11 @@ import { cuts as dusty } from './dusty.ts';
 import { cuts as folly } from './folly.ts';
 import { cuts as gozan } from './gozan.ts';
 import type { Attacks, Poses } from './kit.ts';
+import { cuts as nibbles } from './nibbles.ts';
 import { cuts as snooze } from './snooze.ts';
 import { cuts as stache } from './stache.ts';
 import { cuts as swine } from './swine.ts';
 import { cuts as vesna } from './vesna.ts';
 
 export type Cuts = (attacks: Attacks, poses: Poses) => Record<'first' | 'second' | 'secret', Cut>;
-export const CUTS: Record<CharId, Cuts> = { vesna, gozan, dusty, ace, stache, snooze, swine, folly };
+export const CUTS: Record<CharId, Cuts> = { vesna, gozan, dusty, ace, stache, snooze, nibbles, folly, swine };

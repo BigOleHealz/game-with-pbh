@@ -49,7 +49,7 @@ export const snooze: CharDef = {
       s: 9,
       a: 6,
       r: 17,
-      dmg: 8,
+      dmg: 6.5,
       box: [20, -245, 178, 115],
       kb: 9,
       hs: 22,

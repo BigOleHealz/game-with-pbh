@@ -60,6 +60,10 @@ interface Features {
   chin: number;
   /** Where the lips meet, half as wide as the mouth is, and how much lower that line is at the corners. */
   mouth: [x: number, y: number, half: number, droop: number];
+  /** How many degrees the jaw drops when the mouth is wide open, if not 17, and how many of those it hangs open in the
+   *  model already. */
+  gape?: number;
+  ajar?: number;
   tips: Record<'L' | 'R', [number, number, number][]>;
 }
 /** What tools/loosen.py writes down. */
@@ -233,7 +237,7 @@ const dress = {
     vShade = _shade;`,
   fragmentPars: /* glsl */ `
     uniform vec3 rim, tint, flesh;
-    uniform float dmg, alt, sleeve, side;
+    uniform float dmg, alt, coat, sleeve, side;
     uniform vec4 iris[2]; // colour, and how big it is
     uniform vec2 gaze, lidAt;
     uniform float pupil, cloudy;
@@ -259,7 +263,7 @@ const dress = {
     ${organs}
     // the second player's clothes are dyed. Heads and bare arms are left alone
     float arm = step(.235, abs(vRest.x)) * step(-.2, vRest.y) * (1.0 - smoothstep(sleeve - .01, sleeve + .01, vRest.y));
-    float cloth = alt * (1.0 - smoothstep(.6, .64, vRest.y)) * (1.0 - arm) * (1.0 - BARE);
+    float cloth = alt * mix((1.0 - smoothstep(.6, .64, vRest.y)) * (1.0 - arm) * (1.0 - BARE), float(part == 0 || part == LID), coat);
     diffuseColor.rgb = mix(diffuseColor.rgb, (sqrt(grey(diffuseColor.rgb)) * 1.1 + .06) * tint, cloth * .75);
     // blood soaks in as health drops, running downwards. Less on faces
     float wet = 0.0;
@@ -393,6 +397,8 @@ export interface Shot3 {
   /** Degrees the eyes turn towards the opponent, and up. */
   gaze: readonly [number, number];
   alt: boolean;
+  /** Fur from head to toe, so all of it is dyed. */
+  coat?: boolean;
   /** How far down the arms the clothes go, in model units. Below this they are bare. */
   sleeve: number;
   rim: string;
@@ -763,6 +769,7 @@ export class Puppet {
       tint: { value: new Color() },
       dmg: { value: 0 },
       alt: { value: 0 },
+      coat: { value: 0 },
       sleeve: { value: 0 },
       side: { value: 1 },
       ink: { value: 1 },
@@ -1059,6 +1066,7 @@ export class Puppet {
         u.tint.value.set(o.tint);
         u.dmg.value = o.dmg;
         u.alt.value = o.alt ? 1 : 0;
+        u.coat.value = o.coat ? 1 : 0;
         u.sleeve.value = o.sleeve;
         u.side.value = o.face;
         // the light behind a fighter is stronger on the side away from the opponent
@@ -1258,7 +1266,7 @@ export class Puppet {
       put = (name: string, by: Quaternion) => this.place(name, this.follow('head', name), chain(q, by)),
       [top, low] = this.lids(lids),
       [ahead, up] = this.look(o);
-    put('jaw', rot(X, clamp(open, 0, 1.15) * 17));
+    put('jaw', rot(X, clamp(open, 0, 1.15) * (this.face.gape ?? 17) - (this.face.ajar ?? 0)));
     ['R', 'L'].forEach((n, i) => {
       const shut = this.face.shut[i] / rad;
       put('eye' + n, chain(rot(Y, ahead), rot(X, -up)));

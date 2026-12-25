@@ -110,7 +110,7 @@ test('bones only break under a blow, with time to see it before the next look or
 });
 
 /** The fighters whose scenes were made for their 3D models. */
-const FILMED = ['dusty', 'ace', 'stache', 'snooze', 'folly'] as const;
+const FILMED = ['dusty', 'ace', 'stache', 'snooze', 'nibbles', 'folly'] as const;
 test('a finisher made for 3D fighters is filmed from at least four places, and close enough to see a face', async () => {
   for (const ch of FILMED) {
     const { attacks, poses } = LOOKS.vesna,
