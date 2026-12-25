@@ -41,6 +41,7 @@ import { CRITTERS } from './critters.ts';
 import { domeMaterial, Shared } from './materials.ts';
 import { Props, type Placed } from './props.ts';
 import { hide, slab } from './slab.ts';
+import { Swift } from './swift.ts';
 
 /** Where the lights are, relative to what the camera looks at. */
 const KEY = new Vector3(-520, 760, 900),
@@ -78,6 +79,7 @@ export class World {
   private drawnFrom = [0, 1].map(() => ({ at: new Vector3(1e9), way: new Quaternion() }));
   private cast: { view: FighterView; body: FighterBody }[] = [];
   private gore = new GoreView(this.shared);
+  private swift = new Swift();
   private pools = new Pools(this.shared);
   /** Blood on walls and objects. */
   readonly splashes = new Splashes(this.shared);
@@ -241,7 +243,8 @@ export class World {
 
   /** Load every modelled fighter onto the graphics card now, so that the first fight doesn't stutter. */
   warm(ids: CharId[]) {
-    const all = ids.flatMap((id) => LOOKS[id].actor?.().object ?? []);
+    const actors = ids.flatMap((id) => LOOKS[id].actor?.() ?? []),
+      all = actors.map((a) => a.object);
     this.gore.show({ organs: [{ kind: 'tooth', at: new Matrix4() }], cords: [] });
     // what turns up in the middle of a fight can't make it wait
     this.props.set((Object.keys(CRITTERS) as (keyof typeof CRITTERS)[]).map((id) => ({ id, x: 0, y: -100 })));
@@ -274,6 +277,11 @@ export class World {
     this.shadows(eye);
     this.gl.setRenderTarget(this.pic);
     this.gl.render(this.scene, eye);
+    this.swift.warm(
+      this.gl,
+      eye,
+      actors.map((a) => a.swift),
+    );
     for (const o of hidden) o.visible = false;
     this.scene.remove(...all);
     this.props.set([]);
@@ -395,7 +403,13 @@ export class World {
     });
     gl.setRenderTarget(this.pic);
     gl.render(scene, lens);
-    this.post.render(this.pic.texture as Texture, p);
+    const blur = this.swift.draw(
+      gl,
+      lens,
+      px * cam.z,
+      order.flatMap(({ i }) => this.cast[i].body.swift),
+    );
+    this.post.render(this.pic.texture as Texture, p, blur ? this.swift : null);
   }
 
   /** Draw the scene from below the floor, looking up, as the floor mirrors it. */
