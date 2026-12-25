@@ -1,9 +1,11 @@
 // INSIDE JOB: in through the belly, a good look round, and out again with the best bit.
 // PUPPET SHOW: the head comes off, and somebody else has a go at being tall.
+import type { FighterView } from '../fighterView.ts';
 import type { Encore, Fatality } from '../moves.ts';
 import type { Pose } from '../poses.ts';
 import type { Layer } from '../audio.ts';
 import { build, LIMP, palm, type Cue, type Cut, snaps } from '../ultimates/show.ts';
+import type { Pt } from '../rig.ts';
 import type { Cuts } from './index.ts';
 import { erupt, neck, organ, ramp, severed, stump, thump, times } from './kit.ts';
 
@@ -29,11 +31,11 @@ export const endings: Record<Encore, Fatality> = {
       { at: DIVE - 10, x: -118 },
       { at: DIVE - 5, x: -70, y: -90 },
       { at: DIVE, x: -8, y: -96, slam: true },
-      { at: OUT - 2, x: 0, y: -92 },
-      { at: OUT + 3, x: 34, y: -92 },
-      { at: FALLS - 12, x: 34, y: -92 },
-      { at: FALLS, x: 20, y: -50, slam: true },
-      { at: 330, x: 20, y: -50 },
+      { at: OUT - 2, x: 4, y: -92, away: true },
+      { at: OUT + 3, x: 40, y: -92, away: true },
+      { at: FALLS - 12, x: 40, y: -92, away: true },
+      { at: FALLS, x: 30, y: -50, slam: true, away: true },
+      { at: 330, x: 30, y: -50, away: true },
     ],
     foe: [
       { at: 0, x: 0 },
@@ -75,8 +77,8 @@ const sweet: Pose = [-4, -16, 40, 120, 44, 124, -10, -18, 14, -4, 0, 0],
   ready: Pose = [44, -30, -60, -30, -50, -20, -46, -90, 50, -70, 0, 0],
   dive: Pose = [30, -40, 120, 110, 112, 104, -20, -30, -10, -20, 56, 0],
   /** Out as far as the waist, and very pleased about it. */
-  peek: Pose = [10, -14, 110, 128, 104, 122, -10, -16, 6, -10, 20, 0],
-  hold: Pose = [-6, -16, 84, 140, 80, 136, -10, -16, 6, -10, 0, 0],
+  peek: Pose = [16, -24, 110, 128, 104, 122, -30, -40, -20, -36, 50, 0],
+  hold: Pose = [6, -30, 84, 140, 80, 136, -30, -40, -20, -36, 44, 0],
   sit: Pose = [6, 6, 70, 138, 66, 134, 78, -10, 70, -16, 0, 0],
   gobble = (i: number): Pose => [i % 2 ? 14 : -8, i % 2 ? 12 : -26, 78, 156, 74, 152, 78, -10, 70, -16, 0, 0],
   ride: Pose = [16, 10, 60, 90, 56, 86, 70, -30, 60, -40, 0, 0],
@@ -102,6 +104,15 @@ const NUMBER: Pose[] = [
 const BOW: Pose = [66, 0, 60, 110, -80, -50, -10, -16, 14, -2, 0, 0],
   TA: Pose = [-12, 0, 140, 156, -140, -156, 24, 0, -24, -10, 0, 0];
 
+/** Puts somebody's hips in a place, whatever the size of the body that is their seat. */
+function seat(v: FighterView, to: Pt, k = 1) {
+  const x = (to.x - v.j.hip.x) * k,
+    y = (to.y - v.j.hip.y) * k;
+  for (const p of new Set(Object.values(v.j))) {
+    p.x += x;
+    p.y += y;
+  }
+}
 const belly = (q: Cue) => ({ x: q.gut.x, y: q.gut.y - 26 });
 
 const insideJob: Cut = {
@@ -266,6 +277,15 @@ const insideJob: Cut = {
     // out of sight for a while, and not at all quiet about it
     const gone = n >= DIVE + 3 && n < OUT - 1;
     q.own.warp.wide = q.own.warp.tall = gone ? 0.01 : 1;
+    if (n >= OUT) {
+      // stuck in the back of them as far as the hips, and then sitting on what is left
+      const { hip, chest } = q.foe.j,
+        down = ramp(n, FALLS - 14, FALLS);
+      seat(q.own, {
+        x: hip.x + (chest.x - hip.x) * 0.45 + q.dir * 30 * ramp(n, OUT, OUT + 4) * (1 - down),
+        y: hip.y + (chest.y - hip.y) * 0.45 - 34 * down,
+      });
+    }
     const kick = RUMMAGE.reduce((k, at) => k + (n >= at && n < at + 10 ? Math.sin(((n - at) / 10) * Math.PI) : 0), 0);
     q.foe.warp.wide = gone ? 1.04 + Math.sin(n * 0.9) * 0.03 + kick * 0.13 : 1;
   },
@@ -347,13 +367,13 @@ const puppetShow: Cut = {
     shots: [
       { at: 0, zoom: 1.5, orbit: 0.3, on: 0.4, h: 170, to: { zoom: 1.7, orbit: 0.1 } },
       { at: MOUNT + 4, zoom: 1.6, orbit: -0.3, on: 1, h: 290, cut: true, ease: 0.3, to: { orbit: 0 } },
-      { at: TWISTS[1] - 3, zoom: 3.4, orbit: 0.35, on: 1, look: 'head', h: 0, cut: true, ease: 0.5, to: { zoom: 3.8 } },
+      { at: TWISTS[1] - 3, zoom: 2.5, orbit: 0.35, on: 1, look: 'head', h: 40, cut: true, ease: 0.5, to: { zoom: 2.8 } },
       { at: OFF - 8, zoom: 1.35, orbit: 0.15, on: 1, h: 300, rise: -150, cut: true, ease: 0.3, to: { zoom: 1.5 } },
       { at: IN - 5, zoom: 1.9, orbit: -0.3, on: 1, h: 270, cut: true, ease: 0.3, to: { orbit: 0.2 } },
       { at: IN + 14, zoom: 1.05, orbit: 0.2, on: 1, h: 210, cut: true, to: { orbit: -0.2, zoom: 1.15 } },
       { at: IN + 62, zoom: 2.6, orbit: 0.3, on: 0, look: 'head', h: -4, cut: true, ease: 0.4, to: { zoom: 2.9 } },
       // and the one seat in the front row
-      { at: IN + 90, zoom: 1.5, orbit: -0.45, on: 1, h: 110, rise: -60, cut: true, to: { orbit: -0.2, zoom: 1.3 } },
+      { at: IN + 90, zoom: 1.15, orbit: -0.45, on: 1, h: 190, rise: -150, cut: true, to: { orbit: -0.2, zoom: 1.05 } },
       { at: TADA - 6, zoom: 1.05, orbit: 0, on: 1, h: 210, rise: -40, cut: true, ease: 0.3, to: { zoom: 1.25 } },
     ],
     cues: [
@@ -456,6 +476,8 @@ const puppetShow: Cut = {
   },
   each(q, n) {
     q.foe.warp.head = n >= OFF ? 0 : 1;
+    // down the neck as far as the armpits
+    if (n > IN - 4) seat(q.own, { x: neck(q.foe).x, y: neck(q.foe).y + 26 }, ramp(n, IN - 4, IN));
     // round it goes
     if (n < OFF) q.foe.headFace = q.foe.face;
   },

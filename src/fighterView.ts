@@ -723,7 +723,7 @@ export class FighterView {
     if (f.y >= 0) {
       const sink = this.low - top;
       this.sunk += (sink - this.sunk) * (sink > this.sunk ? 0.7 : 0.4);
-      this.hips = this.low - this.sunk;
+      this.hips = this.low - this.sunk - (m?.leap ? f.lift : 0);
     } else this.hips = this.low - f.y - f.lift - (this.sunk *= 0.6);
     footing.feet.forEach((q, i) => {
       const at = ankle(q, f.face),

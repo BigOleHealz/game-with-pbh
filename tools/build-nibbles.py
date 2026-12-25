@@ -90,6 +90,11 @@ def line_y(x):
     return MOUTH_Y + CURVE * np.minimum(abs(x), HALF * 1.15) ** 2
 
 
+def drop(x):
+    """How far each spot along the lower lip goes with the jaw: all the way in the middle, and hardly at the corners."""
+    return 0.16 + 0.84 * np.sqrt(np.clip(1 - (x / (HALF * 1.03)) ** 2, 0, 1))
+
+
 def head_shape(p):
     m = np.abs(p) * [1, 0, 0] + p * [0, 1, 1]
     d = ball(p, HEAD, HEAD_R)
@@ -318,6 +323,7 @@ def weigh(P):
     soft = 0.003 + 0.1 * np.maximum(smooth(HALF - 0.03, HALF + 0.1, x), smooth(0.1, -0.02, z))
     low = smooth(-1, 1, (line_y(P[:, 0]) - y) / soft)
     low *= smooth(-0.06, 0.12, z) * smooth(HALF + 0.17, HALF, x) * smooth(0.0, 0.12, y)
+    low *= 1 - (1 - drop(P[:, 0])) * smooth(0.02, 0.16, z)
     V[:, ID["jaw"]] = V[:, ID["head"]] * low
     V[:, ID["head"]] *= 1 - low
     for n, ka, kl in (("L", 2, 4), ("R", 3, 5)):
@@ -559,7 +565,7 @@ for k in maps:
     maps[k] = maps[k][fill]
 # plain patches for claws, the collar, and its bell
 PATCH = {}
-for i, (name, col, r, m, k) in enumerate((("claw", "#d8cdb4", 0.28, 0, (0, 0, 0)), ("strap", "#8c1420", 0.5, 0, (0, 0, 1 / 3)), ("brass", "#d9a13a", 0.24, 1, (0, 0, 0)), ("iron", "#b9bcc6", 0.3, 1, (0, 0, 0)), ("lid", "#4a3c42", 0.6, 0, (1, 0, 0)))):
+for i, (name, col, r, m, k) in enumerate((("claw", "#d8cdb4", 0.28, 0, (0, 0, 0)), ("strap", "#8c1420", 0.5, 0, (0, 0, 1 / 3)), ("brass", "#d9a13a", 0.24, 1, (0, 0, 0)), ("iron", "#b9bcc6", 0.3, 1, (0, 0, 0)), ("lid", "#4a3c42", 0.6, 0, (1, 0, 0)), ("rim", "#1c1418", 0.35, 0, (1, 0, 0)))):
     a = slice(int(TEX * 0.955), int(TEX * 0.995)), slice(int(TEX * (0.02 + i * 0.05)), int(TEX * (0.06 + i * 0.05)))
     maps["base"][a], maps["orm"][a], maps["kind"][a], maps["normal"][a] = hexa(col), (1, r, m), k, (0.5, 0.5, 1)
     PATCH[name] = A(0.04 + i * 0.05, 0.975)
@@ -652,6 +658,24 @@ for i, (e, name) in enumerate(zip(EYES, "RL")):
             np.column_stack([np.full(len(g), LID), np.zeros(len(g)), lash]), f, into=solid)
 
 
+# a dark rim, where the skin meets the eye
+for e in EYES:
+    a, t = np.arange(40) / 40 * 2 * np.pi, np.linspace(0.3, 1.9, 320)
+    way = np.stack([np.sin(t)[None] * np.cos(a)[:, None], np.sin(t)[None] * np.sin(a)[:, None], np.repeat(np.cos(t)[None], 40, 0)], -1)
+    under = head_shape((e + way * (EYE_R + 0.004)).reshape(-1, 3)).reshape(40, -1) < 0
+    edge = nd.gaussian_filter1d(t[np.where(under.any(1), under.argmax(1), 319)], 1.6, mode="wrap") - 0.02
+    c = e + np.stack([np.sin(edge) * np.cos(a), np.sin(edge) * np.sin(a), np.cos(edge)], -1) * (EYE_R + 0.002)
+    along = unit(np.roll(c, -1, 0) - np.roll(c, 1, 0))
+    off = unit(c - e)
+    side = np.cross(along, off)
+    q = np.concatenate([c + (off * np.cos(k) + side * np.sin(k)) * 0.0135 for k in np.arange(8) / 8 * 2 * np.pi])
+    nn = np.concatenate([off * np.cos(k) + side * np.sin(k) for k in np.arange(8) / 8 * 2 * np.pi])
+    f = np.array([[k * 40 + s, k * 40 + (s + 1) % 40, (k + 1) % 8 * 40 + (s + 1) % 40] for k in range(8) for s in range(40)] + [[k * 40 + s, (k + 1) % 8 * 40 + (s + 1) % 40, (k + 1) % 8 * 40 + s] for k in range(8) for s in range(40)])
+    if (np.cross(q[f[:, 1]] - q[f[:, 0]], q[f[:, 2]] - q[f[:, 0]]) * nn[f[:, 0]]).sum() < 0:
+        f = f[:, ::-1]
+    add(q, nn, PATCH["rim"], bones(len(q), head=1), (UNDER, 0, 0), f, into=loose)
+
+
 def spike(a, tip, r, bend=A(0, 0, 0), sides=8, rings=5, flat=1.0):
     """A pointed thing: a tooth or a claw."""
     way = tip - a
@@ -693,7 +717,7 @@ for top in (True, False):
             a = A(x, y + s * (0.046 * k + 0.012), z)
             tip = A(x * 0.98 + rng.normal(0, 0.003), a[1] - s * long, z + 0.006 - row * 0.012)
             q, nn, f, t = spike(a, tip, 0.0112 * (1.25 if fang > 1 else 1), bend=A(0, 0, -0.008))
-            add(q, nn, PATCH["claw"], bones(len(q), **{"head" if top else "jaw": 1}), np.column_stack([np.full(len(q), TOOTH), np.zeros(len(q)), 1 - t]), f, into=solid)
+            add(q, nn, PATCH["claw"], bones(len(q), **({"head": 1} if top else {"jaw": drop(x), "head": 1 - drop(x)})), np.column_stack([np.full(len(q), TOOTH), np.zeros(len(q)), 1 - t]), f, into=solid)
 q, f = globe(1, 0.001, np.pi - 0.001, 16, 22)
 t = q * [0.105, 0.02, 0.15]
 t[:, 1] += -0.012 * np.cos(q[:, 0] * 3) - 0.02 * q[:, 2] ** 2

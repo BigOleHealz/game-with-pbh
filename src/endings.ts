@@ -249,6 +249,34 @@ export const ENDINGS: Partial<Record<CharId, Epilogue>> = {
     ],
     every: [85, 'squeak'],
   },
+  nibbles: {
+    arena: 'lake',
+    lines: [
+      'NIBBLES WAS CROWNED, PETTED, AND CROWNED AGAIN.',
+      'NOBODY WHO DID THE PETTING COULD APPLAUD.',
+      'THE THRONE WAS DELICIOUS. HEAVEN IS HIRING.',
+    ],
+    shots: shots(1.1, 150),
+    // what is left of the queue to pet the new god
+    set: (n) => [
+      ...range(9).map((i): Placed => {
+        const a = i * 0.9 + 0.4;
+        return {
+          id: i % 3 ? 'bone' : 'skull',
+          x: Math.cos(a) * (150 + i * 16),
+          y: -8,
+          z: Math.sin(a) * 90 - 20,
+          ry: a * 2,
+          rz: i,
+        };
+      }),
+      ...range(4).map((i): Placed => {
+        const x = lap(i * 330 + n * 2.6, 1320);
+        return { id: 'rat', x, y: -Math.abs(Math.sin(n * 0.25 + i)) * 10, z: -130, ry: facing(1, 0.3), s: 1.7 };
+      }),
+    ],
+    every: [70, 'squeak'],
+  },
 };
 /** Whoever has no story of their own yet. */
 export const PLAIN: Epilogue = {

@@ -223,7 +223,7 @@ export const nibbles: CharDef = {
   combos: {
     easy: ['lp', 'lk', 'hp'],
     medium: ['chp', 'jump', 'alp', 'alk', 'ahp'],
-    hard: ['lp', 'lk', 'chp', 'jump', 'alp', 'alk', 'ahp', 'chp', 'fsp'],
+    hard: ['lp', 'lk', 'chp', 'jump', 'alp', 'alk', 'ahp', 'chp', 'bsp'],
   },
   throws: {
     // up the front of them, and on to the face

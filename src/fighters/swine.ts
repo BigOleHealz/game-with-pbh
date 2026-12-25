@@ -19,7 +19,7 @@ export const swine: CharDef = {
       a: 3,
       r: 11,
       dmg: 5,
-      box: [30, -330, 170, 90],
+      box: [30, -330, 170, 120],
       kb: 6,
       hs: 17,
       gore: 1,

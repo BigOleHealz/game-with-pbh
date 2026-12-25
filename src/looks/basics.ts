@@ -266,7 +266,7 @@ export const nibbles: Basics = {
   // goes flat, and the legs go round
   clk: {
     wind: [40, -20, 50, 60, 40, 50, ...CROUCH, 0, 0],
-    hit: [-62, 50, -50, -80, -30, -70, 84, 86, 70, 60, 0, 0],
+    hit: [-20, 20, -50, -80, -30, -70, 92, 96, 78, 70, -46, 0],
     still: true,
     hands: 'splay',
   },
