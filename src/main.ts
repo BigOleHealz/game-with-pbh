@@ -1246,6 +1246,7 @@ export class Game {
       shot = over ? victor(s, this.views[s.winner], this.cam.x) : this.aim(),
       cx = this.cam.follow(s, this.t, this.calm, shot);
     this.cam.aside = over ? this.cam.aside + (1 - this.cam.aside) * 0.08 : 0;
+    for (const v of this.views) v.cheatTo(shot && !over ? shot.orbit : null, !!shot?.cut);
     // another camera, which nobody has bled on yet
     if (shot?.cut) this.fx.lens.length = 0;
     // mind-bending

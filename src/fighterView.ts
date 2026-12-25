@@ -31,6 +31,7 @@ import {
   inverse,
   limb,
   rad,
+  TURNED,
   type C2,
   type Chain,
   type Joints,
@@ -117,6 +118,8 @@ export class FighterView {
   grasp: [Hold, Hold] = [HANDS.fist, HANDS.fist];
   /** Degrees the eyes turn towards the opponent, and up. */
   gaze: [ahead: number, up: number] = [0, 0];
+  /** Degrees the head is turned towards the lens, for a face that a hood would hide from it. */
+  cheat = 0;
   /** Frames since the last blow, and how it bent them. */
   private sting = 99;
   private blow = { at: 'high' as 'high' | 'mid' | 'low', force: 0 };
@@ -500,6 +503,13 @@ export class FighterView {
           ? [0, 0]
           : [11 + jump(1) * (6 + wild * 26), up * 0.4 + jump(2) * (3 + wild * 10)];
     this.gaze = this.gaze.map((v, i) => v + (to[i] - v) * 0.5) as [number, number];
+  }
+  /** Let a camera at this angle see the face. Without one, they look where they are going. */
+  cheatTo(orbit: number | null, cut: boolean) {
+    const { hood } = this.look,
+      flat = Math.abs(this.pose[10]) < 30,
+      to = hood && orbit !== null && flat ? clamp(90 - hood - (this.face * orbit) / rad - TURNED, 0, 46) : 0;
+    this.cheat = cut ? to : this.cheat + (to - this.cheat) * 0.25;
   }
   /** Held in the pause of a blow. The body stops, but the face takes it in and the smear catches up. */
   still(f: Fighter, s: Sim) {

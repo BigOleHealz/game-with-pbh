@@ -5,7 +5,7 @@ import type { Basic, MoveId } from '../moves.ts';
 import { CROUCH, type Atk, type Pose } from '../poses.ts';
 import { HANDS } from '../hands.ts';
 import type { Puppet, Shot3 } from '../puppet.ts';
-import type { C2, Grapple, Look, Palette } from '../rig.ts';
+import { TURNED, type C2, type Grapple, type Look, type Palette } from '../rig.ts';
 import type { Show } from '../ultimates/show.ts';
 
 /** What sets one model apart from another. Anything left out comes from the shared brawler below. */
@@ -14,6 +14,8 @@ export interface ModelLook {
   height: number;
   /** Where the sleeves end, in model units from the middle of the body. Arms below this are bare skin. */
   sleeve: number;
+  /** How many degrees from straight ahead the face can still be seen, if a hood hides it from further round. */
+  hood?: number;
   /** Fur from head to toe: the second player's is dyed all over. */
   coat?: boolean;
   /** What a portrait shows: how high up the eyes are, and half its height. In model units. */
@@ -181,11 +183,12 @@ export function modelLook(m: Puppet, d: ModelLook): Look {
     dmg: Math.min(1, v.dmg * 0.6 + v.bloody * 0.25),
     wounds: v.wounds,
     flesh: d.skin ?? base.skin,
-    turn: 42,
-    headTurn: 42,
+    turn: TURNED,
+    headTurn: TURNED + v.cheat,
     twist: v.twist,
     hold: v.grasp,
-    gaze: v.gaze,
+    // the eyes stay where they were
+    gaze: [v.gaze[0] + v.cheat * 0.5, v.gaze[1]],
     alt: v.pal === look.pal[1],
     coat: d.coat,
     sleeve: d.sleeve,
@@ -228,6 +231,7 @@ export function modelLook(m: Puppet, d: ModelLook): Look {
     hips: [-8, 8],
     neck: [14, 12],
     headScale: 1,
+    hood: d.hood,
     auraWidth: 58,
     tailColor: (p) => p.aS,
     chains: () => ({ back: [], scarf: [], tails: [] }),
