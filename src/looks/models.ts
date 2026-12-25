@@ -816,7 +816,7 @@ export const MODELS = {
     // on the shoulder without the iron, over the heart, and round the ribs
     crust: [
       { at: [0.27, 0.53], way: [0.8, 0.5, 0.4], r: 0.115 },
-      { at: [-0.11, 0.45], way: [-0.1, 0.1, 1], r: 0.1 },
+      { at: [0.1, 0.45], way: [0.15, 0.1, 1], r: 0.095 },
       { at: [0.17, 0.3], way: [0.75, 0, 0.6], r: 0.1 },
     ],
     attacks: {

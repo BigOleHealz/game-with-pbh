@@ -216,6 +216,48 @@ bpy.ops.object.modifier_apply(modifier="d")
 
 P = points(body.data)
 F, UV = triangles(body.data)
+if rules.get("unwrap"):
+    # The texture gets a new layout, made for these triangles: the old one has seams that they run across. The lids come
+    # along, and the head is laid out at twice the size, so that it gets more of the picture.
+    n = len(F)
+    allp, allf = [P], [F]
+    for e in face.eyes:
+        allf.append(np.asarray(e.made[1], int) + sum(len(p) for p in allp))
+        allp.append(np.asarray(e.made[0], float))
+    q, f = np.concatenate(allp), np.concatenate(allf)
+    # evened out first: every bump would become a piece of its own
+    ends = np.concatenate([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]])
+    ends = np.unique(np.sort(ends, axis=1), axis=0)
+    share = np.maximum(np.bincount(ends.ravel(), minlength=len(q)), 1)[:, None]
+    for _ in range(6):
+        total = np.zeros_like(q)
+        np.add.at(total, ends[:, 0], q[ends[:, 1]])
+        np.add.at(total, ends[:, 1], q[ends[:, 0]])
+        q = 0.4 * q + 0.6 * total / share
+    height = np.linspace(-2, 2, 4001)
+    grown = 1 + smooth(face.chin - 0.07, face.chin + 0.01, height)
+    q *= np.column_stack([np.interp(q[:, 2], height, grown)] * 2 + [np.ones(len(q))])
+    q[:, 2] = np.interp(q[:, 2], height, np.cumsum(grown) * 0.001)
+    flat = build("flat", q, f, np.zeros((len(f), 3, 2)), full.data.materials[0])
+    bpy.ops.object.select_all(action="DESELECT")
+    flat.select_set(True)
+    bpy.context.view_layer.objects.active = flat
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.smart_project(angle_limit=1.3, island_margin=0.001, area_weight=0.6)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    new_uv = triangles(flat.data)[1]
+    bpy.data.objects.remove(flat)
+    UV = new_uv[:n]
+    for e in face.eyes:
+        e.uv, n = new_uv[n : n + len(e.made[1])], n + len(e.made[1])
+    corner = np.empty(len(F) * 3, np.int32)
+    body.data.loop_triangles.foreach_get("loops", corner)
+    laid = np.zeros((len(body.data.loops), 2), np.float32)
+    laid[corner] = UV.reshape(-1, 2)
+    body.data.uv_layers.active.data.foreach_set("uv", laid.ravel())
+    body.data.update()
+    print("UNWRAPPED", len(F))
 tags = np.zeros((len(P), 30))
 of = {g.index: int(g.name[1:]) for g in body.vertex_groups if g.name[0] == "t"}
 for vert in body.data.vertices:
@@ -618,11 +660,12 @@ for n, h in hands.items():
 
 # Armour that must not bend goes with one bone: whatever is of these kinds inside a box.
 for plate in rules.get("rigid", []):
-    kinds = np.load(rules["kinds"])["kind"]
-    at_uv = np.zeros((nv, 2))
-    at_uv[F.ravel()] = UV.reshape(-1, 2)
-    size = len(kinds)
-    kind = kinds[np.clip(((1 - at_uv[:, 1]) * size).astype(int), 0, size - 1), np.clip((at_uv[:, 0] * size).astype(int), 0, size - 1)]
+    made_of = np.load(rules["kinds"])
+    spots = KDTree(len(made_of["points"]))
+    for i, p in enumerate(made_of["points"]):
+        spots.insert(p, i)
+    spots.balance()
+    kind = made_of["kind"][[spots.find(p)[1] for p in P]]
     stiff = np.isin(kind, plate["kinds"])
     for axis, n in ((P[:, 0], "side"), (-P[:, 1], "front"), (P[:, 2], "up")):
         low, high = plate["box"].get(n, (-9, 9))

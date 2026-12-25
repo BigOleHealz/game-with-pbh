@@ -20,7 +20,9 @@ export interface Slab {
 }
 /** How far it stands out from the skin, and how big its chips are, in model units. */
 const THICK = 0.017,
-  CHIP = 0.055;
+  CHIP = 0.062,
+  /** Every edge of the skin's triangles is cut into this many, so that chips have clean edges. */
+  FINE = 4;
 
 const random = (n: number) => {
   const v = Math.sin(n * 127.1) * 43758.5453;
@@ -30,6 +32,10 @@ const random = (n: number) => {
 function grow(skin: BufferGeometry, slabs: readonly Slab[]) {
   const { position, normal, skinIndex, skinWeight, _part } = skin.attributes,
     index = skin.index!,
+    // the finer skin under the slabs
+    at: Vector3[] = [],
+    up: Vector3[] = [],
+    hung: [on: number[], by: number[]][] = [],
     pos: number[] = [],
     way: number[] = [],
     // which slab, how far out, and how far from the edge of the chip
@@ -71,37 +77,62 @@ function grow(skin: BufferGeometry, slabs: readonly Slab[]) {
         if (d < a) [a, b, c] = [d, a, i];
         else if (d < b) b = d;
       });
-      return [c, Math.min((b - a) / 2, slab.r * (0.86 + 0.24 * random(c + which * 31)) - v.distanceTo(middle))];
+      return [
+        c,
+        Math.min((b - a) / 2, slab.r * (0.86 + 0.24 * random(c + which * 31)) - v.distanceTo(middle)),
+      ];
     };
-    const made = new Map<number, [chip: number, edge: number]>(),
-      of = (i: number) => {
-        let c = made.get(i);
-        if (!c) made.set(i, (c = chipAt(p.fromBufferAttribute(position, i))));
-        return c;
-      },
-      GAP = 0.0035;
-    const put = (i: number, high: number) => {
-      const edge = Math.max(0, of(i)[1] - GAP);
-      pos.push(position.getX(i), position.getY(i), position.getZ(i));
-      way.push(normal.getX(i), normal.getY(i), normal.getZ(i));
-      // each chip domes a little, and some have settled lower than others
-      kind.push(which, high * (0.62 + 0.38 * Math.min(1, edge / 0.016)) * (0.75 + 0.5 * random(of(i)[0] + which * 17)), high ? edge : 0);
-      for (let k = 0; k < 4; k++) {
-        on.push(skinIndex.getComponent(i, k));
-        by.push(skinWeight.getComponent(i, k));
+    const own: [chip: number, edge: number][] = [],
+      known = new Map<string, number>(),
+      GAP = 0.0028;
+    /** The point in triangle `tri` that is made up of so many parts of each corner. */
+    const point = (tri: number[], parts: number[]) => {
+      const mix = tri.map((i, k) => [i, parts[k]]).filter(([, k]) => k);
+      const id = mix
+        .sort((a, b) => a[0] - b[0])
+        .map((m) => m.join('x'))
+        .join(' ');
+      let v = known.get(id);
+      if (v !== undefined) return v;
+      known.set(id, (v = at.length));
+      const o = new Vector3(),
+        u = new Vector3(),
+        pull = new Map<number, number>();
+      for (const [i, k] of mix) {
+        o.addScaledVector(p.fromBufferAttribute(position, i), k / FINE);
+        u.addScaledVector(p.fromBufferAttribute(normal, i), k / FINE);
+        for (let b = 0; b < 4; b++) {
+          const j = skinIndex.getComponent(i, b);
+          pull.set(j, (pull.get(j) ?? 0) + (skinWeight.getComponent(i, b) * k) / FINE);
+        }
       }
+      const most = [...pull].sort((a, b) => b[1] - a[1]).slice(0, 4),
+        sum = most.reduce((n, m) => n + m[1], 0);
+      while (most.length < 4) most.push([0, 0]);
+      at.push(o);
+      up.push(u.normalize());
+      hung.push([most.map((m) => m[0]), most.map((m) => m[1] / sum)]);
+      own[v] = chipAt(o);
+      return v;
     };
-    const kept: [number, number, number][] = [],
+    const put = (i: number, high: number) => {
+      const [chip, far] = own[i],
+        edge = Math.max(0, far - GAP);
+      pos.push(...at[i].toArray());
+      way.push(...up[i].toArray());
+      // each chip domes a little, and some have settled lower than others
+      kind.push(
+        which,
+        high * (0.6 + 0.4 * Math.min(1, edge / 0.012)) * (0.8 + 0.4 * random(chip + which * 17)),
+        high ? edge : 0,
+      );
+      on.push(...hung[i][0]);
+      by.push(...hung[i][1]);
+    };
+    const kept: number[][] = [],
       sides = new Map<string, [number, number]>();
-    for (let t = 0; t < index.count; t += 3) {
-      const tri: [number, number, number] = [index.getX(t), index.getX(t + 1), index.getX(t + 2)];
-      if (_part.getX(tri[0])) continue;
-      p.fromBufferAttribute(position, tri[0]);
-      if (p.distanceTo(middle) > slab.r * 1.1) continue;
-      n.fromBufferAttribute(normal, tri[0]);
-      if (n.dot(out) < 0.1) continue;
-      const own = tri.map(of);
-      if (own.some(([c, edge]) => edge < GAP || c !== own[0][0])) continue;
+    const keep = (tri: number[]) => {
+      if (tri.some((i) => own[i][1] < GAP || own[i][0] !== own[tri[0]][0])) return;
       kept.push(tri);
       for (let k = 0; k < 3; k++) {
         const a = tri[k],
@@ -109,6 +140,19 @@ function grow(skin: BufferGeometry, slabs: readonly Slab[]) {
         // an edge that two triangles share is not the end of anything
         if (!sides.delete(`${b} ${a}`)) sides.set(`${a} ${b}`, [a, b]);
       }
+    };
+    for (let t = 0; t < index.count; t += 3) {
+      const tri = [index.getX(t), index.getX(t + 1), index.getX(t + 2)];
+      if (_part.getX(tri[0])) continue;
+      if (tri.every((i) => p.fromBufferAttribute(position, i).distanceTo(middle) > slab.r * 1.1)) continue;
+      n.fromBufferAttribute(normal, tri[0]);
+      if (n.dot(out) < 0.1) continue;
+      const v = (a: number, b: number) => point(tri, [FINE - a - b, a, b]);
+      for (let a = 0; a < FINE; a++)
+        for (let b = 0; a + b < FINE; b++) {
+          keep([v(a, b), v(a + 1, b), v(a, b + 1)]);
+          if (a + b < FINE - 1) keep([v(a + 1, b), v(a + 1, b + 1), v(a, b + 1)]);
+        }
     }
     for (const tri of kept) for (const i of tri) put(i, 1);
     for (const [a, b] of sides.values()) {

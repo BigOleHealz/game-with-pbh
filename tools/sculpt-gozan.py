@@ -2,8 +2,12 @@
 
     blender -b --factory-startup -P tools/sculpt-gozan.py -- raw.glb kinds.npz [look.png]
 
-Writes a figure in the A-pose, ready for tools/rig-model.py, and what each spot of its texture is made of, for
-tools/paint-surface.py. With a third name it only makes a rough one and takes pictures of it, in half a minute.
+Writes a figure in the A-pose, ready for tools/rig-model.py, and what it is made of where. rig-model.py lays its texture out
+and bake-surface.py measures that. Then this script paints it, for tools/paint-surface.py:
+
+    blender -b --factory-startup -P tools/sculpt-gozan.py -- maps.npz paint.npz paint
+
+With the name of a picture there instead it only makes a rough one and photographs it, in half a minute.
 x is to the side, f to the front and z up. The feet are at -0.95 and the top of the head is at 0.9, like everyone's, and the
 horns and the mane go on above that. His joints are written down in models/gozan.face.json: keep the two the same.
 """
@@ -15,6 +19,9 @@ import numpy as np
 import openvdb
 
 OUT, KINDS, *QUICK = sys.argv[sys.argv.index("--") + 1 :][:3]
+PAINT = QUICK == ["paint"]
+QUICK = [] if PAINT else QUICK
+pool = ThreadPoolExecutor(5)
 VOXEL, B, TEX = (0.005 if QUICK else 0.0024), 16, 2048
 A = np.array
 smooth = lambda a, b, v: (lambda t: t * t * (3 - 2 * t))(np.clip((v - a) / (b - a), 0, 1))
@@ -170,8 +177,9 @@ pec = [ball([0.095, 0.082, 0.445], [0.108, 0.071, 0.079]), ball([0.16, 0.062, 0.
 torso = loft([(0.59, -0.02, 0.13, 0.078), (0.55, -0.015, 0.195, 0.1), (0.49, -0.005, 0.222, 0.122), (0.42, 0.0, 0.226, 0.134), (0.34, 0.0, 0.206, 0.127), (0.26, 0.0, 0.176, 0.113),
               (0.18, 0.0, 0.15, 0.1), (0.1, 0.0, 0.155, 0.103), (0, 0, 0.165, 0.108), (-0.06, 0, 0.155, 0.1)])
 dorsal = [ball([0.075, -0.085, 0.46], [0.085, 0.05, 0.09]), ball([0.172, -0.05, 0.38], [0.072, 0.075, 0.14]), rod([0.032, -0.088, 0.18], [0.036, -0.098, 0.4], 0.028, 0.03)]
-trap = [rod([0.035, -0.035, 0.66], [0.17, -0.035, 0.59], 0.07, 0.06), rod([0.17, -0.035, 0.59], SH + [0.0, 0, 0.035], 0.06, 0.058)]
-neck = [rod([0, -0.012, 0.56], [0, -0.002, 0.71], 0.092, 0.077), rod([0.062, 0.004, 0.70], [0.03, 0.052, 0.565], 0.021, 0.012)]
+trap = [rod([0.03, -0.044, 0.65], [0.16, -0.045, 0.578], 0.056, 0.053), rod([0.16, -0.045, 0.578], SH + [0.0, -0.008, 0.03], 0.053, 0.056)]
+neck = [rod([0, -0.016, 0.56], [0, -0.006, 0.71], 0.08, 0.07), rod([0.06, 0.0, 0.705], [0.021, 0.07, 0.568], 0.019, 0.0125), ball([0, 0.062, 0.638], [0.017, 0.014, 0.021]),
+        *path([[0.018, 0.088, 0.556], [0.09, 0.083, 0.563], [0.165, 0.05, 0.572], [0.225, 0.015, 0.572]], [0.0145, 0.0125, 0.012, 0.012])]
 delt = [ball(SH + [0.018, 0.0, -0.005], [0.086, 0.094, 0.1]), ball(SH + [0.008, 0.036, -0.02], [0.064, 0.058, 0.084]), ball(SH + [0.008, -0.036, -0.02], [0.064, 0.058, 0.084])]
 way = (EL - SH) / np.linalg.norm(EL - SH)
 arm = [rod(SH, EL, 0.078, 0.062), rod(lerp(SH, EL, 0.34) + [0, 0.027, 0.006], lerp(SH, EL, 0.72) + [0, 0.026, 0.006], 0.069, 0.054), rod(lerp(SH, EL, 0.3) + [0.012, -0.03, 0], lerp(SH, EL, 0.66) + [0.012, -0.026, 0], 0.066, 0.05),
@@ -186,7 +194,7 @@ head = [ball([0, -0.006, 0.815], [0.0765, 0.094, 0.083]), ball([0, 0.028, 0.77],
 ear = [rod([0.072, -0.012, 0.775], [0.094, -0.028, 0.8], 0.013, 0.0125), rod([0.094, -0.028, 0.8], [0.13, -0.062, 0.838], 0.0125, 0.003)]
 face_cut = [(ball([0.017, 0.113, 0.797], 0.0095), 0.01), (ball([0.0095, 0.113, 0.7485], [0.0052, 0.0075, 0.005]), 0.004),
     *[(rod(a, b, 0.0009), 0.0035) for a, b in zip(lips(0, 0.0056), lips(0, 0.0056)[1:])], (rod([0, 0.112, 0.7225], [0, 0.112, 0.738], 0.0026), 0.004),
-    (ball([0, 0.105, 0.692], [0.024, 0.0075, 0.006]), 0.009), (ball([0.099, -0.02, 0.801], [0.009, 0.008, 0.014]), 0.006)]
+    (ball([0, 0.105, 0.566], [0.013, 0.024, 0.016]), 0.012), (ball([0, 0.105, 0.692], [0.024, 0.0075, 0.006]), 0.009), (ball([0.099, -0.02, 0.801], [0.009, 0.008, 0.014]), 0.006)]
 group("skin", [*head, *ear, *neck, *trap, torso, *pec, *dorsal, *delt, *arm], 0.0135, face_cut, hide)
 
 # ---- horns, brows and a mane that burns
@@ -356,7 +364,7 @@ def pleats(p):
 gather = lerp(KN, AN, 0.4)
 group("hakama", [loft([(0.115, 0, 0.158, 0.108), (0.04, 0, 0.18, 0.12), (-0.05, 0, 0.196, 0.126)]), rod(HIP, lerp(HIP, KN, 0.6), 0.112, 0.128), rod(lerp(HIP, KN, 0.6), KN, 0.128, 0.124),
                  rod(KN, lerp(KN, AN, 0.18), 0.124, 0.112), rod(lerp(KN, AN, 0.18), gather, 0.112, 0.058)], 0.035, more=pleats)
-group("tie", [s for a0 in (-0.012, 0.012) for s in path([gather + A([np.sin(a) * 0.062, np.cos(a) * 0.062, a0 + 0.006 * np.sin(a)]) for a in np.linspace(0, 2 * np.pi, 13)], 0.0125)], 0.003, more=lambda p: 0.0014 * np.sin(p[:, 0] * 420 + p[:, 2] * 520))
+group("tie", [s for a0 in (-0.012, 0.012) for s in path([gather + A([np.sin(a) * 0.071, np.cos(a) * 0.071, a0 + 0.006 * np.sin(a)]) for a in np.linspace(0, 2 * np.pi, 13)], 0.0125)], 0.003, more=lambda p: 0.0014 * np.sin(p[:, 0] * 420 + p[:, 2] * 520))
 group("frill", own=lambda p: (lambda h, a, r: np.maximum(np.maximum(abs(r - 0.055 - 0.35 * np.clip(h, 0, 0.1) - 0.006 * np.sin(a * 11)) - 0.0045, -h), h - 0.05 - 0.008 * np.sin(a * 5)) * 0.8)(*around(p, gather + [0, 0, -0.014], AN)), at=[(lerp(gather, AN, 0.2), 0.11)])
 
 calf = [rod(lerp(KN, AN, 0.3), lerp(KN, AN, 0.62), 0.06, 0.053), rod(lerp(KN, AN, 0.62), AN, 0.053, 0.045), ball(lerp(KN, AN, 0.48) + [0.004, -0.024, 0], [0.051, 0.05, 0.09]), ball(AN + [0.026, 0, 0.002], 0.021), ball(AN + [-0.026, 0.004, 0.008], 0.021)]
@@ -373,14 +381,14 @@ def panel(p, x0, wide, spread_, z0, z1, f0, f1, seed, sign):
     t = np.clip((z0 - p[:, 2]) / (z0 - z1), 0, 1)
     x = p[:, 0] - x0 * (1 + 0.25 * t)
     half = wide + spread_ * t
-    f = f0 + (f1 - f0) * t**0.8 + sign * (0.007 * np.sin(x * 95 + seed + 3 * t) * (0.3 + t) - 1.1 * x * x) + 0.006 * t * np.sin(p[:, 2] * 32 + seed)
+    f = f0 + (f1 - f0) * t**0.8 + sign * (0.007 * np.sin(x * 95 + seed + 3 * t) * (0.3 + t) - 0.5 * x * x) + 0.006 * t * np.sin(p[:, 2] * 32 + seed)
     hem = z1 + 0.035 * noise(np.column_stack([p[:, 0], 0 * x, 0 * x]), 0.02, seed) + 0.05 * abs(x) / half + 0.012 * noise(np.column_stack([p[:, 0], 0 * x, 0 * x]), 0.006, seed + 1)
     ragged = 0.004 * noise(p * [0, 0, 1], 0.012, seed + 2) * t
     return np.maximum(np.maximum((abs(p[:, 1] - f) - 0.0046) * 0.8, abs(x) - half - ragged), np.maximum((hem - p[:, 2]) * 0.6, p[:, 2] - z0)), t, x / half
 
 
-SASH = (0.0, 0.074, 0.018, 0.085, -0.53, 0.138, 0.158, 5, 1)
-TAIL = (0.085, 0.062, 0.026, 0.085, -0.62, -0.13, -0.185, 9, -1)
+SASH = (0.0, 0.07, 0.018, 0.085, -0.53, 0.144, 0.19, 5, 1)
+TAIL = (0.085, 0.062, 0.026, 0.085, -0.62, -0.136, -0.205, 9, -1)
 group("sash", own=lambda p: panel(p, *SASH)[0], at=[([0, 0.15, -0.2], 0.4)])
 group("coat tail", own=lambda p: panel(p, *TAIL)[0], at=[([0.09, -0.15, -0.25], 0.44)])
 NAMES = [g[0] for g in G]
@@ -415,99 +423,6 @@ def body(p, wide=0.05):
         less = d < best
         best, who = np.where(less, d, best), np.where(less, i, who)
     return np.maximum(best, -0.95 - p[:, 2]), who  # flat on the floor
-
-
-# ---- a mesh of it. The head is worked on at twice the size, so that it gets more triangles and more of the texture.
-Z0, Z1, BIG = 0.585, 0.665, 2.0
-zs = np.linspace(-1.2, 2.2, 6801)
-grow = 1 / (1 + (BIG - 1) * smooth(Z0, Z1, np.interp(zs, zs, zs)))
-# height in the big version -> real height, and how much smaller things are there
-real = np.r_[0, np.cumsum((grow[1:] + grow[:-1]) / 2 * np.diff(zs))]
-real += -1.2 - real[0]
-small = lambda u: np.column_stack([u[:, 0] * np.interp(u[:, 2], zs, grow), u[:, 1] * np.interp(u[:, 2], zs, grow), np.interp(u[:, 2], zs, real)])
-
-size, step = B * VOXEL, 3 * VOXEL
-lo, hi = A([-0.74, -0.52, -1.0]), A([0.74, 0.32, np.interp(1.16, real, zs)])
-n = np.ceil((hi - lo) / size).astype(int)
-# most of the room is empty: four at a time first
-cells = np.stack(np.meshgrid(*[np.arange(k) for k in n], indexing="ij"), -1).reshape(-1, 3)
-grid = openvdb.FloatGrid(step)
-off = np.stack(np.meshgrid(*[np.arange(B)] * 3, indexing="ij"), -1).reshape(-1, 3) * VOXEL
-todo = []
-near = {}
-for c in cells:
-    four = tuple(c // 4)
-    if four not in near:
-        near[four] = body(small((lo + (A(four) * 4 + 2) * size)[None]), 0.17)[0][0] < 0.15
-    if not near[four]:
-        continue
-    base = lo + c * size
-    m = small((base + size / 2)[None])
-    d = body(m)[0][0]
-    at = tuple(int(v) for v in c * B)
-    if d > size * 1.1:
-        continue
-    if d < -size * 1.25:
-        grid.fill(at, tuple(v + B - 1 for v in at), -step)
-        continue
-    todo.append((at, base))
-
-
-def fill(job):
-    u = job[1] + off
-    s = np.interp(u[:, 2], zs, grow)
-    return job[0], np.clip(body(small(u))[0] / s, -step, step).reshape(B, B, B).astype(np.float32)
-
-
-pool = ThreadPoolExecutor(5)
-for at, block in pool.map(fill, todo):
-    grid.copyFromArray(block, ijk=at)
-V, Q = grid.convertToQuads(isovalue=0)
-U = lo + V.astype(float) * VOXEL
-F = np.vstack([Q[:, [0, 1, 2]], Q[:, [0, 2, 3]]]).astype(np.int64)
-print("BLOCKS", len(todo), "of", len(cells), "POINTS", len(U), "TRIANGLES", len(F), flush=True)
-
-
-def by_block(P, go, wide=0.05):
-    key = np.floor((P + 3) / wide).astype(np.int64)
-    order = np.lexsort(key.T)
-    cuts = np.flatnonzero((np.diff(key[order], axis=0) != 0).any(1)) + 1
-    list(pool.map(go, np.split(order, cuts)))
-
-
-# largest piece only: a stray bubble inside would confuse the rigging
-group_of = np.arange(len(U))
-while True:
-    least = group_of[F].min(1)
-    then = group_of.copy()
-    np.minimum.at(then, F.ravel(), np.repeat(least, 3))
-    then = then[then]
-    if (then == group_of).all():
-        break
-    group_of = then
-ids, count = np.unique(group_of, return_counts=True)
-print("PIECES", sorted(count.tolist())[-8:], flush=True)
-F = F[group_of[F[:, 0]] == ids[count.argmax()]]
-used, back = np.unique(F, return_inverse=True)
-U, F = U[used], back.reshape(-1, 3)
-P = small(U)
-# exactly on to the surface
-for _ in range(0 if QUICK else 2):
-    new = P.copy()
-
-    def snap(i):
-        p, h = P[i], 0.0004
-        d = body(p)[0]
-        g = np.stack([body(p + e)[0] - body(p - e)[0] for e in np.eye(3) * h], 1)
-        g /= np.linalg.norm(g, axis=1)[:, None] + 1e-9
-        new[i] = p - g * np.clip(d, -0.0012, 0.0012)[:, None] * 0.7
-
-    by_block(P, snap)
-    P = new
-a, b, c = (P[F[:, k]] for k in range(3))
-if np.einsum("ij,ij->i", np.cross(b - a, c - a), a).sum() * -1 < 0:  # front is minus in Blender, which mirrors it once more
-    F = F[:, ::-1]
-
 
 # ---- colours
 FIRE = 9  # it glows. As in paint-surface.py
@@ -583,6 +498,11 @@ def colours(p):
                 up = Z - lips_at(X)
                 wide = np.sqrt(np.clip(1 - (X / 0.052) ** 2, 0, 1))
                 v = mix(v, one * hexed("#3d3350"), 0.8 * smooth(1.05, 0.7, abs(up + 0.0008) / (0.009 * wide + 0.001)) * (X < 0.052) * (Fr > 0.04))
+                # what no light gets to: under the jaw, between the cords of the neck and below the chest
+                dark = np.exp(-(((Z - 0.628) / 0.042) ** 2)) * smooth(0.0, 0.05, Fr) * smooth(0.13, 0.05, X)
+                dark = dark + 0.8 * np.exp(-(((Z - 0.372 - 0.25 * abs(X - 0.1)) / 0.02) ** 2)) * smooth(0.03, 0.07, Fr) * smooth(0.2, 0.15, X)
+                dark = dark + 0.7 * np.exp(-((X / 0.013) ** 2)) * smooth(0.36, 0.4, Z) * smooth(0.57, 0.53, Z) * (Fr > 0)
+                v = mix(v, one * hexed("#2c3557"), 0.62 * dark)
                 line = tattoo(Q_, L)
                 v = mix(v, one * hexed("#2a0f14"), 0.85 * smooth(0.0085, 0.0045, line))
                 hot = line < 0.0036 + 0.0012 * noise(P_, 0.02, 25)
@@ -661,6 +581,116 @@ def colours(p):
     return np.clip(c, 0, 1), k
 
 
+def by_block(P, go, wide=0.05):
+    key = np.floor((P + 3) / wide).astype(np.int64)
+    order = np.lexsort(key.T)
+    cuts = np.flatnonzero((np.diff(key[order], axis=0) != 0).any(1)) + 1
+    list(pool.map(go, np.split(order, cuts)))
+
+
+if PAINT:
+    # the second time: what is on every spot of the texture that rig-model.py laid out and bake-surface.py measured
+    maps = np.load(OUT)
+    hit = maps["hit"]
+    T = maps["pos"][hit].astype(float) * [1, -1, 1]
+    col, kind = np.zeros((len(T), 3)), np.zeros(len(T), np.uint8)
+
+    def paint(i):
+        col[i], kind[i] = colours(T[i])
+
+    by_block(T, paint)
+    picture, kinds = np.zeros(hit.shape + (3,), np.uint8), np.zeros(hit.shape, np.uint8)
+    picture[hit], kinds[hit] = col * 255 + 0.5, kind
+    # from the bottom up, as Blender has its pictures
+    np.savez_compressed(KINDS, colour=picture[::-1], kind=kinds[::-1])
+    print("PAINTED", len(T), flush=True)
+    sys.exit()
+
+
+# ---- a mesh of it. The head is worked on at twice the size, so that it gets more triangles and more of the texture.
+Z0, Z1, BIG = 0.585, 0.665, 2.0
+zs = np.linspace(-1.2, 2.2, 6801)
+grow = 1 / (1 + (BIG - 1) * smooth(Z0, Z1, np.interp(zs, zs, zs)))
+# height in the big version -> real height, and how much smaller things are there
+real = np.r_[0, np.cumsum((grow[1:] + grow[:-1]) / 2 * np.diff(zs))]
+real += -1.2 - real[0]
+small = lambda u: np.column_stack([u[:, 0] * np.interp(u[:, 2], zs, grow), u[:, 1] * np.interp(u[:, 2], zs, grow), np.interp(u[:, 2], zs, real)])
+
+size, step = B * VOXEL, 3 * VOXEL
+lo, hi = A([-0.74, -0.52, -1.0]), A([0.74, 0.32, np.interp(1.16, real, zs)])
+n = np.ceil((hi - lo) / size).astype(int)
+# most of the room is empty: four at a time first
+cells = np.stack(np.meshgrid(*[np.arange(k) for k in n], indexing="ij"), -1).reshape(-1, 3)
+grid = openvdb.FloatGrid(step)
+off = np.stack(np.meshgrid(*[np.arange(B)] * 3, indexing="ij"), -1).reshape(-1, 3) * VOXEL
+todo = []
+near = {}
+for c in cells:
+    four = tuple(c // 4)
+    if four not in near:
+        near[four] = body(small((lo + (A(four) * 4 + 2) * size)[None]), 0.17)[0][0] < 0.15
+    if not near[four]:
+        continue
+    base = lo + c * size
+    m = small((base + size / 2)[None])
+    d = body(m)[0][0]
+    at = tuple(int(v) for v in c * B)
+    if d > size * 1.1:
+        continue
+    if d < -size * 1.25:
+        grid.fill(at, tuple(v + B - 1 for v in at), -step)
+        continue
+    todo.append((at, base))
+
+
+def fill(job):
+    u = job[1] + off
+    s = np.interp(u[:, 2], zs, grow)
+    return job[0], np.clip(body(small(u))[0] / s, -step, step).reshape(B, B, B).astype(np.float32)
+
+
+for at, block in pool.map(fill, todo):
+    grid.copyFromArray(block, ijk=at)
+V, Q = grid.convertToQuads(isovalue=0)
+U = lo + V.astype(float) * VOXEL
+F = np.vstack([Q[:, [0, 1, 2]], Q[:, [0, 2, 3]]]).astype(np.int64)
+print("BLOCKS", len(todo), "of", len(cells), "POINTS", len(U), "TRIANGLES", len(F), flush=True)
+
+
+# largest piece only: a stray bubble inside would confuse the rigging
+group_of = np.arange(len(U))
+while True:
+    least = group_of[F].min(1)
+    then = group_of.copy()
+    np.minimum.at(then, F.ravel(), np.repeat(least, 3))
+    then = then[then]
+    if (then == group_of).all():
+        break
+    group_of = then
+ids, count = np.unique(group_of, return_counts=True)
+print("PIECES", sorted(count.tolist())[-8:], flush=True)
+F = F[group_of[F[:, 0]] == ids[count.argmax()]]
+used, back = np.unique(F, return_inverse=True)
+U, F = U[used], back.reshape(-1, 3)
+P = small(U)
+# exactly on to the surface
+for _ in range(0 if QUICK else 2):
+    new = P.copy()
+
+    def snap(i):
+        p, h = P[i], 0.0004
+        d = body(p)[0]
+        g = np.stack([body(p + e)[0] - body(p - e)[0] for e in np.eye(3) * h], 1)
+        g /= np.linalg.norm(g, axis=1)[:, None] + 1e-9
+        new[i] = p - g * np.clip(d, -0.0012, 0.0012)[:, None] * 0.7
+
+    by_block(P, snap)
+    P = new
+a, b, c = (P[F[:, k]] for k in range(3))
+if np.einsum("ij,ij->i", np.cross(b - a, c - a), a).sum() * -1 < 0:  # front is minus in Blender, which mirrors it once more
+    F = F[:, ::-1]
+
+
 def mesh(name, co):
     me = bpy.data.meshes.new(name)
     me.from_pydata((co * [1, -1, 1]).tolist(), [], F.tolist())
@@ -705,74 +735,32 @@ if QUICK:
     sys.exit()
 
 
-# ---- laid out flat. This is done on the big version too
-bpy.ops.wm.read_factory_settings(use_empty=True)
-o = mesh("gozan", U)
-bpy.context.view_layer.objects.active = o
-o.select_set(True)
-bpy.ops.object.mode_set(mode="EDIT")
-bpy.ops.mesh.select_all(action="SELECT")
-bpy.ops.uv.smart_project(angle_limit=1.25, island_margin=0.0012, area_weight=0.6)
-bpy.ops.object.mode_set(mode="OBJECT")
-o.data.vertices.foreach_set("co", (P * [1, -1, 1]).ravel().astype(np.float32))
-o.data.update()
-print("UNWRAPPED", flush=True)
+# ---- saved, with what it is made of. Its texture comes later: see the top
+print("COLOURS", flush=True)
+kind = np.zeros(len(P), np.uint8)
 
-scene = bpy.context.scene
-scene.render.engine = "CYCLES"
-scene.cycles.samples = 1
+
+def know(i):
+    kind[i] = colours(P[i])[1]
+
+
+some = np.arange(0, len(P), 4)
+by_block(P[some], lambda i: know(some[i]))
+np.savez_compressed(KINDS, points=(P[some] * [1, -1, 1]).astype(np.float32), kind=kind[some])
+bpy.ops.wm.read_factory_settings(use_empty=True)
+o = mesh("gozan", P)
+o.data.uv_layers.new(name="uv")
 mat = bpy.data.materials.new("gozan")
 mat.use_nodes = True
 nodes, links = mat.node_tree.nodes, mat.node_tree.links
+blank = nodes.new("ShaderNodeTexImage")
+blank.image = bpy.data.images.new("colour", 8, 8)
+blank.image.pixels.foreach_set(np.ones(256, np.float32))
+blank.image.update()
+blank.image.pack()
+links.new(blank.outputs["Color"], next(x for x in nodes if x.type == "BSDF_PRINCIPLED").inputs["Base Color"])
 o.data.materials.append(mat)
-image = bpy.data.images.new("where", TEX, TEX, float_buffer=True, is_data=True)
-target = nodes.new("ShaderNodeTexImage")
-target.image = image
-nodes.active = target
-where, add, glow = (nodes.new(t) for t in ("ShaderNodeNewGeometry", "ShaderNodeVectorMath", "ShaderNodeEmission"))
-add.inputs[1].default_value = (2, 2, 2)
-links.new(where.outputs["Position"], add.inputs[0])
-links.new(add.outputs[0], glow.inputs[0])
-out = next(x for x in nodes if x.type == "OUTPUT_MATERIAL")
-shine = next(x for x in nodes if x.type == "BSDF_PRINCIPLED")
-links.new(glow.outputs[0], out.inputs[0])
-bpy.ops.object.bake(type="EMIT", margin=6)
-px = np.empty(TEX * TEX * 4, np.float32)
-image.pixels.foreach_get(px)
-px = px.reshape(-1, 4)
-hit = np.flatnonzero(px[:, 0] > 0.5)
-T = (px[hit, :3].astype(float) - 2) * [1, -1, 1]
-print("TEXELS", len(hit) / TEX**2, flush=True)
-
-# ---- colours
-col, kind = np.zeros((len(T), 3)), np.zeros(len(T), np.uint8)
-
-
-def paint(i):
-    col[i], kind[i] = colours(T[i])
-
-
-by_block(T, paint)
-full = np.zeros((TEX * TEX, 4), np.float32)
-full[:, 3] = 1
-full[:, :3] = col.mean(0)
-full[hit, :3] = col
-picture = bpy.data.images.new("colour", TEX, TEX)
-picture.colorspace_settings.name = "sRGB"
-picture.pixels.foreach_set(full.ravel())
-picture.update()
-picture.pack()
-all_kinds = np.zeros(TEX * TEX, np.uint8)
-all_kinds[hit] = kind
-np.savez_compressed(KINDS, kind=all_kinds.reshape(TEX, TEX)[::-1])
-for x in (where, add, glow, target):
-    nodes.remove(x)
-target = nodes.new("ShaderNodeTexImage")
-target.image = picture
-links.new(target.outputs["Color"], shine.inputs["Base Color"])
-links.new(shine.outputs[0], out.inputs[0])
-bpy.ops.object.select_all(action="DESELECT")
+bpy.context.view_layer.objects.active = o
 o.select_set(True)
-bpy.ops.export_scene.gltf(filepath=OUT, export_format="GLB", export_yup=True, export_image_format="JPEG", export_jpeg_quality=96, use_selection=True)
-lo, hi = P.min(0), P.max(0)
-print("DONE", lo.round(3), hi.round(3), "middle", ((lo + hi) / 2).round(4), "scale", 1.9 / (hi[2] - lo[2]))
+bpy.ops.export_scene.gltf(filepath=OUT, export_format="GLB", export_yup=True, use_selection=True)
+print("DONE", P.min(0).round(3), P.max(0).round(3))

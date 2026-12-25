@@ -85,7 +85,20 @@ const legs: Pose = [-34, -48, 40, -8],
   lash: Pose = [38, -14, 88, 76, -70, -40, -42, -58, 58, -4, 0, 0],
   roar: Pose = [-24, -40, 118, 196, -112, -190, -34, -28, 34, 2, 0, 0],
   /** Hand over his shoulder, as far down his back as it goes. */
-  itch = (k: number): Pose => [12 + k * 3, 16 - k * 6, 170 + k * 6, 316 + k * 14, 6, 40, -22, -36, 26, -8, 0, 0],
+  itch = (k: number): Pose => [
+    12 + k * 3,
+    16 - k * 6,
+    170 + k * 6,
+    316 + k * 14,
+    6,
+    40,
+    -22,
+    -36,
+    26,
+    -8,
+    0,
+    0,
+  ],
   // the victim, before and after
   hung: Pose = [4, -26, 150, 200, -140, -190, 20, -34, -8, -44, 0, 0],
   kicking: Pose = [-4, -30, 128, 190, -120, -176, -24, -70, 46, -10, 0, 0],
@@ -317,7 +330,12 @@ const backboneCut = (P: Record<string, Pose>): Cut => {
             thump(q, q.gut.x, 0.6);
           },
         ],
-        ...times([260, 274, 288], (q) => q.snd.play([['spine', 0.45], ['saw', 0.2, 0.03]])),
+        ...times([260, 274, 288], (q) =>
+          q.snd.play([
+            ['spine', 0.45],
+            ['saw', 0.2, 0.03],
+          ]),
+        ),
         [266, (q) => q.cry('own', 'grunt')],
         [303, (q) => q.cry('own', 'yell')],
       ],
@@ -421,7 +439,16 @@ const helping = (P: Record<string, Pose>): Cut => ({
     shots: [
       { at: 0, zoom: 1.2, orbit: 0.35, on: 0.5, h: 220, to: { orbit: 0.1, zoom: 1.05, h: 280 } },
       // their face, upside down, on the way up
-      { at: 22, zoom: 3, orbit: -0.4, on: 1, look: 'head', cut: true, ease: 0.6, to: { zoom: 3.5, roll: 0.12 } },
+      {
+        at: 22,
+        zoom: 3,
+        orbit: -0.4,
+        on: 1,
+        look: 'head',
+        cut: true,
+        ease: 0.6,
+        to: { zoom: 3.5, roll: 0.12 },
+      },
       { at: 38, zoom: 1, orbit: -0.35, on: 0.3, h: 360, rise: -260, cut: true, to: { h: 400, orbit: -0.15 } },
       // the last thing they see
       {
@@ -438,7 +465,7 @@ const helping = (P: Record<string, Pose>): Cut => ({
       {
         at: HEAVES[2] - 2,
         zoom: 1.5,
-        orbit: -0.4,
+        orbit: 0.6,
         on: 0,
         look: 'head',
         h: 70,
@@ -460,16 +487,39 @@ const helping = (P: Record<string, Pose>): Cut => ({
       {
         at: 158,
         zoom: 2.4,
-        orbit: -0.35,
+        orbit: 0.62,
         on: 0,
         look: 'head',
+        // he is bent over it
+        rise: -90,
         cut: true,
         ease: 0.3,
         to: { zoom: 2.7, roll: 0.08 },
       },
       { at: BURP - 8, zoom: 1.05, orbit: 0.2, on: 0, ahead: 190, h: 200, rise: -60, cut: true, ease: 0.3 },
-      { at: 256, zoom: 3, orbit: 0.42, on: 0, look: 'head', h: -6, ahead: 12, cut: true, ease: 0.5, to: { zoom: 3.4, orbit: 0.25 } },
-      { at: 294, zoom: 1.2, orbit: 0.3, on: 0, ahead: 130, h: 200, rise: -130, cut: true, to: { orbit: 0.1 } },
+      {
+        at: 256,
+        zoom: 3,
+        orbit: 0.85,
+        on: 0,
+        look: 'head',
+        h: -6,
+        ahead: 12,
+        cut: true,
+        ease: 0.5,
+        to: { zoom: 3.4, orbit: 0.7 },
+      },
+      {
+        at: 294,
+        zoom: 1.2,
+        orbit: 0.3,
+        on: 0,
+        ahead: 130,
+        h: 200,
+        rise: -130,
+        cut: true,
+        to: { orbit: 0.1 },
+      },
     ],
     cues: [
       [10, (q) => q.snd.play([['grab', 0.9]])],
@@ -609,26 +659,27 @@ const helping = (P: Record<string, Pose>): Cut => ({
       k = n - BURP;
     return stick.concat(
       (
-      [
-        ['skull', 300, 34, 60, 1.25, 26],
-        ['bone', 380, 42, 10, 1.1, 8],
-        ['bone', 210, 37, 100, 1, 8],
-        ['bone', 455, 48, 70, 1.2, 8],
-        ['bone', 260, 30, -50, 1, 8],
-      ] as const
-    ).map(([id, far, fly, z, s, low], i) => {
-      const q = Math.min(1, k / fly);
-      return {
-        id,
-        x: x0 + dir * far * q,
-        y: -(300 * (1 - q) + 520 * q * (1 - q)) - low * q,
-        z: z * q,
-        s,
-        rz: i ? 1.5 * i + q * 9 : -0.25 - (1 - q) * 9,
-        // it ends up looking at whoever is watching
-        ry: i ? i : -Math.PI / 2 - dir * 0.45,
-      };
-    }));
+        [
+          ['skull', 300, 34, 60, 1.25, 26],
+          ['bone', 380, 42, 10, 1.1, 8],
+          ['bone', 210, 37, 100, 1, 8],
+          ['bone', 455, 48, 70, 1.2, 8],
+          ['bone', 260, 30, -50, 1, 8],
+        ] as const
+      ).map(([id, far, fly, z, s, low], i) => {
+        const q = Math.min(1, k / fly);
+        return {
+          id,
+          x: x0 + dir * far * q,
+          y: -(300 * (1 - q) + 520 * q * (1 - q)) - low * q,
+          z: z * q,
+          s,
+          rz: i ? 1.5 * i + q * 9 : -0.25 - (1 - q) * 9,
+          // it ends up looking at whoever is watching
+          ry: i ? i : -Math.PI / 2 - dir * 0.45,
+        };
+      }),
+    );
   },
 });
 
@@ -645,10 +696,29 @@ export const cuts: Cuts = (_, P) => ({
         mid = between(a, b, 0.5),
         z = (a.z + b.z) / 2;
       if (n < WISHED)
-        return [{ id: 'wishbone', x: mid.x, y: mid.y - 34, z, s: Math.max(0.55, Math.hypot(a.x - b.x, a.z - b.z) / 68), ry: Math.atan2(a.z - b.z, a.x - b.x) * -1 }];
+        return [
+          {
+            id: 'wishbone',
+            x: mid.x,
+            y: mid.y - 34,
+            z,
+            s: Math.max(0.55, Math.hypot(a.x - b.x, a.z - b.z) / 68),
+            ry: Math.atan2(a.z - b.z, a.x - b.x) * -1,
+          },
+        ];
       return [
         { id: 'wishLong', ...a, rz: own.face * 0.2, s: 0.8 },
-        ...(n < WISHED + 40 ? [{ id: 'wishShort' as const, x: b.x, y: b.y + ramp(n, WISHED + 12, WISHED + 40) * 90, z: b.z, s: 0.8 }] : []),
+        ...(n < WISHED + 40
+          ? [
+              {
+                id: 'wishShort' as const,
+                x: b.x,
+                y: b.y + ramp(n, WISHED + 12, WISHED + 40) * 90,
+                z: b.z,
+                s: 0.8,
+              },
+            ]
+          : []),
       ];
     },
     act: {
@@ -691,8 +761,27 @@ export const cuts: Cuts = (_, P) => ({
           to: { zoom: 2.8, orbit: 0.2, roll: 0.08 },
         },
         // from one face to the other
-        { at: 96, zoom: 3.2, orbit: -0.4, on: 1, look: 'head', cut: true, ease: 0.5, to: { zoom: 3.8, roll: -0.08 } },
-        { at: 116, zoom: 2.7, orbit: 0.4, on: 0, look: 'head', h: -8, cut: true, ease: 0.5, to: { zoom: 3.2 } },
+        {
+          at: 96,
+          zoom: 3.2,
+          orbit: -0.4,
+          on: 1,
+          look: 'head',
+          cut: true,
+          ease: 0.5,
+          to: { zoom: 3.8, roll: -0.08 },
+        },
+        {
+          at: 116,
+          zoom: 2.7,
+          orbit: 0.4,
+          on: 0,
+          look: 'head',
+          h: -8,
+          cut: true,
+          ease: 0.5,
+          to: { zoom: 3.2 },
+        },
         { at: 134, zoom: 0.98, orbit: 0, on: 0.5, h: 320, rise: -80, cut: true, ease: 0.3 },
         {
           at: WISHES,
@@ -705,8 +794,28 @@ export const cuts: Cuts = (_, P) => ({
           to: { orbit: 0.2, zoom: 1.9 },
         },
         // eyes shut, lips moving
-        { at: 216, zoom: 2.5, orbit: 0.4, on: 0, look: 'head', h: -26, ahead: 26, cut: true, ease: 0.5, to: { zoom: 2.9, orbit: 0.3 } },
-        { at: WISHED + 16, zoom: 1.5, orbit: 0.3, on: 0, h: 240, rise: -170, cut: true, to: { orbit: 0, zoom: 1.7 } },
+        {
+          at: 216,
+          zoom: 2.5,
+          orbit: 0.7,
+          on: 0,
+          look: 'head',
+          h: -26,
+          ahead: 26,
+          cut: true,
+          ease: 0.5,
+          to: { zoom: 2.9, orbit: 0.6 },
+        },
+        {
+          at: WISHED + 16,
+          zoom: 1.5,
+          orbit: 0.3,
+          on: 0,
+          h: 240,
+          rise: -170,
+          cut: true,
+          to: { orbit: 0, zoom: 1.7 },
+        },
       ],
       cues: [
         [
@@ -764,7 +873,14 @@ export const cuts: Cuts = (_, P) => ({
         [150, (q) => q.snd.play([['gush', 0.7]])],
         [186, (q) => q.snd.play([['squish', 0.5]])],
         [212, (q) => q.snd.hush(0.5)],
-        [WISHED, (q) => q.snd.play([['snap', 0.9], ['click', 0.5, 0.02]])],
+        [
+          WISHED,
+          (q) =>
+            q.snd.play([
+              ['snap', 0.9],
+              ['click', 0.5, 0.02],
+            ]),
+        ],
         [WISHED + 24, (q) => q.cry('own', 'laugh')],
         [WISHED + 40, (q) => q.cry('own', 'yell')],
       ],

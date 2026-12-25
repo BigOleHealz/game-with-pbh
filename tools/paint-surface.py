@@ -77,10 +77,12 @@ start = view.get("byteOffset", 0)
 maps = np.load(MAPS)
 hit, pos = maps["hit"], maps["pos"]
 picture = Image.open(io.BytesIO(blob[start : start + view["byteLength"]])).convert("RGB").resize(hit.shape[::-1])
-colour = np.asarray(picture) / 255
-look = lab(colour)
 side, front, up = abs(pos[..., 0]), -pos[..., 1], pos[..., 2]
 rules = json.load(open(RULES))
+made = np.load(rules["kinds"]) if "kinds" in rules else {}
+# in the model's own picture, or painted by the script that sculpted it
+colour = made["colour"][::-1] / 255 if "colour" in made else np.asarray(picture) / 255
+look = lab(colour)
 
 # Each texel is whichever allowed material has the nearest colour, then takes the majority of its neighbours.
 best = np.full(hit.shape, np.inf)
@@ -98,7 +100,7 @@ for rule in rules["parts"]:
         kind[nearer] = NAMES.index(rule["kind"])
 # a fighter sculpted by a script already knows what everything is made of
 if "kinds" in rules:
-    kind = np.load(rules["kinds"])["kind"][::-1].astype(int)
+    kind = made["kind"][::-1].astype(int)
     kind = kind[np.ix_(*(np.arange(n) * kind.shape[i] // n for i, n in enumerate(hit.shape)))]
 kind = np.stack([nd.uniform_filter(((kind == i) & hit).astype(np.float32), 7) for i in range(len(NAMES))], -1).argmax(-1)
 skin, hair = hit & (kind == SKIN), hit & (kind == HAIR)

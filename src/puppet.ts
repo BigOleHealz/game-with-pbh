@@ -248,6 +248,7 @@ const dress = {
       // each colour of theirs has one that takes its place, and keeps its light and dark
       vec3 c = diffuseColor.rgb;
       float light = grey(c), warm = smoothstep(.45, .7, (c.r - c.b) / max(c.r, .004)) * step(c.g * .9, c.r);
+      if (DYED_CLOTH) warm *= smoothstep(.3, .5, c.g / max(c.r, .004)); // old blood stays blood
       vec3 to = DYED_SKIN ? mix(dyes[0] * light * 3.6, dyes[1] * light * 4.2, warm) : mix(DYED_CLOTH ? dyes[2] * (.15 + light * 1.7) : c, dyes[1] * light * 4.2, warm);
       diffuseColor.rgb = to;
     }
