@@ -100,6 +100,15 @@ test('results offer a rematch, other fighters and the main menu', async ({ page 
   });
   await run(page, (w) => { w.key('Enter'); w.key('Space'); w.step(200); });
   expect(await end()).toBe(true);
+  // the winner stands clear of the text, which keeps to the left
+  const [x, y] = await run(page, (w) => {
+    const { cam, views, sim } = w.g, { head } = views[sim.winner].j;
+    return cam.toScreen(head.x, head.y);
+  });
+  expect(x).toBeGreaterThan(0.55);
+  expect(x).toBeLessThan(0.92);
+  expect(y).toBeGreaterThan(0.5);
+  expect(y).toBeLessThan(1);
   expect(await run(page, (w) => { w.key('Enter'); return [w.g.screen, w.g.sim.phase]; })).toEqual(['fight', 'intro']);
   await end();
   expect(await run(page, (w) => { w.key('ArrowDown'); w.key('Enter'); return [w.g.screen, w.g.mode, w.g.locked]; })).toEqual(['select', '1p', [false, false]]);

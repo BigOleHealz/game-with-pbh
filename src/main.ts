@@ -6,7 +6,7 @@ import { Awards, type Award } from './awards.ts';
 import { Camera, H, W, type Aim } from './camera.ts';
 import { FighterView } from './fighterView.ts';
 import { STUFF, duckFor } from './blow.ts';
-import { frame, reel, type Reel } from './cinema.ts';
+import { frame, reel, victor, type Reel } from './cinema.ts';
 import { endingOf, LINES_AT, OVER } from './endings.ts';
 import { Fx, type Drop } from './fx.ts';
 import { Hud } from './hud.ts';
@@ -1242,8 +1242,10 @@ export class Game {
     }
     const [a, b] = s.f,
       fin = s.phase === 'finisher' || s.phase === 'dizzy',
-      shot = this.aim(),
+      over = this.screen === 'fight' && s.phase === 'end',
+      shot = over ? victor(s, this.views[s.winner], this.cam.x) : this.aim(),
       cx = this.cam.follow(s, this.t, this.calm, shot);
+    this.cam.aside = over ? this.cam.aside + (1 - this.cam.aside) * 0.08 : 0;
     // another camera, which nobody has bled on yet
     if (shot?.cut) this.fx.lens.length = 0;
     // mind-bending
