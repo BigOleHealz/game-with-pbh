@@ -223,3 +223,69 @@ export const snooze: Basics = {
     hands: 'splay',
   },
 };
+
+/** Both paws, reaching. */
+const HUG: Pose = [96, 92, 88, 84];
+/** Tucked in behind the teeth. */
+const TUCKED: Pose = [40, 120, 40, 116];
+
+/** Arms far too short to box with, so the rest of the body comes along. */
+export const nibbles: Basics = {
+  lp: {
+    wind: [-4, -6, 150, 176, 40, 100, -26, -48, 30, -12, 0, 0],
+    hit: [34, -16, 84, 74, 30, 90, -40, -58, 54, -4, 0, 0],
+    hands: 'splay',
+  },
+  // jaws open, both arms out, off the floor
+  hp: {
+    wind: [30, -14, -50, -10, -40, 0, -40, -84, 44, -60, 0, 0],
+    hit: [34, -40, ...HUG, -30, -62, -44, -80, 24, 0],
+    follow: [24, 14, ...HUG, 60, -10, 50, -20, 10, 0],
+    still: true,
+    hands: 'splay',
+  },
+  // both feet
+  lk: {
+    wind: [10, 0, ...TUCKED, 110, -30, 104, -40, 0, 0],
+    hit: [-50, 44, -40, 0, -56, -20, 92, 92, 84, 84, -14, 0],
+    still: true,
+    hands: 'splay',
+  },
+  cl: {
+    wind: [30, -20, -20, 30, -10, 40, ...CROUCH, 0, 0],
+    hit: [66, -52, 40, 26, 34, 20, -44, -70, 40, -60, 0, 0],
+    still: true,
+    hands: 'splay',
+  },
+  // straight up, ears first
+  chp: {
+    wind: [44, 10, -40, -20, -30, -10, ...CROUCH, 0, 0],
+    hit: [-4, -12, -30, -16, 24, 10, -10, -30, 6, -24, 0, 0],
+    still: true,
+  },
+  // goes flat, and the legs go round
+  clk: {
+    wind: [40, -20, 50, 60, 40, 50, ...CROUCH, 0, 0],
+    hit: [-62, 50, -50, -80, -30, -70, 84, 86, 70, 60, 0, 0],
+    still: true,
+    hands: 'splay',
+  },
+  alp: {
+    wind: [0, -6, 150, 180, 60, 110, 20, -56, 60, -46, 0, 0],
+    hit: [44, -26, 70, 60, 20, 80, -14, -64, 40, -60, 0, 0],
+    hands: 'splay',
+  },
+  alk: {
+    wind: [10, 0, ...TUCKED, 100, -40, 96, -46, 0, 0],
+    hit: [-30, 30, 130, 150, 120, 140, 66, 60, 52, 46, 0, 0],
+    still: true,
+    hands: 'splay',
+  },
+  // teeth first, straight down
+  ahp: {
+    wind: [-26, -30, 160, 190, 150, 180, 10, -60, 30, -70, 0, 0],
+    hit: [30, -44, 60, 40, 52, 34, -50, -70, -34, -60, 44, 0],
+    still: true,
+    hands: 'splay',
+  },
+};

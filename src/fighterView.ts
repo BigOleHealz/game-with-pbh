@@ -80,6 +80,8 @@ const LIMP: Record<Expr, number> = {
 
 /** From the ankle to the floor, on a drawing of a standing foot. */
 const ANKLE = 13;
+/** How tall somebody tiny makes themselves when they are frightened, as the rules measure height. */
+const PUFFED = 300;
 
 /** Drops that a cutscene can put on someone before most of the rest run off. */
 const SOAKED = 45;
@@ -171,6 +173,8 @@ export class FighterView {
   peek: Peek | null = null;
   /** Something has gone right through them, and left a hole. */
   hollow = false;
+  /** Swollen up to this many times their size. Someone tiny does it like a cat, for as long as a scene has hold of them. */
+  puff = 1;
   /** Past feeling anything, though they may still be on their feet. */
   spent = false;
   /** The face a scene has asked for. */
@@ -527,6 +531,10 @@ export class FighterView {
     this.weigh(f);
     this.wind(f, t, k);
     if (f.rot) this.pose[10] = f.rot;
+    else if (f.st === 'attack' && f.mv) {
+      const m = moveOf(this.ch, f.mv, f.amp);
+      if (m.roll && f.t > m.s - 4 && f.t < m.s + m.a + 5) this.pose[10] = ((f.t - m.s) * 34) % 360;
+    }
     this.body = this.pose;
     this.face = f.face;
     this.filmed = f.lock > 0 || s.phase === 'finisher';
@@ -557,6 +565,9 @@ export class FighterView {
     this.shadow = clamp(1 + f.y / 500);
     if (this.j) this.been.push(this.j);
     if (this.been.length > 2) this.been.shift();
+    const small = clamp(PUFFED / CHARS[this.ch].height, 1, 1.4),
+      caught = f.st === 'held' || (f.st === 'dizzy' && s.phase === 'dizzy') || this.filmedAsVictim(f, s);
+    this.puff += ((caught ? small : 1) - this.puff) * 0.3;
     if (this.footing) this.settle(f, s, t);
     this.solve(f);
     const a = f.st === 'attack' && f.mv ? moveOf(this.ch, f.mv, f.amp) : null;
@@ -566,6 +577,10 @@ export class FighterView {
       (f.st === 'finish' && !!swing && s.pt > swing[0] && s.pt < swing[1]);
     this.trail.push({ ...this.look.trail(this.j), on });
     if (this.trail.length > 9) this.trail.shift();
+  }
+
+  private filmedAsVictim(f: Fighter, s: Sim) {
+    return (s.phase === 'finisher' || s.phase === 'end') && !s.drawn && f.id !== s.winner;
   }
 
   /** What has just happened to them: turned round, landed, or hit the floor. */
@@ -635,7 +650,7 @@ export class FighterView {
     const upright = !f.rot && Math.abs(p[10]) < 22 && Math.abs(to[10]) < 22 && !scene && !lying,
       m = f.st === 'attack' && f.mv ? moveOf(this.ch, f.mv, f.amp) : null,
       hit = m && look.attacks[f.mv!],
-      on = upright && f.y >= 0 && !['launched', 'splat', 'roll'].includes(f.st),
+      on = upright && f.y >= 0 && !m?.leap && !m?.roll && !['launched', 'splat', 'roll'].includes(f.st),
       walk = f.st === 'walk' && f.vx ? (f.vx * f.face > 0 ? 1 : -1) : 0,
       // the hips move over the feet, not with them
       hipX = f.x + (this.lunge + recoil.give.x) * f.face,
@@ -703,7 +718,7 @@ export class FighterView {
       const at = ankle(q, f.face),
         dx = at.x - hipX - look.hips[i] * f.face;
       if (footing.down(i) || walk)
-        top = Math.min(top, Math.sqrt(Math.max(60 ** 2, long ** 2 - dx * dx)) + at.up + ANKLE + 10);
+        top = Math.min(top, Math.sqrt(Math.max(Math.min(60, long * 0.5) ** 2, long ** 2 - dx * dx)) + at.up + ANKLE + 10);
     });
     if (f.y >= 0) {
       const sink = this.low - top;
@@ -777,6 +792,8 @@ export class FighterView {
         if (f.t < m.s - 1) [to, rate] = [-20, 0.2];
         else if (f.t < m.s + m.a + m.r * 0.45) [to, rate] = [(m.adv ?? 0) > 9 ? 6 : 15, 0.7];
       }
+      if (m.leap && f.t < m.s + m.a + m.r * 0.4)
+        [to, rate] = f.t < m.s - 3 ? [-m.leap * 0.3, 0.3] : [m.leap, f.t < m.s + m.a + 2 ? 0.55 : 0.1];
       if (out && !m.rest) fast = big ? 1 : 0.5;
     } else if (f.lock || ['finish', 'throw', 'hurl', 'smash'].includes(f.st))
       // cutscenes are seen from close by, where a long smear is all there would be to see
@@ -990,11 +1007,11 @@ export class FighterView {
     };
     for (const key of Object.keys(j) as (keyof Joints)[]) {
       const q = j[key],
-        x = q.x * c - q.y * n,
-        y = q.x * n + q.y * c;
+        x = (q.x * c - q.y * n) * this.puff,
+        y = (q.x * n + q.y * c) * this.puff;
       j[key] = { x: f.x + (x + this.lunge + this.recoil.give.x) * s, y };
       const r = rad2[key];
-      if (r) low = Math.max(low, y + r);
+      if (r) low = Math.max(low, y + r * this.puff);
     }
     const seen = new Set<Pt>(),
       height = this.hips === undefined ? low - f.y - f.lift : this.hips;

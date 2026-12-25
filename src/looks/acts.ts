@@ -251,6 +251,72 @@ export const stache: Character = {
   },
 };
 
+const sit: Pose = [-6, -4, 26, 60, 30, 64, 78, -10, 70, -16, 0, 0],
+  beam: Pose = [-4, -16, 40, 120, 44, 124, -10, -18, 14, -4, 0, 0],
+  lick: Pose = [10, 18, 78, 168, 20, 80, -14, -34, 24, -10, 0, 0],
+  chomp = (up: number): Pose => [28, up, 74, 126, 66, 120, -20, -46, 34, -14, 0, 0];
+/** Sweetness itself, until something is within reach. */
+export const nibbles: Character = {
+  idle: [10, -8, 30, 92, 48, 104, -20, -44, 28, -14, 0, 0],
+  walk: [16, -10, 34, 84, 50, 96, 0, 0, 0, 0, 0, 0],
+  jump: [22, -12, 96, 120, 84, 112, 40, -60, 70, -50, 0, 0],
+  faces: {
+    // all smiles
+    cool: { near: 0.55, far: 0.55, wide: 0.35, arch: 0.25, brow: 0.2 },
+    smug: { near: 1.1, far: 1.1, wide: 0.9, open: 0.2, bite: 1, lids: 0.1 },
+    rage: { open: 1.1, bite: 0, lids: 0.55, wide: 0.4 },
+    strain: { open: 0.3, bite: 1, wide: 0.9, near: 0.5, far: 0.5 },
+    yawn: { open: 1.15, wide: 0.1 },
+  },
+  acting: {
+    gait: {
+      // scurries, with a waddle in it
+      stride: 92,
+      duty: 0.52,
+      apart: 20,
+      wide: 20,
+      lift: 13,
+      heel: 18,
+      bob: 5,
+      tip: 9,
+      turn: 10,
+      arms: 12,
+      nod: 4,
+    },
+    breath: { speed: 0.13, by: [1.5, 2, 5, 6, 4, 6, 2, -3, -2, -3, 0, 0] },
+    // washes a paw, then remembers who is watching
+    fidget: [
+      [14, lick, 0.25, { face: 'smug', touch: [0, 40, -22, 30], hands: ['open', 'open'] }],
+      [24, [14, 26, 78, 168, 20, 80, -14, -34, 24, -10, 0, 0], 0.3, { touch: [0, 40, -8, 30], fist: 0.3 }],
+      [34, lick, 0.3, { touch: [0, 40, -22, 30], fist: 0.3 }],
+      [52, [-4, -18, 20, 40, 20, 40, -14, -30, 20, -8, 0, 0], 0.2, { face: 'cool', fist: 0.1 }],
+      [74, [30, -30, 70, 60, 66, 56, -24, -50, 34, -14, 0, 0], 0.35, { face: 'rage', hands: 'splay' }],
+    ],
+    win: [
+      [20, chomp(10), 0.3, { face: 'strain', fist: 0.6 }],
+      [30, chomp(-8), 0.45, { face: 'rage', fist: 0.6 }],
+      [40, chomp(12), 0.5, { face: 'strain', fist: 0.6 }],
+      [50, chomp(-8), 0.45, { face: 'rage', fist: 0.6 }],
+      [60, chomp(12), 0.5, { face: 'strain', fist: 0.6 }],
+      // and butter wouldn't melt
+      [130, beam, 0.16, { face: 'cool', hands: 'open' }],
+      [190, sit, 0.12, { face: 'cool', hands: 'open' }],
+      [214, [-6, 12, 78, 168, 30, 64, 78, -10, 70, -16, 0, 0], 0.2, { touch: [0, 40, -16, 30], fist: 0.3 }],
+      [260, sit, 0.12, { face: 'smug', hands: 'open' }],
+    ],
+    again: 130,
+    // paws in the air, one last twitch
+    loss: [
+      [18, BACK, 0.4],
+      [40, [-4, -20, 100, 150, 96, 146, 70, 20, 60, 10, -89, 0], 0.3, { face: 'dead', fist: 0.4 }],
+      [48, [4, -10, 80, 120, 110, 160, 90, 40, 50, 0, -89, 0], 0.6, { face: 'hurt', fist: 0 }],
+      [400, [-4, -24, 104, 150, 90, 140, 64, 14, 70, 20, -89, 0], 0.2, { face: 'dead', fist: 0.4 }],
+    ],
+    // big wet eyes
+    beg: [4, -14, 64, 132, 58, 128, -10, -26, 16, -8, 0, 0],
+  },
+};
+
 const stretch: Pose = [-12, -26, 150, 226, 146, 222, -12, -10, 14, 2, 0, 0];
 /** Half asleep at the best of times. */
 export const snooze: Character = {

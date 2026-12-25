@@ -14,6 +14,10 @@ export interface ModelLook {
   height: number;
   /** Where the sleeves end, in model units from the middle of the body. Arms below this are bare skin. */
   sleeve: number;
+  /** Fur from head to toe: the second player's is dyed all over. */
+  coat?: boolean;
+  /** What a portrait shows: how high up the eyes are, and half its height. In model units. */
+  bust?: { eyes: number; half: number };
   /** Skin that shows through torn clothes, if it differs from the shared one. */
   skin?: string;
   /** rim, glow and glow2 light the fighter. a dyes the second player's clothes. */
@@ -126,7 +130,7 @@ export function modelLook(m: Puppet, d: ModelLook): Look {
 
   function bust(v: FighterView, face: number, density: number) {
     const rage = v.expr === 'rage',
-      half = px(0.28),
+      half = px(d.bust?.half ?? 0.28),
       size = Math.min(1600, Math.ceil(half * 2 * density)),
       key = [v.pal === look.pal[1], face, v.expr, size, Math.round(v.dmg * 5), v.wounds.key].join();
     let c = busts.get(key);
@@ -136,7 +140,7 @@ export function modelLook(m: Puppet, d: ModelLook): Look {
         pose,
         face,
         hip: { x: 0, y: 0 },
-        mid: { x: face * px(0.03), y: -px(0.795) }, // about eye level
+        mid: { x: face * px(0.03), y: -px(d.bust?.eyes ?? 0.795) }, // about eye level
         half,
         density: size / half / 2,
         dmg: v.dmg * 0.8,
@@ -147,6 +151,7 @@ export function modelLook(m: Puppet, d: ModelLook): Look {
         hold: [HANDS.fist, HANDS.fist],
         gaze: [9, 0],
         alt: v.pal === look.pal[1],
+        coat: d.coat,
         sleeve: d.sleeve,
         rim: v.pal.rim,
         tint: v.pal.a,
@@ -182,6 +187,7 @@ export function modelLook(m: Puppet, d: ModelLook): Look {
     hold: v.grasp,
     gaze: v.gaze,
     alt: v.pal === look.pal[1],
+    coat: d.coat,
     sleeve: d.sleeve,
     rim: v.pal.rim,
     tint: v.pal.a,

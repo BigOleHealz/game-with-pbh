@@ -83,7 +83,7 @@ export function planOf(id: PlanId, rest: Rest, joints: readonly string[], joint:
       0.8 * rest.chest.y + 0.2 * rest.neck.y,
       0.5 * rest.spine.y + 0.5 * rest.chest.y,
       rest.pelvis.y + 0.02,
-      -0.21,
+      rest.pelvis.y + (rest.shinL.y - rest.pelvis.y) * 0.467,
       rest.shinL.y + 0.02,
       0.5 * (rest.shinL.y + rest.footL.y),
     ];

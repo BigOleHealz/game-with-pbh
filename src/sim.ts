@@ -1647,6 +1647,11 @@ export class Sim {
     f.pips = opened || out ? 0 : Math.min(trait.max, had + (v.awake && trait.kind === 'drowsy' ? 0 : adds));
     if (f.pips > had && trait.kind === 'drowsy') f.pipT = 0;
     if (opened || out) this.ev.push({ e: 'trait', who: f.id, x, y });
+    if (trait.kind === 'hunger' && f.pips >= trait.max) {
+      f.pips = 0;
+      f.hp = Math.min(100, f.hp + trait.worth!);
+      this.ev.push({ e: 'trait', who: f.id, x: f.x, y: f.y - CHARS[f.ch].height * 0.6 });
+    }
     // every cut opened at once throws them up, and a last strike sends them into the wall
     const up = m.up ?? (opened && opened >= trait.max ? 15 : 0),
       air = v.y < 0 || v.st === 'launched',

@@ -14,6 +14,7 @@ const MARKS: Record<Trait['kind'], string> = {
   count: '#ffffff',
   temper: '#ff5a1f',
   drowsy: '#b48aff',
+  hunger: '#ff7ac0',
 };
 
 export function text(

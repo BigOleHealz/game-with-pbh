@@ -5,6 +5,7 @@ import type { C2, Palette } from '../rig.ts';
 import type { Poses } from '../ultimates/show.ts';
 import { show as ace } from '../ultimates/ace.ts';
 import { show as dusty } from '../ultimates/dusty.ts';
+import { show as nibbles } from '../ultimates/nibbles.ts';
 import { show as snooze } from '../ultimates/snooze.ts';
 import { show as stache } from '../ultimates/stache.ts';
 import * as acts from './acts.ts';
@@ -67,6 +68,31 @@ const PILLOW: Poses = [
   [202, [58, 20, 34, 16, 28, 12, 30, -62, -20, -70, 0, 0], 0.14],
   [222, [-10, -20, 44, 128, 40, 122, ...EASY], 0.16],
   [330, [10, 34, 44, 158, 38, 152, ...EASY], 0.08],
+];
+
+/** Bites, from wherever they are. */
+const FEEDING: Poses = [
+  [38, [12, -10, 40, 100, 50, 110, -20, -44, 28, -14, 0, 0], 0.2],
+  ...[44, 58, 72, 86].flatMap((at, i): Poses => [
+    [at - 2, [-14, -30, -40, 0, -30, 10, -40, -84, 44, -60, 0, 0], 0.55],
+    [at + 6, [44 - i * 6, -34, 90, 84, 84, 78, -40, -60, 50, -10, 0, 0], 0.85],
+  ]),
+  // and stands there, chewing, while they work out what has happened
+  ...Array.from({ length: 7 }, (_, i): Poses[number] => [
+    100 + i * 6,
+    [6, i % 2 ? 6 : -8, 60, 130, 56, 126, -14, -34, 22, -10, 0, 0],
+    0.4,
+  ]),
+  [176, [-2, -14, 30, 60, 26, 56, -14, -30, 20, -8, 0, 0], 0.2],
+  // seconds
+  [200, [56, 10, 40, 30, 36, 26, ...CROUCH, 0, 0], 0.18],
+  [226, [-8, -34, 120, 150, 116, 146, -14, -30, 20, -8, 0, 0], 0.2],
+  ...Array.from({ length: 6 }, (_, i): Poses[number] => [
+    232 + i * 6,
+    [4, i % 2 ? 8 : -6, 62, 134, 58, 130, -14, -30, 20, -8, 0, 0],
+    0.4,
+  ]),
+  [330, [-4, -16, 40, 120, 44, 124, -10, -18, 14, -4, 0, 0], 0.16],
 ];
 
 /** A streak behind something thrown. */
@@ -476,6 +502,108 @@ export const MODELS = {
       c.fillStyle = '#c9b49a';
       c.beginPath();
       c.ellipse(-20, -7, 12, 5, 0.1, 0, 7);
+      c.fill();
+    },
+  },
+  nibbles: {
+    height: 233,
+    basics: basics.nibbles,
+    acting: acts.nibbles.acting,
+    faces: acts.nibbles.faces,
+    sleeve: -1,
+    coat: true,
+    bust: { eyes: 0.47, half: 0.56 },
+    skin: '#c98a8a',
+    pal: [
+      { a: '#d8ccb4', rim: '#ffd0e4', glow: '#ff7ac0', glow2: '#ff2a4a' },
+      { a: '#8f6ae0', rim: '#c8ffd8', glow: '#7affb0', glow2: '#2ac0ff' },
+    ],
+    poses: {
+      ...acts.stances(acts.nibbles),
+      crouch: [34, -20, 50, 100, 60, 104, ...CROUCH, 0, 0],
+      block: [6, 20, 100, 176, 92, 168, -28, -48, 30, -15, 0, 0],
+      dash: [52, -40, 40, 20, 60, 40, -50, -75, 70, 5, 0, 0],
+      win: [-4, -16, 40, 120, 44, 124, -10, -18, 14, -4, 0, 0],
+    },
+    attacks: {
+      // coughs it up
+      sp: {
+        wind: [-22, -30, 60, 130, 56, 126, -26, -44, 34, -16, 0, 0],
+        hit: [50, -30, -30, 0, -40, -10, -36, -56, 50, -6, 0, 0],
+        still: true,
+      },
+      fsp: {
+        wind: [44, 20, ...[60, 130, 56, 126], 100, -40, 96, -46, 0, 0],
+        hit: [58, 34, 80, 150, 76, 146, 128, -20, 124, -26, 0, 0],
+        still: true,
+      },
+      // up out of the floor with both claws
+      dsp: {
+        wind: [58, 20, 20, 10, 16, 6, ...CROUCH, 0, 0],
+        hit: [-6, -30, 164, 176, 150, 164, -14, -40, 10, -34, 0, 0],
+        still: true,
+        hands: 'splay',
+      },
+      bsp: {
+        wind: [36, -30, -70, -40, -60, -30, -46, -90, 50, -70, 0, 0],
+        hit: [30, -50, 104, 96, 96, 88, 50, -30, 40, -44, 20, 0],
+        follow: [30, 16, 96, 120, 90, 116, 60, -10, 50, -20, 10, 0],
+        still: true,
+        hands: 'splay',
+      },
+    },
+    throws: {
+      fwd: {
+        poses: [
+          [14, clinch, 0.35],
+          [21, [10, -20, 120, 110, 112, 104, 70, -20, 60, -30, 0, 0], 0.4],
+          ...[24, 31, 38].flatMap((at): Poses => [
+            [at, [24, -30, 110, 100, 104, 96, 80, -10, 70, -20, 0, 0], 0.75],
+            [at + 5, [-10, 10, 110, 100, 104, 96, 80, -10, 70, -20, 0, 0], 0.5],
+          ]),
+          [58, [-46, 34, -30, 0, -40, -10, 96, 90, 88, 84, 0, 0], 0.75],
+        ],
+        grips: [[0, 43, 'neck', 'both']],
+      },
+      back: {
+        poses: [
+          [14, clinch, 0.35],
+          [21, [40, -10, 70, 60, 64, 54, ...CROUCH, 0, 0], 0.4],
+          [27, hoist, 0.5],
+          [33, [-30, -20, 210, 230, 204, 224, -20, -40, 36, -10, 0, 0], 0.6],
+          [38, hoist, 0.5],
+          [44, [40, -10, 70, 60, 64, 54, ...CROUCH, 0, 0], 0.6],
+          [50, hoist, 0.5],
+          [60, [-30, -20, 210, 230, 204, 224, -20, -40, 36, -10, 0, 0], 0.6],
+        ],
+        grips: [[15, 55, 'foot', 'both']],
+      },
+    },
+    ultra: nibbles,
+    finisher: (t) => after(FEEDING, t),
+    // hair, and what else went down that day
+    drawShot(c, p, t) {
+      streak(c, p, t, 90, 26);
+      c.rotate(t * 0.3);
+      const s = new Path2D();
+      for (let i = 0; i < 18; i++) {
+        const a = (i / 18) * Math.PI * 2,
+          r = i % 2 ? 22 : 33 + (i % 3) * 4;
+        s[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r);
+      }
+      s.closePath();
+      inked(c, s, '#6b5648', 4);
+      c.lineWidth = 3;
+      c.strokeStyle = '#3a2a28';
+      c.stroke(new Path2D('M-18,-6 Q0,-20 16,-4 M-14,10 Q4,-2 18,12 M-6,18 Q2,6 12,18'));
+      inked(c, new Path2D('M-26,-14 L6,-2 L4,4 L-28,-8 Z'), '#efe6d0', 3);
+      c.fillStyle = '#fff';
+      c.beginPath();
+      c.arc(12, -10, 8, 0, 7);
+      c.fill();
+      c.fillStyle = '#1a0008';
+      c.beginPath();
+      c.arc(14, -10, 3.4, 0, 7);
       c.fill();
     },
   },

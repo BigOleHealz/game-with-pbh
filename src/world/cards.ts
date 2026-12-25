@@ -277,8 +277,15 @@ export class FighterBody {
 
   /** Turn and stretch a modelled fighter about their own middle, and swell or shrink their head. */
   private bend({ object, head }: Actor) {
-    const { warp, j } = this.view,
+    const { warp, j, puff } = this.view,
       { bones } = (object as SkinnedMesh).skeleton;
+    if (puff > 1.001) {
+      const by = new Matrix4()
+        .makeTranslation(j.hip.x, -j.hip.y, 0)
+        .scale(new Vector3(puff, puff, puff))
+        .multiply(new Matrix4().makeTranslation(-j.hip.x, j.hip.y, 0));
+      for (const b of bones) b.matrixWorld.premultiply(by);
+    }
     // a head that is off is cut off for real
     if (warp.head !== 1 && warp.head !== 0) {
       const s = Math.max(0.001, warp.head),

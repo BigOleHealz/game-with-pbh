@@ -874,6 +874,12 @@ export class Game {
         this.impact([1, 1, 3, 3]);
         snd.crash();
         break;
+      case 'hunger':
+        fx.ring(x, y, 150, glow);
+        fx.blood(x, y, this.sim.f[who].face, 22, 0.8, 2);
+        fx.gore.spill(x, y, this.sim.f[who].face, 2, 0.8, ['bone', 'tooth']);
+        snd.play([['gulp', 1]]);
+        break;
       case 'temper':
         fx.sparks(x, y, 1, 30, ['#fff', '#ff5a1f', '#ffd23a']);
         fx.sparks(x, y, -1, 30, ['#fff', '#ff5a1f', '#ffd23a']);
