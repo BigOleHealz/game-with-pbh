@@ -87,6 +87,8 @@ export function between(grade: number): Level {
     punish: mix(a.punish, b.punish),
     amp: mix(a.amp, b.amp),
     trick: mix(a.trick, b.trick),
+    // countering is all or nothing, so only a whole nightmare does it
+    ...(a.counter && { counter: true }),
   };
 }
 export function grade(r: Run) {
