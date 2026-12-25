@@ -15,6 +15,8 @@ export interface ModelLook {
   height: number;
   /** Where the sleeves end, in model units from the middle of the body. Arms below this are bare skin. */
   sleeve: number;
+  /** Whose fingers are a person's own: they get nails and creases, and lose what cutting them apart left behind. */
+  hands?: 'bare';
   /** The second player's clothes, trimmings, seams and hair each get a colour of their own. */
   dyes?: readonly string[];
   /** A sword, in the near hand. Poses say where it points. */

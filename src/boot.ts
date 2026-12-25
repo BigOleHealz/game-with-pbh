@@ -22,7 +22,9 @@ function notice(lines: string[]) {
 }
 
 async function loadModels() {
-  const urls = new Map(Object.entries(files).map(([path, url]) => [path.slice(path.lastIndexOf('/') + 1, -4), url]));
+  const urls = new Map(
+    Object.entries(files).map(([path, url]) => [path.slice(path.lastIndexOf('/') + 1, -4), url]),
+  );
   const [{ Puppet }, { modelLook }, { MODELS }] = await Promise.all([
     import('./puppet.ts'),
     import('./looks/model.ts'),
@@ -35,7 +37,10 @@ async function loadModels() {
       const url = urls.get(id);
       if (!url) return missing.push(id);
       try {
-        LOOKS[id as CharId] = modelLook(await Puppet.load(url, look.height), look);
+        LOOKS[id as CharId] = modelLook(
+          await Puppet.load(url, look.height, 'hands' in look ? look.hands : undefined),
+          look,
+        );
       } catch (e) {
         console.error(`Could not load ${id}'s model`, e);
         broken.push(id);
@@ -47,7 +52,8 @@ async function loadModels() {
   if (missing.length) lines.push(`Left out: ${list(missing)}. No 3D model in the models folder.`);
   if (broken.length) lines.push(`Left out: ${list(broken)}. The 3D model is out of date or damaged.`);
   // a published game never has the private models, so there it is not worth a message
-  if (lines.length && (import.meta.env.DEV || broken.length)) notice([...lines, 'Put the current files in the models folder, then reload.']);
+  if (lines.length && (import.meta.env.DEV || broken.length))
+    notice([...lines, 'Put the current files in the models folder, then reload.']);
 }
 
 await loadModels();
