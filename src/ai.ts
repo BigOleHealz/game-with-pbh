@@ -65,7 +65,17 @@ export const CPU: Record<Difficulty, Level> = {
     trick: 0.35,
   },
   hard: { skill: 0.7, see: 14, wait: [7, 9], idle: 0, guard: 0.65, punish: 0.6, amp: 0.45, trick: 0.7 },
-  nightmare: { skill: 1, see: 11, wait: [4, 5], idle: 0, guard: 0.92, punish: 0.95, amp: 0.65, trick: 1, counter: true },
+  nightmare: {
+    skill: 1,
+    see: 11,
+    wait: [4, 5],
+    idle: 0,
+    guard: 0.92,
+    punish: 0.95,
+    amp: 0.65,
+    trick: 1,
+    counter: true,
+  },
 };
 
 /** What can be seen of the opponent. It reaches a CPU with a level late. */
@@ -479,7 +489,9 @@ export class AI {
     this.blocked = f.st === 'block' && f.stun > 0;
     if (s.phase !== 'fight' || !(FREE.includes(f.st) || f.st === 'block')) return null;
     if (l.counter && was && !this.blocked && this.poke(o)) {
-      const b = (['chp', 'fsp', 'hp', 'lk'] as const).find((q) => !moveOf(f.ch, q).proj && d <= this.reach(f, o, q) - 5);
+      const b = (['chp', 'fsp', 'hp', 'lk'] as const).find(
+        (q) => !moveOf(f.ch, q).proj && d <= this.reach(f, o, q) - 5,
+      );
       if (b) {
         this.combo = new ComboPlayer([]);
         this.t = 6;
@@ -501,12 +513,12 @@ export class AI {
       FREE.includes(f.st)
     ) {
       const left = m.s + m.a + m.r - now;
-      const b = (l.counter && !m.proj ? (['hp', 'chp', 'fsp', 'lk', 'lp'] as const) : (['hp', 'lk', 'lp'] as const)).find(
-        (b) => {
-          const q = moveOf(f.ch, b);
-          return !q.proj && q.s < left && d <= this.reach(f, o, b);
-        },
-      );
+      const b = (
+        l.counter && !m.proj ? (['hp', 'chp', 'fsp', 'lk', 'lp'] as const) : (['hp', 'lk', 'lp'] as const)
+      ).find((b) => {
+        const q = moveOf(f.ch, b);
+        return !q.proj && q.s < left && d <= this.reach(f, o, b);
+      });
       if (b) {
         this.eager = false;
         const c = this.pick(f, () => s.rnd());
@@ -525,8 +537,8 @@ export class AI {
       this.plan = { ...i };
       return i;
     }
-    // jump a lower one, and come down closer to whoever threw it
-    if (over === 'jump' && f.st !== 'block' && d > 240 && s.rnd() < l.trick * 0.7) {
+    // jump a lower one, and come down closer to whoever threw it. One that counters mostly blocks: landing takes too long
+    if (over === 'jump' && f.st !== 'block' && d > 240 && s.rnd() < (l.counter ? 0.15 : l.trick * 0.7)) {
       const i = noInput();
       i.u = true;
       i[fwd] = true;
@@ -589,7 +601,10 @@ export class AI {
     fwd: 'l' | 'r',
     back: 'l' | 'r',
   ): boolean {
-    const mv = this.habit;
+    // two shots in five attacks is enough to come in on, for one that counters
+    const shooter =
+      this.level!.counter && this.quiet < 60 && this.seen.filter((q) => q === 'shot').length > 1;
+    const mv = shooter ? 'shot' : this.habit;
     if (!mv || mv === 'answer' || s.phase !== 'fight' || f.st === 'jump' || s.rnd() >= this.level!.trick)
       return false;
     if (mv === 'shot') {
