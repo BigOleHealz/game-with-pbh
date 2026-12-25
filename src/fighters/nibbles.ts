@@ -12,7 +12,7 @@ export const nibbles: CharDef = {
   jump: 19.5,
   half: 34,
   height: 232,
-  dmgTaken: 0.8,
+  dmgTaken: 0.785,
   moves: {
     ...brawler,
     lp: {
@@ -57,7 +57,7 @@ export const nibbles: CharDef = {
       gore: 1,
       kind: 'blunt',
       adv: 2,
-      hop: 62,
+      hop: 110,
       leap: 50,
     },
     cl: {
@@ -76,7 +76,7 @@ export const nibbles: CharDef = {
     // straight up under the chin
     chp: {
       name: 'POP UP',
-      s: 9,
+      s: 7,
       a: 6,
       r: 25,
       dmg: 9.5,

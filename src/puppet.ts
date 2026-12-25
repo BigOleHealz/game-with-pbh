@@ -263,7 +263,7 @@ const dress = {
     ${organs}
     // the second player's clothes are dyed. Heads and bare arms are left alone
     float arm = step(.235, abs(vRest.x)) * step(-.2, vRest.y) * (1.0 - smoothstep(sleeve - .01, sleeve + .01, vRest.y));
-    float cloth = alt * max(coat, 1.0 - smoothstep(.6, .64, vRest.y)) * (1.0 - arm) * (1.0 - BARE);
+    float cloth = alt * mix((1.0 - smoothstep(.6, .64, vRest.y)) * (1.0 - arm) * (1.0 - BARE), float(part == 0 || part == LID), coat);
     diffuseColor.rgb = mix(diffuseColor.rgb, (sqrt(grey(diffuseColor.rgb)) * 1.1 + .06) * tint, cloth * .75);
     // blood soaks in as health drops, running downwards. Less on faces
     float wet = 0.0;

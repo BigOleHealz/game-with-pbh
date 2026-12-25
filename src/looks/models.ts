@@ -512,7 +512,7 @@ export const MODELS = {
     faces: acts.nibbles.faces,
     sleeve: -1,
     coat: true,
-    bust: { eyes: 0.47, half: 0.56 },
+    bust: { eyes: 0.6, half: 0.74 },
     skin: '#c98a8a',
     pal: [
       { a: '#d8ccb4', rim: '#ffd0e4', glow: '#ff7ac0', glow2: '#ff2a4a' },

@@ -799,7 +799,8 @@ export class FighterView {
       // cutscenes are seen from close by, where a long smear is all there would be to see
       fast = this.filmed ? 0.3 : 1;
     this.lunge += (to - this.lunge) * rate;
-    this.smear = Math.max(fast, this.smear * 0.5);
+    // short limbs leave short streaks
+    this.smear = Math.max(fast * Math.min(1, (CHARS[this.ch].height / 300) ** 2), this.smear * 0.5);
     if (this.smear < 0.03) this.smear = 0;
   }
 

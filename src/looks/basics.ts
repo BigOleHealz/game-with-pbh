@@ -247,7 +247,7 @@ export const nibbles: Basics = {
   // both feet
   lk: {
     wind: [10, 0, ...TUCKED, 110, -30, 104, -40, 0, 0],
-    hit: [-50, 44, -40, 0, -56, -20, 92, 92, 84, 84, -14, 0],
+    hit: [-20, 34, -40, 0, -56, -20, 92, 96, 82, 86, -50, 0],
     still: true,
     hands: 'splay',
   },
