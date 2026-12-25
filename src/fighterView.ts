@@ -86,6 +86,9 @@ const PUFFED = 300;
 
 /** Drops that a cutscene can put on someone before most of the rest run off. */
 const SOAKED = 45;
+/** The same in a fight, for someone who is not hurt yet, and how many drops dry up in a tick. */
+const SPLASHED = 9,
+  RUNS_OFF = 0.02;
 
 export class FighterView {
   ch: CharId;
@@ -560,7 +563,11 @@ export class FighterView {
     this.body = this.pose;
     this.face = f.face;
     this.filmed = f.lock > 0 || s.phase === 'finisher';
-    if (!this.filmed) this.soaked = 0;
+    // in a fight, blood dries as it lands. A scene leaves them as red as they got
+    if (!this.filmed) {
+      this.soaked = Math.max(0, Math.min(this.soaked, SOAKED) - RUNS_OFF);
+      if (s.phase === 'fight') this.wounds.dry();
+    }
     // health handed back or cut between rounds, or taken when time runs out, is not an injury
     if (s.phase !== 'intro' && s.clock > 0) this.wounds.lost += clamp(this.hp - f.hp, 0, 100);
     this.hp = f.hp;
@@ -951,9 +958,11 @@ export class FighterView {
     return within(x, y, z, this.j);
   }
   take({ x, y, z, r }: Drop) {
-    // red from head to toe, nobody has a face any more
-    if (this.filmed && ++this.soaked > SOAKED && Math.random() < 0.94) return true;
-    this.wounds.splash({ x, y, z, r: 3 + r }, this.j);
+    // red from head to toe, nobody has a face or clothes any more
+    const most = this.filmed ? SOAKED : SPLASHED + this.dmg * SPLASHED;
+    if (this.soaked > most && Math.random() < 0.94) return true;
+    this.soaked++;
+    this.wounds.splash({ x, y, z, r: this.filmed ? 3 + r : 2 + r * 0.7 }, this.j);
     return true;
   }
   wound(b: Blow, from?: FighterView) {

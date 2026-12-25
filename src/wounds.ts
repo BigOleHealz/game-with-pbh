@@ -55,6 +55,9 @@ export type Spot = Pick<Scar, 'part' | 't' | 'off' | 'r' | 'seed'>;
 /** The most splashes a drawn fighter wears. */
 const MAX_SPOTS = 46;
 
+/** Ticks between one splash on a drawn fighter and the next drying up. */
+const DRY = 45;
+
 /** The most wounds from blows on one fighter. After that, the nearest one gets worse. */
 export const MAX_WOUNDS = 12;
 /** Health lost over the match that makes a fighter about two thirds wrecked. */
@@ -97,6 +100,8 @@ export class Wounds {
   /** Blood the 3D figure has yet to look up on its skin. */
   splashes: Splash[] = [];
   spots: Spot[] = [];
+  /** Ticks of drying that the 3D figure has yet to show. */
+  dried = 0;
   /** The belly is open, 0 to 1. */
   belly = 0;
 
@@ -151,6 +156,10 @@ export class Wounds {
     }
     this.spots.push({ part: best[2], t: far, off: R(-0.8, 0.8), r: s.r, seed: Math.floor(R(0, 40)) });
     if (this.spots.length > MAX_SPOTS) this.spots.shift();
+  }
+  /** One tick in which blood that landed on them dries and flakes off. Wounds stay. */
+  dry() {
+    if (++this.dried % DRY === 0) this.spots.shift();
   }
   /** The same blow cuts deeper into someone who is already in pieces. */
   bite(force: number) {

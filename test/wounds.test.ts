@@ -69,6 +69,16 @@ test('blood sticks to the part of the body it lands on, and does not pile up', (
   assert.ok(w.spots.length <= 46 && w.splashes.length <= 24);
 });
 
+test('blood dries, and wounds stay', () => {
+  const w = new Wounds();
+  w.strike(blow(0, -190), body);
+  for (let i = 0; i < 10; i++) w.splash({ x: 0, y: -190, z: 0, r: 5 }, body);
+  for (let i = 0; i < 60 * 30; i++) w.dry();
+  assert.equal(w.spots.length, 0);
+  assert.equal(w.dried, 60 * 30, 'the 3D figure is told as well');
+  assert.equal(w.scars.length, 1);
+});
+
 test('a body only catches what flies into it', () => {
   assert.ok(within(0, -200, 0, body));
   assert.ok(!within(200, -200, 0, body));
