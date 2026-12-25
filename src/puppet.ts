@@ -47,6 +47,7 @@ import { Inside, peekIn, peekPars } from './world/inside.ts';
 import { screen } from './world/screen.ts';
 import { GUARD, POINT, type Carried } from './world/katana.ts';
 import { dress as cover } from './world/covered.ts';
+import { chart, fingers, fingersPars, type Digit } from './world/fingers.ts';
 import { reader, strands, thin } from './world/strands.ts';
 import { swiftMaterial } from './world/swift.ts';
 
@@ -205,7 +206,7 @@ const sink = /* glsl */ `
 
 /** Shapes torn flesh and bone. */
 const torn = /* glsl */ `
-    if (raw > 0.0 || relief > 0.0) {
+    if (raw > 0.0 || relief != 0.0) {
       // tilt the surface by how the height changes from pixel to pixel
       vec3 dx = dFdx(-vViewPosition), dy = dFdy(-vViewPosition), r1 = cross(dy, normal), r2 = cross(normal, dx);
       float det = dot(dx, r1), size = length(vBone[0]);
@@ -258,6 +259,7 @@ const dress = {
     ${NOISE}
     ${crater}
     float relief; // height of torn flesh and bone, in model units
+    float dent; // the same for creases and nails
     float grey(vec3 c) { return dot(c, vec3(.2126, .7152, .0722)); }`,
   colour: /* glsl */ `
     ${organs}
@@ -300,7 +302,7 @@ const dress = {
     wet = max(wet * mix(1.0, .5, worn), spattered * mix(.3 + .7 * thick, .12 + .4 * thick, worn));
     ${mask}
     // a drop on skin stands up from it
-    relief = spattered * (.0006 + .0016 * thick) * (1.0 - worn);
+    relief = dent + spattered * (.0006 + .0016 * thick) * (1.0 - worn);
     float raw = -1.0, hole = 0.0, hem = 0.0, sore = 0.0, run = 0.0;
     int which = -1;
     vec3 rawK = vec3(0);
@@ -585,7 +587,7 @@ export class Puppet {
   /** The figure that render() photographs. */
   private sitter?: Actor;
 
-  static async load(url: string, height: number) {
+  static async load(url: string, height: number, hands?: 'bare') {
     const file = await new GLTFLoader().loadAsync(url);
     let mesh: SkinnedMesh | undefined, far: SkinnedMesh | undefined;
     file.scene.traverse((o) => {
@@ -607,6 +609,7 @@ export class Puppet {
       JSON.parse(mesh.userData.fighter as string) as Features,
       JSON.parse((mesh.userData.cloth as string | undefined) ?? 'null') as Loose | null,
       surface || undefined,
+      hands,
     );
   }
 
@@ -619,6 +622,7 @@ export class Puppet {
     face: Features,
     loose: Loose | null,
     surface?: Surface,
+    hands?: 'bare',
   ) {
     this.hanging = fromTheBody(
       loose?.chains ?? [],
@@ -656,6 +660,9 @@ export class Puppet {
       this.rest['palm' + n] = wrist.clone().lerp(tip, 0.09 / (wrist.y - tip.y));
     }
     this.built = { L: this.measure('L'), R: this.measure('R') };
+    if (surface && hands)
+      for (const n of ['L', 'R'] as const)
+        for (const g of [this.geometry, far]) chart(g, this.digits(n), this.index['hand' + n]);
     this.skin = this.sample();
     this.toll = this.weak();
   }
@@ -919,23 +926,30 @@ export class Puppet {
         let f = after(
           s.fragmentShader,
           'common',
-          `#define BARE ${bare}\n#define DYED_SKIN ${this.surface ? '(skin > .5)' : 'false'}\n#define DYED_CLOTH ${this.surface ? '(floor(kinds.b * 3.0 + .5) > 1.5)' : 'false'}\n${dress.fragmentPars}${holed ? peekPars + borePars : ''}`,
+          `#define BARE ${bare}\n#define DYED_SKIN ${this.surface ? '(skin > .5)' : 'false'}\n#define DYED_CLOTH ${this.surface ? '(floor(kinds.b * 3.0 + .5) > 1.5)' : 'false'}\n${dress.fragmentPars}${fingersPars}${holed ? peekPars + borePars : ''}`,
         );
         if (this.surface) {
           s.uniforms.ormMap = { value: this.surface.orm };
           s.uniforms.kindMap = { value: this.surface.kind };
           s.uniforms.grainMap = { value: grain() };
-          f = f.replace('#include <roughnessmap_fragment>', rich.roughness + dress.rough);
+          f = f.replace(
+            '#include <roughnessmap_fragment>',
+            rich.roughness + 'roughnessFactor = mix(roughnessFactor, .3, nail);' + dress.rough,
+          );
           f = f.replace('#include <metalnessmap_fragment>', rich.metal);
           f = after(f, 'common', rich.pars);
-          f = after(f, 'map_fragment', WHICH + rich.colour + dyed + dress.colour + rich.under + holes);
+          f = after(
+            f,
+            'map_fragment',
+            WHICH + rich.colour + fingers + dyed + dress.colour + rich.under + holes,
+          );
           f = after(f, 'lights_physical_pars_fragment', rich.light);
           f = f.replace('#include <normal_fragment_maps>', rich.normal + torn);
           f = after(f, 'lights_fragment_end', rich.finish);
           s.fragmentShader = after(f, 'dithering_fragment', `gl_FragColor.a = ${REAL.toFixed(2)};`);
           return;
         }
-        f = after(f, 'map_fragment', WHICH + dress.colour + holes);
+        f = after(f, 'map_fragment', WHICH + 'dent = 0.0;' + dress.colour + holes);
         f = after(f, 'roughnessmap_fragment', dress.rough);
         f = f.replace('#include <normal_fragment_maps>', dress.normal);
         s.fragmentShader = after(f, 'lights_fragment_end', dress.light);
@@ -1507,6 +1521,21 @@ export class Puppet {
         return { hinge, bent: [clamp(bent[0], -12, 32), clamp(bent[1], 0, 40), clamp(bent[2], 0, 40)] };
       });
     return { axis, palm, along, inner, fingers, thumb: bones('thumb', 0) };
+  }
+  /** The same hand for src/world/fingers.ts. */
+  private digits(n: 'L' | 'R'): Digit[] {
+    const { palm, inner } = this.built[n];
+    return (['thumb', ...FINGERS] as const).map((f, i) => ({
+      joints: [
+        this.rest[f + 1 + n],
+        this.rest[f + 2 + n],
+        this.rest[f + 3 + n],
+        new Vector3(...this.face.tips[n][i]),
+      ],
+      // a thumb lies across the others, turned most of the way round
+      back: i ? palm.clone().negate() : inner.clone().multiplyScalar(0.75).addScaledVector(palm, -0.65),
+      bones: [1, 2, 3].map((k) => this.index[f + k + n]),
+    }));
   }
   /** Bend the fingers into a shape. */
   private grasp(n: 'L' | 'R', hold: Hold) {
