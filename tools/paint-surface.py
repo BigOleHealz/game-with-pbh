@@ -32,9 +32,10 @@ KINDS = {
     "metal": (0.3, 1, 0, (255, 230, 0)),
     "felt": (0.9, 0, 0, (200, 150, 80)),
     "silk": (0.46, 0, 0, (220, 20, 20)),
+    "fire": (0.7, 0, 0, (255, 120, 0)),  # glows by itself. Only for sculpted fighters
 }
 NAMES = list(KINDS)
-SKIN, HAIR, LEATHER = (NAMES.index(n) for n in ("skin", "hair", "leather"))
+SKIN, HAIR, LEATHER, FIRE = (NAMES.index(n) for n in ("skin", "hair", "leather", "fire"))
 RGB_XYZ = np.array([[0.4124, 0.2126, 0.0193], [0.3576, 0.7152, 0.1192], [0.1805, 0.0722, 0.9505]])
 WHITE = np.array([0.9505, 1, 1.089])
 
@@ -172,7 +173,8 @@ def texture(picture):
 base.update(store(bytes_(colour), 95))
 pbr.update(metallicRoughnessTexture=texture(spread(ao * (0.55 + 0.45 * cavity), rough, metal)), metallicFactor=1, roughnessFactor=1)
 # glTF has no place for "what is this made of", so it travels as the glow texture, which src/puppet.ts never lights up.
-material.update(emissiveTexture=texture(spread(skin, hair, weave / 3)), emissiveFactor=[1, 1, 1])
+# Both skin and hair at once is what burns.
+material.update(emissiveTexture=texture(spread(skin | (kind == FIRE), hair | (kind == FIRE), weave / 3)), emissiveFactor=[1, 1, 1])
 
 
 def numbers(i):
