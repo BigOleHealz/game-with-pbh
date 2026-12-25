@@ -428,7 +428,7 @@ def body(p, wide=0.05):
 FIRE = 9  # it glows. As in paint-surface.py
 hexed = lambda s: A([int(s[i : i + 2], 16) for i in (1, 3, 5)]) / 255
 ASH, DEEP, PALE, IVORY, HORN, IRON_, INK, RED, GOLD, STRAW, CLOTH, LILAC, EMBER = map(hexed, (
-    "#7b93a5", "#33406e", "#a9bfcc", "#d9c9a4", "#2a1c1c", "#575260", "#14101c", "#a81c14", "#c9973a", "#b98f4a", "#d8cbb4", "#75628a", "#ff8a1f"))
+    "#5f7f9c", "#2b3a6c", "#8fb0c6", "#d9c9a4", "#2a1c1c", "#575260", "#14101c", "#a81c14", "#c9973a", "#b98f4a", "#d8cbb4", "#75628a", "#ff8a1f"))
 dist = lambda x, y, x0, y0: np.hypot(x - x0, y - y0)
 
 

@@ -318,7 +318,19 @@ python tools/loosen.py models/folly/painted.glb models/folly.cloth.json models/f
 
 It can start as a copy for the next made-up fighter. Keep the joints where they are, and the eyes and mouth close to where Folly has them, and the rig fits. Git ignores `models/`, so add a finished model that is nobody's likeness with `git add -f`.
 
-Gozan was made the same way by `tools/sculpt-gozan.py`, but his build is his own, so `models/gozan.face.json` says where his joints are instead of having `rig-model.py` look for them. With `"joints"` (side, front and up, for the left of the body) the model also keeps the size and place it was sculpted at. Give `bake-surface.py` a fourth argument, `asis`, to match. Other keys for unusual bodies: `"hand"`, how much bigger the hands are than most; `"limits"`, how far out arms and legs reach and where the head starts; `"rigid"`, armour that follows one bone without bending; `"tusk"`, a tooth that stands outside the lips; and `"fangs"`, how much longer the eye teeth are.
+Gozan was made the same way by `tools/sculpt-gozan.py`, but his build is his own, so `models/gozan.face.json` says where his joints are instead of having `rig-model.py` look for them. With `"joints"` (side, front and up, for the left of the body) the model also keeps the size and place it was sculpted at. Give `bake-surface.py` a fourth argument, `asis`, to match. With `"unwrap"` the texture is laid out on the finished body instead of on the sculpture, which has a hundred times as many faces, and the script paints it in a second run:
+
+```bash
+$B tools/sculpt-gozan.py -- models/gozan/raw.glb models/gozan/kinds.npz
+$B tools/rig-model.py -- models/gozan/raw.glb models/gozan/rigged.glb models/gozan.face.json
+$B tools/bake-surface.py -- models/gozan/raw.glb models/gozan/rigged.glb models/gozan/maps.npz asis
+$B tools/sculpt-gozan.py -- models/gozan/maps.npz models/gozan/paint.npz paint
+cp models/gozan/rigged.glb models/gozan/painted.glb
+python tools/paint-surface.py models/gozan/painted.glb models/gozan/maps.npz models/gozan.surface.json
+python tools/loosen.py models/gozan/painted.glb models/gozan.cloth.json models/gozan.glb
+```
+
+Other keys for unusual bodies: `"hand"`, how much bigger the hands are than most; `"limits"`, how far out arms and legs reach and where the head starts; `"rigid"`, armour that follows one bone without bending; `"tusk"`, a tooth that stands outside the lips; and `"fangs"`, how much longer the eye teeth are.
 
 In `src/looks/models.ts`, `dyes` recolours skin, warm colours and pale cloth for the second player, and `crust` places the slabs of hide of a fighter with the `plates` trait (`src/world/crust.ts`). What a script paints as `fire` glows and flickers.
 
