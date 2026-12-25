@@ -625,8 +625,8 @@ function moves(game: Game, h: C2) {
       [settings.found.includes(ch) ? C.endings.secret.name : '? ? ?', on((m) => `${m.d} + ${m.lk}`)],
       ...(feast ? ([[feast.name, on((m) => `${m.lp} + ${m.lk}`)]] as [string, string][]) : []),
     ],
-    TOP = 172,
-    STEP = 31,
+    TOP = 168,
+    STEP = 29,
     column = (rows: [string, string][], x: number, y: number, col: string) =>
       rows.forEach(([name, s], n) => {
         line(h, name, x, y + n * STEP, 24, col, { al: 'right', max: 285 });
@@ -638,7 +638,7 @@ function moves(game: Game, h: C2) {
   column(own, 940, TOP, '#36f0ff');
   line(h, 'FINISHERS: AT END THEM, GET CLOSE AND PRESS', 950, TOP + own.length * STEP + 12, 23, '#ffec3d');
   column(ends, 940, TOP + (own.length + 1) * STEP + 14, '#ffec3d');
-  line(h, `${C.trait.name}:  ${C.trait.tip}`, 640, 636, 23, '#36f0ff', { max: 1200 });
+  line(h, `${C.trait.name}:  ${C.trait.tip}`, 640, 644, 23, '#36f0ff', { max: 1200 });
   hints(h, [
     [k.side, 'OTHER FIGHTER'],
     [k.back, 'BACK'],
