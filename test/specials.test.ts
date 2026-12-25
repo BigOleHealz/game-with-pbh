@@ -404,6 +404,16 @@ test('nobody has a punch or kick that goes over the head of the smallest', () =>
     }
 });
 
+test('no shot flies over the head of the smallest', () => {
+  for (const id of ROSTER) {
+    const g = setup(id, 'nibbles', 420), { proj } = CHARS[id].moves.sp;
+    if (!proj || !proj.speed) continue;
+    g.use('sp');
+    g.until(() => g.f.landed || !g.s.proj.length && g.f.st === 'idle');
+    assert.ok(g.v.hp < 100, id);
+  }
+});
+
 test('whoever swaps trades places with their own trap, which then takes a moment to work again', () => {
   const g = setup('folly', 'vesna', 420);
   const swaps = () => g.only('blink').length;

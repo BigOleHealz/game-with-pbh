@@ -147,7 +147,7 @@ export const folly: CharDef = {
       kb: 6,
       hs: 21,
       kind: 'slash',
-      proj: { y: -262, speed: 19, box: [-28, -26, 56, 56] },
+      proj: { y: -262, speed: 19, box: [-28, -26, 56, 74] },
     },
     // gone, and right in their face
     fsp: {
