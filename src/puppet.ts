@@ -24,7 +24,6 @@ import {
   WebGLRenderTarget,
   type BufferGeometry,
   type Object3D,
-  type ShaderMaterial,
   type Texture,
 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -997,7 +996,7 @@ export class Puppet {
         blood.dispose();
         skeleton.dispose();
         ghost.dispose();
-        (swift.material as ShaderMaterial).dispose();
+        // the material of `swift` stays, or its shader is built again in the middle of the next fight
       },
       pose: (o) => {
         this.solve(o);
