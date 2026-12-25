@@ -182,7 +182,7 @@ This is the drawing: proportions, colours, poses, and a function for each body p
 
 - **Colours** (`pal`) come in two sets. The second is used when both players pick the same fighter. A name ending in `S` is the shaded version of that colour.
 - **Poses** are lists of angles, explained at the top of `src/poses.ts`. `attacks` needs a wind-up and a hit for each of the fourteen moves.
-- **Projectiles are solid.** Add the shape to `src/world/thrown.ts` with how it tumbles and what trails behind it, then name it in `THROWS` in `src/world/shots.ts`. Something that runs along the floor goes in `WAVES` there. `drawShot` still draws the few that aren't solid yet; it is given the shot, so a fighter with several can tell them apart by `shot.mv`.
+- **Projectiles are solid.** Add the shape to `src/world/thrown.ts` with how it tumbles and what trails behind it, then name it in `THROWS` in `src/world/shots.ts`. Something that runs along the floor goes in `WAVES` there. Traps go in `TRAPS`, with their shapes in `src/world/traps.ts`.
 - **`throws`** has the thrower's poses, and what their hands hold (`neck`, `waist` or `foot`) on which frames. While they hold something the arms bend to reach it by themselves, on drawn and 3D fighters alike.
 - **`finisher(t)`** gives the pose for each frame, so its times should match the beats in step 1.
 - **`acting`** is who they are when nothing is being hit, as `src/acting.ts` describes: how they breathe, what they do before a round or when left alone (`fidget`), how they win and lose, and how they stand waiting for a finisher (`beg`). Each step can set a face, open the hands, or put a hand to their own head (`touch`). Wind-ups, follow-through, weight and reactions to blows come by themselves from the moves' poses.

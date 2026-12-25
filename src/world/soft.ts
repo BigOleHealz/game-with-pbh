@@ -11,7 +11,7 @@ import {
 } from 'three';
 import { NOISE, see, type Shared } from './materials.ts';
 
-export const SOFT = ['flame', 'smoke', 'ember', 'streak'] as const;
+export const SOFT = ['flame', 'smoke', 'ember', 'streak', 'cloud'] as const;
 export interface Puff {
   kind: (typeof SOFT)[number];
   /** The middle of its foot for a flame, the front end of a streak, and the middle of all of it for the rest. */
@@ -59,7 +59,7 @@ export class Soft {
             bool stands = place.w < .5;
             vec3 side = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), up = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
             if (stands) { side = normalize(vec3(side.x, 0., side.z)); up = vec3(0., 1., 0.); }
-            if (place.w > 2.5) {
+            if (place.w > 2.5 && place.w < 3.5) {
               // behind whatever makes it, and as wide from every side
               vec3 way = vec3(cos(tint.w), sin(tint.w), 0.), to = normalize(cameraPosition - place.xyz);
               gl_Position = projectionMatrix * viewMatrix * vec4(place.xyz + way * (position.x - .5) * size.x + normalize(cross(to, way)) * position.y * size.y, 1.);
@@ -87,6 +87,12 @@ export class Soft {
               float a = smoothstep(1., .1, length(p) + (n - .5) * .9) * there;
               // light from above
               gl_FragColor = vec4(vTint * (.62 + .5 * vUv.y + (n - .5) * .5) * a, a);
+            } else if (vIs.z > 3.5) {
+              // one billow of many, round, with light on its top and its own colour glowing through underneath
+              float n = n2(p * 1.5 + id * 31. + time * .12) * .6 + n2(p * 3.4 - id * 17. - time * .2) * .4;
+              float r = length(p) + (n - .5) * .55, a = smoothstep(1., .45, r) * there;
+              float up = p.y * .75 + p.x * .25 + (n - .5) * 1.1 + sqrt(max(0., 1. - r * r)) * .25;
+              gl_FragColor = vec4(mix(vTint * vTint * .3 + vTint * .06, vTint * .78 + .03, smoothstep(-.55, .95, up)) * a, a);
             } else if (vIs.z > 2.5) {
               // torn off by the wind: whole at the front, threads at the back
               float x = 1. - vUv.x, t = time * 5. + id * 9.;

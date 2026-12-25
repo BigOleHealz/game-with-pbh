@@ -205,6 +205,28 @@ const turned = (profile: [number, number][], col: string, n = 22) =>
   );
 
 const SHAPES = {
+  // what comes off a sleeper: soft and fat, 30 high
+  zed: () =>
+    [
+      [v(-12, 13, 0), v(12, 13, 0)],
+      [v(12, 13, 0), v(-12, -13, 0)],
+      [v(-12, -13, 0), v(12, -13, 0)],
+    ].map(([a, b]) => {
+      const long = a.distanceTo(b),
+        m = a.clone().add(b).multiplyScalar(0.5);
+      return dye(
+        at(
+          new CapsuleGeometry(5.2, long, 5, 12),
+          m.x,
+          m.y,
+          0,
+          0,
+          0,
+          Math.atan2(b.y - a.y, b.x - a.x) - Math.PI / 2,
+        ),
+        '#cdb2ff',
+      );
+    }),
   // one length of rope, 60 long, and a loop 40 wide
   rope: () => strands(60, 3, 2.7),
   ropes: () => strands(900, 45, 2.7),
@@ -386,7 +408,13 @@ const SHAPES = {
     ].map(([x, z, s], i) => {
       const g = new CylinderGeometry(34 * s, 37 * s, 15, 5 + i, 1);
       g.rotateY(i * 1.3 + 0.4);
-      return dye(g.toNonIndexed().scale(1.25, 1, 0.9).translate(x, i * 3, z), ['#4b4552', '#3d3844', '#565060'][i]);
+      return dye(
+        g
+          .toNonIndexed()
+          .scale(1.25, 1, 0.9)
+          .translate(x, i * 3, z),
+        ['#4b4552', '#3d3844', '#565060'][i],
+      );
     }),
   ],
   crack: () => {
@@ -676,6 +704,12 @@ export class Props {
   private skin = new MeshStandardMaterial({ vertexColors: true, roughness: 0.55 });
   private steel = new MeshStandardMaterial({ vertexColors: true, roughness: 0.34, metalness: 0.55 });
   private hot = new MeshStandardMaterial({ color: '#30100a', emissive: '#ff3c0c', emissiveIntensity: 1.15 });
+  private soft = new MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.42,
+    emissive: '#6a45c8',
+    emissiveIntensity: 0.55,
+  });
   private ink = new MeshBasicMaterial({ color: '#0b0412', side: BackSide });
 
   constructor() {
@@ -693,10 +727,20 @@ export class Props {
     let kind = this.made.get(id);
     if (!kind) this.made.set(id, (kind = { shape: merge(SHAPES[id]()), all: [] }));
     if (!kind.all[n]) {
-      const m = new Mesh(kind.shape, METAL.has(id) ? this.steel : id === 'shoe' || id === 'crack' ? this.hot : this.skin);
+      const m = new Mesh(
+        kind.shape,
+        METAL.has(id)
+          ? this.steel
+          : id === 'zed'
+            ? this.soft
+            : id === 'shoe' || id === 'crack'
+              ? this.hot
+              : this.skin,
+      );
       m.castShadow = m.receiveShadow = true;
-      m.add(new Mesh(kind.shape, this.ink));
-      m.frustumCulled = m.children[0].frustumCulled = false;
+      // what is made of sleep has no edges
+      if (id !== 'zed') m.add(new Mesh(kind.shape, this.ink));
+      for (const q of [m, ...m.children]) q.frustumCulled = false;
       this.root.add((kind.all[n] = m));
     }
     return kind.all[n];

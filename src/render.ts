@@ -6,10 +6,10 @@ import type { Game } from './main.ts';
 import { settings } from './settings.ts';
 import type { State } from './sim.ts';
 import { shown } from './shown.ts';
-import { solidShot } from './world/shots.ts';
+import { shotOf, solidShot } from './world/shots.ts';
 import { reel, type Reel } from './cinema.ts';
 import { endingOf } from './endings.ts';
-import { loop, palm, roped, snore, type Prop, type Show } from './ultimates/show.ts';
+import { dozing, loop, palm, roped, type Prop, type Show } from './ultimates/show.ts';
 import type { Placed } from './world/props.ts';
 import { arena, ending, ladder, pauseMenu, results, select, title } from './screens.ts';
 import { practice } from './trainingView.ts';
@@ -70,14 +70,33 @@ function lasso(game: Game): Placed[] {
   });
 }
 
-/** Zs drifting off someone who has nodded off, on purpose or not. */
-function snores(game: Game, c: CanvasRenderingContext2D) {
-  for (const f of game.sim.f) {
-    const m = f.st === 'attack' && f.mv ? moveOf(f.ch, f.mv, f.amp) : null;
-    const v = game.views[f.id],
-      napping = v.expr === 'asleep' && (f.st === 'win' || (f.st === 'dead' && !f.hidden));
-    if (f.st === 'asleep' || napping || (m?.rest && f.t > m.s)) snore(c, game.views[f.id].j.head, game.t);
-  }
+/** Zs drifting off someone who has nodded off, on purpose or not, and about in a yawn on its way to someone. */
+function snores(game: Game): Placed[] {
+  return [
+    ...game.sim.f.flatMap((f) => {
+      const m = f.st === 'attack' && f.mv ? moveOf(f.ch, f.mv, f.amp) : null,
+        v = game.views[f.id],
+        napping = v.expr === 'asleep' && (f.st === 'win' || (f.st === 'dead' && !f.hidden));
+      return f.st === 'asleep' || napping || (m?.rest && f.t > m.s) ? dozing(v.j.head, game.t) : [];
+    }),
+    ...game.sim.proj
+      .filter((q) => shotOf(q) === 'cloud')
+      .flatMap((q) =>
+        [0, 1, 2].map((i): Placed => {
+          const a = q.t * 0.05 + i * 2.1,
+            grow = Math.min(1, q.t / 24) * (q.amp ? 1.45 : 1);
+          return {
+            id: 'zed',
+            x: q.x + Math.sin(a) * 40 * grow,
+            y: q.y + (Math.sin(a * 1.3 + i) * 30 - 6) * grow,
+            z: 40 * grow,
+            s: (0.75 + i * 0.16) * grow,
+            ry: Math.sin(a) * 0.5,
+            rz: Math.sin(a * 0.8 + i) * 0.35,
+          };
+        }),
+      ),
+  ];
 }
 
 /** The killing under way, as its props need to know it. */
@@ -132,7 +151,6 @@ export function render(game: Game) {
     if (game.xray) return;
     for (const i of seen) game.views[i].drawTrail(c);
     projectiles(game, c);
-    snores(game, c);
     for (const [cut, p] of on) {
       c.save();
       cut.draw?.(c, p);
@@ -142,6 +160,7 @@ export function render(game: Game) {
   });
   world.set([
     ...lasso(game),
+    ...snores(game),
     ...on.flatMap(([cut, p]) => cut.set?.(p) ?? []),
     ...(game.screen === 'ending' ? endingOf(s.f[0].ch).set(game.tale.n) : []),
     ...game.antics.placed,

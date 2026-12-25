@@ -180,17 +180,6 @@ export function shape(c: C2, path: Path2D, fill: string, w = 8) {
   c.fill(path);
 }
 
-/** A rope from a hand to a loop round something, tilted by `turn` radians. */
-export function rope(c: C2, from: Pt, to: Pt, [rx, ry]: number[], slack = 0, turn = 0) {
-  const p = new Path2D();
-  p.moveTo(from.x, from.y);
-  p.quadraticCurveTo((from.x + to.x) / 2, (from.y + to.y) / 2 + slack, to.x, to.y);
-  p.moveTo(to.x + rx * Math.cos(turn), to.y + rx * Math.sin(turn));
-  p.ellipse(to.x, to.y, rx, ry, turn, 0, 7);
-  c.save();
-  cord(c, p, '#d9a860', 5);
-  c.restore();
-}
 /** The middle of someone's near or far hand, for whatever they hold. */
 export const palm = (v: FighterView, far = false): Required<Place> => {
   const h = far ? v.j.h2 : v.j.h1,
@@ -233,20 +222,16 @@ export const loop = (at: Place, wide: number, deep = wide * 0.8, turn = 0): Plac
   rz: -turn,
 });
 /** Zs drifting off a sleeper's head. */
-export function snore(c: C2, head: Pt, t: number) {
-  c.save();
-  for (let i = 0; i < 3; i++) {
-    const k = ((t + i * 24) % 72) / 72,
-      r = 7 + k * 13,
-      x = head.x + 26 + k * 44 + Math.sin(k * 9 + i) * 8,
-      y = head.y - 34 - k * 90;
-    c.globalAlpha = Math.sin(k * Math.PI);
-    cord(
-      c,
-      new Path2D(`M${x - r},${y - r} L${x + r},${y - r} L${x - r},${y + r} L${x + r},${y + r}`),
-      '#e6d4ff',
-      5,
-    );
-  }
-  c.restore();
-}
+export const dozing = (head: Pt, t: number, z = 0): Placed[] =>
+  [0, 1, 2].map((i): Placed => {
+    const k = ((t + i * 24) % 72) / 72;
+    return {
+      id: 'zed',
+      x: head.x + 26 + k * 44 + Math.sin(k * 9 + i) * 8,
+      y: head.y - 38 - k * 96,
+      z: z + 24 + Math.cos(k * 7 + i * 2) * 16,
+      s: (0.42 + k * 0.72) * Math.min(1, k * 7, (1 - k) * 5),
+      ry: Math.sin(k * 8 + i * 2) * 0.6,
+      rz: Math.sin(k * 5 + i) * 0.25,
+    };
+  });

@@ -35,5 +35,5 @@ test('what has hit someone falls, comes to rest on the floor and never goes thro
 test('a powered-up throw is the same thing', () => {
   assert.ok(solidShot({ ch: 'ace', mv: 'bsp' }));
   assert.ok(solidShot({ ch: 'folly', mv: 'sp' }));
-  assert.ok(!solidShot({ ch: 'vesna', mv: 'sp' }));
+  assert.ok(!solidShot({ ch: 'folly', mv: 'fsp' }));
 });
