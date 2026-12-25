@@ -21,10 +21,12 @@ export interface Hanging {
   /** Degrees each link may turn away from its own shape. */
   limit?: number;
   slack?: number;
+  /** A bone it may not go through either, for hair that hangs from the head and down the back. */
+  behind?: number;
   /** How much of gravity it feels. */
   weight?: number;
 }
-interface Chain extends Required<Omit<Hanging, 'at' | 'out' | 'part' | 'beside'>> {
+interface Chain extends Required<Omit<Hanging, 'at' | 'out' | 'part' | 'beside' | 'behind'>> {
   first: number;
   /** Hangs straight down at rest. */
   plumb: boolean;
@@ -33,6 +35,10 @@ interface Chain extends Required<Omit<Hanging, 'at' | 'out' | 'part' | 'beside'>
   calm: Vector3[];
   rest: Vector3[];
   out: Vector3 | null;
+  /** The bone it stays behind, where that is now, and the way back from that. */
+  behind: number;
+  wall: Matrix4;
+  off: Matrix4;
   /** The part of the body that holds it, as one matrix, and the way back from that. */
   held: Matrix4;
   back: Matrix4;
@@ -87,6 +93,9 @@ export class Cloth {
           calm: rest.slice(1).map(() => new Vector3()),
           rest,
           out: out.lengthSq() ? out.normalize() : null,
+          behind: h.behind ?? -1,
+          wall: new Matrix4(),
+          off: new Matrix4(),
           bones: h.bones,
           stiff: h.stiff ?? 0.1,
           drag: h.drag ?? 0.06,
@@ -141,6 +150,7 @@ export class Cloth {
     for (const c of this.chains) {
       this.hold(c, bones);
       c.back.copy(c.held).invert();
+      if (c.behind >= 0) c.off.copy(c.wall.copy(bones[c.behind])).invert();
       c.calm.forEach((p, i) => p.copy(c.rest[i + 1]).applyMatrix4(c.held));
       if (fresh) c.now.forEach((p, i) => c.was[i].copy(p.copy(c.calm[i])));
     }
@@ -237,10 +247,24 @@ export class Cloth {
       way.copy(old).applyQuaternion(Q.slerp(REST, 1 - most / turn));
     }
     p.copy(from).addScaledVector(way, long).applyMatrix4(c.held);
+    if (out && c.behind >= 0) {
+      // the body under it leans its own way, so ask that too, and keep the link as long as it was
+      to.copy(p).applyMatrix4(c.off);
+      const deep = way.subVectors(to, rest[i + 1]).dot(out) + slack;
+      if (deep < 0) {
+        p.copy(to.addScaledVector(out, -deep).applyMatrix4(c.wall));
+        old.copy(i ? now[i - 1] : want.copy(rest[0]).applyMatrix4(c.held));
+        size.setFromMatrixScale(c.held);
+        p.sub(old)
+          .setLength(long * size.x)
+          .add(old);
+      }
+    }
     if (p.y < UP) p.y = UP;
   }
 }
-const REST = new Quaternion();
+const REST = new Quaternion(),
+  size = new Vector3();
 
 /** GLSL that bends the model along its chains, before the skeleton moves it. */
 export const swayPars = /* glsl */ `

@@ -221,6 +221,8 @@ export interface Look {
   trail(j: Joints): { a: Pt; b: Pt };
   /** Drawn fighters: the colours of an arm and a leg that move too fast to see. */
   smear?(p: Palette): [arm: string, leg: string];
+  /** Carries a sword in the near hand, and is a 3D model. */
+  armed?: boolean;
   /** Swing trails get a white-hot edge. */
   sharp?: boolean;
   tailColor(p: Palette): string;

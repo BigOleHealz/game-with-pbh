@@ -68,6 +68,19 @@ test('it keeps its length and stays out of the body, however it is thrown about'
   }
 });
 
+test('hair that hangs from an upright head stays behind a back that leans under it', () => {
+  const lean = (behind?: number) => {
+    const c = new Cloth([{ ...string, behind }]),
+      [head] = body(),
+      [chest] = body(0, 190, -0.7);
+    for (let i = 0; i < 200; i++) c.update([head, chest], i);
+    const at = moved(c, 2, string.at[3]).applyMatrix4(head).applyMatrix4(chest.clone().invert());
+    return at.z - 0.1;
+  };
+  assert.ok(lean() < -0.05, 'it goes through without the rule');
+  assert.ok(lean(1) > -0.02, `${lean(1)} into the back`);
+});
+
 test('no time passing means no movement, and a skipped picture is caught up on', () => {
   const run = (every: number) => {
     const c = new Cloth([hem]);

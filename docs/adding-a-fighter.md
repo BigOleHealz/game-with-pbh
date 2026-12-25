@@ -211,9 +211,9 @@ Nothing in `src/fighters` depends on this file, so the drawing can change comple
 
 ## 3D fighters
 
-Dusty, Ace, Stache, Snooze and Folly are 3D models instead of drawings. Their moves work the same way, but their looks are entries in `src/looks/models.ts`. `src/looks/model.ts` holds the poses they share, and `src/puppet.ts` does the 3D drawing.
+Dusty, Ace, Stache, Snooze, Folly and Vesna are 3D models instead of drawings. Their moves work the same way, but their looks are entries in `src/looks/models.ts`. `src/looks/model.ts` holds the poses they share, and `src/puppet.ts` does the 3D drawing.
 
-Except for Folly's, the models are likenesses of real people, so they are not in this repository. They belong in `models/`, which git ignores. Without its model, or with one from an older version of the tool below, a fighter is left off fighter select and the game says so. The rest of the game runs as usual. A published game says nothing about it.
+Except for Folly's and Vesna's, the models are likenesses of real people, so they are not in this repository. They belong in `models/`, which git ignores. Without its model, or with one from an older version of the tool below, a fighter is left off fighter select and the game says so. The rest of the game runs as usual. A published game says nothing about it.
 
 Nibbles is made up, so that model is here: `src/looks/nibbles.glb`, built from nothing by `tools/build-nibbles.py`. It needs Python with the packages named at its top. A creature that isn't built like a person has a few switches of its own in `src/looks/models.ts`: `coat` dyes all of the fur for the second player, `bust` frames the portrait, and `gape` and `ajar` in the model's face say how far the jaw drops.
 
@@ -316,6 +316,14 @@ python tools/loosen.py models/folly/painted.glb models/folly.cloth.json models/f
 
 It can start as a copy for the next made-up fighter. Keep the joints where they are, and the eyes and mouth close to where Folly has them, and the rig fits. Git ignores `models/`, so add a finished model that is nobody's likeness with `git add -f`.
 
+Vesna is made the same way by `tools/sculpt-vesna.py`, which keeps only her own shapes and colours and leaves the rest to `tools/sculpt.py`. `$B tools/sculpt-vesna.py -- picture.jpg face` renders the head from four sides in under a minute, and `body` the whole figure, so shapes can be tuned without building the model. Her files use a few things the other fighters don't:
+
+- `"joints"` in `vesna.face.json` puts the skeleton where the sculpture was built around it, as `[to the side, to the front, up]` for the left half, instead of guessing from the shape.
+- `"groups"` points to the file that says which part of the sculpture each spot belongs to, and `"hangs"` ties whole parts to a bone: hair to the head, a skirt partly to the thighs.
+- In `vesna.cloth.json`, `"groups"` and a `"group"` per piece pick what swings by part, so hair in front of a scarf doesn't get mixed up with it.
+- `carries` in her look is her sword, from `src/world/katana.ts`. The last number of a pose is its angle, `both` hands hold it whenever the far one is close to the hilt, and `sheathe` in a scene puts it away.
+- `dyes` gives the second player's clothes, trimmings, seams and hair a colour each, instead of one for everything.
+
 ### Hair and clothes that swing
 
 The last step cuts loose what should hang loose, and `src/cloth.ts` swings it in the fight. A fighter without this step works, but its clothes stay stiff. Keep the painted model somewhere else, because a loosened one can't be loosened again:
@@ -370,6 +378,7 @@ python tools/loosen.py painted.glb models/nova.cloth.json models/nova.glb
 - A shell needs its real edge. `crease` finds a hem that hangs over cloth of the same colour, between two heights. `hem` draws it by hand as `[angle, height]`, and `drawn` says between which angles that replaces the crease.
 - `under` is a place on the body with the colour that should show under the cloth.
 - `stiff` is how strongly it goes back to its shape, `drag` how much the air slows it, `limit` how many degrees each link can turn, and `weight` how much gravity it feels. The model file carries them, so run the step again after a change.
+- `out` is the way out of the body, and `slack` how far the part may go in the other way, in metres, so 0.03 is plenty. Hair that hangs from the head and down the back needs `"behind": "chest"` too. Without it, it comes out through the chest when the body leans and the head doesn't.
 - Keep soft parts away from hands, cuffs and watches, or they stretch.
 
 When a fighter is cut up, only the triangles of the closed body get flesh. Linings, cords and what clothes hide are cut along with it and settle on the piece they belong to.
@@ -384,4 +393,4 @@ What to look for before a fighter is done:
 - The likeness, moves, wounds, second player colours and power-up glow are as before.
 - Clothes and hair trail behind a dash and settle within a second, no body shows through them, and strings end up hanging straight down.
 - The same fighter on both sides holds 60 frames a second at 2560 x 1440.
-- Nothing from `models/` but Folly, and no picture of the fighters who are real people, is in the commit.
+- Nothing from `models/` but Folly and Vesna, and no picture of the fighters who are real people, is in the commit.

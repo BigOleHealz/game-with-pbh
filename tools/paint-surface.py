@@ -77,9 +77,12 @@ maps = np.load(MAPS)
 hit, pos = maps["hit"], maps["pos"]
 picture = Image.open(io.BytesIO(blob[start : start + view["byteLength"]])).convert("RGB").resize(hit.shape[::-1])
 colour = np.asarray(picture) / 255
+rules = json.load(open(RULES))
+own = np.load(rules["kinds"]) if "kinds" in rules else {}
+if "colour" in own:
+    colour = own["colour"].astype(float)
 look = lab(colour)
 side, front, up = abs(pos[..., 0]), -pos[..., 1], pos[..., 2]
-rules = json.load(open(RULES))
 
 # Each texel is whichever allowed material has the nearest colour, then takes the majority of its neighbours.
 best = np.full(hit.shape, np.inf)
@@ -97,7 +100,7 @@ for rule in rules["parts"]:
         kind[nearer] = NAMES.index(rule["kind"])
 # a fighter sculpted by a script already knows what everything is made of
 if "kinds" in rules:
-    kind = np.load(rules["kinds"])["kind"][::-1].astype(int)
+    kind = own["kind"][:: 1 if "colour" in own else -1].astype(int)
     kind = kind[np.ix_(*(np.arange(n) * kind.shape[i] // n for i, n in enumerate(hit.shape)))]
 kind = np.stack([nd.uniform_filter(((kind == i) & hit).astype(np.float32), 7) for i in range(len(NAMES))], -1).argmax(-1)
 skin, hair = hit & (kind == SKIN), hit & (kind == HAIR)
@@ -130,7 +133,7 @@ crisp = blur(np.where(around, 1.5, np.where(face, 0.8, 0.45)), 2)[..., None]
 colour = np.clip(colour + crisp * (colour - blur(colour, 1.6)), 0, 1)
 # Light painted into the hair goes, and the gaps between locks get darker.
 # Skin painted among the hair on top of the head by mistake is dyed like the hair.
-if hair.any():
+if hair.any() and "kinds" not in rules:
     locks = [lab(np.array([int(c[i : i + 2], 16) for i in (1, 3, 5)]) / 255) for r in rules["parts"] if r["kind"] == "hair" for c in r["colours"]]
     locks = np.array(locks)
     stray = look - locks.mean(0)
@@ -140,7 +143,7 @@ if hair.any():
     colour = colour * (1 - soft) + rgb(dyed) * soft
 soft = blur(hair, 1)[..., None]
 bright = colour @ [0.3, 0.59, 0.11]
-top = 0.42
+top = 0.42 if "kinds" not in rules else 0.8
 dim = np.where(bright > top, top + (bright - top) * 0.45, bright) / np.maximum(bright, 0.02)
 colour = colour * (1 - soft) + colour * (dim * (0.45 + 0.55 * cavity))[..., None] * soft
 
@@ -187,7 +190,9 @@ has = shape["attributes"]
 bones = [gltf["nodes"][i]["name"] for i in gltf["skins"][0]["joints"]]
 most = np.take_along_axis(numbers(has["JOINTS_0"]), numbers(has["WEIGHTS_0"]).argmax(1)[:, None], 1).ravel()
 fine_ = np.array([n.startswith(("head", "jaw", "eye", "lid", "hand", "thumb", "index", "middle", "ring", "little")) for n in bones])
-light = simplify(numbers(has["POSITION"]), numbers(has["TEXCOORD_0"]), numbers(shape["indices"]).reshape(-1, 3).astype(int), np.where(fine_[most], 2.0, 1.0), FAR)
+keep = np.where(fine_[most], 2.0, 1.0)
+keep[np.isin(numbers(has["_PART"])[:, 0].round(), (1, 5))] = 6  # an eye whose lids have holes is seen from any distance
+light = simplify(numbers(has["POSITION"]), numbers(has["TEXCOORD_0"]), numbers(shape["indices"]).reshape(-1, 3).astype(int), keep, FAR)
 print("LIGHT", len(light), "triangles")
 blob.extend(b"\0" * (-len(blob) % 4))
 gltf["bufferViews"].append({"buffer": 0, "byteOffset": len(blob), "byteLength": light.nbytes, "target": 34963})

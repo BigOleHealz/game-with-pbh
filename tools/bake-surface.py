@@ -53,7 +53,8 @@ nodes, links = paint.node_tree.nodes, paint.node_tree.links
 for o in (body, full):
     o.data.materials.clear()
 body.data.materials.append(paint)
-full.data.materials.append(bpy.data.materials.new("full"))
+plain = bpy.data.materials.new("full")
+full.data.materials.append(plain)
 target = nodes.new("ShaderNodeTexImage")
 nodes.active = target
 
@@ -80,9 +81,18 @@ scene.cycles.samples = 1
 pos = bake("pos", type="EMIT")
 
 full.hide_render = False
+# the same on the original, for those that are painted by their place on it
+glow_ = paint.copy()
+full.data.materials[0] = glow_
+spot = bake("spot", type="EMIT", use_selected_to_active=True, cage_extrusion=0.006, max_ray_distance=0.015)
+# but not on whatever hangs in front of it or lies behind
+near = (spot[..., :1] > 0.5) & (np.linalg.norm(spot - pos, axis=-1, keepdims=True) < 0.004)
+spot = np.where(near, spot[..., :3], pos[..., :3]) - 2
+full.data.materials[0] = plain
 scene.cycles.samples = 32
 shade = {}
 for name, reach in (("ao", 0.2), ("cavity", 0.02)):
     scene.world.light_settings.distance = reach
     shade[name] = bake(name, type="AO", use_selected_to_active=True, cage_extrusion=0.006, max_ray_distance=0.015)[..., 0]
-np.savez(OUT, pos=pos[..., :3] - 2, hit=pos[..., 0] > 0.5, **shade)
+# `shift` and `size` lead from there back to where the original stood
+np.savez(OUT, pos=pos[..., :3] - 2, hit=pos[..., 0] > 0.5, spot=spot, shift=np.array([(lo[0] + hi[0]) / 2, 0, (lo[2] + hi[2]) / 2]), size=1.9 / (hi[2] - lo[2]), **shade)

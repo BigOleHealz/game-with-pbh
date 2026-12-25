@@ -1,5 +1,5 @@
-// Loads the 3D fighters, then starts the game. A fighter whose model isn't on this computer is left out, and only
-// Folly's is in the repository: the others are of real people.
+// Loads the 3D fighters, then starts the game. A fighter whose model isn't on this computer is left out. Those of real
+// people aren't in the repository.
 import { LOOKS } from './looks/index.ts';
 import { ROSTER, type CharId } from './moves.ts';
 

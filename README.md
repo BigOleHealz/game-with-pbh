@@ -116,7 +116,7 @@ The pause menu sets:
 
 ## Fighters
 
-- **Vesna Kuroi**, the Pale Guillotine. Fast, long reach. Finishers: *Thousand Petals* and *Unravelled*.
+- **Vesna Kuroi**, the Pale Guillotine. Fast, long reach. Finishers: *Thousand Petals* and *Unravelled*. A 3D fighter [sculpted by a script](tools/sculpt-vesna.py), like Folly.
 - **Gozan**, Ash Oni of the Ninth Pit. Slow, hits like a truck. Finishers: *Wishbone* and *Backbone*.
 - **Nibbles**, Please Do Not Pet. Knee-high, furry, and older than the pit. Quick and hard to hit. Finishers: *Bite Sized* and *Inside Job*.
 - **Dusty**, **Ace**, **Stache** and **Snooze** are 3D fighters whose models are not on GitHub.

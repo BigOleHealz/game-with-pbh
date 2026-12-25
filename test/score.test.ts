@@ -4,7 +4,8 @@ import type { Layer } from '../src/audio.ts';
 import type { StuffId } from '../src/blow.ts';
 import { FEASTS } from '../src/cinema.ts';
 import { CUTS } from '../src/finishers/index.ts';
-import { LOOKS } from '../src/looks/index.ts';
+import type { Attacks } from '../src/finishers/kit.ts';
+import { MODELS } from '../src/looks/models.ts';
 import { CHARS, ROSTER, type Beat } from '../src/moves.ts';
 import { STAGES } from '../src/stages.ts';
 import type { Act, Cue, Show } from '../src/ultimates/show.ts';
@@ -42,7 +43,8 @@ const scenes: Scene[] = [];
 for (const ch of ROSTER) {
   const { finisher, endings, ultra } = CHARS[ch],
     // any fighter's poses will do: only the sounds matter here
-    { attacks, poses } = LOOKS.vesna,
+    attacks = MODELS.vesna.attacks as Attacks,
+    { poses } = MODELS.vesna,
     cuts = CUTS[ch](attacks, poses),
     { show }: { show: (a: typeof attacks, p: typeof poses) => Show } = await import(`../src/ultimates/${ch.toLowerCase()}.ts`),
     { scene, fatal } = show(attacks, poses);
@@ -110,11 +112,11 @@ test('bones only break under a blow, with time to see it before the next look or
 });
 
 /** The fighters whose scenes were made for their 3D models. */
-const FILMED = ['dusty', 'ace', 'stache', 'snooze', 'nibbles', 'folly'] as const;
+const FILMED = ['dusty', 'ace', 'stache', 'snooze', 'nibbles', 'folly', 'vesna'] as const;
 test('a finisher made for 3D fighters is filmed from at least four places, and close enough to see a face', async () => {
   for (const ch of FILMED) {
-    const { attacks, poses } = LOOKS.vesna,
-      cuts = CUTS[ch](attacks, poses);
+    const { attacks, poses } = MODELS.vesna,
+      cuts = CUTS[ch](attacks as Attacks, poses);
     for (const [which, { act }] of Object.entries(cuts)) {
       const cut = act.shots.filter((s, i) => !i || s.cut),
         name = `${ch} ${which}`;
@@ -127,7 +129,7 @@ test('a finisher made for 3D fighters is filmed from at least four places, and c
 });
 test('whoever is about to die in a 3D scene sees it coming', async () => {
   for (const ch of FILMED) {
-    const { attacks, poses } = LOOKS.vesna,
+    const { attacks, poses } = MODELS.vesna,
       cuts = CUTS[ch](attacks, poses),
       { finisher, endings, ultra } = CHARS[ch],
       { show }: { show: (a: typeof attacks, p: typeof poses) => Show } = await import(`../src/ultimates/${ch}.ts`);

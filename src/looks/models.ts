@@ -12,6 +12,7 @@ import { show as stache } from '../ultimates/stache.ts';
 import * as acts from './acts.ts';
 import * as basics from './basics.ts';
 import { brawler, strikes, type ModelLook } from './model.ts';
+import { vesna } from './vesna.ts';
 
 /** Shut and rattling at first, and then with the lid ajar and something looking out. */
 function jack(c: C2, p: Palette, age: number, t: number) {
@@ -740,5 +741,6 @@ export const MODELS = {
       }
     },
   },
+  vesna,
 } satisfies Partial<Record<CharId, ModelLook>>;
 export type ModelId = keyof typeof MODELS;
