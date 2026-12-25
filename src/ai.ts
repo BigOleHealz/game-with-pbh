@@ -546,9 +546,32 @@ export class AI {
   ): boolean {
     const mv = this.habit;
     if (!mv || s.phase !== 'fight' || f.st === 'jump' || s.rnd() >= this.level!.trick) return false;
-    if (mv !== 'shot' || d < 190) return false;
-    i[fwd] = true;
-    this.t = 5;
+    if (mv === 'shot') {
+      if (d < 190) return false;
+      i[fwd] = true;
+      this.t = 5;
+      return true;
+    }
+    // a blow that quick can't be blocked on sight, so expect it
+    const far = d - this.reach(o, f, mv);
+    if (far > 120 || !['attack', 'walk', 'idle', 'crouch'].includes(o.st)) return false;
+    if (far > 5) {
+      i.u = true;
+      i[fwd] = true;
+      this.t = 3;
+      return true;
+    }
+    // block most of them, and hit back in between
+    const jab = (['cl', 'lp', 'lk'] as const).find((q) => d < this.reach(f, o, q) - 10);
+    if (jab && o.st !== 'attack' && s.rnd() < 0.5) {
+      i.d = jab === 'cl';
+      i.press = jab === 'lk' ? 'lk' : 'lp';
+      this.combo = new ComboPlayer(jab === 'lk' ? ['hp'] : ['lk', 'hp']);
+      return true;
+    }
+    i[back] = true;
+    i.d = moveOf(o.ch, mv).lvl !== 'over';
+    this.t = 6;
     return true;
   }
 
