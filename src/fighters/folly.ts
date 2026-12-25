@@ -12,7 +12,7 @@ export const folly: CharDef = {
   jump: 19.5,
   half: 32,
   height: 325,
-  dmgTaken: 0.675,
+  dmgTaken: 0.682,
   moves: {
     // two fingers, to the eyes
     lp: {
@@ -146,7 +146,7 @@ export const folly: CharDef = {
       kb: 6,
       hs: 21,
       kind: 'slash',
-      proj: { y: -205, speed: 19, box: [-28, -30, 56, 64] },
+      proj: { y: -262, speed: 19, box: [-28, -26, 56, 56] },
     },
     // gone, and right in their face
     fsp: {
@@ -197,7 +197,7 @@ export const folly: CharDef = {
     super: { ...brawler.super, r: 38, adv: 24, kind: 'slash' },
   },
   amped: {
-    sp: { dmg: 11, kd: true, gore: 4, proj: { y: -205, speed: 27, box: [-40, -70, 80, 140] } },
+    sp: { dmg: 11, kd: true, gore: 4, proj: { y: -262, speed: 27, box: [-40, -36, 80, 120] } },
     // and then from behind
     fsp: { dmg: 13, up: 16, gore: 5, blink: 105 },
     dsp: {
