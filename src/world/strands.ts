@@ -9,7 +9,9 @@ import { clamp } from '../rig.ts';
 /** Strands for each square unit of scalp and of eyebrow, and the most hair on one head. */
 const DENSE = 95000,
   BROWS = 620000,
-  MOST = 11000;
+  MOST = 11000,
+  /** How much closer together the hairs of a short beard are. */
+  BEARD = 2;
 /** Texture pixels to look at when finding the hair. */
 const SEEN = 1024;
 /** How far around a place locks are compared to tell which way they lie, in model units. */
@@ -153,7 +155,9 @@ export function strands(body: BufferGeometry, face: Hairy): BufferGeometry | nul
         maybe.push({ i, area, light: light(u, w) });
       continue;
     }
-    hair.add(i, area * (1 + 3 * (face.out?.[v[0]] ?? 0)));
+    // a beard has shorter hairs, so it needs more of them
+    const beard = face.out && y < face.chin + 0.1 && position.getZ(v[0]) > 0 ? BEARD : 1;
+    hair.add(i, area * beard * (1 + 3 * (face.out?.[v[0]] ?? 0)));
     for (const k of v) {
       if (known.has(k)) continue;
       known.add(k);

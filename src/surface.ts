@@ -157,6 +157,8 @@ export const rich = {
         // the single hairs over it have the shape of locks. What is under them only has to be dark and quiet
         vec3 round = normalize(vSmooth);
         restN = normalize(mix(restN, round, .7));
+        // the texture has painted hairs, which are blotches from close by
+        diffuseColor.rgb = mix(diffuseColor.rgb, texture2D(map, vMapUv, 3.5).rgb, .75);
         // combed forwards on top and down everywhere else
         vec3 lies = vRest + (noise(vRest * 38.0) - .5) * .012;
         streak = mix(noise(lies * vec3(460.0, 36.0, 460.0)), noise(lies * vec3(460.0, 460.0, 36.0)), smoothstep(.45, .8, round.y));
