@@ -252,6 +252,12 @@ export class FighterView {
       if (f.st === 'jump') return [leap(P.jump, f.t, f.vy, ahead), f.t < 5 ? 0.42 : 0.2];
       if (f.st === 'launched') return [tumble(P.launched, f.vx, f.vy, f.face), 0.26];
       if (f.st === 'dash') return this.dash(f, ahead);
+      const { rise } = this.look.acting,
+        up = f.st === 'getup' && rise && beatOf(rise, f.t);
+      if (up) {
+        this.extra = up[3];
+        return [up[1], up[2]];
+      }
       if (f.st === 'splat' && f.t > 9) return [SAGGING, 0.07];
     }
     if (f.flat && f.st === 'dead') return [HEAVE.flat, 1];
