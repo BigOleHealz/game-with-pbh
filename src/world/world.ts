@@ -36,6 +36,7 @@ import { insideSample } from './inside.ts';
 import { screen } from './screen.ts';
 import { Pools, Splashes } from './blood.ts';
 import { FighterBody, Sheet } from './cards.ts';
+import { Shots, type Lit } from './shots.ts';
 import { GoreView } from './gore3d.ts';
 import { CRITTERS } from './critters.ts';
 import { domeMaterial, Shared } from './materials.ts';
@@ -44,6 +45,9 @@ import { hide, slab } from './slab.ts';
 import { Swift } from './swift.ts';
 
 /** Where the lights are, relative to what the camera looks at. */
+/** The colour of the flash of a hit. */
+const HIT = '#ffb09a';
+
 const KEY = new Vector3(-520, 760, 900),
   EYE = new Vector3(-360, 1000, -820);
 
@@ -68,7 +72,7 @@ export class World {
   /** What the scenery reflects, which is the arena itself. */
   private within = new Map<Stage, Texture>();
   /** Lights up whoever is near a hit. */
-  private hit = new PointLight('#ffb09a', 0, 900, 1.3);
+  private hit = new PointLight(HIT, 0, 900, 1.3);
   private pic = new WebGLRenderTarget(1, 1, { samples: 4, colorSpace: 'srgb' });
   private mirror = new WebGLRenderTarget(1, 1, { colorSpace: 'srgb' });
   private under = new PerspectiveCamera();
@@ -79,6 +83,8 @@ export class World {
   private drawnFrom = [0, 1].map(() => ({ at: new Vector3(1e9), way: new Quaternion() }));
   private cast: { view: FighterView; body: FighterBody }[] = [];
   private gore = new GoreView(this.shared);
+  /** What the fighters have sent at each other. */
+  readonly shots = new Shots(this.shared);
   private swift = new Swift();
   private pools = new Pools(this.shared);
   /** Blood on walls and objects. */
@@ -143,7 +149,7 @@ export class World {
     this.dome.frustumCulled = false;
     this.dome.renderOrder = 0.9; // last of all solid things, so that it is only worked out where it shows
     scene.add(this.dome, eye, eye.target, key, key.target, this.ambient);
-    scene.add(this.hit, this.back.mesh, this.front.mesh, this.props.root, this.gore.object);
+    scene.add(this.hit, this.back.mesh, this.front.mesh, this.props.root, this.gore.object, this.shots.root);
   }
 
   /** Soft light and glints from all around, so that nothing looks like it is in a void. */
@@ -248,6 +254,7 @@ export class World {
     this.gore.show({ organs: [{ kind: 'tooth', at: new Matrix4() }], cords: [] });
     // what turns up in the middle of a fight can't make it wait
     this.props.set((Object.keys(CRITTERS) as (keyof typeof CRITTERS)[]).map((id) => ({ id, x: 0, y: -100 })));
+    this.shots.sample();
     // gore and splashes too, which are kept so that the graphics card doesn't forget them
     const px = document.createElement('canvas');
     px.width = px.height = 20;
@@ -296,6 +303,14 @@ export class World {
   flash(x: number, y: number, power: number) {
     this.hit.position.set(x, Math.max(60, -y), 170);
     this.hit.intensity = Math.min(1.6, power) * 5200;
+    this.hit.color.set(HIT);
+  }
+
+  /** Light from something that burns, unless a hit is brighter right now. */
+  glow({ x, y, power, tint }: Lit) {
+    if (this.hit.intensity > power * 5200) return;
+    this.flash(x, y, power * (0.9 + 0.1 * Math.sin(this.shared.time.value * 40)));
+    this.hit.color.copy(tint);
   }
 
   /** Draw the shadows, before any picture. In the middle of one, the graphics card would have to put aside all that it

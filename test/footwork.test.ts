@@ -6,6 +6,7 @@ import {
   bent,
   clear,
   drape,
+  flung,
   leap,
   legsUp,
   prop,
@@ -185,4 +186,17 @@ test('a harder blow bends a body further, wherever it lands', () => {
   }
   // back for the face, over for the belly
   assert.ok(struck(rest, 'high', 1)[1] < -40 && struck(rest, 'mid', 1)[0] > 40);
+});
+
+test('what knocked someone down shows in how they fly, and everybody lands the same way', () => {
+  const launched = [-20, -30, -120, -150, 150, 190, 50, 10, 15, -40, -65, 0],
+    ways = ['high', 'up', 'mid', 'trip'] as const,
+    rising = ways.map((how) => flung(launched, how, -8));
+  rising.forEach((a, i) =>
+    rising.slice(i + 1).forEach((b) => assert.ok(a.reduce((sum, v, n) => sum + Math.abs(v - b[n]), 0) > 150)),
+  );
+  // folded over a body blow, and arched by an uppercut
+  assert.ok(rising[2][0] > 40 && rising[1][0] < -20);
+  for (const how of ways) assert.deepEqual(flung(launched, how, 12), launched);
+  assert.deepEqual(flung(launched, 'behind', -8), launched);
 });

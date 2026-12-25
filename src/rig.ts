@@ -251,9 +251,7 @@ export interface Look {
   /** Over everything: shoulder armour. */
   drawTop?(v: FighterView, c: C2): void;
   /** The projectile, flying towards +x. */
-  drawShot(c: C2, p: Palette, t: number, shot: Pick<Proj, 'mv' | 't'>): void;
-  /** The projectile kicks up spray from the lake. */
-  shotSplash?: boolean;
+  drawShot?(c: C2, p: Palette, t: number, shot: Pick<Proj, 'mv' | 't'>): void;
 }
 
 /** Quick strokes and fills from SVG path strings, for faces. */

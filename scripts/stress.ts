@@ -219,6 +219,27 @@ function prepare(scale: number) {
         return n < 1200;
       };
     },
+    // everything either of them can throw or leave on the floor, powered up, as often as it can be done
+    shots: () => {
+      litter();
+      const { f } = g.sim;
+      return (n) => {
+        for (const q of f) {
+          q.hp = 90;
+          q.meter = 100;
+          q.x = q.id ? 330 : -330;
+          if (n % 48 === q.id * 24 && q.st === 'idle')
+            Object.assign(q, {
+              st: 'attack',
+              mv: n % 96 < 48 ? 'sp' : n % 192 < 96 ? 'dsp' : 'bsp',
+              amp: true,
+              t: 0,
+              landed: false,
+            });
+        }
+        return n < 480;
+      };
+    },
     finisher: cutscene({ press: 'hp' }),
     second: cutscene({ press: 'lk' }),
     secret: cutscene({ press: 'lk', d: true }),

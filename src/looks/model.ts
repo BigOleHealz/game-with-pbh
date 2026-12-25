@@ -50,7 +50,7 @@ export interface ModelLook {
   throws: Record<'fwd' | 'back', Grapple>;
   finisher: Look['finisher'];
   ultra(attacks: Record<MoveId, Atk>, poses: Record<string, Pose>): Show;
-  drawShot: Look['drawShot'];
+  drawShot?: Look['drawShot'];
 }
 
 export const brawler: Record<string, Pose> = {

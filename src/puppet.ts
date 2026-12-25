@@ -477,6 +477,8 @@ export interface Actor {
   head: { bone: number; with: number[]; neck: [number, number, number] };
   /** The middle of the near or far hand, as it is posed now. */
   palm(near: boolean): Vector3;
+  /** And the ankle. */
+  ankle(near: boolean): Vector3;
   /** The same figure for src/world/swift.ts, and how far its fastest part has gone since the step before. `halted` is
    *  for the pause of a blow. Call it once the figure is where it will be drawn. */
   swift: Object3D;
@@ -1106,6 +1108,10 @@ export class Puppet {
       palm: (near) => {
         const n = near === u.side.value > 0 ? 'R' : 'L';
         return this.rest['palm' + n].clone().applyMatrix4(bones[this.index['hand' + n]].matrixWorld);
+      },
+      ankle: (near) => {
+        const n = near === u.side.value > 0 ? 'R' : 'L';
+        return this.rest['foot' + n].clone().applyMatrix4(bones[this.index['foot' + n]].matrixWorld);
       },
       swift,
       trace: (step, face, halted) => {

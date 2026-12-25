@@ -6,9 +6,11 @@ import type { Game } from './main.ts';
 import { settings } from './settings.ts';
 import type { State } from './sim.ts';
 import { shown } from './shown.ts';
+import { shotOf, solidShot } from './world/shots.ts';
 import { reel, type Reel } from './cinema.ts';
 import { endingOf } from './endings.ts';
-import { between, rope, snore, type Prop, type Show } from './ultimates/show.ts';
+import { dozing, loop, palm, roped, type Prop, type Show } from './ultimates/show.ts';
+import type { Placed } from './world/props.ts';
 import { arena, ending, ladder, pauseMenu, results, select, title } from './screens.ts';
 import { practice } from './trainingView.ts';
 
@@ -17,46 +19,84 @@ export const mk = () => document.createElement('canvas');
 
 function projectiles(game: Game, c: CanvasRenderingContext2D) {
   for (const q of game.sim.proj) {
+    if (solidShot(q)) continue;
     const { look, pal } = game.views[q.owner],
       big = q.amp ? 1.45 : 1;
     c.save();
     c.translate(q.x, q.y);
     c.scale(q.dir * big, big);
     if (q.vy) c.rotate(Math.atan2(q.vy, Math.abs(q.vx)));
-    look.drawShot(c, pal, game.t, q);
+    look.drawShot?.(c, pal, game.t, q);
     c.restore();
-    if (look.shotSplash && game.t % 2) game.fx.splash(q.x, 2, 1.4);
   }
 }
 
 /** A rope from the hand of whoever is pulling someone in: spun overhead, thrown, then tight around them. */
-function lasso(game: Game, c: CanvasRenderingContext2D) {
-  for (const f of game.sim.f) {
+function lasso(game: Game): Placed[] {
+  return game.sim.f.flatMap((f) => {
     const m = f.st === 'attack' && f.mv && !f.lock ? moveOf(f.ch, f.mv, f.amp) : null;
     // a rope, or whatever it is. Not for someone who does it with their teeth
-    if (!m?.pull || m.leap || f.t > m.s + m.a + m.r * 0.6 || (f.mv === 'super' && f.landed)) continue;
-    const from = game.views[f.id].j.h1;
+    if (!m?.pull || m.leap || f.t > m.s + m.a + m.r * 0.6 || (f.mv === 'super' && f.landed)) return [];
+    const from = palm(game.views[f.id]);
     if (f.landed) {
-      rope(c, from, game.views[f.id ? 0 : 1].j.chest, [40, 13]);
-      continue;
+      const { chest } = game.views[f.id ? 0 : 1].j,
+        round = { x: chest.x, y: chest.y + 24, z: 0 };
+      return [
+        ...roped(from, { ...round, x: round.x - f.face * 40, z: 14 }),
+        loop(round, 47, 40, 0.12 * f.face),
+      ];
     }
     const out = Math.min(1, Math.max(0, (f.t - m.s + 5) / 6)),
       back = Math.max(0, (f.t - m.s - m.a) / (m.r * 0.6)),
       a = game.t * 0.55,
-      far = { x: f.x + f.face * (m.box[0] + m.box[2]), y: f.y + m.box[1] + m.box[3] / 2 },
-      spin = { x: from.x + Math.cos(a) * 46, y: from.y - 34 + Math.sin(a) * 12 };
-    rope(c, from, between(spin, far, out * (1 - back)), [34 + out * 14, 13 + out * 8], 34);
-  }
+      go = out * (1 - back),
+      mix = (p: number, q: number) => p + (q - p) * go,
+      // the loop flies flat, and lies over to one side then the other as it is swung round
+      at = {
+        x: mix(from.x + Math.cos(a) * 62, f.x + f.face * (m.box[0] + m.box[2])),
+        y: mix(from.y - 52 + Math.sin(a) * 10, f.y + m.box[1] + m.box[3] / 2),
+        z: mix(from.z + Math.sin(a) * 58, 0),
+      },
+      wide = 40 + out * 14,
+      tilt = mix(Math.cos(a) * 0.35, f.face * 0.22 + Math.sin(game.t * 0.7) * 0.12);
+    return [
+      ...roped(
+        from,
+        { x: at.x - (go ? f.face * wide * go : 0), y: at.y - Math.sin(tilt) * wide * f.face * go, z: at.z },
+        go ? 40 * (1 - Math.abs(go * 2 - 1)) + 12 : 6,
+      ),
+      loop(at, wide, wide * 0.85, tilt),
+    ];
+  });
 }
 
-/** Zs drifting off someone who has nodded off, on purpose or not. */
-function snores(game: Game, c: CanvasRenderingContext2D) {
-  for (const f of game.sim.f) {
-    const m = f.st === 'attack' && f.mv ? moveOf(f.ch, f.mv, f.amp) : null;
-    const v = game.views[f.id],
-      napping = v.expr === 'asleep' && (f.st === 'win' || (f.st === 'dead' && !f.hidden));
-    if (f.st === 'asleep' || napping || (m?.rest && f.t > m.s)) snore(c, game.views[f.id].j.head, game.t);
-  }
+/** Zs drifting off someone who has nodded off, on purpose or not, and about in a yawn on its way to someone. */
+function snores(game: Game): Placed[] {
+  return [
+    ...game.sim.f.flatMap((f) => {
+      const m = f.st === 'attack' && f.mv ? moveOf(f.ch, f.mv, f.amp) : null,
+        v = game.views[f.id],
+        napping = v.expr === 'asleep' && (f.st === 'win' || (f.st === 'dead' && !f.hidden));
+      return f.st === 'asleep' || napping || (m?.rest && f.t > m.s) ? dozing(v.j.head, game.t) : [];
+    }),
+    ...game.sim.proj
+      .filter((q) => shotOf(q) === 'cloud')
+      .flatMap((q) =>
+        [0, 1, 2].map((i): Placed => {
+          const a = q.t * 0.05 + i * 2.1,
+            grow = Math.min(1, q.t / 24) * (q.amp ? 1.45 : 1);
+          return {
+            id: 'zed',
+            x: q.x + Math.sin(a) * 40 * grow,
+            y: q.y + (Math.sin(a * 1.3 + i) * 30 - 6) * grow,
+            z: 40 * grow,
+            s: (0.75 + i * 0.16) * grow,
+            ry: Math.sin(a) * 0.5,
+            rz: Math.sin(a * 0.8 + i) * 0.35,
+          };
+        }),
+      ),
+  ];
 }
 
 /** The killing under way, as its props need to know it. */
@@ -86,9 +126,10 @@ function staged(game: Game, r: Reel | null): [cut: Pick<Show, 'draw' | 'set'>, p
 /** Draw one frame: world, characters, post effects, then the HUD or menu on top. */
 export function render(game: Game) {
   const { cam, world, fx, sim: s } = game,
-    sh = cam.shake * { full: 1, reduced: 0.4, off: 0 }[settings.shake];
+    felt = { full: 1, reduced: 0.4, off: 0 }[settings.shake],
+    sh = cam.shake * felt;
   cam.clear = game.xray;
-  cam.place((Math.random() - 0.5) * sh * 2, (Math.random() - 0.5) * sh * 2);
+  cam.place((Math.random() - 0.5) * sh * 2, (Math.random() - 0.5) * sh * 2, felt);
   game.stage.update(s, game.t, game.p, game.views, fx.gore.pieces);
   const active: State[] = ['attack', 'finish', 'grab', 'throw'];
   const order = (active.includes(s.f[0].st) && s.f[1].st !== 'throw') || s.f[1].hidden ? [1, 0] : [0, 1],
@@ -110,8 +151,6 @@ export function render(game: Game) {
     if (game.xray) return;
     for (const i of seen) game.views[i].drawTrail(c);
     projectiles(game, c);
-    lasso(game, c);
-    snores(game, c);
     for (const [cut, p] of on) {
       c.save();
       cut.draw?.(c, p);
@@ -120,10 +159,15 @@ export function render(game: Game) {
     fx.drawBits(c);
   });
   world.set([
+    ...lasso(game),
+    ...snores(game),
     ...on.flatMap(([cut, p]) => cut.set?.(p) ?? []),
     ...(game.screen === 'ending' ? endingOf(s.f[0].ch).set(game.tale.n) : []),
     ...game.antics.placed,
   ]);
+  const lit = world.shots.update(s.proj, game.views, game.t, s.arena.def.half);
+  if (lit) world.glow(lit);
+  world.shots.root.visible = !game.xray;
   world.bleed(fx, game.scale * cam.z, !game.xray);
   world.render(
     cam,

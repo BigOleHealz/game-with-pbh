@@ -109,6 +109,29 @@ const STRUCK: Record<Struck, number[]> = {
   trip: [-30, 40, 110, 150, -96, -60, 104, 70, 60, -30],
   behind: [30, -58, -46, -14, -64, -28],
 };
+/** How somebody flies, by what knocked them off their feet. All twelve numbers of a pose but the weapon. */
+const FLUNG: Partial<Record<Struck, number[]>> = {
+  // over backwards, head first
+  high: [-30, -52, -96, -124, 70, 96, 30, -34, 56, -22, -80],
+  // lifted by the chin with everything else hanging from it
+  up: [-32, -66, -44, -30, -88, -62, -16, -58, 14, -66, -48],
+  // folded in half, hands and feet trailing after the belly
+  mid: [58, 34, 74, 82, 62, 74, 84, 66, 68, 48, -26],
+  // the feet go up where the head was
+  trip: [2, 34, 118, 146, -104, -78, 74, 58, 46, 18, -92],
+};
+/** The pose of a body on its way through the air. It opens out again as it comes down, to land like everybody does. */
+export function flung(p: Pose, how: Struck, vy: number): Pose {
+  const to = FLUNG[how];
+  if (!to) return p;
+  const down = clamp((vy + 1) / 10);
+  return p.map((v, i) => {
+    if (i >= to.length) return v;
+    // the arms go round the way that is shorter from where they will be
+    const by = to[i] - v;
+    return v + (i > 1 && i < 6 ? by - 360 * Math.round(by / 360) : by) * (1 - down);
+  });
+}
 /** How far each strength of blow bends them, from the force that it has. */
 export const bent = (force: number) => clamp(0.4 + force * 0.85, 0.4, 1.2);
 /** A body that has just been struck. `rest` is how it stood. */
@@ -132,13 +155,14 @@ export function leap(tuck: Pose, t: number, vy: number, ahead: number): Pose {
   });
 }
 
-/** Knocked through the air: the body tips over as it goes, and the arms and legs trail behind it. */
-export function tumble(p: Pose, vx: number, vy: number, face: number): Pose {
+/** Knocked through the air: the body tips over as it goes, and the arms and legs trail behind it,
+ *  as much as they are `slack`. */
+export function tumble(p: Pose, vx: number, vy: number, face: number, slack = 1): Pose {
   const speed = Math.hypot(vx, vy),
     rot = p[10] - clamp(vy * 1.5, -24, 24),
     // the way they came from, as an angle on the body
     behind = Math.atan2(-vx * face, -vy) / rad + rot,
-    drag = clamp(speed / 22) * 0.55;
+    drag = clamp(speed / 22) * 0.55 * slack;
   return p.map((v, i) => {
     if (i === 10) return rot;
     if (i < 2 || i > 9) return v;

@@ -2,7 +2,6 @@
 import type { CharId } from '../moves.ts';
 import { WISHED } from '../finishers/gozan.ts';
 import { CROUCH, mix, wrestle, type Atk, type Pose } from '../poses.ts';
-import type { C2, Palette } from '../rig.ts';
 import type { Poses } from '../ultimates/show.ts';
 import { show as ace } from '../ultimates/ace.ts';
 import { show as dusty } from '../ultimates/dusty.ts';
@@ -16,41 +15,6 @@ import * as basics from './basics.ts';
 import { gozan as drawn } from './gozan.ts';
 import { brawler, strikes, type ModelLook } from './model.ts';
 import { vesna } from './vesna.ts';
-
-/** Shut and rattling at first, and then with the lid ajar and something looking out. */
-function jack(c: C2, p: Palette, age: number, t: number) {
-  const armed = age > 26,
-    shake = armed
-      ? Math.sin(t * 1.3) * 1.6 * Math.max(0, Math.sin(t * 0.09))
-      : (26 - age) * 0.25 * Math.sin(age);
-  c.save();
-  c.rotate(shake * 0.03);
-  inked(c, new Path2D('M-34,-52 L34,-52 L34,0 L-34,0 Z'), '#341548');
-  c.fillStyle = '#157a5c';
-  c.fill(new Path2D('M0,-50 L16,-26 L0,-2 L-16,-26 Z M-33,-50 L-17,-50 L-33,-26 Z M33,-2 L17,-2 L33,-26 Z'));
-  c.strokeStyle = '#d9a93f';
-  c.lineWidth = 4;
-  c.stroke(new Path2D('M-32,-50 L32,-50 L32,-2 L-32,-2 Z'));
-  // the handle goes round by itself
-  const a = age * 0.16;
-  c.beginPath();
-  c.moveTo(34, -26);
-  c.lineTo(42, -26);
-  c.lineTo(42 + Math.cos(a) * 5, -26 + Math.sin(a) * 14);
-  c.stroke();
-  if (armed) {
-    inked(c, new Path2D('M-34,-52 L34,-52 L34,-60 L-34,-60 Z'), '#0c0412', 3);
-    c.fillStyle = p.glow;
-    const look = Math.sin(t * 0.05) * 8;
-    for (const x of [-10, 10]) c.fillRect(x + look - 5, -58, 10, 4);
-  }
-  c.save();
-  c.translate(-34, armed ? -60 : -52);
-  c.rotate(armed ? -0.12 : 0);
-  inked(c, new Path2D('M-3,0 L71,0 L71,-10 L-3,-10 Z'), '#7a1230');
-  c.restore();
-  c.restore();
-}
 
 const { hp, lp, chp, lk, sp } = strikes;
 const grab: Pose = [26, -8, 96, 96, 84, 90, -36, -54, 50, -6, 0, 0];
@@ -198,63 +162,6 @@ const SCARVES: Poses = [
   [500, [4, 26, 66, 150, -34, 60, ...EASY], 0.12],
 ];
 
-/** A streak behind something thrown. */
-function streak(c: C2, p: Palette, t: number, len: number, w: number) {
-  for (const [col, m] of [
-    [p.glow2, 1],
-    [p.glow, 0.6],
-    ['#ffffff', 0.25],
-  ] as const) {
-    const l = len * (0.85 + 0.15 * Math.sin(t * 0.9 + m * 5));
-    c.fillStyle = col;
-    c.globalAlpha = 0.85;
-    c.beginPath();
-    c.moveTo(-l * (0.5 + m / 2), 0);
-    c.quadraticCurveTo(-l * 0.3, -w * m * 1.2, 0, -w * m);
-    c.lineTo(0, w * m);
-    c.quadraticCurveTo(-l * 0.3, w * m * 1.2, -l * (0.5 + m / 2), 0);
-    c.fill();
-  }
-  c.globalAlpha = 1;
-}
-/** Steel jaws on the floor, which spring open once it is ready. */
-function bearTrap(c: C2, p: Palette, age: number) {
-  const open = Math.min(1, age / 18),
-    tooth = (x: number, y: number, a: number) =>
-      new Path2D(`M${x - 5},${y} L${x + Math.sin(a) * 20},${y - Math.cos(a) * 20} L${x + 5},${y} Z`);
-  inked(c, new Path2D('M-44,2 L-40,-8 L40,-8 L44,2 Z'), '#4c4658', 4);
-  for (const s of [-1, 1])
-    for (let i = 0; i < 4; i++) {
-      const k = i / 3;
-      inked(c, tooth(s * (12 + k * 28), -8 - (1 - k) * 4, s * (0.15 + open * 0.55)), '#cfd3e6', 3);
-    }
-  inked(c, new Path2D('M-12,-8 L-8,-14 L8,-14 L12,-8 Z'), age > 18 && age % 40 < 8 ? '#fff' : p.glow2, 3);
-}
-/** A drifting cloud of sleep. */
-function yawn(c: C2, p: Palette, age: number) {
-  const grow = Math.min(1, 0.45 + age / 26);
-  c.save();
-  c.scale(grow, grow);
-  for (let i = 0; i < 9; i++) {
-    const a = i * 2.4 + age * 0.05,
-      r = i ? 38 : 0;
-    c.globalAlpha = 0.34;
-    c.fillStyle = i % 2 ? p.glow : p.glow2;
-    c.beginPath();
-    c.arc(Math.cos(a) * r, Math.sin(a) * r, 34 - (i % 3) * 5, 0, 7);
-    c.fill();
-  }
-  c.restore();
-}
-const inked = (c: C2, p: Path2D, fill: string, w = 5) => {
-  c.lineJoin = 'round';
-  c.strokeStyle = '#07020f';
-  c.lineWidth = w * 2;
-  c.stroke(p);
-  c.fillStyle = fill;
-  c.fill(p);
-};
-
 export const MODELS = {
   dusty: {
     height: 374,
@@ -326,24 +233,6 @@ export const MODELS = {
                     ? [hp.hit, 0.8]
                     : after(HEIR, t),
     // a red-hot horseshoe
-    drawShot(c, p, t, { mv, t: age }) {
-      if (mv === 'dsp') return bearTrap(c, p, age);
-      streak(c, p, t, 150, 24);
-      c.rotate(t * 0.35);
-      const s = new Path2D(
-        'M-20,22 L-24,-4 A24,24 0 0 1 24,-4 L20,22 L9,20 L12,-3 A12,12 0 0 0 -12,-3 L-9,20 Z',
-      );
-      inked(c, s, '#ff9a3a');
-      c.fillStyle = '#5a1408';
-      for (const [x, y] of [
-        [-17, 4],
-        [-14, -12],
-        [0, -20],
-        [14, -12],
-        [17, 4],
-      ])
-        c.fillRect(x - 2, y - 2, 4, 5);
-    },
   },
   ace: {
     height: 362,
@@ -419,16 +308,6 @@ export const MODELS = {
                     ? [chp.hit, 0.8]
                     : after(JUGGLER, t),
     // a baseball on fire
-    drawShot(c, p, t) {
-      streak(c, p, t, 210, 17);
-      c.rotate(t * 0.5);
-      const b = new Path2D();
-      b.arc(0, 0, 17, 0, 7);
-      inked(c, b, '#fff8ec');
-      c.strokeStyle = '#e0203a';
-      c.lineWidth = 3;
-      c.stroke(new Path2D('M-10,-13 Q-2,0 -10,13 M10,-13 Q2,0 10,13'));
-    },
   },
   stache: {
     height: 362,
@@ -509,23 +388,6 @@ export const MODELS = {
                       : t < 176
                         ? [axe.hit, 0.9]
                         : after(GROOM, t),
-    // a wave of broken ground
-    drawShot(c, p, t) {
-      for (let i = 4; i >= 0; i--) {
-        const x = -i * 27,
-          h = (112 - i * 17) * (0.8 + 0.2 * Math.sin(t * 0.8 + i * 2)),
-          s = new Path2D();
-        s.moveTo(x - 22, 8);
-        s.lineTo(x - 6, -h * 0.7);
-        s.lineTo(x + 6, -h * 0.5);
-        s.lineTo(x + 22, -h);
-        s.lineTo(x + 27, 8);
-        s.closePath();
-        inked(c, s, i % 2 ? '#4a3a52' : '#6d5a74', 4);
-        c.fillStyle = i % 2 ? p.glow2 : p.glow;
-        c.fillRect(x - 14, -8, 34, 10);
-      }
-    },
   },
   snooze: {
     height: 360,
@@ -601,20 +463,6 @@ export const MODELS = {
                         ? [chp.hit, 0.8]
                         : after(PILLOW, t),
     // his slipper
-    drawShot(c, p, t, { mv, t: age }) {
-      if (mv === 'bsp') return yawn(c, p, age);
-      streak(c, p, t, 110, 22);
-      c.rotate(t * 0.28);
-      inked(
-        c,
-        new Path2D('M-34,10 C-40,-6 -30,-16 -14,-14 C0,-24 30,-20 36,0 C38,10 30,14 20,14 L-26,14 Z'),
-        '#3a3644',
-      );
-      c.fillStyle = '#c9b49a';
-      c.beginPath();
-      c.ellipse(-20, -7, 12, 5, 0.1, 0, 7);
-      c.fill();
-    },
   },
   nibbles: {
     height: 233,
@@ -693,30 +541,6 @@ export const MODELS = {
     ultra: nibbles,
     finisher: (t) => after(FEEDING, t),
     // hair, and what else went down that day
-    drawShot(c, p, t) {
-      streak(c, p, t, 90, 26);
-      c.rotate(t * 0.3);
-      const s = new Path2D();
-      for (let i = 0; i < 18; i++) {
-        const a = (i / 18) * Math.PI * 2,
-          r = i % 2 ? 22 : 33 + (i % 3) * 4;
-        s[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r);
-      }
-      s.closePath();
-      inked(c, s, '#6b5648', 4);
-      c.lineWidth = 3;
-      c.strokeStyle = '#3a2a28';
-      c.stroke(new Path2D('M-18,-6 Q0,-20 16,-4 M-14,10 Q4,-2 18,12 M-6,18 Q2,6 12,18'));
-      inked(c, new Path2D('M-26,-14 L6,-2 L4,4 L-28,-8 Z'), '#efe6d0', 3);
-      c.fillStyle = '#fff';
-      c.beginPath();
-      c.arc(12, -10, 8, 0, 7);
-      c.fill();
-      c.fillStyle = '#1a0008';
-      c.beginPath();
-      c.arc(14, -10, 3.4, 0, 7);
-      c.fill();
-    },
   },
   folly: {
     height: 366,
@@ -795,21 +619,6 @@ export const MODELS = {
                   ? [[44, -14, 82, 76, -80, -110, -50, -62, 66, 4, 0, 0], 0.8]
                   : after(SCARVES, t),
     // cards, and a box with somebody in it
-    drawShot(c, p, t, { mv, t: age }) {
-      if (mv === 'dsp') return jack(c, p, age, t);
-      streak(c, p, t, 170, 15);
-      for (const i of [1, 0, -1]) {
-        c.save();
-        c.translate(-Math.abs(i) * 12, i * 15);
-        c.rotate(t * 0.55 + i * 0.5);
-        const b = new Path2D();
-        b.roundRect(-13, -19, 26, 38, 4);
-        inked(c, b, i ? '#f6efdf' : p.glow, 4);
-        c.fillStyle = i ? '#c4122e' : '#14061f';
-        c.fill(new Path2D('M0,-10 L7,0 L0,10 L-7,0 Z'));
-        c.restore();
-      }
-    },
   },
   gozan: {
     height: 392,
@@ -885,7 +694,6 @@ export const MODELS = {
     },
     ultra: gozan,
     finisher: wishbone,
-    drawShot: drawn.drawShot,
   },
   vesna,
 } satisfies Partial<Record<CharId, ModelLook>>;
