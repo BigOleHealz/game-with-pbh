@@ -17,6 +17,7 @@ import {
   Scene,
   Skeleton,
   SkinnedMesh,
+  Sphere,
   SRGBColorSpace,
   Vector2,
   Vector3,
@@ -914,6 +915,8 @@ export class Puppet {
     const swift = new SkinnedMesh(this.far, swiftMaterial({ value: ghost.boneTexture }, this.rest.head.y));
     swift.bind(skeleton, new Matrix4());
     swift.frustumCulled = false;
+    // or three.js measures it in the middle of the fight, which takes 20 ms. See World.begin for the others
+    swift.boundingSphere = new Sphere();
     // never shown. It has World.warm prepare the other material too
     const spare = add(holed);
     spare.visible = false;
