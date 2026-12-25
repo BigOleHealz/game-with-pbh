@@ -614,8 +614,8 @@ own = np.unique(tris)
 to = np.zeros(len(vmap), int)
 to[own] = np.arange(len(own))
 worth = (P[vmap][own].astype(np.float32), uv[own], to[tris], np.where(P[vmap][own][:, 1] > 0.1, 1.7, 1.0) + (V[vmap][own][:, [i for i, q in enumerate(NAMES) if q[:4] in ("hand", "thum", "inde", "midd", "ring", "litt")]].sum(1) > 0.5))
-near = simplify(*worth, 62000).astype(int)
-light = simplify(*worth, 19000)
+near = simplify(*worth, 36000).astype(int)
+light = simplify(*worth, 14000)
 print("LIGHT", len(light))
 add(P[vmap][own], N[vmap][own], uv[own], V[vmap][own], (SKIN, 0, 0), near, AT[vmap][own], BY[vmap][own], solid, light.astype(int))
 tris = F[lined]
@@ -765,7 +765,7 @@ add(q, unit(q - [0, -0.035, 0.196]), PATCH["brass"], bones(len(q), neck=0.6, che
 # Fur that stands out from the body, in tufts.
 c = P[F]
 area = np.linalg.norm(np.cross(c[:, 1] - c[:, 0], c[:, 2] - c[:, 0]), axis=1) * ~lined
-TUFTS = 5200
+TUFTS = 2500
 f = rng.choice(len(F), TUFTS * 2, p=area / area.sum())
 b = rng.dirichlet((1, 1, 1), len(f))
 root, rn = (c[f] * b[..., None]).sum(1), unit((N[F[f]] * b[..., None]).sum(1))
@@ -787,7 +787,7 @@ long *= rng.uniform(0.7, 1.25, len(root))
 way = flow(root, rn)
 way = unit(way * 0.8 + rn * rng.uniform(0.3, 0.62, len(root))[:, None])
 side = unit(np.cross(way, rn))
-fat = long * 0.13 + 0.0035
+fat = long * 0.17 + 0.0045
 mid = root + way * long[:, None] * 0.5
 tip = root + unit(way + A(0, -0.35, 0))[:] * long[:, None]
 low = root - rn * 0.004
