@@ -183,6 +183,8 @@ export interface Spot {
   blink?: boolean;
   /** The attacker only: stands with their back to the victim. */
   away?: boolean;
+  /** The attacker only: has got behind the victim, who does not turn round. */
+  behind?: boolean;
 }
 export interface Strike extends Blow {
   power?: Power;

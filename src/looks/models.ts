@@ -650,6 +650,7 @@ export const MODELS = {
   },
   folly: {
     height: 366,
+    hood: 32,
     sleeve: 0.45,
     basics: basics.folly,
     acting: acts.folly.acting,
