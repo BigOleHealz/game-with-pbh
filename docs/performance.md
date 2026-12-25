@@ -62,7 +62,7 @@ Measured on 24 December 2026 with all four 3D fighters, over 10 matches in both 
 | Drawing surfaces              | 135 MB                | 135 MB                    |
 | Shapes on the graphics card   | 54 MB                 | 72 MB                     |
 
-The game is ready to play 1.4 seconds after opening it from this computer.
+The game is ready to play 1.4 seconds after opening it from this computer. Since `World.warm` also draws what finishers need, it takes about 0.5 seconds longer (3.0 against 2.5, side by side on a busy computer).
 
 ## What keeps it fast
 
