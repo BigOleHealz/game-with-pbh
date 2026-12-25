@@ -320,6 +320,30 @@ const SHAPES = {
       );
     }),
   ],
+  // a jester's hand, open, along x from inside the sleeve
+  glove: () => [
+    tube([v(-14, -1, 0), v(-6, 0, 0), v(2, 0, 0)], 12, '#2c6a4a', 8),
+    ...Array.from({ length: 11 }, (_, i) => {
+      const a = (i / 11) * Math.PI * 2;
+      return ball(7, i % 2 ? '#e8c23a' : '#5a2a86', 2, Math.cos(a) * 14, Math.sin(a) * 14, 0.9, 1, 1);
+    }),
+    ball(18, '#ece4da', 24, 0, 0, 1.1, 1, 0.55),
+    ...[
+      [0.62, 38],
+      [0.22, 45],
+      [-0.16, 43],
+      [-0.54, 34],
+    ].flatMap(([a, len]) => {
+      const [x, y] = [30 + Math.cos(a) * 12, Math.sin(a) * 24],
+        way = (k: number) => v(x + Math.cos(a) * len * k, y + Math.sin(a) * len * k, 3 * Math.sin(k * 3));
+      return [
+        tube([way(0), way(0.5), way(0.9)], 5.8, '#ece4da', 10),
+        ball(6.2, '#ece4da', ...way(0.9).toArray()),
+      ];
+    }),
+    tube([v(14, 12, 3), v(20, 28, 7), v(32, 40, 8)], 6.2, '#ece4da', 10),
+    ball(6.6, '#ece4da', 32, 40, 8),
+  ],
   // an old alarm clock, 100 across, with a face that looks along z
   clock: () => [
     dye(at(new CylinderGeometry(50, 50, 40, 36), 0, 0, 0, Math.PI / 2), '#9a1f2a'),
