@@ -224,8 +224,8 @@ test('the lasso brings anyone it catches within reach', () => {
 
 test("Ace's third special to land is a strikeout; blocked ones don't count", () => {
   const g = setup('ace', 'gozan', 420);
-  g.use('sp', 'sp', { r: true, d: true });
-  g.until(() => g.v.st === 'block', { r: true, d: true });
+  g.use('sp', 'sp', { r: true });
+  g.until(() => g.v.st === 'block', { r: true });
   assert.equal(g.f.pips, 0);
   for (let n = 1; n <= 3; n++) {
     g.until(() => g.v.st === 'idle' && g.f.st === 'idle');

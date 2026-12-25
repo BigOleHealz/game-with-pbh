@@ -10,7 +10,7 @@ export const vesna: CharDef = {
   jump: 19,
   half: 32,
   height: 300,
-  dmgTaken: 0.746,
+  dmgTaken: 0.749,
   moves: {
     lp: {
       name: 'QUICK CUT',
@@ -141,7 +141,7 @@ export const vesna: CharDef = {
       hs: 22,
       gore: 2,
       kind: 'slash',
-      proj: { y: -170, speed: 14, box: [-25, -80, 50, 150] },
+      proj: { y: -150, speed: 14, box: [-25, -50, 50, 110] },
     },
     fsp: {
       name: 'GUILLOTINE RUSH',
@@ -201,7 +201,7 @@ export const vesna: CharDef = {
     },
   },
   amped: {
-    sp: { dmg: 12, up: 14, proj: { y: -170, speed: 21, box: [-25, -100, 60, 190] } },
+    sp: { dmg: 12, up: 14, proj: { y: -150, speed: 21, box: [-25, -75, 60, 150] } },
     fsp: { dmg: 18, adv: 27, gore: 6 },
     dsp: { dmg: 12, up: 16, gore: 5 },
     bsp: { dmg: 10, box: [0, -300, 330, 290], gore: 7 },

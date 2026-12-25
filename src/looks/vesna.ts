@@ -578,9 +578,9 @@ export const vesna: Look = {
       c.fillStyle = col;
       c.globalAlpha = 0.85;
       c.beginPath();
-      c.moveTo(-34, -100 * k);
-      c.quadraticCurveTo(64 * k, 0, -34, 100 * k);
-      c.quadraticCurveTo(14, 0, -34, -100 * k);
+      c.moveTo(-34, -72 * k);
+      c.quadraticCurveTo(64 * k, 0, -34, 72 * k);
+      c.quadraticCurveTo(14, 0, -34, -72 * k);
       c.fill();
     }
   },
