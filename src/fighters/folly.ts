@@ -12,7 +12,7 @@ export const folly: CharDef = {
   jump: 19.5,
   half: 32,
   height: 325,
-  dmgTaken: 0.69,
+  dmgTaken: 0.675,
   moves: {
     // two fingers, to the eyes
     lp: {
