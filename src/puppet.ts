@@ -203,7 +203,7 @@ const sink = /* glsl */ `
 
 /** Shapes torn flesh and bone. */
 const torn = /* glsl */ `
-    if (raw > 0.0) {
+    if (raw > 0.0 || relief > 0.0) {
       // tilt the surface by how the height changes from pixel to pixel
       vec3 dx = dFdx(-vViewPosition), dy = dFdy(-vViewPosition), r1 = cross(dy, normal), r2 = cross(normal, dx);
       float det = dot(dx, r1), size = length(vBone[0]);
@@ -274,13 +274,22 @@ const dress = {
     // film with a dry edge, and only the thick middle is wet. A face stays easier to read
     float worn = (1.0 - smoothstep(.6, .64, vRest.y)) * (1.0 - arm) * (1.0 - BARE);
     float spatter = part == 0 || (part > TONGUE && part != UNDER) ? texture2D(spat, vMapUv).r * (1.0 - .25 * smoothstep(.62, .68, vRest.y)) : 0.0;
-    float spattered = smoothstep(.06, .1, spatter), thick = smoothstep(.12, .7, spatter);
+    // clots and thin spots, too fine for the picture it is painted in
+    float clot = 0.0;
+    if (spatter > .02) {
+      spatter = max(0.0, spatter + (noise(vRest * vec3(150.0, 90.0, 150.0)) - .5) * .16 * smoothstep(.02, .25, spatter));
+      clot = noise(vRest * vec3(64.0, 26.0, 64.0) + 3.0) - .5; // it runs, so it is drawn out downwards
+    }
+    float spattered = smoothstep(.05, .09, spatter), thick = smoothstep(.1, .75, spatter + clot * 1.1 * smoothstep(.1, .35, spatter));
     vec3 drunk = diffuseColor.rgb * mix(vec3(.5, .07, .07), vec3(.36, .02, .025), thick) + vec3(.03, .0, .001);
-    vec3 film = mix(diffuseColor.rgb * vec3(.62, .1, .08) + vec3(.05, .0, .002), vec3(.2, .0, .008), thick) * (1.0 - .4 * smoothstep(.2, .1, spatter));
+    // the deeper it is, the less of the skin under it comes through, blue and green first
+    vec3 film = diffuseColor.rgb * exp(-vec3(.55, 2.9, 2.6) * (.3 + thick * 3.4)) + vec3(.03, .0, .001) * thick;
+    film *= 1.0 - .35 * smoothstep(.16, .08, spatter); // it dries from the edge
     diffuseColor.rgb = mix(diffuseColor.rgb, mix(film, drunk, worn), spattered * .95);
     wet = max(wet * mix(1.0, .5, worn), spattered * mix(.3 + .7 * thick, .12 + .4 * thick, worn));
     ${mask}
-    relief = 0.0;
+    // a drop on skin stands up from it
+    relief = spattered * (.0006 + .0016 * thick) * (1.0 - worn);
     float raw = -1.0, hole = 0.0, hem = 0.0, sore = 0.0, run = 0.0;
     int which = -1;
     vec3 rawK = vec3(0);
