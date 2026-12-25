@@ -1,7 +1,10 @@
-// DOWN THE MIDDLE: one fastball, straight through. It takes them a while to notice.
+// DOWN THE MIDDLE: one fastball, straight through. It takes them a while to notice. What went out of the
+// back comes down again, ball first.
 // BALLPARK FRANK: a bun, some mustard, and a guest.
 import type { Encore, Fatality } from '../moves.ts';
+import type { PieceKind } from '../gore.ts';
 import type { Pose } from '../poses.ts';
+import type { Place } from '../shown.ts';
 import type { Layer } from '../audio.ts';
 import { between, build, FLOORED, LIMP, palm, type Cut, type Prop, snaps } from '../ultimates/show.ts';
 import type { Placed } from '../world/props.ts';
@@ -14,9 +17,10 @@ const MOUND = -430,
   /** A look through the hole. */
   PEEP = 130,
   FLICK = 216,
-  /** When the ball comes down again, into his hand. */
-  BACK = 292,
-  DROP = 236;
+  DROP = 236,
+  /** When the ball comes down again, into his hand, and everything it took with it. */
+  BACK = 262,
+  RAIN = [278, 286, 295, 306];
 /** Of the first one: when he starts to play with his food. */
 const JUGGLE = 208;
 const TOSS = 14,
@@ -44,7 +48,7 @@ export const endings: Record<Encore, Fatality> = {
     ],
     hits: [],
     kill: { at: STRIKE, style: 'stays', stop: 18 },
-    end: 316,
+    end: 328,
   },
   secret: {
     name: 'BALLPARK FRANK',
@@ -71,6 +75,7 @@ const set: Pose = [2, -6, 60, 150, 70, 150, -10, -14, 14, 0, 0, 0],
   hurl: Pose = [46, -16, 84, 60, -50, 20, -50, -70, 68, -4, 0, 0],
   gaze: Pose = [-6, -14, -20, 4, 100, 196, -16, -14, 18, 0, 0, 0],
   called: Pose = [-14, -34, 150, 158, 20, 90, -16, -14, 18, 0, 0, 0],
+  admire: Pose = [-2, 8, 64, 140, 16, 84, -16, -14, 18, 0, 0, 0],
   puff: Pose = [16, -12, 50, 148, -20, 20, -24, -30, 30, -6, 0, 0],
   // whoever is at the plate
   hollow: Pose = [22, -4, 30, 60, 40, 70, 8, -10, -12, -26, 0, 0],
@@ -98,7 +103,10 @@ const middle: Cut = {
       [190, gaze, 0.12],
       [FLICK - 4, set, 0.14],
       [DROP + 4, puff, 0.35],
-      [330, called, 0.14],
+      // without looking
+      [BACK, called, 0.2],
+      [BACK + 7, [18, 10, 110, 128, 20, 90, -26, -34, 30, -6, 0, 0], 0.7],
+      [420, admire, 0.16],
     ],
     foe: [
       [STRIKE, LIMP, 0.2],
@@ -113,8 +121,9 @@ const middle: Cut = {
       [34, 'smug'],
       [PITCH - 6, 'cool'],
       [PITCH + 40, 'rage'],
-      [DROP + 4, 'cool'],
-      [330, 'smug'],
+      [BACK, 'cool'],
+      [BACK + 8, 'strain'],
+      [420, 'smug'],
     ],
     foeFaces: [
       [44, 'hurt'],
@@ -205,16 +214,31 @@ const middle: Cut = {
         to: { zoom: 3.1, orbit: -0.7 },
       },
       { at: FLICK - 8, zoom: 1.1, orbit: -0.3, on: 0.5, h: 200, cut: true, to: { zoom: 1.02, orbit: 0 } },
+      // from under his boots, with something on its way
       {
-        at: DROP + 20,
+        at: DROP + 10,
         zoom: 1.5,
+        orbit: 0.45,
+        on: 0.02,
+        h: 330,
+        rise: -290,
+        cut: true,
+        ease: 0.4,
+        to: { orbit: 0.3, h: 280, zoom: 1.6 },
+      },
+      {
+        at: BACK + 11,
+        zoom: 2.7,
         orbit: 0.4,
         on: 0,
-        h: 230,
-        rise: -130,
+        ahead: 26,
+        look: 'head',
+        h: -22,
         cut: true,
-        to: { orbit: 0.1, zoom: 2 },
+        ease: 0.5,
+        to: { zoom: 3.1, orbit: 0.2 },
       },
+      { at: RAIN[2] + 2, zoom: 1.5, orbit: 0.25, on: 0.04, h: 190, cut: true, ease: 0.3, to: { zoom: 1.75 } },
     ],
     cues: [
       [20, (q) => q.snd.cheer()],
@@ -289,7 +313,51 @@ const middle: Cut = {
           thump(q, q.gut.x, 0.6);
         },
       ],
-      [DROP + 12, (q) => q.snd.cheer()],
+      [BACK - 18, (q) => q.snd.play([['whoosh', 0.6]])],
+      [
+        BACK,
+        (q) => {
+          const at = palm(q.own);
+          q.blow(
+            'flesh',
+            0.7,
+            [
+              ['smack', 1],
+              ['squish', 1, 0.01],
+              ['pop', 0.6, 0.02],
+              ['gush', 0.8, 0.04],
+            ],
+            at,
+          );
+          for (const s of [1, -1]) q.fx.blood(at.x, at.y, s, 44, 1, 1.7);
+          q.fx.burst(at.x, at.y, -q.dir, 160);
+          q.fx.gore.spill(at.x, at.y, q.dir, 5, 0.8, ['meat', 'strip', 'tooth', 'strip', 'kidney']);
+          q.fx.splatLens(5, 1);
+        },
+      ],
+      [BACK + 14, (q) => q.snd.cheer()],
+      // and the rest of the order. He doesn't move
+      ...times(
+        RAIN.map((at) => at - 24),
+        (q, i) => {
+          const { hip } = q.own.j;
+          for (const [k, kind] of RAINED[i].entries())
+            q.fx.gore.add(kind, hip.x + q.dir * [95, -70, 60, 130][(i + k) % 4], -760 - k * 70, 0, 15);
+        },
+      ),
+      ...times(RAIN, (q, i) => {
+        const x = q.own.j.hip.x + q.dir * [95, -70, 60, 130][i];
+        q.blow(
+          'flesh',
+          0.3 + i * 0.05,
+          [
+            ['splat', 0.9],
+            [(['wet', 'squish', 'thud', 'crunch'] as const)[i], 0.8, 0.01],
+          ],
+          { x, y: -12 },
+        );
+        q.fx.splash(x, 26, 1.4);
+      }),
     ],
   },
   each(q, n) {
@@ -305,26 +373,33 @@ const middle: Cut = {
   },
   // smoking in his hand, then on its way, then somewhere over the fence
   set({ own, foe, n, t, dir }) {
-    if (n > BACK - 40 && n < 400) {
+    if (n > BACK - 22) {
       // what goes up
-      const hand = palm(own),
-        k = Math.min(1, (n - BACK + 40) / 40);
-      return [
-        {
-          id: 'ball',
-          x: hand.x + dir * (1 - k) * 260,
-          y: hand.y - 10 - (1 - k * k) * 700,
-          z: hand.z,
-          rz: Math.min(n, BACK) * 0.5,
-        },
-      ];
+      const at = landing(own, dir, n);
+      return [{ id: 'ball', x: at.x, y: at.y, z: at.z, rz: Math.min(n, BACK) * 0.5 }];
     }
     if (n < 40 || n > STRIKE + 20) return [];
     const at = pitched({ own, foe, dir }, n);
     return [{ id: 'ball', ...at, rz: n < PITCH ? 0.4 : -dir * t * 0.8, ry: 0.5 }];
   },
-  draw(c, { foe, n, t }) {
+  draw(c, { own, foe, n, t, dir }) {
     if (n < STRIKE) return;
+    if (n > BACK - 22) {
+      // somebody's eye went with it, and a good length of the rest
+      const at = landing(own, dir, n),
+        held = ramp(n, BACK, BACK + 6);
+      organ(c, 'eye', { x: at.x + dir * 5, y: at.y - 9, z: at.z + 13 }, 0.95, 0.2);
+      for (const s of [1, -1])
+        guts(
+          c,
+          Array.from({ length: 9 }, (_, i) => ({
+            x: at.x + s * (4 + Math.min(i, 3) * 5) * held + Math.sin(t * 0.13 + i * 0.8 + s) * i * 1.6,
+            y: at.y + i * (s > 0 ? 17 : 12) * (held * 2 - 1),
+            z: at.z + s * 9,
+          })),
+          13,
+        );
+    }
     const gut = belly(foe.j),
       down = ramp(n, DROP - 12, DROP);
     for (const [x, l, z] of [
@@ -343,6 +418,19 @@ const middle: Cut = {
       );
   },
 };
+/** Where it comes down. */
+function landing(own: Prop['own'], dir: number, n: number): Required<Place> {
+  const hand = palm(own),
+    k = Math.min(1, (n - BACK + 22) / 22);
+  return { x: hand.x + dir * (1 - k) * 130, y: hand.y - 10 - (1 - k * k) * 700, z: hand.z };
+}
+/** What else does. */
+const RAINED: PieceKind[][] = [
+  ['liver'],
+  ['lung', 'kidney'],
+  ['stomach', 'bone'],
+  ['spine', 'meat', 'heart'],
+];
 /** Where the ball is. */
 function pitched({ own, foe, dir }: Pick<Prop, 'own' | 'foe' | 'dir'>, n: number) {
   const hand = palm(own),
