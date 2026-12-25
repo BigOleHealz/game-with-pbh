@@ -467,7 +467,13 @@ export class AI {
       // having seen it start, it knows how far along it must be by now
       now = seen.t + l.see;
     // an attack that missed it, or an ultimate it blocked, which leaves them open for a long time
-    if (this.eager && m && (!seen.landed || this.habit || seen.mv === 'super') && now >= m.s + m.a && FREE.includes(f.st)) {
+    if (
+      this.eager &&
+      m &&
+      (!seen.landed || this.habit || seen.mv === 'super') &&
+      now >= m.s + m.a &&
+      FREE.includes(f.st)
+    ) {
       const left = m.s + m.a + m.r - now;
       const b = (['hp', 'lk', 'lp'] as const).find((b) => {
         const q = moveOf(f.ch, b);
