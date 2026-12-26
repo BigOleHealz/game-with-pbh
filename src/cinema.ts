@@ -153,7 +153,7 @@ const directed = new Map<Finisher, Cut>();
 
 export interface Reel {
   who: 0 | 1;
-  cut: Pick<Cut, 'dye' | 'wash' | 'kal' | 'draw' | 'set' | 'each'>;
+  cut: Pick<Cut, 'dye' | 'wash' | 'kal' | 'draw' | 'set' | 'each' | 'world'>;
   act: Act;
   /** Frames since it began. It goes on counting on the results screen, where props can stay. */
   n: number;

@@ -203,17 +203,37 @@ function belt(c: C2, { own, n, t, dir }: Prop) {
 const FRONT = 0.95;
 
 const angles: Show['scene']['shots'] = [
-  { at: BELLS[0], zoom: 1.35, orbit: 0.3, on: 0.6, h: 240 },
-  { at: BELLS[1], zoom: 1.6, orbit: -0.34, on: 0.7, h: 190, rise: -50 },
-  { at: BELLS[2], zoom: 1.5, orbit: 0.4, on: 0.6, h: 200 },
-  { at: BELLS[3], zoom: 1.7, orbit: -0.3, on: 0.7, h: 260 },
-  { at: BELLS[4], zoom: 1.12, orbit: 0.16, on: 0.5, h: 200 },
+  // a corner of the ring each: over the ropes, from the canvas, from the lights, eye to eye, and all of it
+  { at: BELLS[0], zoom: 1.3, orbit: 0.42, on: 0.6, h: 220, rise: 90, to: { orbit: 0.12, zoom: 1.45 } },
+  {
+    at: BELLS[1],
+    zoom: 1.65,
+    orbit: -0.42,
+    on: 0.75,
+    h: 190,
+    rise: -150,
+    roll: -0.07,
+    to: { orbit: -0.2, zoom: 1.8 },
+  },
+  { at: BELLS[2], zoom: 1.4, orbit: 0.3, on: 0.6, h: 170, rise: 340, to: { orbit: -0.1, zoom: 1.6 } },
+  {
+    at: BELLS[3],
+    zoom: 2,
+    orbit: -0.4,
+    on: 0.85,
+    h: 262,
+    rise: -40,
+    roll: 0.08,
+    to: { zoom: 2.25, roll: -0.03 },
+  },
+  { at: BELLS[4], zoom: 1.02, orbit: 0.3, on: 0.5, h: 210, rise: -150, to: { orbit: -0.05, zoom: 1.15 } },
 ];
 
 export const show = (A: Record<MoveId, Atk>, P: Record<string, Pose>): Show => ({
   dye: [0.42, 1.15, 0.62],
   wash: 0.8,
   kal: 0,
+  world: { id: 'funeral', fatal: true },
   omen: { pose: [-12, -20, 60, 176, 60, 176, -24, -26, 28, 0, 0, 0], zoom: 1.7, h: 226, orbit: 0.3 },
   scene: {
     poses: [
@@ -286,11 +306,15 @@ export const show = (A: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
             q.gut.x,
             q.gut.y,
             i > 3 ? q.dir : -q.dir,
+            2 + (i >> 1),
             1,
-            1,
-            i > 3 ? ['tooth', 'eye'] : ['meat'],
+            i > 3
+              ? ['tooth', 'eye', 'jaw', 'brain']
+              : i > 1
+                ? ['liver', 'kidney', 'strip']
+                : ['meat', 'strip'],
           );
-          if (i === 3) q.hang();
+          if (i === 1 || i === 3) q.hang();
           q.wave(q.gut, 0.4);
         },
       ]),
@@ -307,11 +331,14 @@ export const show = (A: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
           ]);
           q.fx.burst(q.gut.x + q.dir * 40, q.gut.y - 20, q.dir, 380);
           q.fx.blood(q.gut.x + q.dir * 30, q.gut.y - 20, q.dir, 60, 1.2);
-          q.fx.gore.spill(q.gut.x + q.dir * 40, q.gut.y - 20, q.dir, 4, 1.3, [
+          q.fx.gore.spill(q.gut.x + q.dir * 40, q.gut.y - 20, q.dir, 7, 1.3, [
             'spine',
             'ribs',
             'meat',
             'lung',
+            'liver',
+            'strip',
+            'kidney',
           ]);
           q.wave(q.gut, 1.5);
         },

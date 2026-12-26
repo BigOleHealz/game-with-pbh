@@ -127,6 +127,7 @@ export const show = (A: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
   dye: [0.4, 0.72, 1.35],
   wash: 0.66,
   kal: 0,
+  world: { id: 'ballpark' },
   omen: { pose: called, zoom: 1.7, h: 228, orbit: 0.3 },
   scene: {
     poses: [
@@ -155,7 +156,28 @@ export const show = (A: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
       { at: 0, zoom: 1.1, orbit: -0.2, on: 0.6, h: 260, ease: 0.2 },
       // over the pitcher's shoulder
       { at: 18, zoom: 1.02, orbit: -0.55, on: 0.55, h: 210, ease: 0.2 },
-      { at: 43, zoom: 1.12, orbit: -0.42, on: 0.72, h: 215, ease: 0.08 },
+      // under whoever has to catch them, and back to the pitcher
+      {
+        at: 36,
+        zoom: 1.5,
+        orbit: 0.5,
+        on: 1,
+        look: 'belly',
+        rise: -190,
+        cut: true,
+        ease: 0.4,
+        to: { zoom: 1.65, orbit: 0.35 },
+      },
+      {
+        at: 51,
+        zoom: 1.2,
+        orbit: -0.5,
+        on: 0.6,
+        h: 215,
+        rise: 120,
+        cut: true,
+        to: { orbit: -0.3, zoom: 1.3 },
+      },
       {
         at: 70,
         zoom: 1.25,

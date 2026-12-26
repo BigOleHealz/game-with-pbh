@@ -142,6 +142,7 @@ export const show = (A: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
   dye: [1.35, 0.78, 0.26],
   wash: 0.72,
   kal: 0,
+  world: { id: 'noon', fatal: true },
   omen: { pose: P.win, zoom: 1.75, h: 232, orbit: 0.3 },
   scene: {
     poses: [
@@ -175,7 +176,42 @@ export const show = (A: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
       { at: 18, zoom: 1.45, orbit: 0.32, on: 0.6, h: 170, ease: 0.3 },
       // under them as they come over the top, then at the height of the floor
       { at: 32, zoom: 0.94, orbit: 0.2, on: 0, h: 250, rise: -190, cut: true, to: { orbit: -0.15 } },
-      { at: 58, zoom: 1.05, orbit: -0.3, on: 0, h: 190, rise: -120, cut: true, to: { orbit: 0.25 } },
+      // from high up, as the shadow comes round
+      {
+        at: 49,
+        zoom: 1.12,
+        orbit: -0.35,
+        on: 0,
+        ahead: 60,
+        h: 150,
+        rise: 330,
+        cut: true,
+        to: { orbit: -0.05, zoom: 1.25 },
+      },
+      // where they are about to land
+      {
+        at: 63,
+        zoom: 1.22,
+        orbit: 0.5,
+        on: 0,
+        ahead: -70,
+        h: 170,
+        rise: -70,
+        cut: true,
+        to: { zoom: 1.34, orbit: 0.36 },
+      },
+      {
+        at: 74,
+        zoom: 1.18,
+        orbit: -0.2,
+        on: 0,
+        ahead: 90,
+        h: 170,
+        rise: -120,
+        roll: 0.12,
+        cut: true,
+        to: { roll: -0.06, zoom: 1.4 },
+      },
       // the iron, and whoever it is for
       {
         at: 86,

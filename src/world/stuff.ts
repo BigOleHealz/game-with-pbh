@@ -15,7 +15,7 @@ import {
   type Texture,
 } from 'three';
 import { REAL } from '../post.ts';
-import { NOISE, rand, SCENERY, type Shared } from './materials.ts';
+import { MELT, melting, NOISE, rand, SCENERY, type Shared } from './materials.ts';
 
 /** `wood` has its grain along y, `plank` along x. `lacquer` and `beam` are the same with paint that flakes off.
  *  `cloth` is coarse, for ropes and rags, and `linen` is woven. */
@@ -342,9 +342,17 @@ export function stuff(
   const m = far
     ? new MeshLambertMaterial({ vertexColors: true })
     : new MeshStandardMaterial({ vertexColors: true, ...p });
+  // see Stage.melt
+  m.userData.melts = !held;
   // materials that differ only here would share one shader if this weren't a define
   const ALPHA = (held ? REAL : SCENERY).toFixed(2);
-  m.defines = { ...m.defines, ALPHA, ...(ice ? { ICE: 1 } : {}), ...(far ? { FAR: 1 } : {}) };
+  m.defines = {
+    ...m.defines,
+    ALPHA,
+    ...(ice ? { ICE: 1 } : {}),
+    ...(far ? { FAR: 1 } : {}),
+    ...(held ? {} : { MELTS: 1 }),
+  };
   if (m instanceof MeshStandardMaterial) s.scenery.push(m);
   m.onBeforeCompile = (q) => {
     Object.assign(q.uniforms, {
@@ -355,6 +363,8 @@ export function stuff(
       hot: hot ?? { value: 0 },
       wear: { value: wear },
       dim: s.dim,
+      reach: s.reach,
+      ...melting(s),
     });
     q.vertexShader = q.vertexShader
       .replace(
@@ -386,6 +396,10 @@ export function stuff(
         const vec4 UNDER[${STUFF.length}] = ${table(1)};
         const vec4 DEEP[${STUFF.length}] = ${table(2)};
         ${NOISE}
+        #ifdef MELTS
+          uniform float reach;
+          ${MELT}
+        #endif
         vec3 tilt; float high, worn, bled, moist, shut;
         // from the side that the surface faces most
         vec4 one(vec3 p, vec3 px, vec3 py, vec3 n, float l, float deep) {
@@ -496,7 +510,18 @@ export function stuff(
         #endif`,
       )
       .replace('#include <fog_fragment>', HAZE)
-      .replace('#include <dithering_fragment>', 'gl_FragColor.a = ALPHA;');
+      .replace(
+        '#include <dithering_fragment>',
+        `gl_FragColor.a = ALPHA;
+        #ifdef MELTS
+          // what someone holds is part of the fight, and stays
+          if (gone > 0. && (vW.z < -40. || abs(vW.x) > reach - 230.)) {
+            vec2 off = melted(vW);
+            gl_FragColor = mix(gl_FragColor, vec4(beyond(vW), 0.), off.x);
+            gl_FragColor.rgb += edge * off.y;
+          }
+        #endif`,
+      );
   };
   return m;
 }

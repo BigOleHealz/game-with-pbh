@@ -1,5 +1,5 @@
 // Builds whichever stage it is given, and keeps its objects and hazards where the fight rules say they are.
-import { Group, Vector3, type Object3D } from 'three';
+import { Group, Vector3, type Material, type Mesh, type Object3D } from 'three';
 import { spring, type Sway } from './acting.ts';
 import type { Wall } from './arena.ts';
 import { BACKDROPS, type Backdrop, type Feast, type Prop, type Scenery } from './backdrops.ts';
@@ -92,7 +92,33 @@ export class Stage {
     ];
   }
 
+  private melted = false;
+  /** Take out of the picture whatever an ultimate's own world has replaced. Light, fire and water can't burn away
+   *  bit by bit, and go early on. The floor stays, and so does what is in someone's hands or flying about. */
+  private melt(gone: number, sim: Sim) {
+    if (!gone && !this.melted) return;
+    this.melted = gone > 0;
+    const loose = new Set(
+      sim.arena.objects.flatMap((o, i) =>
+        o.by !== null || o.on !== null || o.y < 0 ? [this.props[i].object] : [],
+      ),
+    );
+    // too near the fighters to melt
+    const resting = new Set(this.props.map((q) => q.object));
+    for (const part of this.root.children)
+      part.traverse((o) => {
+        const { material } = o as Mesh;
+        if (!material) return;
+        const { floor, melts } = ([material].flat()[0] as Material).userData,
+          away = !floor && !loose.has(part) && gone >= (resting.has(part) ? 0.5 : melts ? 1 : 0.35);
+        // `visible` belongs to whoever moves these
+        if (away) o.layers.disable(0);
+        else o.layers.enable(0);
+      });
+  }
+
   update(sim: Sim, t: number, p: PostState, views: FighterView[], pieces: Piece[]) {
+    this.melt(p.gone, sim);
     const { arena } = sim;
     this.scenery.update(t, p);
     const n = arena.objects.length;

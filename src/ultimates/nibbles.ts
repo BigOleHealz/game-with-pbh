@@ -170,7 +170,8 @@ const teeth = (q: Cue, k: number, layers: Layer[]) => {
 export const show = (_: Record<MoveId, Atk>, P: Record<string, Pose>): Show => ({
   dye: [1.25, 0.5, 0.85],
   wash: 0.65,
-  kal: 0.5,
+  kal: 0,
+  world: { id: 'jaws', fatal: true },
   omen: { pose: P.win, zoom: 2.3, h: 150, orbit: 0.3 },
   scene: {
     poses: [
@@ -195,7 +196,20 @@ export const show = (_: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
       [CATCH, [10, 10, 100, 60, -90, -60, 60, -30, -30, -70, 0, 0], 0.3],
       ...CHEWS.map((at, i): [number, Pose, number] => [
         at + 9,
-        [i % 2 ? 14 : -14, 0, i % 2 ? 60 : 110, 90, i % 2 ? -100 : -50, -70, i % 2 ? 70 : 20, -20, i % 2 ? -30 : 40, -60, 0, 0],
+        [
+          i % 2 ? 14 : -14,
+          0,
+          i % 2 ? 60 : 110,
+          90,
+          i % 2 ? -100 : -50,
+          -70,
+          i % 2 ? 70 : 20,
+          -20,
+          i % 2 ? -30 : 40,
+          -60,
+          0,
+          0,
+        ],
         0.5,
       ]),
     ],
@@ -221,10 +235,40 @@ export const show = (_: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
     shots: [
       { at: 0, zoom: 2.3, orbit: 0.25, on: 0.3, h: 70, rise: -30, ease: 0.2, to: { zoom: 2.6 } },
       { at: 17, zoom: 1.3, orbit: -0.25, on: 0.3, h: 180, cut: true, ease: 0.2 },
-      { at: SLAMS[0] - 3, zoom: 1.05, orbit: 0.15, on: 0, h: 230, rise: -120, cut: true, ease: 0.2, to: { orbit: -0.15 } },
+      {
+        at: SLAMS[0] - 3,
+        zoom: 1.05,
+        orbit: 0.15,
+        on: 0,
+        h: 230,
+        rise: -120,
+        cut: true,
+        ease: 0.2,
+        to: { orbit: -0.15 },
+      },
       { at: TOSS - 1, zoom: 0.92, orbit: 0.2, on: 0, h: 330, rise: -250, cut: true, ease: 0.3 },
-      { at: CATCH - 14, zoom: 3.1, orbit: 0.3, on: 0, look: 'head', h: 30, rise: 120, cut: true, ease: 0.5, to: { zoom: 2.4 } },
-      { at: CATCH + 4, zoom: 1.6, orbit: -0.2, on: 0, h: 230, cut: true, ease: 0.3, to: { zoom: 1.8, orbit: 0.1 } },
+      {
+        at: CATCH - 14,
+        zoom: 3.1,
+        orbit: 0.3,
+        on: 0,
+        look: 'head',
+        h: 30,
+        rise: 120,
+        cut: true,
+        ease: 0.5,
+        to: { zoom: 2.4 },
+      },
+      {
+        at: CATCH + 4,
+        zoom: 1.6,
+        orbit: -0.2,
+        on: 0,
+        h: 230,
+        cut: true,
+        ease: 0.3,
+        to: { zoom: 1.8, orbit: 0.1 },
+      },
       { at: SPIT - 4, zoom: 1.35, orbit: 0.2, on: 0.4, h: 190, ease: 0.2 },
     ],
     cues: [
@@ -246,7 +290,14 @@ export const show = (_: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
           q.fx.blood(q.foe.j.f1.x, -30, -q.dir, 34, 1, 1);
         },
       ],
-      [19, (q) => q.snd.play([['fall', 0.8], ['wet', 0.5, 0.02]])],
+      [
+        19,
+        (q) =>
+          q.snd.play([
+            ['fall', 0.8],
+            ['wet', 0.5, 0.02],
+          ]),
+      ],
       ...SLAMS.map((at, i): [number, (q: Cue) => void] => [
         at,
         (q) => {
@@ -269,7 +320,16 @@ export const show = (_: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
           if (i > 1) q.fx.gutSpill(x, -30, i % 2 ? 1 : -1, 1);
         },
       ]),
-      [TOSS, (q) => (q.snd.play([['heave', 1], ['whoosh', 1, 0.05]]), q.cry('own', 'effort'))],
+      [
+        TOSS,
+        (q) => (
+          q.snd.play([
+            ['heave', 1],
+            ['whoosh', 1, 0.05],
+          ]),
+          q.cry('own', 'effort')
+        ),
+      ],
       [TOSS + 8, (q) => (q.cry('foe', 'scream'), q.snd.whistle())],
       ...CHEWS.map((at, i): [number, (q: Cue) => void] => [
         at,
@@ -373,15 +433,87 @@ export const show = (_: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
     foeFaces: [[SNAP, 'terror']],
     shots: [
       { at: 0, zoom: 1.5, orbit: 0.3, on: 0, h: 240, ease: 0.2, to: { zoom: 1.7 } },
-      { at: GULPS[1] - 5, zoom: 3, orbit: 0.35, on: 0, look: 'head', h: 20, cut: true, ease: 0.5, to: { zoom: 3.5 } },
-      { at: SNAP - 4, zoom: 1.25, orbit: 0, on: 0, h: 220, rise: -120, cut: true, ease: 0.3, to: { zoom: 1.4 } },
+      {
+        at: GULPS[1] - 5,
+        zoom: 3,
+        orbit: 0.35,
+        on: 0,
+        look: 'head',
+        h: 20,
+        cut: true,
+        ease: 0.5,
+        to: { zoom: 3.5 },
+      },
+      {
+        at: SNAP - 4,
+        zoom: 1.25,
+        orbit: 0,
+        on: 0,
+        h: 220,
+        rise: -120,
+        cut: true,
+        ease: 0.3,
+        to: { zoom: 1.4 },
+      },
       { at: 78, zoom: 1.6, orbit: -0.35, on: 0, h: 130, cut: true, to: { orbit: -0.05, zoom: 1.9 } },
-      { at: BURP - 8, zoom: 3.3, orbit: 0.3, on: 0, look: 'head', h: 0, cut: true, ease: 0.5, to: { zoom: 3 } },
+      {
+        at: BURP - 8,
+        zoom: 3.3,
+        orbit: 0.3,
+        on: 0,
+        look: 'head',
+        h: 0,
+        cut: true,
+        ease: 0.5,
+        to: { zoom: 3 },
+      },
       // up, and what is up there
-      { at: FALLS, zoom: 1.5, orbit: 0.25, on: 0, h: 200, rise: -170, ahead: 50, cut: true, ease: 0.4, to: { h: 170 } },
-      { at: LAND + 20, zoom: 2.5, orbit: 0.35, on: 0, h: 84, rise: -40, ahead: 56, cut: true, ease: 0.3, to: { zoom: 2.8 } },
-      { at: LUNGE - 3, zoom: 2.3, orbit: -0.35, on: 0, look: 'head', h: -14, ahead: 30, cut: true, ease: 0.5, to: { zoom: 2.9, orbit: -0.1 } },
-      { at: DOWN + 4, zoom: 1.9, orbit: 0.3, on: 0, h: 130, cut: true, ease: 0.4, to: { zoom: 2.3, orbit: 0.1 } },
+      {
+        at: FALLS,
+        zoom: 1.5,
+        orbit: 0.25,
+        on: 0,
+        h: 200,
+        rise: -170,
+        ahead: 50,
+        cut: true,
+        ease: 0.4,
+        to: { h: 170 },
+      },
+      {
+        at: LAND + 20,
+        zoom: 2.5,
+        orbit: 0.35,
+        on: 0,
+        h: 84,
+        rise: -40,
+        ahead: 56,
+        cut: true,
+        ease: 0.3,
+        to: { zoom: 2.8 },
+      },
+      {
+        at: LUNGE - 3,
+        zoom: 2.3,
+        orbit: -0.35,
+        on: 0,
+        look: 'head',
+        h: -14,
+        ahead: 30,
+        cut: true,
+        ease: 0.5,
+        to: { zoom: 2.9, orbit: -0.1 },
+      },
+      {
+        at: DOWN + 4,
+        zoom: 1.9,
+        orbit: 0.3,
+        on: 0,
+        h: 130,
+        cut: true,
+        ease: 0.4,
+        to: { zoom: 2.3, orbit: 0.1 },
+      },
     ],
     cues: [
       ...GULPS.map((at, i): [number, (q: Cue) => void] => [
@@ -418,7 +550,9 @@ export const show = (_: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
         SNAP + 6,
         (q) => {
           const all = q.fx.gore.pieces.filter(severed);
-          legs = all.find((p) => p.part?.limp.solids.some((s) => /foot/.test(s.limb))) ?? all.sort((a, b) => a.y - b.y)[0];
+          legs =
+            all.find((p) => p.part?.limp.solids.some((s) => /foot/.test(s.limb))) ??
+            all.sort((a, b) => a.y - b.y)[0];
         },
       ],
       [80, (q) => q.snd.play([['gulp', 1]])],

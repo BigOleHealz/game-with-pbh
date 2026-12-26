@@ -32,6 +32,7 @@ import type { Fx } from '../fx.ts';
 import { LOOKS } from '../looks/index.ts';
 import type { CharId } from '../moves.ts';
 import { Post, type PostState } from '../post.ts';
+import { TRIPS } from '../trips.ts';
 import type { Stage } from '../stage.ts';
 import { insideSample } from './inside.ts';
 import { screen } from './screen.ts';
@@ -132,6 +133,7 @@ export class World {
     shared.mirror.value = this.mirror.texture;
     shared.sky.value = this.post.skyPic.texture;
     shared.skyAt.value = this.post.skyAt;
+    shared.ground.value = this.post.groundPic.texture;
     eye.castShadow = true;
     eye.shadow.mapSize.set(2048, 2048);
     Object.assign(eye.shadow.camera, {
@@ -266,6 +268,7 @@ export class World {
 
   /** Load every modelled fighter onto the graphics card now, so that the first fight doesn't stutter. */
   warm(ids: CharId[]) {
+    this.post.warm();
     const actors = ids.flatMap((id) => LOOKS[id].actor?.() ?? []),
       all = actors.map((a) => a.object);
     this.gore.show({ organs: [{ kind: 'tooth', at: new Matrix4() }], cords: [] });
@@ -384,6 +387,12 @@ export class World {
       stage = this.stage!;
     shared.time.value = p.time;
     shared.spill.value = p.spill;
+    // the haze belongs to the arena, and goes with it
+    shared.gone.value = p.gone;
+    shared.goneAt.value = cam.x;
+    if (p.world) shared.edge.value.fromArray(TRIPS[p.world].edge);
+    shared.fogDensity.value = stage.art.fog.density * (1 - p.gone);
+    (scene.fog as FogExp2).density = shared.fogDensity.value;
     shared.skyMid.value
       .copy(lens.position)
       .add(new Vector3(0, stage.art.skyHeight / 1.539, -1).multiplyScalar(6000));
@@ -428,7 +437,7 @@ export class World {
       was.at.copy(lens.position);
       was.way.copy(lens.quaternion);
       if (i) this.reflect(lens, stage);
-      else this.post.paintSky(p, lens);
+      else this.post.paintSky(p, lens, shared.reach.value);
     });
     gl.setRenderTarget(this.pic);
     gl.render(scene, lens);
