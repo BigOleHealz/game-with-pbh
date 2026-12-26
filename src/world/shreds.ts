@@ -67,8 +67,10 @@ export function dangle(s: Shred, at: Vector3, n: Vector3) {
       const d = D.length() || 1;
       p[i].addScaledVector(D, (seg / d - 1) * (i === 2 ? 1 : 0.6));
       if (i > 2) p[i - 1].addScaledVector(D, (1 - seg / d) * 0.4);
-      if (p[i].y < s.r) p[i].y = s.r;
     }
-  for (let i = 2; i < NODES; i++) moved = Math.max(moved, p[i].distanceTo(o[i]));
+  for (let i = 2; i < NODES; i++) {
+    p[i].y = Math.max(p[i].y, s.r);
+    moved = Math.max(moved, p[i].distanceTo(o[i]));
+  }
   s.still = moved < 0.25 ? s.still + 1 : 0;
 }
