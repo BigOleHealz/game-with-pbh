@@ -194,6 +194,7 @@ const organs = /* glsl */ `
 const crater = /* glsl */ `
     uniform vec4 woundAt[${COUNT}], woundCut[${COUNT}], woundIn[${COUNT}];
     uniform int wounds;
+    varying float vNear; // above 0 near a wound and where blood runs down from it. Looking for wounds in every pixel is slow
     // from the middle of a wound (0) to its edge (1) and on
     float woundDist(int i, vec3 p, out vec3 k) {
       vec3 l = woundCut[i].xyz; float ll = dot(l, l), t = ll > 0. ? clamp(dot(p, l) / ll, -1., 1.) : 0.;
@@ -202,8 +203,11 @@ const crater = /* glsl */ `
     }
     float woundOpen(int i) { return smoothstep(.2, .8, woundCut[i].w); }`;
 const sink = /* glsl */ `
+    vNear = -1.;
     if (_part.x < .5 || _part.x > 4.5) for (int i = 0; i < wounds; i++) {
-      vec3 k, q = position - woundAt[i].xyz; float s = woundDist(i, q, k);
+      vec3 k, q = position - woundAt[i].xyz; float s = woundDist(i, q, k), r = woundAt[i].w;
+      vNear = max(vNear, 3.2 - s);
+      if (q.y < 0. && length(k.xz) < r * 1.4 && -q.y < r * (1.6 + woundCut[i].w * 4.)) vNear = max(vNear, 1.);
       if (s > 1.) continue;
       float hard = abs(woundIn[i].w - 2.5) < 1. ? .16 : .42;
       // Where flesh is missing, so is the hair: it goes in under the flesh. Only a part of a hair can be in there, so it
@@ -316,13 +320,7 @@ const dress = {
     int which = -1;
     vec3 rawK = vec3(0);
     // a single hair is too thin to show any of this, and there are thousands
-    bool near = false; // most of a body is nowhere near a wound, and noise costs time
-    if (wounds > 0 && (part == 0 || part > TONGUE) && part < STRAND)
-      for (int i = 0; i < wounds && !near; i++) {
-        vec3 k, q = vRest - woundAt[i].xyz; float r = woundAt[i].w;
-        near = dot(q, q) < .09 && (woundDist(i, q, k) < 2.4 || (q.y < 0.0 && length(k.xz) < r && -q.y < r * (1.0 + woundCut[i].w * 4.0)));
-      }
-    if (near) {
+    if (wounds > 0 && vNear > 0.0 && (part == 0 || part > TONGUE) && part < STRAND) {
       float n1 = noise(vRest * 42.0), n2 = noise(vRest * 115.0 + 5.0),
         line = noise(vec3(vRest.x * 95.0, vRest.y * 5.0, vRest.z * 95.0));
       for (int i = 0; i < wounds; i++) {
