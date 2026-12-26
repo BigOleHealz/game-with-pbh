@@ -31,6 +31,8 @@ The first, fifth and sixth rows are from just before ultimates and finishers wer
 
 The carnival, measured later the same day over four rounds: 99.8% of all frames under 16.7 ms, and 99% under 16.0 ms. By scene, 99% were under 10.3 ms (calm fight), 16.2 (everything at once), 16.1 (finisher), 15.0 (secret finisher), 15.0 (arena finisher) and 16.6 (aftermath). Its crowd and carousel cost the most. They have as few triangles as they can without looking like it, and the crowd and the far rides are left out of the reflection on the floor.
 
+The operating theatre, measured on 2026-12-26 over four rounds: 100% of 2332 frames under 16.7 ms, and 99% under 14.6 ms (99.7% on time as measured, with everything else on the computer). By scene, 99% were under 10.8 ms (calm fight), 14.3 (everything at once), 16.0 (finisher), 14.6 (secret finisher), 14.2 (the arena's own finisher) and 13.4 (what is left).
+
 The two newest fighters against Dusty in the lake, later that evening over three rounds on a quiet computer. The rows for Nibbles' second and secret finishers are from four rounds on a busy one:
 
 | Finisher | Nibbles, under 16.7 ms | Folly, under 16.7 ms |
