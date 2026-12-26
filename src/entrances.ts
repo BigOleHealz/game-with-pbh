@@ -24,10 +24,10 @@ const dusty: Turn = {
   ends: 128,
   says: 46,
   beats: [
-    [48, brim, 0.3, { face: 'cool', touch: [1, 30, 10, -26], hands: ['open', 'grip'] }],
-    [70, lookUp, 0.14, { face: 'smug', touch: [1, 30, 10, -26], hands: ['open', 'grip'] }],
+    [48, brim, 0.3, { face: 'cool', touch: [1, 25, -5, 2], hands: ['open', 'grip'] }],
+    [70, lookUp, 0.14, { face: 'smug', touch: [1, 25, -5, 2], hands: ['open', 'grip'] }],
     [78, hip, 0.3, { face: 'smug', hands: ['point', 'open'] }],
-    [BANG, aim, 0.5, { face: 'smug', hands: ['point', 'open'] }],
+    [BANG, aim, 0.5, { face: 'set', hands: ['point', 'open'] }],
     [BANG + 9, kick, 0.6, { face: 'smug', hands: ['point', 'open'] }],
     [200, blow, 0.16, { face: 'cool', touch: [0, 44, -34, 26], hands: ['point', 'open'] }],
   ],
@@ -122,11 +122,13 @@ const ace: Turn = {
   says: 70,
   beats: [
     [26, plate, 0.3, { face: 'cool', hands: 'grip' }],
-    [CONTACT - 3, load, 0.3, { face: 'strain', hands: 'grip' }],
+    [CONTACT - 3, load, 0.3, { face: 'set', hands: 'grip' }],
     [CONTACT + 3, meet, 0.62, { face: 'rage', hands: 'grip' }],
     [CONTACT + 16, swung, 0.4, { face: 'rage', hands: 'grip' }],
     [82, gaze, 0.18, { face: 'smug', hands: ['grip', 'open'] }],
-    [200, called, 0.2, { face: 'smug', hands: ['grip', 'fist'] }],
+    [112, called, 0.2, { face: 'smug', hands: ['grip', 'fist'] }],
+    // well?
+    [200, called, 0.2, { face: 'cool', hands: ['grip', 'fist'] }],
   ],
   shots: [
     {
@@ -241,15 +243,16 @@ const stache: Turn = {
   ends: 132,
   says: 88,
   beats: [
-    [18, tied, 0.3, { face: 'cool', fist: 0.8 }],
+    // how dare they
+    [18, tied, 0.3, { face: 'stung', fist: 0.8 }],
     [32, push(0.5), 0.2, { face: 'strain', fist: 1 }],
-    [40, tied, 0.2, { face: 'cool', fist: 1 }],
+    [40, tied, 0.2, { face: 'set', fist: 1 }],
     [BURST, push(1), 0.14, { face: 'strain', fist: 1 }],
     [84, free, 0.6, { face: 'rage', fist: 1 }],
-    [96, twirl(0), 0.24, { face: 'smug', touch: [1, 26, -18, -24], hands: ['fist', 'pinch'] }],
-    [106, twirl(1), 0.3, { face: 'smug', touch: [1, 32, -13, -24], hands: ['fist', 'pinch'] }],
-    [116, twirl(0), 0.3, { face: 'smug', touch: [1, 26, -18, -24], hands: ['fist', 'pinch'] }],
-    [200, twirl(1), 0.3, { face: 'smug', touch: [1, 32, -13, -24], hands: ['fist', 'pinch'] }],
+    [96, twirl(0), 0.24, { face: 'smug', touch: [1, 21, -28, 0], hands: ['fist', 'pinch'] }],
+    [106, twirl(1), 0.3, { face: 'smug', touch: [1, 26, -24, -3], hands: ['fist', 'pinch'] }],
+    [116, twirl(0), 0.3, { face: 'smug', touch: [1, 21, -28, 0], hands: ['fist', 'pinch'] }],
+    [200, twirl(1), 0.3, { face: 'smug', touch: [1, 26, -24, -3], hands: ['fist', 'pinch'] }],
   ],
   shots: [
     {
@@ -359,7 +362,8 @@ const snooze: Turn = {
   beats: [
     [30, flat, 1, { face: 'asleep', fist: 0.3 }],
     [SLAP - 6, grope, 0.16, { face: 'asleep', hands: 'open' }],
-    [OUT, whack, 0.5, { face: 'asleep', hands: 'open' }],
+    // who put that there?
+    [OUT, whack, 0.5, { face: 'stung', hands: 'open' }],
     [106, stretch, 0.12, { face: 'yawn', fist: 0.7 }],
     [200, droop, 0.1, { face: 'cool', fist: 0.3 }],
   ],
@@ -465,7 +469,7 @@ const vesna: Turn = {
       zoom: 3.1,
       look: 'head',
       h: -18,
-      ahead: 56,
+      ahead: 72,
       orbit: 0.72,
       rise: -20,
       ease: 1,
@@ -758,7 +762,7 @@ const swine: Turn = {
       zoom: 2,
       look: 'head',
       h: -40,
-      ahead: 135,
+      ahead: 165,
       orbit: 0.6,
       rise: -90,
       ease: 1,

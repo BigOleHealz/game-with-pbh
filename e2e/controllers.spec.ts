@@ -113,7 +113,7 @@ test('a controller can drop at any point of a match, and the match goes on to a 
     until('fight'); w.step(5); drop('fight');
     until('dizzy'); drop('dizzy');
     until('finisher'); drop('finisher');
-    until('end'); w.step(60);
+    until('end'); w.step(300);
     // on the results the fight is over, so there is nothing to pause
     w.unplug(slot); w.step();
     seen.end = { paused: g.paused, missing: g.missing() };

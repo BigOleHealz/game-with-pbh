@@ -19,9 +19,9 @@ const hatOff: Pose = [12, 30, -30, 60, 66, 150, ...EASE, 0, 0],
 const dusty: Turn = {
   ends: 158,
   beats: [
-    [44, hatOff, 0.13, { face: 'cool', touch: [1, 30, 10, -26], hands: ['open', 'grip'] }],
+    [44, hatOff, 0.13, { face: 'cool', touch: [1, 25, -5, 2], hands: ['open', 'grip'] }],
     [102, null, 0.3, { face: 'smug' }],
-    [140, back, 0.16, { face: 'smug', touch: [1, 30, 10, -26], hands: ['open', 'grip'] }],
+    [140, back, 0.16, { face: 'smug', touch: [1, 25, -5, 2], hands: ['open', 'grip'] }],
     [400, belt, 0.12, { face: 'smug', fist: 0.6 }],
   ],
   legs: [
@@ -99,7 +99,7 @@ const ace: Turn = {
   beats: [
     [TOSS - 8, admire, 0.2, { face: 'smug', hands: ['grip', 'open'] }],
     [TOSS + 10, flip, 0.5, { face: 'smug', hands: ['open', 'open'] }],
-    [64, wind, 0.35, { face: 'strain' }],
+    [64, wind, 0.35, { face: 'set' }],
     [76, pump, 0.55, { face: 'rage' }],
     [86, wind, 0.4, { face: 'strain' }],
     [102, pump, 0.55, { face: 'rage' }],
@@ -211,7 +211,7 @@ const DROP = 112,
 const stache: Turn = {
   ends: 164,
   beats: [
-    [26, bend, 0.2, { face: 'strain', hands: 'grip' }],
+    [26, bend, 0.2, { face: 'set', hands: 'grip' }],
     [44, clean, 0.34, { face: 'strain', hands: 'grip' }],
     [56, dip, 0.26, { face: 'strain', hands: 'grip' }],
     [DROP, press, 0.3, { face: 'rage', hands: 'grip' }],
