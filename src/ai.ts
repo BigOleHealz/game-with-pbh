@@ -89,6 +89,8 @@ type Habit = MoveId | 'shot' | 'answer';
 type Blow = 'lp' | 'lk' | 'hp' | 'chp' | 'fsp';
 /** Shots thrown from further away than this are not worth batting back. */
 const BAT_BACK = 420;
+/** How often a CPU with a level takes the chance for a special that only suits that moment. */
+const DARE = 0.3;
 /** Free to start something. */
 const FREE = ['idle', 'walk', 'crouch', 'dash'];
 
@@ -947,7 +949,30 @@ export class AI {
       if (b) i.press = b;
       return !!b;
     }
-    return false;
+    return this.dare(s, f, o, d, i, fwd, back);
+  }
+
+  /** The big specials that only suit one moment, which would hardly be seen if they waited to be drawn at random. */
+  private dare(
+    s: Sim,
+    f: Fighter,
+    o: Fighter,
+    d: number,
+    i: Input,
+    fwd: 'l' | 'r',
+    back: 'l' | 'r',
+  ): boolean {
+    const mv = SPECIALS.find((q) => {
+      const m = moveOf(f.ch, q);
+      // no block stops it: for someone who hides behind one
+      if (m.lvl === 'crush' && !m.drop)
+        return d < this.reach(f, o, q) - 15 && (o.st === 'block' || this.wall > 0.3);
+      // for someone who has just been swinging, and will again
+      return m.parry && d < 210 && this.quiet < 40 && FREE.includes(o.st);
+    });
+    if (!mv || s.rnd() >= DARE) return false;
+    this.aim(i, mv, fwd, back, f.meter >= AMP && s.rnd() < this.level!.amp);
+    return true;
   }
 
   /** How far away this move still connects. */
