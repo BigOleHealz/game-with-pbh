@@ -48,7 +48,7 @@ import { part } from './world/ahead.ts';
 import { chain, hook } from './world/butchery.ts';
 import { both, copy, join, plate, rod, slab, turned } from './world/relics.ts';
 import { of, stuff } from './world/stuff.ts';
-import { floorMaterial } from './world/floor.ts';
+import { floorMaterial, shadeSheet } from './world/floor.ts';
 import { at, box, merge, put, shade, smears, spread } from './world/shapes.ts';
 
 type P2 = [number, number];
@@ -897,6 +897,7 @@ function build(s: Shared): Scenery {
       made,
     ),
   );
+  small.push(add(shadeSheet(s, 1640, 30, 2.2)));
   // the back edge: a kerb painted with warning stripes, then a rail with a neon tube along it
   const kerb: BufferGeometry[] = [];
   for (let i = 0; i < W / 40; i++) {
