@@ -137,6 +137,14 @@ test('a jump leaves the floor with long legs, folds, and reaches for the floor a
   assert.ok(leap(tuck, 10, 0, 1)[0] > leap(tuck, 10, 0, -1)[0]);
 });
 
+test('a jump never waits at the top', () => {
+  const tuck = [10, 0, 60, 90, 20, 80, 40, -60, 70, -40, 0, 0];
+  for (let vy = -12; vy < 12; vy++) {
+    const [a, b] = [vy, vy + 1].map((v) => leap(tuck, 20, v, 0));
+    assert.ok(Math.max(...a.map((v, i) => Math.abs(v - b[i]))) > 1, `at ${vy}`);
+  }
+});
+
 test('someone thrown through the air trails their arms and legs', () => {
   const [slow, fast] = [1, 30].map((v) => tumble(DOWN, -v, 0, 1));
   const off = (p: number[]) => Math.abs(p[2] - DOWN[2]);
