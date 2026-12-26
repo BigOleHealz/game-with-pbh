@@ -327,6 +327,7 @@ export const MODELS = {
     hair: 'short',
     horn: [-0.043, 0.9, -0.08],
     socks: -0.888,
+    boxers: 0.032,
     basics: basics.stache,
     own: basics.specials.stache,
     acting: acts.stache.acting,
