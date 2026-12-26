@@ -709,7 +709,7 @@ export class Puppet {
     this.far = far;
     const kind = surface && reader(surface.kind),
       colour = surface && reader(map);
-    if (kind && colour) cover(this.geometry, kind, colour);
+    if (kind && colour) for (const g of [this.geometry, far]) cover(g, kind, colour);
     if (colour) for (const g of [this.geometry, far]) trim(g, colour);
     if (own.belt) for (const g of [this.geometry, far]) tuck(g, own.belt[1]);
     if (kind && own.horn) layDown([this.geometry, far], own.horn, kind);

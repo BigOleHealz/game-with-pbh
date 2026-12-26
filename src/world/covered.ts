@@ -39,7 +39,7 @@ export function dress(body: BufferGeometry, kind: Look, colour: Look): number {
   // one spot of the texture for each sleeve and one for the rest, or the colours would smear from one spot to the next
   const spot = cloth.map((all) => all.sort((p, q) => p.light - q.light)[all.length >> 1]?.v),
     to = spot.map((v) => (v === undefined ? null : [uv.getX(v), uv.getY(v)]));
-  let done = 0;
+  const dressed = new Map<number, number[]>();
   for (const v of skin) {
     const own = to[region(v)],
       [x, y, z] = [position.getX(v), position.getY(v), position.getZ(v)];
@@ -55,11 +55,26 @@ export function dress(body: BufferGeometry, kind: Look, colour: Look): number {
           if (up < -IN) below = true;
         }
     if (!above || !below) continue;
-    uv.setXY(v, own[0], own[1]);
-    done++;
+    dressed.set(v, own);
   }
-  if (done) uv.needsUpdate = true;
-  return done;
+  dressed.forEach((own, v) => uv.setXY(v, own[0], own[1]));
+  if (dressed.size) uv.needsUpdate = true;
+  // a triangle between two spots, or between one and bare skin, had stripes of everything that is between them in the
+  // picture. It is all cloth of the first
+  const { index } = body,
+    corners: number[] = [],
+    like: number[][] = [];
+  for (let i = 0; index && i < index.count; i += 3) {
+    const own = [0, 1, 2].map((k) => dressed.get(index.getX(i + k))),
+      first = own.find((o) => o);
+    if (!first || own.every((o) => o === first)) continue;
+    for (let k = 0; k < 3; k++) if (own[k] !== first) like[corners.push(i + k) - 1] = first;
+  }
+  if (corners.length) {
+    const first = split(body, corners);
+    like.forEach(([a, b], k) => body.attributes.uv.setXY(first + k, a, b));
+  }
+  return dressed.size;
 }
 
 /** How far a shirt goes down behind the belt, and in. */
