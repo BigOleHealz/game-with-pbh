@@ -330,7 +330,7 @@ python tools/paint-surface.py models/gozan/painted.glb models/gozan/maps.npz mod
 python tools/loosen.py models/gozan/painted.glb models/gozan.cloth.json models/gozan.glb
 ```
 
-Other keys for unusual bodies: `"hand"`, how much bigger the hands are than most; `"limits"`, how far out arms and legs reach and where the head starts; `"rigid"`, armour that follows one bone without bending; `"tusk"`, a tooth that stands outside the lips; and `"fangs"`, how much longer the eye teeth are.
+Other keys for unusual bodies: `"hand"`, how much bigger the hands are than most; `"limits"`, how far out arms and legs reach and where the head starts; `"rigid"`, armour that follows one bone without bending (for a plate on a shoulder, also set `plate` in `src/looks/models.ts`, so that a raised arm slides out from under it); `"tusk"`, a tooth that stands outside the lips; and `"fangs"`, how much longer the eye teeth are.
 
 In `src/looks/models.ts`, `tones` recolours skin, warm colours and pale cloth for the second player, and `crust` places the slabs of hide of a fighter with the `plates` trait (`src/world/crust.ts`). What a script paints as `fire` glows and flickers.
 
