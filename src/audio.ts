@@ -1,5 +1,6 @@
 // Plays the sounds of foley.ts in layers, and the music. Everything is synthesised, except for what
 // recordings.ts lists.
+import { Air } from './air.ts';
 import type { AnticSound } from './antics.ts';
 import { Band } from './band.ts';
 import { FOLEY, RATE, render, takesOf, type Foley } from './foley.ts';
@@ -10,7 +11,8 @@ import type { CharId, MoveId } from './moves.ts';
 import type { TrackId } from './music.ts';
 import { CRY_RECORDINGS, RECORDINGS } from './recordings.ts';
 import { MAX_VOLUME, save, settings, type Channel } from './settings.ts';
-import type { By } from './sim.ts';
+import { OMEN, type By } from './sim.ts';
+import type { StageId } from './stages.ts';
 
 /** Above everything there is to hear in the music, in Hz. */
 const OPEN = 18000;
@@ -170,6 +172,7 @@ export class Sound {
   private lid!: BiquadFilterNode;
   private shut = false;
   private band!: Band;
+  private readonly air = new Air();
   private noise!: AudioBuffer;
   private takes = new Map<string, AudioBuffer>();
   /** The take of each sound that played last, when it started and how loud. */
@@ -572,9 +575,10 @@ export class Sound {
   /** A mouth of rock shutting on someone. */
   bite() {
     this.play([
-      ['shatter', 0.6],
-      ['crunch', 0.8],
-      ['splat', 0.6, 0.05],
+      ['shatter', 0.7],
+      ['sub', 0.9],
+      ['crunch', 0.9],
+      ['splat', 0.7, 0.05],
     ]);
   }
   /** Meat and bone under strain. */
@@ -630,10 +634,75 @@ export class Sound {
     ]);
     this.dip(0.05, 2);
   }
-  charge() {
-    this.tone('sawtooth', [70, 900], 0.22, 0.95);
-    this.hiss('bandpass', 200, 5000, 2, 0.35, 0.95);
-    this.tone('square', [35, 70], 0.3, 0.9);
+  charge(seconds = 0.95, v = 1) {
+    const c = this.ctx;
+    if (!c || !this.on) return;
+    const t = c.currentTime,
+      end = t + seconds,
+      g = c.createGain(),
+      low = c.createOscillator(),
+      high = c.createOscillator(),
+      air = c.createBufferSource(),
+      f = c.createBiquadFilter();
+    // louder and higher all the way, and gone the moment it breaks
+    g.gain.setValueAtTime(0.02 * v, t);
+    g.gain.exponentialRampToValueAtTime(0.6 * v, end - 0.02);
+    g.gain.linearRampToValueAtTime(0, end + 0.03);
+    g.connect(this.sfx);
+    low.type = high.type = 'sawtooth';
+    low.frequency.setValueAtTime(35, t);
+    low.frequency.exponentialRampToValueAtTime(70, end);
+    high.frequency.setValueAtTime(70, t);
+    high.frequency.exponentialRampToValueAtTime(700, end);
+    air.buffer = this.noise;
+    air.loop = true;
+    f.type = 'bandpass';
+    f.Q.value = 1.5;
+    f.frequency.setValueAtTime(200, t);
+    f.frequency.exponentialRampToValueAtTime(4500, end);
+    const half = c.createGain();
+    half.gain.value = 0.35;
+    high.connect(half).connect(g);
+    low.connect(g);
+    air.connect(f).connect(g);
+    for (const s of [low, high, air]) {
+      s.start(t);
+      s.stop(end + 0.05);
+    }
+  }
+  /** The world stops while somebody draws on everything they have, and does it their way. */
+  omen(ch: CharId) {
+    this.charge(OMEN / 60 + 0.05, 0.7);
+    this.play(HEARD[ch].omen);
+  }
+  /** What the place itself sounds like. Null is nowhere. `k` is how much of it is let through. */
+  place(at: StageId | null, k = 1) {
+    if (this.ctx && this.on) this.air.update(this.ctx, this.sfx, this.noise, at, k, (l) => this.play(l));
+  }
+  /** Something with a mallet or a blade on the end of it, `seconds` before it comes down. */
+  poise(kind: 'mallet' | 'cleaver' | 'maw', seconds: number) {
+    const last = seconds - PEAK.heave / 60;
+    if (kind === 'maw')
+      this.play([
+        ['drag', 0.4],
+        ['grind', 0.16, 0.4, 0.6],
+        ['drag', 0.6, 0.75, 0.8],
+      ]);
+    else if (kind === 'cleaver')
+      this.play([
+        ['chains', 0.6],
+        ['drag', 0.3],
+        ['slide', 0.6, last - 0.1, 0.6],
+        ['heave', 0.7, last, 0.9],
+      ]);
+    // twice for practice
+    else
+      this.play([
+        ['heave', 0.3],
+        ['whoosh', 0.3, seconds * 0.3, 0.75],
+        ['whoosh', 0.35, seconds * 0.54, 0.75],
+        ['heave', 0.75, last, 0.85],
+      ]);
   }
   /** A ring bell, struck n times. */
   bell(n: number) {
