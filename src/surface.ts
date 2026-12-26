@@ -193,7 +193,11 @@ export const rich = {
   under: /* glsl */ `
     if (raw > 0.0 || hole > .5) {
       skin = 1.0; hair = fuzz = orm.b = 0.0;
-      bump = vec3(0);
+      orm.g = .5;
+      // the folds of the cloth are not those of the skin under it
+      restN = normalize(mix(restN, normalize(vSmooth), .7));
+      vec3 pores = texture(grainMap, vec3((abs(restN.z) > .6 ? vRest.xy : vRest.zy) * 34.0, 0.0)).xyz;
+      bump = (abs(restN.z) > .6 ? vec3(pores.xy - .5, 0) : vec3(0, pores.yx - .5)) * .8;
     }`,
 
   roughness: /* glsl */ `
