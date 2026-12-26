@@ -15,12 +15,15 @@ import { CURTAIN, Hud } from './hud.ts';
 import { blockFeel, hitFeel, impactFrames, type Feel } from './impact.ts';
 import { clearQueue, held, listen, pressed, readPads, readPlayer, rumble, type Pad } from './input.ts';
 import { LOOKS } from './looks/index.ts';
-import { arenaOf, foe as nextFoe, levelOf, type Run } from './ladder.ts';
+import { arenaOf, atTop, foe as nextFoe, levelOf, type Run } from './ladder.ts';
 import { closeAll, key, padPress, rival, type ArenaPick, type Page, type Pick } from './menus.ts';
 import { BOSS, CHARS, moveOf, ROSTER, type CharId, type MoveId } from './moves.ts';
 import { tension } from './music.ts';
 import type { PostState } from './post.ts';
-import { MET, pose, overlook, posing, shotAt, SHOTS, stands } from './posing.ts';
+import { HOME, met, pose, overlook, posing, shotOf, stands, type Bill } from './posing.ts';
+import { ENTRANCES } from './entrances.ts';
+import { TRIUMPHS } from './triumphs.ts';
+import { placed, type Hand, type Turn } from './onstage.ts';
 import { $, mk, render } from './render.ts';
 import { PRIZE_AT } from './screens.ts';
 import { Seats, type Mode } from './seats.ts';
@@ -124,7 +127,13 @@ export class Game {
   practicing = false;
   training = new Training();
   /** Who is introduced before the first round, and for how many ticks that has been going on. */
-  bill: { n: number; cast: [CharId, CharId]; stage: StageId } | null = null;
+  bill: Bill | null = null;
+  /** What the winner of the match does with it, from tick n on. Its results are up as of `up`. `dir` is ahead. */
+  encore: { turn: Turn; n: number; up: number; home: number; dir: 1 | -1 } | null = null;
+  /** Ticks for which the results have been up. Below 0, they aren't yet. */
+  get tally() {
+    return this.encore ? this.encore.n - this.encore.up : this.sim.pt;
+  }
   /** The ladder was chosen on the title, and the climb once it is under way. */
   climbing = false;
   run: Run | null = null;
@@ -265,6 +274,7 @@ export class Game {
 
   start(a: CharId, b: CharId, mode: Mode) {
     this.mode = mode;
+    this.encore = null;
     this.setStage(STAGES[this.stageId]);
     this.fx.clear(true);
     this.world.shots.clear();
@@ -380,7 +390,7 @@ export class Game {
     for (const i of [0, 1] as const) this.settle(i);
   }
   /** Let a fighter who has just turned up get into their stance. */
-  private settle(i: 0 | 1) {
+  settle(i: 0 | 1) {
     for (let k = 0; k < 40; k++) this.views[i].update(this.sim.f[i], this.sim);
   }
   resize() {
@@ -1465,8 +1475,12 @@ export class Game {
       if (this.screen === 'fight' || (e.e !== 'round' && e.e !== 'win')) this.on(e);
       this.awards.on(e, s);
       if (this.screen === 'fight' && !this.practicing) this.antics.on(e, s);
-      if (e.e === 'win') this.prizes = this.awards.give(s, this.antics.done);
+      if (e.e === 'win') {
+        this.prizes = this.awards.give(s, this.antics.done);
+        if (this.screen === 'fight') this.triumph();
+      }
     }
+    this.celebrate();
     if (!frozen) this.awards.tick(s);
     if (this.run && this.screen === 'fight' && s.phase !== 'end') this.run.ticks++;
     if (this.inPractice) this.training.after(s);
@@ -1512,7 +1526,8 @@ export class Game {
     // the prizes are nailed up one by one
     if (this.screen === 'fight' && s.phase === 'ko' && s.pt === CURTAIN.from && !this.last())
       this.snd.play([['gush', 0.5]]);
-    if (this.screen === 'fight' && s.phase === 'end' && this.prizes[PRIZE_AT.indexOf(s.pt)]) this.snd.nail();
+    if (this.screen === 'fight' && s.phase === 'end' && this.prizes[PRIZE_AT.indexOf(this.tally)])
+      this.snd.nail();
     this.hud.update(this.slow > 0 ? 1 / SLOW : 1);
     if (this.screen === 'ending') this.tell();
     else if (this.screen === 'arena' && this.arena === 'random' && this.t % TOUR === 0) this.preview();
@@ -1526,8 +1541,14 @@ export class Game {
     }
     const [a, b] = s.f,
       fin = s.phase === 'finisher' || s.phase === 'dizzy',
-      over = this.screen === 'fight' && s.phase === 'end',
-      shot = over ? victor(s, this.views[s.winner], this.cam.x) : this.aim(),
+      bow = this.encore && this.tally < 0 ? this.encore : null,
+      over = this.screen === 'fight' && s.phase === 'end' && !bow,
+      win = this.views[s.winner],
+      shot = bow
+        ? frame(bow.turn.shots, bow.n, win, win, [bow.home, bow.home], bow.dir)
+        : over
+          ? victor(s, win, this.cam.x)
+          : this.aim(),
       cx = this.cam.follow(s, this.t, this.calm, shot);
     this.cam.aside = over ? this.cam.aside + (1 - this.cam.aside) * 0.08 : 0;
     for (const v of this.views) v.cheatTo(shot && !over ? shot.orbit : null, !!shot?.cut);
@@ -1543,7 +1564,7 @@ export class Game {
     p.kal += ((ult ? ult.cut.kal * m : this.kalT > 0 ? 0.92 * m : 0) - p.kal) * 0.07;
     p.cine +=
       ((this.screen === 'versus'
-        ? shotAt(this.bill!.n) < 2
+        ? shotOf(this.bill!).shot < 2
           ? 0.5
           : 0
         : posing(this)
@@ -1552,10 +1573,12 @@ export class Game {
             : 0.55
           : ult || this.cineT > 0
             ? 0.4
-            : 0) -
+            : bow
+              ? 0.4
+              : 0) -
         p.cine) *
       0.14;
-    const lit = posing(this) && !(this.screen === 'versus' && shotAt(this.bill!.n) === 2);
+    const lit = posing(this) && !(this.screen === 'versus' && shotOf(this.bill!).shot === 2);
     p.melt = Math.max(0, p.melt - 1 / 16);
     p.show += ((lit || this.screen === 'ending' || over ? 1 : 0) - p.show) * 0.2;
     p.lime = p.lime.map(
@@ -1666,27 +1689,78 @@ export class Game {
     if (this.practicing) this.resetPractice();
     else for (const e of this.sim.ev.splice(0)) this.on(e);
   }
-  /** Show who is about to fight, each on their own. Any button goes straight to the fight. */
-  present(a: CharId, b: CharId, mode: Mode, stage: StageId) {
+  /** Show who is about to fight, each on their own. Any button goes straight to the fight. `late` is only for player 2. */
+  present(a: CharId, b: CharId, mode: Mode, stage: StageId, late = false) {
     this.stageId = stage;
     this.speaker.hush();
     this.start(a, b, 'demo');
     this.sim.ev.length = 0;
     this.mode = mode;
-    this.bill = { n: 0, cast: [a, b], stage };
+    this.bill = { n: -1, cast: [a, b], stage, late };
     this.screen = 'versus';
     closeAll(this);
   }
   /** One tick of that. */
   private introduce() {
     const bill = this.bill!,
-      n = ++bill.n,
-      shot = SHOTS.indexOf(n - 1);
-    if (shot === 0 || shot === 1) {
+      { shot, t } = (bill.n++, shotOf(bill));
+    if (shot === 2) {
+      if (!t) this.snd.whoosh(true);
+      return;
+    }
+    const turn = ENTRANCES[bill.cast[shot]];
+    if (!t) {
       this.snd.boom();
       this.speaker.hush();
-      this.speaker.boast(shot, bill.cast[shot], 0.25);
-    } else if (shot === 2) this.snd.whoosh(true);
+      // whatever the last one left behind
+      this.fx.clear(true);
+    }
+    if (t === turn.says) this.speaker.boast(shot, bill.cast[shot]);
+    this.stagehand(turn, t, shot, shot ? HOME : -HOME, shot ? -1 : 1);
+  }
+  /** Set off whatever a turn on stage has planned for tick n. */
+  private stagehand({ cues = [] }: Turn, n: number, who: 0 | 1, home: number, dir: number) {
+    const q: Hand = {
+      fx: this.fx,
+      snd: this.snd,
+      v: this.views[who],
+      f: this.sim.f[who],
+      home,
+      dir,
+      shake: (by) => (this.cam.shake = Math.max(this.cam.shake, by)),
+      wave: (at, power) => this.wave(at.x, at.y, power),
+      flash: (power, colour) => this.flash(power, colour),
+    };
+    for (const [at, go] of cues) if (at === n) go(q);
+  }
+  /** The match is won. Unless the finisher has left the stage full, the winner has something to add. */
+  private triumph() {
+    const s = this.sim,
+      w = s.f[s.winner],
+      wall = this.stage.def.half - Math.abs(w.x) < 260;
+    if (reel(s) || w.st !== 'win' || w.y) return;
+    const turn = TRIUMPHS[w.ch];
+    // with their back to a wall, or a nose against it, there is only one way to go
+    this.encore = {
+      turn,
+      n: -1,
+      up: turn.ends,
+      home: w.x,
+      dir: wall ? (w.x > 0 ? -1 : 1) : w.face,
+    };
+  }
+  /** One tick of that. It goes on beside the results. */
+  private celebrate() {
+    const { encore: c, sim: s } = this;
+    if (!c) return;
+    c.n++;
+    placed(s.f[s.winner], c.turn, c.n, c.home, c.dir, 'win');
+    this.views[s.winner].show = { act: 'turn', turn: c.turn, t: c.n };
+    this.stagehand(c.turn, c.n, s.winner as 0 | 1, c.home, c.dir);
+  }
+  /** Straight to the results. */
+  curtsy() {
+    if (this.encore) this.encore.up = Math.min(this.encore.up, this.encore.n);
   }
   /** On to the fight itself. */
   met() {
@@ -1763,7 +1837,9 @@ export class Game {
   /** The next fight of the ladder, or the same one again. */
   climb() {
     const run = this.run!;
-    this.begin(run.you, nextFoe(run), '1p', arenaOf(run));
+    // a god makes an entrance, but not every time
+    if (atTop(run) && !run.falls) this.present(run.you, nextFoe(run), '1p', arenaOf(run), true);
+    else this.begin(run.you, nextFoe(run), '1p', arenaOf(run));
   }
   /** What the winner of the ladder does with the rest of their life. */
   toEnding() {
@@ -1845,7 +1921,7 @@ export class Game {
         this.tick();
       }
       this.mode = m;
-      if (this.screen === 'versus' && this.bill!.n >= MET) this.met();
+      if (this.screen === 'versus' && met(this.bill!)) this.met();
     }
     if (this.screen === 'fight')
       this.snd.music(this.stage.def.music, tension(this.sim, this.spilt, !!this.ultimate()), this.paused);

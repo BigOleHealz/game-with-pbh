@@ -474,7 +474,9 @@ export function padPress(game: Game, pad: Pad, n: number) {
     if (n === PAD.menu) pause(game, false);
     else if (asKey && game.pausedFor >= 500) key(game, asKey, pad);
   } else if (game.screen === 'arena' || game.screen === 'versus' || game.sim.phase === 'end') {
-    if (asKey) key(game, asKey, pad);
+    // any button will do to get on with it
+    const go = asKey || (game.screen === 'versus' || game.tally < 0 ? 'Enter' : '');
+    if (go) key(game, go, pad);
   } else if (n === PAD.view && game.practicing) game.resetPractice();
   else if (n === PAD.menu) key(game, 'KeyP', pad);
   else if (mode !== 'demo') queuePad(n, seats.player(mode, pad.index) as 0 | 1, pad.at);
@@ -523,7 +525,11 @@ export function key(game: Game, k: string, pad?: PadId) {
       return;
     }
     // whoever is still mashing when the winner is called must not skip past it
-    if (over && game.sim.pt < 50) return;
+    if (over && game.tally < 0) {
+      if (!STEP[k] && game.sim.pt > 20) game.curtsy();
+      return;
+    }
+    if (over && (game.sim.pt < 50 || (game.encore && game.tally < 14))) return;
     if (k === 'KeyP' && !over) return pause(game, false);
   }
   listKey(game, k, pad);

@@ -3,12 +3,18 @@ import type { Aim } from './camera.ts';
 import type { Game } from './main.ts';
 import { P_COL } from './hud.ts';
 import { foe } from './ladder.ts';
+import { frame } from './cinema.ts';
+import { ENTRANCES } from './entrances.ts';
 import { BOSS, CHARS, ROSTER, type CharId } from './moves.ts';
+import { placed, type Turn } from './onstage.ts';
+import type { StageId } from './stages.ts';
 
 /** What someone on show does: wait, fidget once and then wait, or gloat for as long as they are up. */
 export interface Show {
-  act: 'wait' | 'taunt' | 'gloat';
+  act: 'wait' | 'taunt' | 'gloat' | 'turn';
   t: number;
+  /** Their entrance, or what they do with a victory. See onstage.ts. */
+  turn?: Turn;
 }
 interface Spot {
   ch: CharId;
@@ -19,6 +25,8 @@ interface Spot {
   /** Radians they are turned towards the lens, on top of how they stand in a fight. */
   turn: number;
   act: Show['act'];
+  /** With this, they come on, and are `t` ticks into it. */
+  on?: { turn: Turn; t: number };
 }
 
 /** Whether player i has a cursor yet. */
@@ -48,22 +56,42 @@ function chosen(game: Game, i: 0 | 1): Spot | null {
   };
 }
 
-/** Before the first round: a shot of each fighter, and then both, from where the fight starts. */
-export const SHOTS = [0, 88, 176],
-  MET = 232;
-/** Which of those shots is on: a fighter's own, or 2 for both. */
-export const shotAt = (n: number) => (n < SHOTS[1] ? 0 : n < SHOTS[2] ? 1 : 2);
+/** How far from the middle a fight starts. */
+export const HOME = 210;
+/** Before the first round each fighter comes on, and then there are both, from where the fight starts, for this long. */
+const BOTH = 56;
+/** Who is introduced. */
+export interface Bill {
+  /** Ticks since it began. */
+  n: number;
+  cast: [CharId, CharId];
+  stage: StageId;
+  /** Player 1 needs no introduction. */
+  late: boolean;
+}
+/** Whose entrance is on, or 2 for both of them, and how many ticks it has been. */
+export function shotOf({ n, cast, late }: Bill): { shot: 0 | 1 | 2; t: number } {
+  const first = late ? 0 : ENTRANCES[cast[0]].ends,
+    second = first + ENTRANCES[cast[1]].ends;
+  return n < first ? { shot: 0, t: n } : n < second ? { shot: 1, t: n - first } : { shot: 2, t: n - second };
+}
+/** Whether it is all over. */
+export const met = (bill: Bill) => {
+  const { shot, t } = shotOf(bill);
+  return shot === 2 && t >= BOTH;
+};
 function meeting(game: Game, i: 0 | 1): Spot | null {
-  const { n, cast } = game.bill!,
-    shot = shotAt(n);
+  const { cast } = game.bill!,
+    { shot, t } = shotOf(game.bill!);
   if (shot < 2 && shot !== i) return null;
   return {
     ch: cast[i],
     alt: i === 1 && cast[0] === cast[1],
-    x: i ? 210 : -210,
+    x: i ? HOME : -HOME,
     face: i ? -1 : 1,
     turn: 0,
-    act: shot < 2 ? 'taunt' : 'wait',
+    act: shot < 2 ? 'turn' : 'wait',
+    ...(shot < 2 && { on: { turn: ENTRANCES[cast[i]], t } }),
   };
 }
 
@@ -101,15 +129,19 @@ export function pose(game: Game) {
     if (!s) continue;
     if (f.ch !== s.ch || game.views[i].alt !== s.alt) game.swap(i, s.ch, s.alt);
     const v = game.views[i];
-    Object.assign(f, { x: s.x, y: 0, face: s.face });
     f.t++;
+    if (s.on) placed(f, s.on.turn, s.on.t, s.x, s.face, 'idle');
+    else Object.assign(f, { x: s.x, y: 0, vx: 0, vy: 0, face: s.face, st: 'idle' });
     v.warp.turn = s.turn;
     // the colour of the player, once there is one
     v.rim = game.screen === 'title' ? undefined : P_COL[i];
     const next = game.screen === 'title' && game.t % STAR === 0;
     if (next) game.p.melt = 1;
-    if (v.show?.act !== s.act || next) v.show = { act: s.act, t: 0 };
+    if (s.on) v.show = { act: 'turn', ...s.on };
+    else if (v.show?.act !== s.act || next) v.show = { act: s.act, t: 0 };
     else v.show.t++;
+    // there from the first tick on, and not on the way there
+    if (game.screen === 'versus' && shotOf(game.bill!).t === 0) game.settle(i);
   }
 }
 
@@ -165,32 +197,24 @@ function stars(game: Game): Aim {
   };
 }
 function meets(game: Game): Aim {
-  const { n, cast } = game.bill!,
-    shot = shotAt(n),
-    t = n - SHOTS[shot],
-    k = 1 - (1 - Math.min(1, t / 80)) ** 3,
-    base = { cut: t <= 1, ease: 1, roll: 0 };
+  const { cast } = game.bill!,
+    { shot, t } = shotOf(game.bill!),
+    k = 1 - (1 - Math.min(1, t / 80)) ** 3;
+  if (shot !== 2) {
+    const v = game.views[shot],
+      x = shot ? HOME : -HOME;
+    return frame(ENTRANCES[cast[shot]].shots, t, v, v, [x, x], shot ? -1 : 1);
+  }
   // the last one ends where the camera of the fight takes over
-  if (shot === 2)
-    return {
-      ...base,
-      x: 0,
-      zoom: 1.42 - 0.41 * k,
-      h: 150 + 80 * k,
-      orbit: 0.34 * (1 - k),
-      rise: -70 * (1 - k),
-    };
-  const side = shot ? -1 : 1,
-    tall = CHARS[cast[shot]].height;
-  // in from below, with the name in the half of the picture that they look into
   return {
-    ...base,
-    x: -210 * side + side * (tall * 0.3 - t * 0.1),
-    zoom: (300 / tall) * (2.45 + 0.45 * k + t * 0.0015),
-    h: tall * (0.66 + 0.07 * k),
-    orbit: side * (0.62 - 0.26 * k - t * 0.0008),
-    rise: -95 + 20 * k,
-    roll: side * 0.035 * (1 - k),
+    cut: t <= 1,
+    ease: 1,
+    roll: 0,
+    x: 0,
+    zoom: 1.42 - 0.41 * k,
+    h: 150 + 80 * k,
+    orbit: 0.34 * (1 - k),
+    rise: -70 * (1 - k),
   };
 }
 
