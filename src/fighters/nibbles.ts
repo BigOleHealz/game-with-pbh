@@ -12,7 +12,7 @@ export const nibbles: CharDef = {
   jump: 19.5,
   half: 34,
   height: 232,
-  dmgTaken: 0.836,
+  dmgTaken: 0.849,
   moves: {
     ...brawler,
     lp: {
@@ -50,7 +50,7 @@ export const nibbles: CharDef = {
       s: 8,
       a: 6,
       r: 16,
-      dmg: 6.8,
+      dmg: 8.4,
       box: [10, -210, 175, 130],
       kb: 8,
       hs: 21,
@@ -177,7 +177,7 @@ export const nibbles: CharDef = {
       s: 27,
       a: 6,
       r: 25,
-      dmg: 8.5,
+      dmg: 7,
       box: [-60, -330, 170, 330],
       kb: 4,
       hs: 28,

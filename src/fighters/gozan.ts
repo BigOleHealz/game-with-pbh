@@ -10,7 +10,7 @@ export const gozan: CharDef = {
   jump: 18,
   half: 46,
   height: 330,
-  dmgTaken: 0.677,
+  dmgTaken: 0.674,
   moves: {
     lp: {
       name: 'KNUCKLES',
@@ -150,8 +150,8 @@ export const gozan: CharDef = {
       armor: true,
       s: 14,
       a: 14,
-      r: 30,
-      dmg: 14,
+      r: 22,
+      dmg: 13,
       box: [0, -270, 110, 220],
       kb: 17,
       hs: 28,

@@ -87,9 +87,9 @@ type Seen = Pick<Fighter, 'st' | 'mv' | 'amp' | 't' | 'stun' | 'y' | 'hidden' | 
 type Habit = MoveId | 'shot' | 'answer';
 /** What it can answer with. */
 type Blow = 'lp' | 'lk' | 'hp' | 'chp' | 'fsp';
-/** Free to start something. */
 /** Shots thrown from further away than this are not worth batting back. */
 const BAT_BACK = 420;
+/** Free to start something. */
 const FREE = ['idle', 'walk', 'crouch', 'dash'];
 
 /**

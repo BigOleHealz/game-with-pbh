@@ -33,7 +33,7 @@ export const dusty: CharDef = {
   jump: 18,
   half: 38,
   height: 320,
-  dmgTaken: 0.684,
+  dmgTaken: 0.685,
   moves: {
     ...brawler,
     // a stiff arm, with the other hand on his hat
@@ -70,7 +70,7 @@ export const dusty: CharDef = {
       s: 9,
       a: 4,
       r: 14,
-      dmg: 8.5,
+      dmg: 9.2,
       box: [20, -225, 157, 85],
       kb: 12,
       hs: 23,
@@ -165,7 +165,7 @@ export const dusty: CharDef = {
       ...brawler.sp,
       name: 'HOT HORSESHOE',
       s: 16,
-      dmg: 6,
+      dmg: 5.2,
       hs: 20,
       proj: { y: -262, speed: 17, box: [-28, -26, 56, 74] },
     },
