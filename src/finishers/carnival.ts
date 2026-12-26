@@ -186,7 +186,7 @@ export const cut: Cut = {
         },
       ],
       [P.hit + 6, (q) => q.snd.play([['winch', 0.8]])],
-      [P.grab - 9, (q) => q.cry('foe', 'whimper')],
+      [P.grab - 16, (q) => q.cry('foe', 'whimper')],
       snaps(P.grab, 'ribs', { way: { x: 0, y: -1 } }),
       [
         P.grab,
@@ -234,7 +234,6 @@ export const cut: Cut = {
           ]);
           thump(q, q.foe.j.hip.x, 0.6);
           q.fx.gore.spill(q.foe.j.head.x, -20, -q.dir, 3, 0.9, ['tooth', 'tooth', 'tooth']);
-          q.cry('foe', 'grunt');
         },
       ],
       [P.land + 14, (q) => q.snd.play([['sad', 0.8]])],

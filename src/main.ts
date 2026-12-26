@@ -607,6 +607,8 @@ export class Game {
         if (e.style !== 'stays') fx.gore.drop(e.vic);
         // the scenes that leave these to be drawn make their own mess, and noise
         if (e.style !== 'stays' && e.style !== 'gone') {
+          // a scene has a sound for the cut, and the fight has one for all of it
+          fx.opened = this.staged ? () => snd.spill() : () => {};
           fx.dismember(v, e.style, w.face);
           if (!this.staged) snd.dismember();
         }

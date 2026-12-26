@@ -6,7 +6,7 @@ import { FEASTS } from '../src/cinema.ts';
 import { CUTS } from '../src/finishers/index.ts';
 import type { Attacks } from '../src/finishers/kit.ts';
 import { MODELS } from '../src/looks/models.ts';
-import { CHARS, ROSTER, type Beat } from '../src/moves.ts';
+import { BOSS, CHARS, ROSTER, type Beat } from '../src/moves.ts';
 import { STAGES } from '../src/stages.ts';
 import type { Act, Cue, Show } from '../src/ultimates/show.ts';
 
@@ -43,7 +43,7 @@ const MOVES = { attacks: MODELS.vesna.attacks as Attacks, poses: MODELS.vesna.po
 
 interface Scene { name: string; act: Act; hits: number[]; kill: number; style?: string }
 const scenes: Scene[] = [];
-for (const ch of ROSTER) {
+for (const ch of [...ROSTER, BOSS]) {
   const { finisher, endings, ultra } = CHARS[ch],
     // any fighter's poses will do: only the sounds matter here
     { attacks, poses } = MOVES,
@@ -99,6 +99,19 @@ test('the dead are quiet', () => {
     const last = listen(act).filter((h) => h.cry?.[0] === 'foe').at(-1);
     assert.ok(last, `${name}: not a sound out of them`);
   }
+});
+
+test('a cry gets time to be heard before the next one cuts it off', () => {
+  for (const { name, act } of scenes)
+    for (const who of ['own', 'foe']) {
+      const all = listen(act).filter((h) => h.cry?.[0] === who);
+      all.forEach(({ at, cry }, i) => {
+        const next = all[i + 1];
+        // a blow may silence anyone at any time, but nobody starts a new noise in the middle of a syllable
+        // grunts are short
+        if (cry![1] && next?.cry![1]) assert.ok(next.at - at >= (['effort', 'grunt'].includes(cry![1]!) ? 9 : 12), `${name}, ${who}, frames ${at} and ${next.at}`);
+      });
+    }
 });
 
 test('bones only break under a blow, with time to see it before the next look or the kill', () => {
