@@ -36,6 +36,12 @@ export const RECORDINGS = all<Foley>({
   rip: 6,
   gulp: 4,
   crowd: 3,
+  slap: 5,
+  boot: 5,
+  pad: 5,
+  sock: 5,
+  jingle: 4,
+  swish: 5,
 });
 
 /** Who can be heard crying out. */

@@ -2,6 +2,7 @@ import { Vector3 } from 'three';
 import { AI, CPU } from './ai.ts';
 import { ANTIC_IDS, Antics, type AnticId } from './antics.ts';
 import { Sound, swingOf } from './audio.ts';
+import { HEARD } from './heard.ts';
 import { Awards, type Award } from './awards.ts';
 import { Camera, H, W, type Aim } from './camera.ts';
 import { FighterView, PARTING } from './fighterView.ts';
@@ -109,6 +110,11 @@ export class Game {
   hazards = true;
   /** Blows on their way, which have not been heard yet. */
   private swings: [Swing | null, Swing | null] = [null, null];
+  /** Which feet were on the floor a tick ago. */
+  private feet = [
+    [true, true],
+    [true, true],
+  ];
   locked = [false, false];
   seats = new Seats();
   /** A solo fight against a dummy, for practice. */
@@ -425,11 +431,14 @@ export class Game {
       case 'jump':
       case 'dash':
         fx.splash(e.x, 8);
-        snd.whoosh(false);
+        snd.leap(e.by?.ch);
         break;
       case 'land':
         fx.splash(e.x, 10);
         fx.gore.jolt(e.x, 110, 5);
+        // a shot that hit nobody, or both feet at once
+        if (e.by?.mv) snd.play(HEARD[e.by.ch].thrown?.[e.by.mv]?.land ?? []);
+        else if (e.by) snd.step(e.by.ch, this.stage.def.wall, 0.45);
         break;
       case 'slam':
         fx.splash(e.x, 30, 1.5);
@@ -438,11 +447,11 @@ export class Game {
         this.cam.shake = Math.max(this.cam.shake, 9);
         this.cam.kick(0, 12, -1);
         // 7 is a trip, and 24 is off somebody's shoulders
-        snd.fall(e.hard ? Math.min(1, Math.max(0, (e.hard - 7) / 17)) : 0.7);
+        snd.fall(e.hard ? Math.min(1, Math.max(0, (e.hard - 7) / 17)) : 0.7, e.by && HEARD[e.by.ch].size);
         fx.blood(e.x, -10, 1, 14, 0.6, 3);
         break;
       case 'shoot':
-        snd.squelch(0.4);
+        snd.play(HEARD[e.ch].thrown?.[e.mv]?.out ?? [['wet', 0.4]]);
         fx.ring(e.x, e.y, 90, LOOKS[e.ch].pal[0].glow);
         break;
       case 'block':
@@ -453,7 +462,7 @@ export class Game {
             fx.sparks(x, y, -e.dir, feel.sparks, ['#8ff4ff', '#fff', '#36f0ff']);
             fx.guard(x, y, e.dir, 70 + feel.shake * 5);
           });
-          snd.block(e.power);
+          snd.block(e.power, e.by);
           this.cam.shake = Math.max(this.cam.shake, feel.shake);
           this.cam.kick(e.dir, feel.kick);
           if (e.vic !== undefined) {
@@ -521,7 +530,7 @@ export class Game {
         this.p.gore = Math.min(1, this.p.gore + g * 0.009);
         this.shock(e.x, { light: 0, heavy: counter ? 0.7 : 0.35, special: 0.8, kill: 1 }[e.power], e.dmg);
         this.land(e.vic, feel);
-        if (!this.staged) snd.hit(e.kind === 'slash', e.power, counter);
+        if (!this.staged) snd.hit(e.kind === 'slash', e.power, counter, e.by);
         if (counter) this.flash(0.35, [0.2, 0.9, 1]);
         const frames = impactFrames(e.power, counter);
         if (frames.length) {
@@ -937,7 +946,24 @@ export class Game {
     if (m.rest || m.parry) due.heavy = false;
     if (left > swingOf(due.heavy).lead) return;
     this.swings[who] = null;
-    this.snd.swing(due.heavy, left);
+    if (!m.rest && !m.parry) this.snd.swing(due.heavy, left, f.ch, due.mv);
+    const floor = HEARD[f.ch].floor?.[due.mv];
+    if (floor)
+      this.snd.play(floor.map(([s, v, after = 0, rate]) => [s, v, after + Math.max(0, left) / 60, rate]));
+  }
+  /** Every foot that comes down where it means to is heard, softly. Standing about makes no noise. */
+  private steps(who: 0 | 1) {
+    const f = this.sim.f[who],
+      feet = this.views[who].footing,
+      down = this.feet[who];
+    let landed = false;
+    for (const i of [0, 1] as const) {
+      const now = f.y >= 0 && !!feet?.down(i);
+      landed ||= now && !down[i];
+      down[i] = now;
+    }
+    if (landed && (f.st === 'walk' || f.st === 'dash'))
+      this.snd.step(f.ch, this.stage.def.wall, f.st === 'dash' ? 0.3 : 0.18);
   }
   /** What a fighter's own trick looks like when it comes off. */
   private payoff(who: 0 | 1, x: number, y: number) {
@@ -1331,9 +1357,11 @@ export class Game {
     v.talk = this.speaker.mouth(0);
     w.talk = this.speaker.mouth(1);
     if (!frozen) {
-      this.swing(0);
-      this.swing(1);
       s.f.forEach((f, i) => this.views[i].update(f, s));
+      for (const i of [0, 1] as const) {
+        this.swing(i);
+        this.steps(i);
+      }
       this.meet();
       for (const go of this.marks.splice(0)) go();
       v.yield(s.f[0], w);
