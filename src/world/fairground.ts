@@ -14,7 +14,7 @@ import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { rand as r, v3 } from './materials.ts';
 import { both, grit, join, rod, slab, tusk, turned } from './relics.ts';
 import { ball, bar, block, cord, sculpt, type Look, type Lump, type P3 } from './sculpt.ts';
-import { horn } from './shapes.ts';
+import { box, horn } from './shapes.ts';
 import { of, type Kind } from './stuff.ts';
 
 type P4 = [number, number, number, number];
@@ -25,8 +25,7 @@ const GREASE: Look = { color: '#e6d9c8', kind: 'hide', blood: 0.06 },
   ROUGE: Look = { color: '#c2202c', kind: 'hide', blood: 0.05 },
   HOLE: Look = { color: '#12040a', kind: 'cloth', blood: 0.2, cut: true },
   RAW: Look = { color: '#8a1a1e', kind: 'meat', blood: 0.3 },
-  FAT: Look = { color: '#d8b094', kind: 'meat', blood: 0.15 },
-  TOOTH: Look = { color: '#dcc893', kind: 'bone', blood: 0.16 };
+  FAT: Look = { color: '#d8b094', kind: 'meat', blood: 0.15 };
 
 /** Turned on a lathe, in stripes of these colours from top to bottom. */
 export const striped = (p: [number, number][], kind: Kind, colors: string[], n: number, blood = 0, seg = 3) =>
@@ -180,55 +179,6 @@ export const brass = (low: number, high: number) =>
     ),
   ]);
 
-/** One of the regulars, from the hips to the stump of the neck at y = 62. White, to be dyed. Looks along +z. */
-export function regular(cell: number) {
-  const SUIT: Look = { color: '#e8e2d8', kind: 'cloth' },
-    RUFF: Look = { color: '#f4efe2', kind: 'cloth' };
-  return sculpt({
-    lumps: [
-      ball([0, 26, 0], [23, 28, 18], SUIT),
-      ball([0, 6, 0], [21, 16, 17], SUIT),
-      ...both((q) => ball([q * 18, 42, 0], [9, 9, 9], SUIT)),
-      bar([0, 48, 0], [0, 60, 0], 8, 6.6, { ...RAW, color: '#a8222a' }),
-      bar([0, 58, -1], [0, 65, -1], 2.8, 2.6, { ...TOOTH, color: '#f0e2bc' }),
-      ...range(11, (i) => {
-        const a = (i / 11) * TAU;
-        return ball([Math.cos(a) * 16, 50 + (i % 2) * 2.4, Math.sin(a) * 14], [6.6, 3.6, 6.6], RUFF);
-      }),
-      ...[34, 20].map((y) => ball([0, y, 17.5 - (y - 26) * 0.05], 4.2, { color: '#d02a2a', kind: 'cloth' })),
-    ],
-    from: [-32, -12, -24],
-    to: [32, 70, 26],
-    cell,
-    melt: 3,
-  });
-}
-/** Its arms, straight up from shoulders at y = 0. */
-export const arms = (cell: number) =>
-  sculpt({
-    lumps: both((q) => [
-      ...cord(
-        [
-          [q * 22, 0, 0, 7],
-          [q * 28, 22, 2, 5.6],
-          [q * 25, 43, 3, 4.6],
-        ],
-        { color: '#e8e2d8', kind: 'cloth' } as Look,
-      ),
-      ball([q * 24.5, 50, 4], [7.4, 8, 5], { color: '#fffaf0', kind: 'cloth' }),
-      ...[-1, 0, 1].map((f) =>
-        bar([q * 24.5 + f * 4, 53, 4], [q * 24.5 + f * 7, 63, 4], 2.8, 2.4, {
-          color: '#fffaf0',
-          kind: 'cloth',
-        }),
-      ),
-    ]),
-    from: [-44, -10, -8],
-    to: [44, 70, 14],
-    cell,
-    melt: 2.4,
-  });
-
 const cap = (color: string, dot: string) => [
   of(new ConeGeometry(12, 32, 14).rotateZ(-0.2).translate(5, 63, -2), 'paint', color),
   of(new SphereGeometry(4.6, 10, 8).translate(8.5, 80, -2), 'cloth', dot),
@@ -322,6 +272,247 @@ export const HEADS: ((cell: number) => BufferGeometry)[] = [
       of(new SphereGeometry(4.4, 10, 8).translate(0, 20, 26), 'paint', '#17120f'),
     ]),
 ];
+
+/** A ball that has been squashed, for what has to have a clean edge. */
+const bead = (at: P3, size: P3, color: string, kind: Kind = 'paint', fine = 9, blood = 0) =>
+  of(new SphereGeometry(1, fine, Math.ceil(fine * 0.7)).scale(...size).translate(...at), kind, color, blood);
+/** An eye that sits at some height, looking along +z, a little cross. */
+const gaze = ([x, y, z]: P3, size: number, iris: string, squint = 1) => {
+  const q = -Math.sign(x) * size * 0.12;
+  return [
+    bead([x, y, z], [size, size * squint, size * 0.8], '#f6eedc', 'paint', 10),
+    bead([x + q, y, z + size * 0.55], [size * 0.46, size * 0.46, size * 0.34], iris, 'paint', 8),
+    bead([x + q, y, z + size * 0.74], [size * 0.22, size * 0.26, size * 0.2], '#080406', 'paint', 7),
+  ];
+};
+/** A plain block. There are too many teeth in the stands for each to have rounded edges. */
+const chip = (w: number, h: number, d: number, kind: Kind, color: string, blood = 0) =>
+  of(box(w, h, d), kind, color, blood);
+/** An open mouth: lips, the dark, and two rows of teeth. */
+const yell = ([x, y, z]: P3, w: number, h: number, lips: string, tooth = '#ead9a4') => [
+  of(new TorusGeometry(1, 0.2, 5, 14).scale(w, h, 5).translate(x, y, z), 'paint', lips, 0.05),
+  bead([x, y, z - 2.4], [w * 0.98, h * 0.98, 3.2], '#1c0206', 'paint', 11),
+  bead([x, y - h * 0.5, z - 0.6], [w * 0.5, h * 0.4, 2.4], '#b8323c', 'paint', 7),
+  ...both((q) =>
+    range(5, (i) => {
+      const k = (i - 2) / 2.7;
+      return chip((w * 1.5) / 5, h * 0.42, 2.4, 'bone', tooth, 0).translate(
+        x + k * w,
+        y + q * h * Math.sqrt(1 - k * k) * 0.72,
+        z + 0.6,
+      );
+    }),
+  ),
+];
+const stump = (y = 0) => [of(new CylinderGeometry(7, 9, 12, 10).translate(0, y, -1), 'meat', '#8a1a1e', 0.3)];
+/** The regulars again, as they look from the ring: made of few triangles, with faces that can be read from there.
+ *  Their necks are at y = 0. */
+export const FACES: (() => BufferGeometry)[] = [
+  // a clown who is having the time of his life
+  () =>
+    join([
+      bead([0, 25, 0], [22, 25, 21], '#f2e8dc', 'hide', 15, 0.04),
+      ...stump(),
+      ...both((q) => [
+        bead([q * 9, 33, 14.5], [6.4, 12, 5], '#2470a8'),
+        ...gaze([q * 8.6, 32, 18], 6.2, '#d8a020'),
+        bead([q * 14, 18, 13], [6, 5, 5], '#e0404a'),
+        ...range(4, (i) =>
+          bead([q * (22 + (i % 2) * 4), 22 + i * 7, -3 + (i % 3) * 3], [8, 8, 8], '#22b088', 'cloth', 7),
+        ),
+        chip(10, 2.6, 3, 'paint', '#241018', 0)
+          .rotateZ(q * 0.4)
+          .translate(q * 9, 43, 15.5),
+      ]),
+      ...yell([0, 12, 18.6], 11.5, 7.6, '#d81824'),
+      bead([0, 24, 22], [6, 6, 6], '#ee1a22', 'paint', 10),
+    ]),
+  // somebody's birthday, a long time ago
+  () =>
+    join([
+      bead([0, 30, -2], [20, 19, 21], '#e6d6ac', 'bone', 15, 0.05),
+      bead([0, 14, 6], [12.5, 11, 11.5], '#d6c294', 'bone', 11, 0.08),
+      ...stump(-1),
+      ...both((q) => [
+        bead([q * 8.4, 27, 14.5], [6.4, 7, 5], '#14040a'),
+        bead([q * 12.5, 18.5, 11.5], [5, 3.4, 5], '#e6d6ac', 'bone', 7),
+        bead([q * 1.9, 18.6, 16.6], [1.7, 3.2, 2], '#14040a', 'paint', 6),
+      ]),
+      // one of its eyes is still there
+      ...gaze([8.2, 27, 17.6], 4.6, '#58b0c8'),
+      bead([0, 9.5, 14.4], [10, 5.6, 3.6], '#1a0408', 'paint', 10),
+      ...range(6, (i) =>
+        chip(2.7, 5.2, 2.6, 'bone', '#f4e8c4', 0).translate(
+          (i - 2.5) * 3,
+          12.2,
+          17.6 - (i - 2.5) ** 2 * 0.24,
+        ),
+      ),
+      ...range(5, (i) =>
+        chip(2.7, 4.2, 2.4, 'bone', '#e2d2a0', 0).translate((i - 2) * 3, 6, 16.4 - (i - 2) ** 2 * 0.24),
+      ),
+      ...cap('#f0941e', '#1cc4b0'),
+      of(
+        new TorusGeometry(12, 1.4, 5, 16)
+          .rotateX(Math.PI / 2)
+          .rotateZ(-0.2)
+          .translate(2, 48, -2),
+        'cloth',
+        '#1cc4b0',
+      ),
+    ]),
+  // a prize that nobody ever won
+  () =>
+    join([
+      bead([0, 24, 0], [24, 22, 21], '#c07a3c', 'cloth', 15, 0.05),
+      bead([0, 14, 15], [13, 10, 9], '#ecc48c', 'cloth', 11),
+      ...stump(),
+      ...both((q) => [
+        bead([q * 19, 43, 0], [9.6, 9.6, 5], '#c07a3c', 'cloth', 10),
+        bead([q * 19, 43, 3.4], [5.6, 5.6, 3], '#ecc48c', 'cloth', 8),
+      ]),
+      // a button, and what came out from behind the other one
+      bead([-9, 29, 18.4], [5.6, 5.6, 2.6], '#0e0a0c'),
+      bead([-10.6, 31, 20.6], [1.4, 1.4, 0.9], '#fff6e0', 'paint', 6),
+      bead([10, 30, 16.4], [6.4, 6, 4], '#7a0f16', 'meat', 8, 0.5),
+      ...gaze([14, 14, 21], 4.8, '#6a9a3a'),
+      of(
+        new TubeGeometry(new CatmullRomCurve3([v3(10, 30, 19), v3(13, 25, 23), v3(14, 17, 21)]), 6, 1.3, 5),
+        'meat',
+        '#c8545a',
+      ),
+      bead([0, 20, 23.4], [4.6, 3.6, 3], '#0e0a0c', 'paint', 8),
+      ...yell([0, 10, 22.6], 7.6, 4.6, '#7a3a1c', '#fff2cc'),
+    ]),
+  // a dummy, whose hand is still in there somewhere
+  () =>
+    join([
+      bead([0, 27, 0], [19, 25, 19], '#e0a878', 'paint', 15, 0.03),
+      ...stump(),
+      // hair, parted with a ruler
+      bead([0, 36, -3], [20, 18, 19.4], '#1a1014', 'paint', 12),
+      ...both((q) => [
+        ...gaze([q * 7.6, 30, 15.4], 5.4, '#4a90d0'),
+        bead([q * 11.5, 19, 13], [4.4, 4, 4], '#d85a50', 'paint', 7),
+        chip(9, 2.2, 3, 'paint', '#1a1014', 0)
+          .rotateZ(q * -0.35)
+          .translate(q * 8, 39, 15),
+        // where its jaw comes down
+        chip(1.4, 17, 3, 'paint', '#3a1810', 0).translate(q * 8.6, 9, 13.4),
+        bead([q * 19, 27, 0], [3.4, 6, 4.4], '#d0966a', 'paint', 7),
+      ]),
+      chip(16, 9, 8, 'paint', '#e0a878', 0).translate(0, 4, 12.4),
+      bead([0, 12, 14.4], [8, 4.4, 3.4], '#1c0206', 'paint', 10),
+      chip(12.6, 3.2, 2.6, 'bone', '#fff8e4', 0).translate(0, 14.6, 17),
+      bead([0, 23.5, 19], [3, 3.6, 4], '#e8b488', 'paint', 7),
+      ...both((q) =>
+        of(
+          new ConeGeometry(6.4, 12, 8).rotateZ(q * Math.PI * 0.5).translate(q * 6.4, -4, 12),
+          'cloth',
+          '#d01c28',
+        ),
+      ),
+    ]),
+  // the one who came to see
+  () =>
+    join([
+      bead([0, 26, 0], [22, 22, 22], '#f4e8d8', 'paint', 15, 0.02),
+      ...stump(1),
+      bead([0, 26, 13], [12.4, 12.4, 12.2], '#123c44', 'paint', 15),
+      bead([0, 26, 14], [10.8, 10.8, 11.6], '#2fb0a4', 'paint', 15),
+      bead([0, 26, 15.4], [5.4, 8, 11], '#060306', 'paint', 12),
+      bead([-4.4, 31, 24.4], [2.4, 2.4, 1.4], '#ffffff', 'paint', 7),
+      ...range(9, (i) => {
+        const a = (i / 9) * TAU + 0.3,
+          on = (f: number, w: number) =>
+            v3(
+              Math.cos(a + w) * Math.sin(f) * 22.1,
+              26 + Math.sin(a + w) * Math.sin(f) * 22.1,
+              Math.cos(f) * 22.1,
+            );
+        return of(
+          new TubeGeometry(
+            new CatmullRomCurve3([on(0.72, 0), on(1, 0.12), on(1.25, -0.06), on(1.55, 0.05)]),
+            7,
+            0.7,
+            4,
+          ),
+          'meat',
+          '#c41c28',
+        );
+      }),
+      // lids
+      of(
+        new SphereGeometry(24, 16, 6, 0, TAU, 0, 0.95).rotateX(-0.12).translate(0, 26, 0),
+        'hide',
+        '#c4707a',
+        0.1,
+      ),
+      of(new SphereGeometry(24, 16, 4, 0, TAU, 2.5, 0.7).translate(0, 26, 0), 'hide', '#c4707a', 0.1),
+      // a hat, to be polite
+      of(new CylinderGeometry(21, 21, 2, 18).rotateZ(-0.16).translate(3, 47, -2), 'cloth', '#2a1c30'),
+      bead([4.4, 50, -2], [13.4, 14, 13.4], '#2a1c30', 'cloth', 10),
+      of(new CylinderGeometry(13.8, 13.8, 4, 14).rotateZ(-0.16).translate(3.8, 50, -2), 'cloth', '#d01c28'),
+    ]),
+];
+/** What they wear, from the hips to the neck at y = 62. White, to be dyed. */
+export const suit = () =>
+  join([
+    ...range(5, (i) => {
+      const y = [-8, 6, 20, 34, 48],
+        w = [21, 24, 23, 21, 15];
+      return of(
+        new CylinderGeometry([24, 23, 21, 15, 7][i], w[i], 14.2, 14, 1, true)
+          .scale(1, 1, 0.8)
+          .translate(0, y[i], 0),
+        'cloth',
+        i % 2 ? '#8a7f86' : '#f4ecdf',
+        0.05,
+      );
+    }),
+    ...both((q) => bead([q * 19, 41, 0], [9.6, 9, 9.6], '#f4ecdf', 'cloth', 10)),
+    of(new CylinderGeometry(6.6, 8, 12, 9).translate(0, 57, 0), 'meat', '#a8222a', 0.3),
+    // a ruff
+    ...range(12, (i) => {
+      const a = (i / 12) * TAU;
+      return bead(
+        [Math.cos(a) * 15, 53 + (i % 2) * 3, Math.sin(a) * 13],
+        [5.4, 3, 5.4],
+        i % 2 ? '#fffaf0' : '#d8ccc0',
+        'cloth',
+        6,
+      );
+    }),
+    ...[34, 20, 6].map((y, i) => bead([0, y, 17.4 + (i ? 1 : -1)], [4, 4, 3], '#ffd040', 'paint', 8)),
+  ]);
+/** Their arms, straight up from shoulders at y = 0, in gloves. */
+export const sleeves = () =>
+  join(
+    both((q) => [
+      of(
+        new TubeGeometry(
+          new CatmullRomCurve3([v3(q * 21, -2, 0), v3(q * 27, 14, 3), v3(q * 28, 28, 4), v3(q * 25, 45, 3)]),
+          7,
+          6.2,
+          8,
+        ),
+        'cloth',
+        '#f4ecdf',
+      ),
+      of(new TorusGeometry(6, 2.2, 5, 10).rotateX(Math.PI / 2).translate(q * 25, 45, 3), 'cloth', '#fffaf0'),
+      bead([q * 24.5, 53, 4], [7.6, 8, 4.6], '#fffaf0', 'cloth', 10),
+      ...[-1, 0, 1].map((f) =>
+        of(
+          new CylinderGeometry(2.3, 2.7, 12, 6)
+            .rotateZ(-f * 0.26)
+            .translate(q * 24.5 + f * 5.6, 63 - Math.abs(f), 4),
+          'cloth',
+          '#fffaf0',
+        ),
+      ),
+      of(new CylinderGeometry(2.3, 2.7, 9, 6).rotateZ(q * 1.05).translate(q * 16, 54, 4), 'cloth', '#fffaf0'),
+    ]),
+  );
 
 /** A balloon dog, made from what was at hand. It looks along +x and stands about 90 high. */
 export function gutDog(cell = 3.2) {
@@ -529,8 +720,8 @@ export const jackHead = (cell: number) => {
     ]),
     ...teeth(43, -15, 9),
     ...teeth(12, 13, 8),
-    ...range(14, (i) => {
-      const a = (i / 14) * TAU;
+    ...range(12, (i) => {
+      const a = (i / 12) * TAU;
       return of(
         new ConeGeometry(14, 34, 6)
           .rotateX(Math.PI / 2)

@@ -4,6 +4,7 @@ import {
   DirectionalLight,
   FogExp2,
   HemisphereLight,
+  LinearMipmapLinearFilter,
   Mesh,
   PCFShadowMap,
   Matrix4,
@@ -75,7 +76,11 @@ export class World {
   /** Lights up whoever is near a hit. */
   private hit = new PointLight(HIT, 0, 900, 1.3);
   private pic = new WebGLRenderTarget(1, 1, { samples: 4, colorSpace: 'srgb' });
-  private mirror = new WebGLRenderTarget(1, 1, { colorSpace: 'srgb' });
+  private mirror = new WebGLRenderTarget(1, 1, {
+    colorSpace: 'srgb',
+    generateMipmaps: true,
+    minFilter: LinearMipmapLinearFilter,
+  });
   private under = new PerspectiveCamera();
   private nothing = new Scene();
   private speck = new WebGLRenderTarget(1, 1, { depthBuffer: false });

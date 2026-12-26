@@ -30,8 +30,10 @@ import type { Backdrop, Prop, Scenery } from './backdrops.ts';
 import { eater, eyeball, jaws } from './maw.ts';
 import {
   fireMaterial,
+  haloMaterial,
   mistMaterial,
   NOISE,
+  paperMaterial,
   paving,
   rand as r,
   see,
@@ -135,6 +137,7 @@ function gateGeometry() {
 function pagoda(n: number, w: number, seed: number) {
   const walls: BufferGeometry[] = [],
     lit: BufferGeometry[] = [],
+    glow: BufferGeometry[] = [],
     ROOF = '#3a3444',
     WALL = '#5a4a52';
   let y = 0;
@@ -198,8 +201,18 @@ function pagoda(n: number, w: number, seed: number) {
         ),
       );
     for (let j = -1; j <= 1; j++)
-      if (r(seed + i * 7 + j) > 0.3)
-        lit.push(new PlaneGeometry(a * 0.1, h * 0.42).translate(j * a * 0.21, y + h * 0.48, a * 0.362));
+      if (r(seed + i * 7 + j) > 0.3) {
+        const x = j * a * 0.21,
+          up = y + h * 0.54;
+        lit.push(new PlaneGeometry(a * 0.135, h * 0.46).translate(x, up, a * 0.366));
+        glow.push(new PlaneGeometry(a * 0.62, h * 1.5).translate(x, up, a * 0.4));
+        // a frame around it
+        for (const q of [-1, 1])
+          walls.push(
+            of(box(a * 0.02, h * 0.52, 8).translate(x + q * a * 0.076, up, a * 0.366), 'lacquer', '#5c141a'),
+            of(box(a * 0.17, 6, 10).translate(x, up + q * h * 0.25, a * 0.366), 'lacquer', '#5c141a'),
+          );
+      }
     y += h + 22 * k;
   }
   walls.push(rod(3, 7, 170, 'iron', IRON, 0, 6).translate(0, y + 70, 0));
@@ -211,7 +224,7 @@ function pagoda(n: number, w: number, seed: number) {
         IRON,
       ),
     );
-  return { walls: join(walls), lit: merge(lit) };
+  return { walls: join(walls), lit: merge(lit), glow: merge(glow) };
 }
 
 /** A folded paper charm, hanging down from y = 0, old and spattered. */
@@ -305,8 +318,9 @@ function build(s: Shared): Scenery {
   avenue.renderOrder = 0.3;
   // drowned towers
   const towers = [0, 1, 2].map((i) => pagoda(4 + i, 330, i * 13)),
-    win = new MeshBasicMaterial({ color: new Color(1.9, 0.32, 0.5) });
-  towers.forEach(({ walls, lit }, k) => {
+    win = paperMaterial(s, '#ff9a48', 2.6, true),
+    shine = haloMaterial('#ff5a2c', 0.16);
+  towers.forEach(({ walls, lit, glow }, k) => {
     const w: Matrix4[] = [];
     for (let i = k; i < 15; i += 3) {
       const side = i % 2 ? 1 : -1;
@@ -324,6 +338,9 @@ function build(s: Shared): Scenery {
     // from near to far, so that little is painted over
     add(spread(walls, remote(s), w)).renderOrder = 0.4;
     add(spread(lit, win, w));
+    const around = add(spread(glow, shine, w));
+    around.renderOrder = 0.95;
+    small.push(around);
   });
   // the ribs of something enormous
   const ribs = [-1, 1].flatMap((side) =>
@@ -539,13 +556,36 @@ function build(s: Shared): Scenery {
   // paper lanterns adrift on the water
   const N = 26,
     lantern = new InstancedMesh(
-      new CylinderGeometry(20, 16, 40, 8, 1, false),
-      new MeshBasicMaterial({ color: new Color(2.1, 0.75, 0.3) }),
+      new LatheGeometry(
+        [
+          [9, -24],
+          [15, -22],
+          [21, -12],
+          [23, 0],
+          [21, 12],
+          [15, 22],
+          [9, 24],
+        ].map(([x, y]) => new Vector2(x, y)),
+        14,
+      ),
+      paperMaterial(s, '#ff8a38', 2.4, false),
+      N,
+    ),
+    // what it lights up: the air around it, and the water under it
+    aura = new InstancedMesh(
+      merge([
+        new PlaneGeometry(170, 170).translate(0, 0, 14),
+        new PlaneGeometry(300, 520).rotateX(-Math.PI / 2).translate(0, -19, 60),
+      ]),
+      haloMaterial('#ff6426', 0.42),
       N,
     );
   lantern.instanceMatrix.setUsage(DynamicDrawUsage);
-  lantern.frustumCulled = false;
+  lantern.frustumCulled = aura.frustumCulled = false;
+  aura.instanceMatrix = lantern.instanceMatrix;
+  aura.renderOrder = 0.95;
   add(lantern);
+  small.push(add(aura));
   // mist lying on the lake, in sheets
   for (const [z, h, a] of [
     [-620, 300, 0.32],
@@ -563,7 +603,7 @@ function build(s: Shared): Scenery {
     [-820, 5200, 0.13],
     [-2100, 9000, 0.2],
   ]) {
-    const m = new Mesh(new PlaneGeometry(w, w * 0.5), shaftMaterial(s, s.skyMid, '#ff5a6e', k));
+    const m = new Mesh(new PlaneGeometry(w, w * 0.5), shaftMaterial(s, s.skyMid, '#ff5a6e', k, 8));
     m.position.set(0, w * 0.2, z);
     m.renderOrder = 1;
     shafts.push(add(m));
@@ -1103,22 +1143,39 @@ vec3 sky(vec2 q){ // q: centred on the eye, y up
   c+=pal(w.y+t*.1+.5)*smoothstep(.35,1.,tun)*(.1+.2*trip)*smoothstep(.12,.6,r);
   float ray=smoothstep(.3,.95,sin(a*18.+w.x*5.-t*1.2)); c+=vec3(.55,.03,.2)*ray*.2*smoothstep(1.5,.2,r);
   c=mix(c,vec3(dot(c,vec3(.45)))*vec3(1.7,.12,.24)+c*.35,gore*.65);
-  // the eye
-  vec2 e=q/.27; float lid=mix(1.+.3*shock+.15*glare,.04,blink), sh=abs(e.y)-lid*(1.-pow(abs(e.x)/1.55,2.))*.98;
-  float in_=smoothstep(.03,-.03,sh)*step(abs(e.x),1.55);
-  vec2 ip=e-look*vec2(.42,.2); float ir=length(ip), ia=atan(ip.y,ip.x);
-  float vein=smoothstep(.55,.62,n(vec2(ia*6.,ir*2.6)+fbm(e*3.)*2.));
-  vec3 ec=mix(vec3(1.,.86,.8),vec3(.8,.04,.13),clamp(vein*.75+pow(abs(e.x)/1.5,3.)+gore*.25+shock*.45+glare*.3,0.,1.));
-  float fib=n(vec2(ia*14.,ir*3.-time*.9))*.6+n(vec2(ia*34.,ir*7.))*.4;
-  vec3 irc=mix(vec3(1.,.13,.05),pal(ir*1.3-time*.22+fib*.35),.35+.55*trip)*(.35+fib*1.15);
-  irc=mix(irc,vec3(1.7,.75,.25)*(.6+fib),smoothstep(.1,.9,glare));
-  ec=mix(ec,irc,smoothstep(.72,.68,ir)); ec*=1.-.75*smoothstep(.07,0.,abs(ir-.7));
-  float pup=length(ip*vec2(mix(3.1+1.8*sin(time*.7),6.5,max(shock,min(1.,glare*2.))),1.)); ec=mix(ec,vec3(.02,0.,.03),smoothstep(.56,.48,pup));
-  ec+=vec3(1.6,1.1,.6)*smoothstep(.5,1.,glare)*smoothstep(.8,.1,ir);
-  ec+=smoothstep(.13,.07,length(ip-vec2(-.24,.27)))*.9; ec*=smoothstep(0.,-.5,sh)*.5+.5;
-  c=mix(c,ec*.92,in_); c*=1.-.9*smoothstep(.09,0.,abs(sh))*step(abs(e.x),1.62);
-  c*=mix(vec3(.5,.46,.52),vec3(.82),in_); // dimmer than the fighters, so that they stand out
-  c+=vec3(1.,.12+.4*glare,.3)*(.07+.1*glare+.05*shock)/(abs(sh)+.16)*(1.-in_);
+  // the eye: a wet ball, deep in lids of flesh
+  vec2 e=q/.27; float lid=mix(1.+.3*shock+.15*glare,.04,blink), ex=abs(e.x), up=smoothstep(-.16,.16,e.y)*2.-1., sh=abs(e.y)-lid*.98*(1.-pow(ex/1.62,2.2));
+  float rim=.44+.16*n(e*1.6+3.), out_=abs(e.y)-(lid*.98+rim)*(1.-pow(ex/2.25,2.4));
+  float in_=smoothstep(.02,-.02,sh)*step(ex,1.62);
+  if(out_<.06){
+    vec2 ip=e-look*vec2(.42,.2); float ir=length(ip); vec2 iw=ip/max(ir,.001);
+    // the white, with veins that creep in from the corners
+    vec2 vq=vec2(e.x*1.1,e.y*2.4); float v1=abs(n(vq*2.4+fbm(vq*2.)*2.2)-.5), v2=abs(n(vq*6.+fbm(vq*4.)*2.)-.5), red=clamp(pow(ex/1.5,2.4)+gore*.25+shock*.45+glare*.3,0.,1.);
+    vec3 ec=mix(vec3(.93,.8,.7),vec3(.68,.16,.15),red*.75); ec=mix(ec,vec3(.55,.02,.05),smoothstep(.055,.0,v1)*(.35+red)*.9+smoothstep(.07,.0,v2)*(.1+red)*.6);
+    // fibres in the iris, a paler ring round the pupil and a dark one round the edge
+    float fib=n(iw*9.+vec2(ir*2.2,-time*.12))*.55+n(iw*24.+ir*3.)*.45, slit=length(ip*vec2(mix(3.1+1.8*sin(time*.7),6.5,max(shock,min(1.,glare*2.))),1.));
+    vec3 irc=mix(vec3(.72,.06,.02),vec3(1.,.55,.08),smoothstep(.62,.2,ir+fib*.22))*(.25+fib*1.35); irc=mix(irc,pal(ir*1.3-time*.22+fib*.35)*(.35+fib),.12+.65*trip);
+    irc*=mix(1.25,.55,smoothstep(-.6,.6,ip.y)); // light gathers low in it
+    irc=mix(irc,vec3(1.7,.75,.25)*(.6+fib),smoothstep(.1,.9,glare));
+    ec=mix(ec,irc,smoothstep(.73,.66,ir)); ec*=1.-.8*smoothstep(.1,0.,abs(ir-.7));
+    ec=mix(ec,vec3(.012,.0,.012),smoothstep(.57,.49,slit));
+    // round, and in the shade of the upper lid
+    ec*=(1.1-.62*pow(ex/1.62,2.)-.2*e.y*e.y)*mix(1.,.3,smoothstep(-.42,.0,sh)*step(0.,e.y))*mix(1.,.6,smoothstep(-.16,.0,sh));
+    ec+=vec3(1.6,1.1,.6)*smoothstep(.5,1.,glare)*smoothstep(.8,.1,ir);
+    // what it reflects: the sky in one corner, the fires below, and the wet line along the lower lid
+    vec2 g1=ip-vec2(-.25,.3); ec+=vec3(1.,.93,.9)*smoothstep(.15,.09,length(g1*vec2(1.,1.35)+.02*sin(time*.9)))*.95+vec3(.9,.4,.3)*smoothstep(.06,.03,length(ip-vec2(.3,-.32)))*.6;
+    ec+=vec3(.9,.6,.55)*smoothstep(.035,.0,abs(sh+.05))*step(e.y,0.)*(.35+.5*n(vec2(e.x*9.,time*.4)));
+    // the lids: thick at the edge, folded further out
+    float k=clamp(sh/max(sh-out_,.001),0.,1.), wr=fbm(e*2.6+7.), a1=k*13.+wr*9.;
+    float slope=cos(k*3.1416)*1.5+cos(a1)*.5*smoothstep(.12,.35,k)*(1.-k*.5)+(n(e*17.)-.5)*.6;
+    vec3 N=normalize(vec3(-e.x*.28,-slope*up*1.,1.)); float warm=max(0.,dot(N,normalize(vec3(.25,-.75,.55)))), cool=max(0.,dot(N,normalize(vec3(-.5,.8,.35))));
+    vec3 skin=mix(vec3(.46,.07,.09),vec3(.2,.045,.1),smoothstep(.05,.6,k))*(.6+.7*fbm(e*7.));
+    vec3 lc=skin*(vec3(1.1,.42,.36)*warm+vec3(.42,.3,.7)*cool+.14)+vec3(1.,.55,.5)*pow(warm,20.)*.3*(1.-k);
+    lc*=.35+.65*smoothstep(.0,.1,k); lc+=vec3(.5,.04,.06)*glare*(1.-k);
+    float hold=smoothstep(.02,-.3,out_+.2*wr); c=mix(c,lc,hold*(1.-in_)); c=mix(c,ec,in_);
+  }
+  c*=mix(vec3(.5,.46,.52),vec3(.74),max(in_,smoothstep(.05,-.2,out_)*.7)); // dimmer than the fighters, so that they stand out
+  c+=vec3(1.,.12+.4*glare,.3)*(.06+.1*glare+.05*shock)/(max(0.,out_)+.2)*(1.-in_)*smoothstep(-.3,.1,out_);
   return c;
 }
 `;

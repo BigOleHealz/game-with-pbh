@@ -137,12 +137,20 @@ export function floorMaterial(
       )
       .replace(
         '#include <opaque_fragment>',
-        `vec2 wob = (normal.xy - nonPerturbedNormal.xy) * .09 * (1. - .85 * touch) + vec2(n2(vAt.xz * .03 + time * .4) - .5, rings * .5) * .014 * wet + drops * .02 * wet;
-        vec3 seen = texture2D(mirrorPic, vMirror.xy / vMirror.w + wob).rgb;
-        float glance = pow(1. - clamp(dot(nonPerturbedNormal, geometryViewDir), 0., 1.), 2.5);
-        seen = mix(seen, seen * vec3(1., .25, .3), max(gash, flood) * .7);
-        outgoingLight = mix(outgoingLight, seen * .8, clamp(shine * (.05 + wet * .95) * (.3 + glance), 0., .8) * (1. - gash * .3)) * shade;
-        outgoingLight += ripple * smoothstep(.75, 1., rings) * .16 * wet;
+        `// Wet stone smears what it mirrors, and more so up and down than sideways. Blood is smooth, and mirrors sharply.
+        float thick = max(gash, flood), blur = mix(mix(3.6, 1.7, wet), .6, thick);
+        vec2 broad = (texture(detail, vec3(vAt.xz * .0071, ${boards ? '1.' : '0.'}), 3.5).xy - .5) * (1. - thick) + (normal.xy - nonPerturbedNormal.xy) * .5 * gash;
+        vec2 wob = broad * .06 * (1. - .85 * touch) + vec2(n2(vAt.xz * .03 + time * .4) - .5, rings * .5) * .014 * wet + drops * .02 * wet;
+        vec2 mu = vMirror.xy / vMirror.w + wob, long_ = vec2(0., .011 * blur);
+        vec3 seen = textureLod(mirrorPic, mu, blur).rgb * .5 + (textureLod(mirrorPic, mu + long_, blur).rgb + textureLod(mirrorPic, mu - long_, blur).rgb) * .25;
+        float slant = 1. - clamp(dot(nonPerturbedNormal, geometryViewDir), 0., 1.), glance = pow(slant, 2.5);
+        vec3 stone = mix(outgoingLight, seen * .8, clamp(shine * (.05 + wet * .95) * (.3 + glance), 0., .8));
+        // Blood stays red in any light, and turns nearly black where it lies deep. Only its glints take on other colours
+        float gleam = dot(outgoingLight, vec3(.5, .3, .2)), sunk = max(smoothstep(.2, .75, level) * gash, flood * .5);
+        vec3 blood = min(gleam, .6) * mix(vec3(.95, .012, .02), vec3(.3, .0, .008), sunk) + max(outgoingLight - .6, 0.) * .7;
+        blood += (seen * .55 + dot(seen, vec3(.3, .5, .2)) * vec3(.5, .06, .07)) * (.02 + .3 * pow(slant, 4.)) * mix(.5, 1., sunk);
+        outgoingLight = mix(stone, blood, thick) * shade;
+        outgoingLight += ripple * smoothstep(.6, 1., rings) * .07 * wet * (1. - thick);
         #include <opaque_fragment>`,
       )
       .replace('#include <fog_fragment>', HAZE.replaceAll('vW', 'vAt'));
