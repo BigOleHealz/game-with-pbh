@@ -156,19 +156,25 @@ const mask = /* glsl */ `
     if ((part == 0 || part == LID) && vRest.z > (faceAt.z - .075) * big && vRest.y > (faceAt.y - .01) * big) {
       vec2 at = vFelt.xy / big;
       float crease = 0.;
-      for (int i = 0; i < 2; i++) {
-        float s = i == 0 ? 1. : -1.;
+      // a crease is never seen from the other half of the face, and muscles at rest make none. A face can fill the screen
+      int i = at.x > 0. ? 0 : 1;
+      float s = i == 0 ? 1. : -1.;
+      if (moodB.x < 0.) {
         // between the eyebrows, further apart at the top, and never two the same
         vec2 q = at - vec2(0, faceAt.x + .001);
         float x = q.x * s - .0052 - q.y * .22 - .0011 * sin(q.y * 330. + s);
         float frown = max(-moodB.x, 0.) * hump(vec2(x / .0015, (q.y - s * .0015) / .0085));
         crease = max(crease, frown);
-        // from the wing of the nose round the corner of the mouth
-        float fold = clamp(max(max(moodA.z, moodA.w), max(moodA.y * moodA.x * 1.6, max(-moodB.z - .4, 0.))) + moodC.x * .35 + moodC.y * .45, 0., 1.15);
+      }
+      // from the wing of the nose round the corner of the mouth
+      float fold = clamp(max(max(moodA.z, moodA.w), max(moodA.y * moodA.x * 1.6, max(-moodB.z - .4, 0.))) + moodC.x * .35 + moodC.y * .45, 0., 1.15);
+      if (fold > 0.) {
         vec2 f = at - vec2(lips.x + s * (lips.z + .009), lips.y + .012);
         float along = (f.x * s + f.y * .55);
         crease = max(crease, fold * hump(vec2(along / .0021, f.y / .012)));
         dent += fold * .0011 * hump(vec2((along - .0075) / .0055, f.y / .013));
+      }
+      if (moodC.x > 0.) {
         // crow's feet, and the folds under an eye that is squeezed
         vec2 c = vec2((at.x - eyeAt[i].x) * s - .0185, at.y - eyeAt[i].y + .001);
         float far = length(c), turn = atan(c.y, c.x);
@@ -177,6 +183,8 @@ const mask = /* glsl */ `
         float ring = length(e);
         crease = max(crease, moodC.x * .5 * max(hump(vec2((ring - 1.05) / .13, 0)), hump(vec2((ring - 1.45) / .13, 0)) * .6) * smoothstep(-.25, -.6, e.y));
         dent += moodC.x * .0008 * hump(vec2((ring - 1.2) / .13, 0)) * smoothstep(-.25, -.6, e.y);
+      }
+      if (moodC.y > 0.) {
         // the side of the nose
         vec2 n = vec2(at.x * s - .0085, at.y - eyeAt[i].y + .004);
         crease = max(crease, moodC.y * .45 * smoothstep(.45, .95, cos((n.y - n.x * .9) * 1500.)) * hump(n / vec2(.0055, .0075)));
