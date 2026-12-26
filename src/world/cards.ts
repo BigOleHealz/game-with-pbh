@@ -47,15 +47,39 @@ function canvasTexture(c: HTMLCanvasElement) {
 }
 
 /** A see-through sheet on the fight line that covers the whole screen, for effects drawn in 2D. */
+const INKS = [
+  'fill',
+  'stroke',
+  'fillRect',
+  'strokeRect',
+  'fillText',
+  'strokeText',
+  'drawImage',
+  'putImageData',
+] as const;
+
 export class Sheet {
   readonly mesh: Mesh;
   readonly c: C2;
   private canvas = document.createElement('canvas');
   private tex = canvasTexture(this.canvas);
   private clean = true;
+  /** Whether anything has been drawn on it since it was last wiped. */
+  private used = false;
+  /** Whether the graphics card has room for it yet. Making that takes a moment, so it is not left until a hit. */
+  private known = false;
 
   constructor(order: number) {
     this.c = this.canvas.getContext('2d')!;
+    for (const k of INKS) {
+      const draw = this.c[k] as (...a: unknown[]) => void;
+      Object.assign(this.c, {
+        [k]: (...a: unknown[]) => {
+          this.used = true;
+          draw.apply(this.c, a);
+        },
+      });
+    }
     this.mesh = new Mesh(
       plane,
       new ShaderMaterial({
@@ -74,11 +98,11 @@ export class Sheet {
     this.canvas.height = h;
     this.tex.dispose();
     this.clean = true;
+    this.known = false;
   }
-  /** Draw with x right and y down in world units, as the fight rules have them. Skipped while there is nothing to draw. */
-  paint(cam: Camera, draw: ((c: C2) => void) | null) {
-    this.mesh.visible = !!draw;
-    if (!draw) return;
+  /** Draw with x right and y down in world units, as the fight rules have them. As long as `draw` leaves it empty, the
+   *  graphics card is neither sent this screenful nor made to lay it over the picture. */
+  paint(cam: Camera, draw: (c: C2) => void) {
     const { c, canvas } = this,
       [l, t, r, b] = cam.view(),
       kx = canvas.width / (r - l),
@@ -87,11 +111,15 @@ export class Sheet {
       c.setTransform(1, 0, 0, 1, 0, 0);
       c.clearRect(0, 0, canvas.width, canvas.height);
     }
-    this.clean = false;
+    this.used = false;
     c.setTransform(kx, 0, 0, ky, -l * kx, -t * ky);
     c.save();
     draw(c);
     c.restore();
+    this.clean = !this.used;
+    this.mesh.visible = this.used || !this.known;
+    if (!this.mesh.visible) return;
+    this.known = true;
     this.mesh.position.set((l + r) / 2, -(t + b) / 2, 0);
     this.mesh.scale.set(r - l, b - t, 1);
     this.tex.needsUpdate = true;
