@@ -488,7 +488,7 @@ export function results(game: Game, h: C2) {
   g.addColorStop(1, 'rgba(5,0,14,0)');
   h.fillStyle = g;
   h.fillRect(0, 0, 760, H);
-  drip(h, `${CHARS[w.ch].name} FEASTS`, SIDE, 108, 84, s.pt);
+  drip(h, `${CHARS[w.ch].name} FEASTS`, SIDE, 108, 84, s.pt, undefined, 560);
   if (w.hp >= 100) text(h, 'UNTOUCHED', SIDE, 172, 42, '#ffec3d', { al: 'center' });
   prizes(game, h);
   // the choices show up once they work
