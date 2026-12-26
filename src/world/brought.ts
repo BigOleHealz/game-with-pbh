@@ -805,7 +805,7 @@ const cage = () => {
     ],
     from: [-222, -18, -112],
     to: [222, 216, 112],
-    cell: 6,
+    cell: 7.6,
     melt: 6,
     rough: 1.4,
     bumps: (x, y, z) => grit(x, y * 0.3, z, 0.22) * 1.6,
