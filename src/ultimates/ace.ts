@@ -395,6 +395,16 @@ export const show = (A: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
       { at: FALLS - 16, zoom: 1.3, orbit: -0.15, on: 0.5, h: 190, cut: true, ease: 0.4, to: { zoom: 1.45 } },
     ],
     cues: [
+      // the ball comes down, and so do they
+      [
+        1,
+        (q) =>
+          q.snd.play([
+            ['fall', 1],
+            ['crack', 0.6, 0.01],
+            ['squish', 0.8, 0.03],
+          ]),
+      ],
       [22, (q) => q.cry('foe', 'whimper')],
       build(28, 54),
       [
@@ -512,7 +522,7 @@ export const show = (A: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
         },
       ],
       [LANDS + 16, (q) => q.cry('foe', 'gasp')],
-      [FALLS - 12, (q) => q.cry('foe', 'whimper')],
+      [FALLS - 20, (q) => q.cry('foe', 'whimper')],
       [
         FALLS,
         (q) => {

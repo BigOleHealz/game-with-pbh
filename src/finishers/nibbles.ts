@@ -172,7 +172,7 @@ const insideJob: Cut = {
     ],
     cues: [
       [30, (q) => (q.snd.hush(0.5), q.cry('foe', 'laugh'))],
-      [DIVE - 6, (q) => (q.cry('own', 'effort'), q.cry('foe', 'gasp'))],
+      [DIVE - 6, (q) => q.cry('own', 'effort')],
       [
         DIVE,
         (q) => {
@@ -565,7 +565,7 @@ export const cuts: Cuts = () => ({
         { at: 224, zoom: 2.9, orbit: 0.3, on: 0, look: 'head', h: -6, cut: true, ease: 0.4, to: { zoom: 3.3 } },
       ],
       cues: [
-        [36, (q) => (q.snd.hush(0.4), q.cry('foe', 'gasp'))],
+        [29, (q) => (q.snd.hush(0.4), q.cry('foe', 'gasp'))],
         ...times([52, 66, 80, 94], (q) => q.snd.play([['whoosh', 0.9]])),
         snaps(CHOMPS[0], 'leg', { hold: 7, breaks: 5 }),
         ...times(CHOMPS, (q, i) => {

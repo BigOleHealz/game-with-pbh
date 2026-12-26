@@ -172,7 +172,7 @@ export const show = (_: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
               [(['teeth', 'wet', 'squish'] as const)[i], 0.8, 0.04],
             ];
           q.blow('bone', 0.45 + i * 0.1, layers, { x, y: -40 });
-          if (i < 2) q.cry('foe', i ? 'gurgle' : 'yell');
+          if (i !== 1) q.cry('foe', i ? 'gurgle' : 'yell');
           q.fx.gore.spill(x, -30, i % 2 ? -1 : 1, 2, 1, ['tooth', 'eye', 'tooth', 'meat']);
           q.fx.blood(x, -30, i % 2 ? -1 : 1, 20, 0.9, 2);
           q.wave(face(q), 0.6);

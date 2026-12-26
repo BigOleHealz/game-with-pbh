@@ -249,7 +249,7 @@ const unravelled: Cut = {
           ['grind', 0.4 + i * 0.2],
           ['slide', 0.2],
         ]);
-        if (!i) q.cry('foe', 'scream');
+        if (i === 1) q.cry('foe', 'scream');
       }),
       [
         PULL,
@@ -777,7 +777,7 @@ export const cuts: Cuts = (A) => ({
               ...(i % 3 === 0 ? [['shred', 0.4] as Layer] : []),
               ...(i % 5 === 4 ? [['crack', 0.5, 0.01] as Layer] : []),
             ]);
-            if (i === 1) q.cry('foe', 'yell');
+            if (i === 2) q.cry('foe', 'yell');
             if (i === 6) q.cry('foe', 'shriek');
           },
         ),

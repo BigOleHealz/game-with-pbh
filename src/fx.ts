@@ -88,6 +88,8 @@ export class Fx {
   solids: Solid[] = [];
   /** Told of every piece that hits the floor. main.ts gives it a sound. */
   landed: (p: Piece) => void = () => {};
+  /** Told when a body that was cut clean through comes open, a moment after the cut. main.ts gives it a sound. */
+  opened: () => void = () => {};
   /** Organs, bones, severed parts and intestines. */
   gore = new Gore({
     stain: (x, z, r, vx, vz) => this.stain(x, z, r, vx, vz),
@@ -410,7 +412,7 @@ export class Fx {
       return;
     }
     // a clean cut shows for a moment before anything comes out of it
-    if (late) this.due.push({ t: late, go: () => this.empty(ctr, style, dir, a, b) });
+    if (late) this.due.push({ t: late, go: () => (this.opened(), this.empty(ctr, style, dir, a, b)) });
     else this.empty(ctr, style, dir, a, b);
   }
   /** Everything that was in a body, around its middle. a and b are its first two pieces. */

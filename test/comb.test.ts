@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { BufferAttribute, IcosahedronGeometry } from 'three';
-import { comb } from '../src/world/comb.ts';
+import { comb, layDown } from '../src/world/comb.ts';
 import { onHat } from '../src/world/strands.ts';
 
 /** A round head with a lock that stands off the back of it. Below y = 0.8 it is skin. */
@@ -50,4 +50,19 @@ test('no hair grows on a hat, and the hair under it stays', () => {
   assert.ok(onHat(0.76, -0.12, 0.1, brow));
   assert.ok(!onHat(0.76, 0, 0.1, brow));
   assert.ok(!onHat(0.7, -0.1, -0.7, brow));
+});
+
+test('a horn is laid down on the head, near and far, and nothing else moves', () => {
+  const { g, tip, was } = head(),
+    far = g.clone(),
+    { position, normal } = g.attributes;
+  layDown([g, far], [0, 0.85, -0.075], (_, y, channel) => (channel === (y > 0.8 ? 1 : 0) ? 1 : 0));
+  const out = (v: number) => Math.hypot(position.getX(v), position.getY(v) - 0.8, position.getZ(v)) - 0.09;
+  assert.ok(out(tip) < 0.01, `${out(tip)}`);
+  assert.deepEqual([...far.attributes.position.array], [...position.array]);
+  for (let v = 0; v < position.count; v++) {
+    const moved = Math.hypot(...[0, 1, 2].map((k) => position.getComponent(v, k) - was[v * 3 + k]));
+    if (was[v * 3 + 1] <= 0.8 || was[v * 3 + 2] > 0) assert.equal(moved, 0);
+    assert.ok(Math.abs(Math.hypot(normal.getX(v), normal.getY(v), normal.getZ(v)) - 1) < 1e-3);
+  }
 });

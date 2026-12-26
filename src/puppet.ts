@@ -49,7 +49,7 @@ import { screen } from './world/screen.ts';
 import { GUARD, POINT, type Carried } from './world/katana.ts';
 import type { Flown, Worn } from './world/regalia.ts';
 import { dress as cover } from './world/covered.ts';
-import { comb } from './world/comb.ts';
+import { comb, layDown } from './world/comb.ts';
 import { chart, fingers, fingersPars, type Digit } from './world/fingers.ts';
 import { reader, strands, thin } from './world/strands.ts';
 import { swiftMaterial } from './world/swift.ts';
@@ -84,7 +84,7 @@ interface Features {
   tips: Record<'L' | 'R', [number, number, number][]>;
 }
 /** What a fighter's look says about their body. */
-type Own = Pick<ModelLook, 'hands' | 'hair' | 'plate'>;
+type Own = Pick<ModelLook, 'hands' | 'hair' | 'horn' | 'socks' | 'boxers' | 'plate'>;
 /** What tools/loosen.py writes down. */
 interface Loose {
   /** How many numbers at the start of each list of triangles close up the body as it was before anything was cut loose. */
@@ -645,6 +645,8 @@ export class Puppet {
   private hanging: Hanging[];
   private solid?: Loose['solid'];
   private short = false;
+  private socks?: number;
+  private boxers?: number;
   /** How each hand is built: see measure(). */
   private built: Record<'L' | 'R', ReturnType<Puppet['measure']>>;
   private cutter?: Butcher;
@@ -707,7 +709,10 @@ export class Puppet {
     const kind = surface && reader(surface.kind),
       colour = surface && reader(map);
     if (kind && colour) cover(this.geometry, kind, colour);
+    if (kind && own.horn) layDown([this.geometry, far], own.horn, kind);
     this.short = !!own.hair;
+    this.socks = own.socks;
+    this.boxers = own.boxers;
     const hat = own.hair === 'under a hat',
       locks = kind && own.hair ? [this.geometry, far].map((g) => comb(g, kind, { ...face, hat })) : [];
     this.hairs = surface
@@ -975,7 +980,12 @@ export class Puppet {
       put(belly, w.belly);
       u.wounds.value = n;
     };
-    const key = (this.surface ? 'rich' : 'plain') + (cloth ? ' loose' : '') + (this.short ? ' short' : ''),
+    const key =
+        (this.surface ? 'rich' : 'plain') +
+        (cloth ? ' loose' : '') +
+        (this.short ? ' short' : '') +
+        (this.socks ? ' socks' + this.socks : '') +
+        (this.boxers !== undefined ? ' boxers' + this.boxers : ''),
       hang = (code: string) => (cloth ? sway(code) : code),
       move = cloth ? swayed : '';
     /** `holed` is for while there is a hole in the body. If any pixel may turn out to be empty, the graphics card has to
@@ -1008,7 +1018,7 @@ export class Puppet {
         let f = after(
           s.fragmentShader,
           'common',
-          `${this.short ? '#define SHORT_HAIR\n' : ''}#define BARE ${bare}\n#define DYED_SKIN ${this.surface ? '(skin > .5)' : 'false'}\n#define FABRIC(old) ${this.surface ? '(hair > .5 || part != 0 ? (old) : (1.0 - step(.5, skin)) * (1.0 - step(.5, orm.b)))' : '(old)'}\n#define DYED_CLOTH ${this.surface ? '(floor(kinds.b * 3.0 + .5) > 1.5)' : 'false'}\n${dress.fragmentPars}${fingersPars}${holed ? peekPars + borePars + gnawPars + sunkPars : ''}`,
+          `${this.short ? '#define SHORT_HAIR\n' : ''}${this.socks ? `#define SOCKS ${this.socks.toFixed(4)}\n` : ''}${this.boxers !== undefined ? `#define BOXERS ${this.boxers.toFixed(4)}\n` : ''}#define BARE ${bare}\n#define DYED_SKIN ${this.surface ? '(skin > .5)' : 'false'}\n#define FABRIC(old) ${this.surface ? '(hair > .5 || part != 0 ? (old) : (1.0 - step(.5, skin)) * (1.0 - step(.5, orm.b)))' : '(old)'}\n#define DYED_CLOTH ${this.surface ? '(floor(kinds.b * 3.0 + .5) > 1.5)' : 'false'}\n${dress.fragmentPars}${fingersPars}${holed ? peekPars + borePars + gnawPars + sunkPars : ''}`,
         );
         if (this.surface) {
           s.uniforms.ormMap = { value: this.surface.orm };

@@ -147,6 +147,16 @@ export const rich = {
       skin = part >= LID ? 1.0 : 0.0; hair = weave = fuzz = 0.0; shut = part >= LID ? max(orm.r, .75) : part == EYE ? .3 : .0;
       orm = vec3(1.0, part >= LID ? clamp(orm.g, .45, .95) : .2, 0.0);
     }
+    #ifdef BOXERS
+    if ((part == UNDER || part == 0) && vRest.y < BOXERS && vRest.y > -.14 && abs(vRest.x) < .22
+      && max(skin - .5, grey(diffuseColor.rgb) - .1) > 0.0) {
+      // underwear, with an elastic band around the top. Where the trousers were cut from the skin, a pale line is left
+      float band = step(BOXERS - .024, vRest.y), ribs = 1.0 - smoothstep(.9, 2.4, fwidth(vRest.y * 2000.0));
+      skin = fuzz = 0.0; weave = 1.0;
+      orm = vec3(.8, .85, 0.0); shut = .8;
+      diffuseColor.rgb = mix(vec3(.012, .012, .014), vec3(.07, .068, .07) * (1.0 + .5 * cos(vRest.y * 2000.0) * ribs), band);
+    }
+    #endif
     bump = vec3(0);
     if (hair > .5) {
       if (part >= STRAND) {
@@ -182,6 +192,30 @@ export const rich = {
       float h = dot(vec3(gx.z, gy.z, gz.z), w);
       diffuseColor.rgb *= 1.0 + (h - .55) * (skin > .5 ? .16 : .34);
     }
+    #ifdef SOCKS
+    if (vRest.y < SOCKS && part == 0 && skin < .5) {
+      // the picture only has a flat colour here. They are knitted in ribs, down the leg and then along the foot
+      float knit = smoothstep(SOCKS, SOCKS - .014, vRest.y), foot = smoothstep(-.862, -.884, vRest.y), way = sign(vRest.x);
+      vec2 leg = vec2(vRest.x * way - .168, vRest.z + .052), sole = vec2(vRest.x * way - .19, vRest.y + .918);
+      float turn = mix(atan(leg.x, leg.y), atan(sole.x, sole.y), step(.5, foot)) * 46.0;
+      float plain = max(smoothstep(-.055, -.075, vRest.z) * foot, smoothstep(.105, .125, vRest.z)); // heel and toes
+      float ribs = knit * (1.0 - .8 * plain) * abs(foot * 2.0 - 1.0) * (1.0 - smoothstep(.9, 2.4, fwidth(turn)));
+      vec3 across = foot > .5 ? vec3(sole.y * way, -sole.x, 0) : vec3(leg.y * way, 0, -leg.x);
+      bump += normalize(across + 1e-5) * sin(turn) * .55 * ribs;
+      diffuseColor.rgb *= 1.0 + (cos(turn) * .26 - .04) * ribs;
+      // they have slid down a little, and wrinkle where the foot bends
+      float bend = exp(-pow((vRest.y + .858 + vRest.z * .25) / .026, 2.0)) * knit;
+      if (bend > .02) {
+        vec3 w = vRest * vec3(16.0, 88.0, 16.0);
+        float low = noise(w - vec3(0, .22, 0)), high = noise(w + vec3(0, .22, 0));
+        bump.y += (low - high) * 2.6 * bend;
+        diffuseColor.rgb *= 1.0 + (low + high - 1.1) * .45 * bend;
+      }
+      // and nobody here ever sweeps the floor
+      float dirt = smoothstep(-.905, -.945, vRest.y + (noise(vRest * 46.0) - .5) * .04);
+      diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * .45 + vec3(.016, .011, .007), dirt * .75);
+    }
+    #endif
     // white cloth that sends back nearly all light burns out, and loses its folds. So does pale skin, and all of it has
     // to follow the same rule: the picture says "nearly skin" where eyelids say "skin", and that showed as a pale ring
     if (fuzz > .0 || (skin > .5 && part < STRAND)) {
