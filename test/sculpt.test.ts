@@ -74,6 +74,8 @@ test('triangles that nobody sees are left out', () => {
   assert.ok(q.attributes.position.count < g.attributes.position.count * 0.65);
 });
 
+/** Those that fill the picture. */
+const HEAVY: Record<string, number> = { bed: 27000, steerA: 14000, steerB: 14000 };
 test('props are made of something, and stay light enough to draw many of', () => {
   const all: [string, BufferGeometry, number][] = [
     ['hog', hog(6), 7000],
@@ -91,7 +93,11 @@ test('props are made of something, and stay light enough to draw many of', () =>
     ['face on the wall', bigFace(9), 32000],
     ['claw', talon(), 1500],
     ['winch', winch(), 3000],
-    ...Object.entries(BROUGHT).map(([id, make]): [string, BufferGeometry, number] => [id, make(), 10500]),
+    ...Object.entries(BROUGHT).map(([id, make]): [string, BufferGeometry, number] => [
+      id,
+      make(),
+      HEAVY[id] ?? 10500,
+    ]),
   ];
   for (const [name, g, most] of all) {
     const { position, mat, color } = g.attributes;

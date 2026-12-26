@@ -31,9 +31,11 @@ const OTHERS: Partial<Record<CharId, Partial<Record<MoveId, 'moon' | 'cloud'>>>>
   snooze: { bsp: 'cloud' },
 };
 export const shotOf = (q: Pick<Proj, 'ch' | 'mv'>) => OTHERS[q.ch]?.[q.mv];
-/** Whether something is drawn here, and not on the sheet in front of the scene. */
+/** What runs along the floor by itself. ../render.ts brings it as props. */
+export const running = (q: Pick<Proj, 'ch' | 'mv'>) => q.ch === 'swine' && q.mv === 'sp';
+/** Whether it is a solid thing in the scene. All of them have to be. */
 export const solidShot = (q: Pick<Proj, 'ch' | 'mv'>) =>
-  (q.mv === 'sp' && !!WAVES[q.ch]) || !!THROWS[q.ch]?.[q.mv] || !!trapOf(q) || !!shotOf(q);
+  (q.mv === 'sp' && !!WAVES[q.ch]) || !!THROWS[q.ch]?.[q.mv] || !!trapOf(q) || !!shotOf(q) || running(q);
 
 /** What a shot lights up around it. y is down, as in the fight rules. */
 export interface Lit {

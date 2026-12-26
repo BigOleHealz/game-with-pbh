@@ -181,7 +181,7 @@ export const VOICES: Record<CharId, Voice> = {
   swine: {
     throat: { pitch: 47, size: 0.66, growl: 0.6, breath: 0.3, speed: 0.8, drive: 2.8 },
     name: 's w ay1 n d ih v ay2 n',
-    finisher: line('Pulled pork!', 'p uh1 l d p ao2 r k'),
+    finisher: line('Halo goodbye!', 'hh ey1 l ow g uh2 d b ay1'),
     endings: {
       second: line('Spare ribs!', 's p eh1 r r ih2 b z'),
       secret: line('Whole hog!', 'hh ow1 l hh ao2 g'),

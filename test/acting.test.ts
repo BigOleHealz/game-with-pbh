@@ -1,7 +1,7 @@
 // How fighters move and feel: wind-ups, follow-through, weight and faces.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { beatOf, FACES, looped, spring, strike, swung, wring, type Act } from '../src/acting.ts';
+import { beatOf, crossing, FACES, looped, spring, strike, swing, swung, wring, type Act } from '../src/acting.ts';
 import type { Pose } from '../src/poses.ts';
 
 const rest: Pose = [6, 0, 30, 80, -20, 60, -24, -50, 30, -10, 0, 90],
@@ -9,15 +9,39 @@ const rest: Pose = [6, 0, 30, 80, -20, 60, -24, -50, 30, -10, 0, 90],
   hit: Pose = [36, 0, 90, 92, -50, 20, -44, -60, 60, 0, 0, 90],
   timing = { s: 12, a: 4, r: 20 };
 
-test('a heavy blow coils back, snaps through just before contact, and carries on past', () => {
-  const at = (t: number) => strike(t, timing, { wind, hit }, rest, true)!;
-  assert.ok(at(9)[0][0] < wind[0], 'leans back further than the drawn wind-up');
-  assert.ok(at(9)[1] < 0.5, 'and gets there gradually');
-  assert.deepEqual(at(11)[0], hit, 'on its way a frame before contact');
-  assert.ok(at(11)[1] >= 0.6);
-  assert.deepEqual(at(12)[0], hit);
-  assert.ok(at(17)[0][2] > hit[2], 'the arm swings on past the target');
+test('a heavy blow coils back, crosses in a few frames, arrives on time and carries on past', () => {
+  const at = (t: number) => swing(t, timing, { wind, hit }, rest, true),
+    off = timing.s - crossing(timing, true);
+  assert.ok(at(off - 1)[0] < wind[0], 'leans back further than the drawn wind-up');
+  assert.deepEqual(at(12), hit, 'there on the frame of contact');
+  assert.ok(strike(17, timing, { wind, hit }, rest, true)![0][2] > hit[2], 'the arm swings on past the target');
   assert.equal(strike(12 + 4 + 15, timing, { wind, hit }, rest, true), null, 'then goes home');
+});
+
+test('no blow starts with a jerk, stops in its wind-up or skips its swing', () => {
+  for (const [big, s] of [[true, 12], [true, 20], [true, 34], [false, 8]] as const) {
+    const m = { ...timing, s },
+      off = s - crossing(m, big),
+      arm = Array.from({ length: s + 1 }, (_, t) => swing(t, m, { wind, hit }, rest, big)[2]),
+      steps = arm.map((v, t) => Math.abs(v - (t ? arm[t - 1] : rest[2]))),
+      coil = steps.slice(0, off);
+    assert.ok(steps[0] < Math.max(...coil), `${s}: gathers speed`);
+    assert.ok(Math.min(...coil) > 0.05, `${s}: never quite still`);
+    const all = Math.abs(hit[2] - arm[off - 1]);
+    assert.ok(Math.max(...steps.slice(off)) < all * 0.65, `${s}: seen on its way`);
+  }
+});
+
+test('the legs of a blow go before its arm', () => {
+  const p = swing(10, timing, { wind, hit }, rest, true),
+    way = (i: number) => (p[i] - wind[i]) / (hit[i] - wind[i]);
+  assert.ok(way(6) > way(2) && way(2) > way(3));
+});
+
+test('a blow that follows another starts from wherever that one was', () => {
+  const from = hit.map((v) => v + 7);
+  const first = swing(3, timing, { wind, hit }, from, true, 3);
+  assert.ok(Math.abs(first[2] - from[2]) < Math.abs(wind[2] - from[2]) * 0.25);
 });
 
 test('nothing hangs still after contact: the elbow folds first, on an arc of its own', () => {
@@ -34,8 +58,8 @@ test('nothing hangs still after contact: the elbow folds first, on an arc of its
 });
 
 test('a light blow keeps its own poses', () => {
-  assert.deepEqual(strike(3, timing, { wind, hit }, rest, false)![0], wind);
-  assert.deepEqual(strike(13, timing, { wind, hit }, rest, false)![0], hit);
+  assert.deepEqual(swing(9, timing, { wind, hit }, rest, false), wind);
+  assert.deepEqual(swing(12, timing, { wind, hit }, rest, false), hit);
 });
 
 test('the body turns with the arms, and rests when they rest', () => {

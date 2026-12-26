@@ -138,7 +138,7 @@ export class FighterBody {
 
   constructor(view: FighterView, shared: Shared) {
     this.view = view;
-    this.close = CLOSE * Math.max(1, 300 / CHARS[view.ch].height);
+    this.close = view.look.close ?? CLOSE * Math.max(1, 300 / CHARS[view.ch].height);
     this.actor = view.look.actor?.();
     if (this.actor) {
       const { object, carve } = this.actor;
@@ -233,7 +233,8 @@ export class FighterBody {
       }
       actor.bore(view.hollow);
       this.bend(actor);
-      actor.carry();
+      actor.carry(view.halo);
+      view.halo = null;
       this.fast = actor.trace(view.time, view.face, view.halted);
       view.palms.forEach((p, n) => {
         const h = n ? view.j.h2 : view.j.h1,

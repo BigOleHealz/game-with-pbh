@@ -47,6 +47,7 @@ import { Crust, type Slab } from './world/crust.ts';
 import { Inside, peekIn, peekPars } from './world/inside.ts';
 import { screen } from './world/screen.ts';
 import { GUARD, POINT, type Carried } from './world/katana.ts';
+import type { Flown, Worn } from './world/regalia.ts';
 import { dress as cover } from './world/covered.ts';
 import { comb } from './world/comb.ts';
 import { chart, fingers, fingersPars, type Digit } from './world/fingers.ts';
@@ -68,6 +69,8 @@ interface Features {
   /** Height of the eyebrows and of the tip of the chin. */
   brow: number;
   chin: number;
+  /** How many times bigger than a person's the head is, if it is. */
+  big?: number;
   /** Where the lips meet, half as wide as the mouth is, and how much lower that line is at the corners. */
   mouth: [x: number, y: number, half: number, droop: number];
   /** How many degrees the jaw drops when the mouth is wide open, if not 17 or less for a small mouth, and how many of
@@ -106,12 +109,13 @@ const PART = /* glsl */ `
 const muscles = /* glsl */ `
     uniform vec4 lips, moodA, moodB; // open, bite, corner on the +x side, on the -x side | brow, arch, lids, wide
     uniform vec3 faceAt; // eyebrows, chin, and how far forward the lips are
+    uniform float big; // how many times bigger than a person's the head is. The rest is in a person's measures
     float lipLine(float x) { return lips.y - lips.w * x * x; }
     float hump(vec2 q) { return exp(-dot(q, q)); }`;
 const pull = /* glsl */ `
     int part = int(_part.x + .5);
-    if (part != EYE && part != TOOTH && part != TONGUE && position.y > faceAt.y - .05) {
-      vec3 p = position;
+    if (part != EYE && part != TOOTH && part != TONGUE && position.y > (faceAt.y - .05) * big) {
+      vec3 p = position / big;
       vec3 by = vec3(0);
       float face = smoothstep(faceAt.z - .085, faceAt.z - .05, p.z);
       if (part == LINING) face = 1. - smoothstep(.1, .6, _part.z);
@@ -132,12 +136,12 @@ const pull = /* glsl */ `
       }
       // the nose wrinkles over bared teeth
       by.y += moodA.x * moodA.y * .003 * hump((p.xy - vec2(lips.x, mix(lips.y, faceAt.x, .42))) / vec2(.02, .014)) * face;
-      transformed += by;
+      transformed += by * big;
     }`;
 /** Creases where the face is pushed together, which are too fine for the shape itself. */
 const mask = /* glsl */ `
-    if ((part == 0 || part == LID) && vRest.z > faceAt.z - .075 && vRest.y > faceAt.y - .01) {
-      vec2 at = vFelt.xy;
+    if ((part == 0 || part == LID) && vRest.z > (faceAt.z - .075) * big && vRest.y > (faceAt.y - .01) * big) {
+      vec2 at = vFelt.xy / big;
       for (int i = 0; i < 2; i++) {
         float s = i == 0 ? 1. : -1.;
         float frown = max(-moodB.x, 0.) * hump((at - vec2(s * .0065, faceAt.x - .001)) / vec2(.0016, .008));
@@ -173,7 +177,7 @@ const organs = /* glsl */ `
       diffuseColor.rgb = ball;
       gloss = r < 1.1 ? .05 : .16;
     } else if (part == TOOTH) {
-      float side = abs(vRest.x - lips.x) / lips.z;
+      float side = abs(vRest.x / big - lips.x) / lips.z;
       if (vPart.z > 1.5) { diffuseColor.rgb = vec3(.44, .12, .12) * (.8 + .4 * noise(vRest * 190.0)); gloss = .2; }
       else {
         diffuseColor.rgb = mix(vec3(.74, .69, .58), vec3(.58, .46, .3), smoothstep(.35, .95, vPart.z));
@@ -183,7 +187,7 @@ const organs = /* glsl */ `
       dark = vPart.y > .5 ? 1.0 : 1.0 - .72 * smoothstep(.35, 1.0, side);
     } else if (part == LINING) {
       diffuseColor.rgb = mix(mix(diffuseColor.rgb * .0 + flesh * vec3(.62, .3, .28), vec3(.36, .055, .06), smoothstep(.05, .4, vPart.z)), vec3(.05, .003, .006), smoothstep(.4, .95, vPart.z));
-      dark = (1.0 - .8 * smoothstep(.1, .8, vPart.z)) * (1.0 - .8 * smoothstep(.04, .2, vPart.z) * smoothstep(.5, .95, abs(vRest.x - lips.x) / lips.z));
+      dark = (1.0 - .8 * smoothstep(.1, .8, vPart.z)) * (1.0 - .8 * smoothstep(.04, .2, vPart.z) * smoothstep(.5, .95, abs(vRest.x / big - lips.x) / lips.z));
       gloss = .24;
     } else if (part == TONGUE) {
       diffuseColor.rgb = mix(vec3(.47, .13, .13), vec3(.2, .025, .03), smoothstep(.3, .9, vPart.z)) * (.75 + .5 * noise(vRest * 700.0));
@@ -511,7 +515,7 @@ export interface Actor {
   /** Open a hole right through their middle. */
   bore(on: boolean): void;
   /** Bring what they carry to where the bones are now. pose() does so too, so this is for bones moved after that. */
-  carry(): void;
+  carry(loose?: Flown | null): void;
   /** Blood on the skin. Whoever draws the scene has to update it. */
   blood: SkinBlood;
   /** Free what this figure alone holds on the graphics card. */
@@ -627,6 +631,8 @@ export class Puppet {
   private cutter?: Butcher;
   /** Makes what they carry, for whoever carries something. */
   carries?: () => Carried;
+  /** The same for what they wear on the head. */
+  wears?: () => Worn;
   /** Where solve() puts that: from the hand and from the hip. */
   private held = { hand: '', inHand: new Matrix4(), onHip: new Matrix4() };
   /** The figure that render() photographs. */
@@ -774,15 +780,16 @@ export class Puppet {
         most,
       }),
       chest = r.chest.y,
-      off = (p: Vector3, x: number, y: number) => new Vector3(p.x + x, p.y + y, 0);
+      off = (p: Vector3, x: number, y: number) => new Vector3(p.x + x, p.y + y, 0),
+      big = this.face.big ?? 1;
     return [
-      make(off(r.head, -0.045, 0.125), 0.013, 'meat', 0.15, 0.6, [0.03, 0.01, 0]),
+      make(off(r.head, -0.045 * big, 0.125 * big), 0.013, 'meat', 0.15, 0.6, [0.03, 0.01, 0]),
       make(off(r.chest, 0.03, 0.09), 0.026, 'meat', 0.28, 0.6, [0.085, -0.05, 0]),
       make(mid('thighR', 'shinR', 0.5), 0.05, 'meat', 0.36, 0.7, [0, 0.02, 0]),
       make(mid('farmL', 'handL', 0.4), 0.04, 'limb', 0.45, 1, undefined, along('farmL', 'handL')),
       make(new Vector3(-0.07, chest - 0.02, 0), 0.1, 'ribs', 0.52, 1),
       make(mid('shinL', 'footL', 0.35), 0.046, 'limb', 0.62, 1, undefined, along('shinL', 'footL')),
-      make(off(r.head, 0.045, 0.03), 0.033, 'teeth', 0.7, 1, [0.012, 0, 0]),
+      make(off(r.head, 0.045 * big, 0.03 * big), 0.033, 'teeth', 0.7, 1, [0.012, 0, 0]),
       make(mid('uarmR', 'farmR', 0.5), 0.045, 'limb', 0.76, 0.95, undefined, along('uarmR', 'farmR')),
     ];
   }
@@ -907,6 +914,7 @@ export class Puppet {
       woundIn: { value: Array.from({ length: COUNT }, () => new Vector4()) },
       lips: { value: new Vector4() },
       faceAt: { value: new Vector3() },
+      big: { value: this.face.big ?? 1 },
       moodA: { value: new Vector4() },
       moodB: { value: new Vector4() },
       iris: { value: this.face.eyes.map((e) => new Vector4(...new Color(e.colour).toArray(), e.size)) },
@@ -920,9 +928,10 @@ export class Puppet {
       bore: { value: new Vector3() },
     };
     const { brow, chin, mouth } = this.face;
-    u.lips.value.set(...mouth);
+    const small = 1 / u.big.value;
+    u.lips.value.set(mouth[0] * small, mouth[1] * small, mouth[2] * small, mouth[3] / small);
     // beside the middle, where there may be a moustache in the way
-    u.faceAt.value.set(brow, chin, this.front(mouth[0], mouth[1] - 0.008).z);
+    u.faceAt.value.set(brow, chin, this.front(mouth[0], mouth[1] - 0.008).z).multiplyScalar(small);
     const belly: Mark = {
       at: this.front(0.015, this.rest.pelvis.y * 0.55 + this.rest.chest.y * 0.45).toArray(),
       r: 0.06,
@@ -1114,11 +1123,15 @@ export class Puppet {
     object.add(hollow.object);
     const crust = slabs && new Crust(this.geometry, skeleton, slabs, u.glow);
     if (crust) object.add(crust.object);
+    let tick = 0;
     const carried = this.carries?.(),
       { held } = this,
       own = { hand: '', inHand: new Matrix4(), onHip: new Matrix4() };
     if (carried) object.add(carried.object);
-    const carry = () => {
+    const regalia = this.wears?.();
+    if (regalia) object.add(regalia.object);
+    const carry = (loose?: Flown | null) => {
+      regalia?.place(bones[this.index.head].matrixWorld, tick, loose);
       if (!own.hand) return;
       carried?.place(
         new Matrix4().multiplyMatrices(bones[this.index[own.hand]].matrixWorld, own.inHand),
@@ -1180,6 +1193,7 @@ export class Puppet {
       dispose() {
         inside.dispose();
         carried?.dispose();
+        regalia?.dispose();
         blood.dispose();
         skeleton.dispose();
         ghost.dispose();
@@ -1196,6 +1210,9 @@ export class Puppet {
           carried.dress({ glow: o.glow, tint: o.trim ?? o.tint, blood: o.armed?.blood ?? 0, aura: o.aura });
           carry();
         }
+        tick = o.tick;
+        regalia?.dress(o.glow);
+        if (still) regalia?.place(bones[this.index.head].matrixWorld, tick);
         const f = o.mood,
           left = o.face < 0; // the near side of the face is on the model's left when they look left
         u.moodA.value.set(f.open, f.bite, left ? f.near : f.far, left ? f.far : f.near);
