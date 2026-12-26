@@ -761,6 +761,8 @@ export const MODELS = {
       },
     ],
     wears: () => new Regalia(CROWNED),
+    // he fills the picture sooner than anyone, and even this close his lighter model looks the same
+    close: 8,
     attacks: {
       // off he goes, whether he likes it or not
       sp: {

@@ -27,6 +27,8 @@ export interface ModelLook {
   carries?: () => Carried;
   /** What is worn on the head, but no part of it. */
   wears?: () => Worn;
+  /** See `Look.close`. */
+  close?: number;
   sharp?: boolean;
   finisherTrail?: Look['finisherTrail'];
   /** How many degrees from straight ahead the face can still be seen, if a hood hides it from further round. */
@@ -282,6 +284,7 @@ export function modelLook(m: Puppet, d: ModelLook): Look {
         ny = ((j.h1.x - j.e1.x) / l) * 17;
       return { a: { x: j.h1.x + nx, y: j.h1.y + ny }, b: { x: j.h1.x - nx, y: j.h1.y - ny } };
     },
+    close: d.close,
     actor: () => m.actor(false, d.crust),
     butcher: () => m.butcher,
     stand: (v, a) => a.pose(figure(v)),
