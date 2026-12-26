@@ -174,6 +174,8 @@ export function render(game: Game) {
   if (lit) world.glow(lit);
   world.shots.root.visible = !game.xray;
   world.bleed(fx, game.scale * cam.z, !game.xray);
+  game.p.lens = fx.lens;
+  game.p.curtain = game.screen === 'fight' ? curtain(s) : null;
   world.render(
     cam,
     game.p,
@@ -192,9 +194,7 @@ export function render(game: Game) {
     d = $('hud').width / W;
   h.setTransform(d, 0, 0, d, 0, 0);
   h.clearRect(0, 0, W, H);
-  game.fx.drawLens(h);
   if (game.screen === 'fight') {
-    curtain(h, s);
     game.hud.draw(h, s, game.t, game.practicing);
     if (game.practicing && !game.paused) practice(game, h);
     if (s.phase === 'end') results(game, h);

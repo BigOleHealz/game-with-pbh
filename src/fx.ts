@@ -1,4 +1,5 @@
 // Blood, sparks and dismemberment. The solid gore lives in gore.ts, and world/gore3d.ts draws it and the blood.
+import type { Lens } from './film.ts';
 import { Vector3 } from 'three';
 import type { FighterView } from './fighterView.ts';
 import { Gore, INNARDS, severed, type Anchor, type Piece } from './gore.ts';
@@ -71,14 +72,6 @@ export interface Bit {
   c: string;
   k: 'spark' | 'mist' | 'ring' | 'splash' | 'petal' | 'slash' | 'guard';
   a: number;
-}
-interface Lens {
-  x: number;
-  y: number;
-  r: number;
-  t: number;
-  drip: number;
-  seed: number;
 }
 export class Fx {
   drops: Drop[] = [];
@@ -882,52 +875,6 @@ export class Fx {
       }
     }
     c.restore();
-  }
-
-  /** Blood hitting the "camera". Drawn in screen space. */
-  drawLens(c: C2) {
-    for (const l of this.lens) {
-      const pop = Math.min(1, l.t / 4),
-        a = l.t > 170 ? 1 - (l.t - 170) / 90 : 1,
-        len = l.drip * Math.min(1, l.t / 130);
-      c.globalAlpha = a * 0.86;
-      for (const [col, g] of [
-        ['#3a0010', 4],
-        ['#b80024', 0],
-      ] as const) {
-        c.fillStyle = col;
-        c.beginPath();
-        for (let i = 0; i < 48; i++) {
-          const q = (i / 48) * Math.PI * 2,
-            n =
-              0.62 +
-              0.16 * Math.sin(q * 3 + l.seed) +
-              0.1 * Math.sin(q * 7 + l.seed * 3) +
-              0.75 * hash(Math.floor(i / 2) + l.seed) ** 6 * (i % 2 ? 1 : 0.35),
-            r = (l.r * n + g) * pop;
-          c.lineTo(l.x + Math.cos(q) * r, l.y + Math.sin(q) * r);
-        }
-        for (let i = 0; i < 7; i++) {
-          const q = hash(l.seed + i) * 7,
-            D = l.r * (0.95 + hash(l.seed * 2 + i) * 1.1) * pop,
-            r = l.r * 0.13 * hash(l.seed * 3 + i) + 1.5 + g * 0.6;
-          c.moveTo(l.x + Math.cos(q) * D + r, l.y + Math.sin(q) * D);
-          c.arc(l.x + Math.cos(q) * D, l.y + Math.sin(q) * D, r, 0, 7);
-        }
-        c.fill();
-        c.beginPath();
-        c.moveTo(l.x - l.r * 0.3 - g, l.y);
-        c.quadraticCurveTo(l.x - 4 - g, l.y + len * 0.5, l.x - 5 - g, l.y + len);
-        c.arc(l.x, l.y + len, 6 + g, Math.PI, 0, true);
-        c.quadraticCurveTo(l.x + 4 + g, l.y + len * 0.5, l.x + l.r * 0.3 + g, l.y);
-        c.fill();
-      }
-      c.fillStyle = '#ff6f86';
-      c.beginPath();
-      c.ellipse(l.x - l.r * 0.3, l.y - l.r * 0.3, l.r * 0.2 * pop, l.r * 0.1 * pop, -0.6, 0, 7);
-      c.fill();
-    }
-    c.globalAlpha = 1;
   }
 }
 
