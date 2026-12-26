@@ -84,7 +84,7 @@ interface Features {
   tips: Record<'L' | 'R', [number, number, number][]>;
 }
 /** What a fighter's look says about their body. */
-type Own = Pick<ModelLook, 'hands' | 'hair' | 'horn' | 'socks' | 'boxers' | 'belt' | 'plate'>;
+type Own = Pick<ModelLook, 'hands' | 'hair' | 'horn' | 'socks' | 'boxers' | 'belt' | 'plate' | 'scarf'>;
 /** What tools/loosen.py writes down. */
 interface Loose {
   /** How many numbers at the start of each list of triangles close up the body as it was before anything was cut loose. */
@@ -688,6 +688,7 @@ export class Puppet {
   private far: BufferGeometry;
   /** Single hairs over the hair of the full model. */
   private hairs: BufferGeometry | null;
+  private scarf?: number;
   private map: Texture;
   private detail: Texture;
   /** Left out for models that were prepared without one. */
@@ -769,6 +770,7 @@ export class Puppet {
     if (own.belt) for (const g of [this.geometry, far]) tuck(g, own.belt[1]);
     if (kind && own.horn) layDown([this.geometry, far], own.horn, kind);
     this.short = !!own.hair;
+    this.scarf = own.scarf;
     this.socks = own.socks;
     this.boxers = own.boxers;
     this.belt = own.belt;
@@ -964,6 +966,7 @@ export class Puppet {
       brow: this.face.brow,
       chin: this.face.chin,
       hairs: this.hairs,
+      scarf: this.scarf,
     }));
   }
 

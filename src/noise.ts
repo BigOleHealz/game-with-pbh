@@ -7,7 +7,6 @@ import {
   LinearFilter,
   RepeatWrapping,
   RGBAFormat,
-  RGFormat,
   UnsignedByteType,
 } from 'three';
 
@@ -46,11 +45,11 @@ function numbers(): Data3DTexture {
 const CELLS = 12,
   FINE = 8;
 let sponge: Data3DTexture | undefined;
-/** Scattered cells: how far the nearest wall is, and a number for the cell. */
+/** Scattered cells: how far the nearest wall is, a number for the cell, and how far its middle is. */
 function small(): Data3DTexture {
   if (sponge) return sponge;
   const side = CELLS * FINE,
-    data = new Uint8Array(side ** 3 * 2),
+    data = new Uint8Array(side ** 3 * 4),
     wrap = (v: number) => (v + CELLS) % CELLS,
     at = new Float32Array(CELLS ** 3 * 4);
   for (let i = 0; i < at.length; i++) {
@@ -82,20 +81,23 @@ function small(): Data3DTexture {
             }
         data[n++] = Math.min(1, Math.sqrt(b) - Math.sqrt(a)) * 255;
         data[n++] = id * 255;
+        data[n++] = Math.min(1, Math.sqrt(a)) * 255;
+        n++;
       }
   sponge = new Data3DTexture(data, side, side, side);
-  sponge.format = RGFormat;
+  sponge.format = RGBAFormat;
   sponge.type = UnsignedByteType;
   sponge.minFilter = sponge.magFilter = LinearFilter;
   sponge.wrapS = sponge.wrapT = sponge.wrapR = RepeatWrapping;
-  sponge.unpackAlignment = 1;
   sponge.needsUpdate = true;
   return sponge;
 }
-/** Cells that are only a few pixels wide on the screen, looked up. Bigger ones would show how coarse the table is. */
+/** Looked up, which costs next to nothing. The table is coarse, so `smallCells` are best a few pixels wide on the screen,
+ *  and `cells` bent out of shape and seen for a moment. */
 export const SMALL_CELLS = /* glsl */ `
     uniform highp sampler3D cellMap;
-    vec2 smallCells(vec3 p) { return textureLod(cellMap, p / ${CELLS}.0, 0.0).rg; }`;
+    vec2 smallCells(vec3 p) { return textureLod(cellMap, p / ${CELLS}.0, 0.0).rg; }
+    vec3 cells(vec3 p) { return textureLod(cellMap, p / ${CELLS}.0, 0.0).rgb; }`;
 export const withSmallCells = (s: { uniforms: Record<string, { value: unknown }> }) =>
   (s.uniforms.cellMap = { value: small() });
 
@@ -103,12 +105,10 @@ export const withSmallCells = (s: { uniforms: Record<string, { value: unknown }>
 export const withNoise = (s: { uniforms: Record<string, { value: unknown }> }) =>
   (s.uniforms.noiseMap = { value: numbers() });
 
-/** `noise` goes from 0 to 1, with a random value at every whole number and smooth in between. `dice` are the four random
- *  numbers of a whole number. */
+/** `noise` goes from 0 to 1, with a random value at every whole number and smooth in between. */
 export const NOISE = /* glsl */ `
     uniform highp sampler3D noiseMap;
     float noise(vec3 p) {
       vec3 i = floor(p), f = p - i;
       return textureLod(noiseMap, (i + f * f * (3.0 - 2.0 * f) + .5) / ${SIZE}.0, 0.0).r;
-    }
-    vec4 dice(vec3 whole) { return texelFetch(noiseMap, ivec3(whole) & ${SIZE - 1}, 0); }`;
+    }`;

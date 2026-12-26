@@ -66,6 +66,8 @@ export interface Carcass {
   chin: number;
   /** Single hairs. See strands.ts. */
   hairs?: BufferGeometry | null;
+  /** See ModelLook. */
+  scarf?: number;
 }
 interface Cutup {
   carved: Carved;
@@ -158,6 +160,7 @@ export class Butcher {
       brow: it.brow,
       headZ: rest.head.z + 0.03,
       chestZ: back(rest.chest.y) + 0.12,
+      scarf: it.scarf,
     });
   }
 
