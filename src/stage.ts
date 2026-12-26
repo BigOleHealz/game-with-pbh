@@ -25,7 +25,8 @@ export class Stage {
   /** How far each object is knocked over right now, and how high it hops, since a body landed next to it. */
   private rock: { lean: Sway; up: Sway }[];
 
-  constructor(def: StageDef, shared: Shared) {
+  /** `scenery` is what stands around, if that was made earlier. It is most of the work. */
+  constructor(def: StageDef, shared: Shared, scenery?: Scenery) {
     this.def = def;
     this.art = BACKDROPS[def.backdrop];
     const make = <T>(specs: { kind: string }[], art: Record<string, (s: Shared) => Prop<T>>) =>
@@ -33,7 +34,7 @@ export class Stage {
         if (!art[kind]) throw new Error(`${def.name} has no model for "${kind}"`);
         return art[kind](shared) as Prop<unknown>;
       });
-    this.scenery = this.art.build(shared);
+    this.scenery = scenery ?? this.art.build(shared);
     this.props = [
       ...make(def.objects, { ...LOOKS, ...this.art.objects }),
       ...make(def.hazards, this.art.hazards),
