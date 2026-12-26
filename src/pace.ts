@@ -5,8 +5,10 @@ const LAST = 30;
 /** this many may come late. */
 const LATE = 6;
 /** How long to go without before trying again, in ms: at first, and at most. */
-const SOON = 1000;
-const LONG = 16000;
+const SOON = 4000;
+const LONG = 32000;
+/** Going wrong again sooner than this means that the scene is no lighter than it was. */
+const SETTLED = 10000;
 
 /** On a fast screen, pictures in between make movement finer for as long as the computer keeps up. A scene that is too
  *  heavy for that looks smoother with one picture for each tick, evenly, than with some of the ones in between. */
@@ -18,6 +20,8 @@ export class Pace {
   private wait = SOON;
   /** How long it has been this way, in ms. */
   private since = 0;
+  /** Whether it has gone wrong before in this scene. */
+  private tried = false;
 
   /** Another scene, which may be lighter. */
   reset() {
@@ -25,6 +29,7 @@ export class Pace {
     this.late = [];
     this.wait = SOON;
     this.since = 0;
+    this.tried = false;
   }
   /** The screen asked for a picture, `dt` ms after it last did. */
   mark(dt: number) {
@@ -43,9 +48,10 @@ export class Pace {
     this.late.push(dt > this.beat * 1.5);
     if (this.late.length > LAST) this.late.shift();
     if (this.late.filter(Boolean).length >= LATE) {
-      // gone wrong again at once: leave it alone for longer
-      this.wait = this.since < 2000 ? Math.min(this.wait * 2, LONG) : SOON;
+      // every change can be seen, so each time it goes wrong soon, leave it alone for longer
+      this.wait = this.since < SETTLED && this.tried ? Math.min(this.wait * 2, LONG) : SOON;
       this.smooth = false;
+      this.tried = true;
       this.since = 0;
     }
   }
