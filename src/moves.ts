@@ -75,6 +75,19 @@ export interface Move {
   parry?: boolean;
   /** Hits nobody, and gives this back if it isn't interrupted. */
   rest?: { meter: number; hp?: number };
+  /** Catching someone on their feet goes straight on to this, and there is no way out of it. Knockback and the like are
+   *  for whoever is hit in the air. */
+  hold?: Clutch;
+  /** Knocks shots back at whoever threw them, for as long as it can hit. */
+  bats?: boolean;
+  /** Is really this far off the floor until the move is over: whatever stays low goes underneath. */
+  over?: number;
+  /** Shots go right through them until the move is over. */
+  through?: boolean;
+  /** Stops at whoever it hits, with only the recovery left. */
+  stops?: boolean;
+  /** Jumps out of the picture, and comes down on wherever the opponent is by then. */
+  drop?: boolean;
 }
 /** Special with nothing held, forward, down and back. */
 export const SPECIALS = ['sp', 'fsp', 'dsp', 'bsp'] as const;
@@ -82,7 +95,7 @@ export type SpecialId = (typeof SPECIALS)[number];
 export type MoveId = 'lp' | 'hp' | 'lk' | 'cl' | 'chp' | 'clk' | 'alp' | 'ahp' | 'alk' | SpecialId | 'super';
 /** Every other move but the ultimate: punches and kicks standing, crouching and in the air. */
 export type Basic = Exclude<MoveId, SpecialId | 'super'>;
-export const isSpecial = (mv: MoveId | null): mv is SpecialId => SPECIALS.includes(mv as SpecialId);
+export const isSpecial = (mv: string | null): mv is SpecialId => SPECIALS.includes(mv as SpecialId);
 
 /** The one thing only this fighter has. Each keeps a count, shown as marks under the health bar. */
 export interface Trait {
@@ -143,6 +156,8 @@ export interface Hold {
   up?: number;
   /** Speeds up on the way here, for slams. */
   slam?: boolean;
+  /** The thrower goes ahead at this speed on the way here, and everything moves at an even pace. */
+  run?: number;
 }
 /** One hit during a throw. */
 export interface Blow {
@@ -167,6 +182,8 @@ export interface Throw {
   /** The thrower can act again. */
   done: number;
 }
+/** What some specials do to whoever they catch. It works like a throw. */
+export type Clutch = Omit<Throw, 'name'>;
 
 /** Where someone is on one frame of a scene. In between, they glide from one to the next. */
 export interface Spot {

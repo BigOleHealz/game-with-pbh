@@ -13,7 +13,7 @@ import { Traps, type TrapId } from './traps.ts';
 import { Waves, type Ground } from './waves.ts';
 
 /** Which specials run along the floor. */
-const WAVES: Partial<Record<CharId, Ground>> = { gozan: 'fire', stache: 'rock' };
+const WAVES: Partial<Record<CharId, Ground>> = { gozan: 'fire' };
 /** Which are thrown. */
 const THROWS: Partial<Record<CharId, Partial<Record<MoveId, ThrownId>>>> = {
   dusty: { sp: 'horseshoe' },
@@ -110,6 +110,22 @@ export class Shots {
     this.waves.update(t, puffs);
     this.soft.set(puffs);
     return lit;
+  }
+
+  /** The floor breaks open on both sides of `x`, as something very heavy comes down there. */
+  crater(x: number, t: number, big: number, pal: { glow: string; glow2: string }) {
+    const tint = this.tint(pal);
+    for (const dir of [1, -1] as const)
+      for (const [i, off] of [50, 105, 160].entries())
+        this.waves.trail.vents.push({
+          kind: 'rock',
+          x: x + dir * off * big,
+          dir,
+          born: t + i * 2,
+          big: big * (1.25 - i * 0.25),
+          seed: 11 + i * 3 + dir,
+          tint,
+        });
   }
 
   /** A new round. */

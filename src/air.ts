@@ -63,6 +63,24 @@ export const PLACES: Record<StageId, Place> = {
     ],
     wait: [1.6, 4.5],
   },
+  // lamps, a pump, and somebody breathing through a hose
+  theatre: {
+    beds: [
+      { hum: 60, hz: 260, v: 0.013, swell: 0.1, every: 7 },
+      { type: 'bandpass', hz: 540, q: 1.1, v: 0.05, swell: 0.95, every: 4.6 },
+      { type: 'highpass', hz: 5200, q: 0.5, v: 0.004, swell: 0.5, every: 9.1 },
+    ],
+    far: [
+      [['clink', 0.06, 0, 0.8]],
+      [['clink', 0.04, 0, 1.2]],
+      [['squish', 0.05, 0, 0.6]],
+      [['gulp', 0.07, 0, 0.7]],
+      [['stretch', 0.05, 0, 0.6]],
+      [['drip', 0.08, 0, 1.1]],
+      [['slide', 0.03, 0, 0.7]],
+    ],
+    wait: [1.5, 4.2],
+  },
 };
 
 export class Air {

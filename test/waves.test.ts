@@ -51,6 +51,6 @@ test('fire and stone come up fast and are gone in the end', () => {
   assert.equal(heave(90), 0);
 });
 
-test('the two that run along the floor are solid', () => {
-  for (const ch of ['gozan', 'stache'] as const) assert.ok(solidShot({ ch, mv: 'sp' }));
+test('the one that runs along the floor is solid', () => {
+  assert.ok(solidShot({ ch: 'gozan', mv: 'sp' }));
 });

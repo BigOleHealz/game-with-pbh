@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { AI } from '../src/ai.ts';
-import { CHARS, BOSS, ROSTER, type CharId } from '../src/moves.ts';
+import { CHARS, BOSS, ROSTER, SPECIALS, type CharId } from '../src/moves.ts';
 import { ESCAPE, GRAB, LIFT, noInput, Sim, type Btn, type Ev, type Input } from '../src/sim.ts';
 
 /** The boss of the ladder has to work like everyone else. */
@@ -68,6 +68,57 @@ test('throw data makes sense', () => {
     }
   const names = ALL.flatMap((id) => SIDES.map((k) => CHARS[id].throws[k].name));
   assert.equal(new Set(names).size, ALL.length * 2);
+});
+
+/** Every special that keeps hold of whoever it hits. */
+const HOLDS = ALL.flatMap((id) => SPECIALS.flatMap((mv) => (CHARS[id].moves[mv].hold ? [{ id, mv, hold: CHARS[id].moves[mv].hold!, strong: CHARS[id].amped[mv].hold }] : [])));
+
+test('a special that keeps hold of someone has sensible data too, and hurts more when powered up', () => {
+  assert.ok(HOLDS.length >= 4);
+  for (const { id, mv, hold, strong } of HOLDS) {
+    const name = `${id} ${mv}`, ats = hold.path.map((p) => p.at);
+    assert.deepEqual(ats, [...ats].sort((a, b) => a - b), name);
+    for (const { y, up = 0 } of hold.path) assert.ok(y <= 0 && up <= 0, `${name} stays above the floor`);
+    for (const h of hold.hits) assert.ok(h.at > 0 && h.at < hold.end.at, name);
+    assert.ok((hold.turn ?? 1) < hold.done && hold.end.at < hold.done, name);
+    const all = (h: typeof hold) => h.hits.reduce((sum, q) => sum + q.dmg, h.end.dmg);
+    assert.ok(strong && all(strong) > all(hold) * 1.25, name);
+  }
+});
+
+test('it takes hold of anyone it hits, from either side, and lets go of them on their back', () => {
+  for (const { id, mv } of HOLDS)
+    for (const foe of ALL)
+      for (const me of BOTH) {
+        const g = setup(me, id, foe), name = `${id} ${mv} on ${foe}`;
+        g.run(1, { press: 'sp', r: mv === 'fsp', l: mv === 'bsp', d: mv === 'dsp' });
+        g.until(() => g.v.st === 'held');
+        assert.deepEqual([g.f.st, g.f.toss], ['throw', mv], name);
+        // too late to get out of it
+        g.run(12, {}, { press: 'th' });
+        assert.equal(count(g.seen, 'part'), 0, name);
+        g.until(() => g.f.st === 'idle');
+        assert.ok(g.v.hp < 95 && g.v.hp > 72, `${name} left ${g.v.hp}`);
+        assert.deepEqual([g.f.hp, g.f.lift, g.v.rot, g.v.lift], [100, 0, 0, 0], name);
+        g.until(() => g.v.st === 'idle');
+        assert.equal(g.v.y, 0);
+      }
+});
+
+test('someone who blocks it, or is in the air, is not held', () => {
+  for (const { id, mv } of HOLDS) {
+    if (CHARS[id].moves[mv].lvl === 'crush') continue; // nobody blocks that
+    const g = setup(0, id), { lvl } = CHARS[id].moves[mv];
+    g.run(1, { press: 'sp', r: mv === 'fsp', l: mv === 'bsp', d: mv === 'dsp' }, { r: true, d: lvl === 'low' });
+    g.until(() => g.f.landed || g.f.st === 'idle', {}, { r: true, d: lvl === 'low' });
+    assert.equal(g.v.st, 'block', `${id} ${mv}`);
+  }
+  const g = setup(0, 'dusty');
+  g.s.set(g.v, 'launched');
+  Object.assign(g.v, { y: -90, vy: -4 });
+  g.run(1, { press: 'sp', r: true });
+  g.until(() => g.f.st === 'idle');
+  assert.equal(g.f.toss === 'fsp' && g.f.st === 'throw', false);
 });
 
 test('no throw puts anyone under the floor', () => {

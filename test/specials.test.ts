@@ -48,19 +48,23 @@ for (const id of ALL)
       assert.equal(g.f.mv, k);
       assert.ok(m.name && !g.f.amp);
       if (m.rest) assert.ok(p.rest!.meter > m.rest.meter || (p.rest!.hp ?? 0) > 0);
-      else assert.ok(p.dmg > m.dmg * 1.25, k);
+      else assert.ok(power(p) > power(m) * 1.25, `${k} ${power(m)} ${power(p)}`);
       assert.ok(Object.keys(amped[k]).length > 1 || m.rest, `${k} gains more than damage`);
     }
     assert.ok(trait.name && trait.tip && trait.max > 0);
   });
 
+/** All the damage of a move, with what it does to someone it keeps hold of. */
+const power = (m: Move) => m.dmg + (m.hold ? m.hold.hits.reduce((sum, h) => sum + h.dmg, m.hold.end.dmg) : 0);
+
 /** Everything that can make a move worth using. Bigger is better in all of them. */
 const worth = (m: Move, mv: MoveId) => {
   const shot = m.proj, far = shot ? (shot.speed ? (shot.life ? 90 + shot.speed * shot.life : lands(shot) + 0) : shot.at!) : m.box[0] + m.box[2] + (m.adv ?? 0) * m.a;
   return [
-    -m.s, -(m.s + m.a + m.r), m.dmg, m.hs, m.kb, Math.min(far, 2000), shot ? 0 : -m.box[0], -m.box[1] - (shot?.y ?? 0), m.up ?? 0,
+    -m.s, -(m.s + m.a + m.r), power(m), m.hs, m.kb, Math.min(far, 2000), shot ? 0 : -m.box[0], -m.box[1] - (shot?.y ?? 0), m.up ?? 0,
     +!!m.kd, +(m.lvl === 'low' || m.lvl === 'crush'), +(m.lvl === 'over' || m.lvl === 'crush'), +(m.lvl === 'crush'),
     +!!m.armor, +!!m.pull, +!!m.blink, +!!m.ghost, m.duck ? 1 - m.duck : 0, +!!m.parry, m.rest?.meter ?? 0,
+    +!!m.hold, +!!m.bats, m.over ?? 0, +!!m.through, +!!m.drop, +!!m.stops,
     +!!shot, +(shot?.speed === 0), +!!shot?.g,
     isSpecial(mv) ? 0 : mv.endsWith('hp') ? 1 : 2, // weaker attacks lead into stronger ones
   ];
@@ -108,7 +112,7 @@ test('it works whichever button came first, and never costs twice', () => {
 });
 
 test('a powered-up special hits harder and does not pay for the next one', () => {
-  const plain = hurt('dusty', 'fsp'), strong = hurt('dusty', 'fsp', 'ex');
+  const plain = hurt('ace', 'fsp'), strong = hurt('ace', 'fsp', 'ex');
   assert.ok(strong.v.hp < plain.v.hp);
   assert.ok(plain.f.meter > 50 && strong.f.meter === 50 - AMP);
 });
@@ -376,6 +380,89 @@ test('a nap ducks under shots and gives meter or health, unless someone wakes hi
   w.until(() => w.f.st === 'idle');
   assert.equal(w.only('rest').length, 0);
   assert.ok(w.only('hit')[0].counter);
+});
+
+test('Line Drive sends a shot back to whoever threw it, and only while the bat is swinging', () => {
+  const g = setup('ace', 'snooze', 520);
+  g.step({}, { press: 'sp' });
+  g.until(() => g.s.proj.length > 0);
+  const { s } = moveOf('ace', 'fsp'), [p] = g.s.proj;
+  // begun so that the slipper gets there in the middle of the swing
+  g.until(() => Math.abs(p.x - g.f.x) < Math.abs(p.vx) * (s + 3) + 130);
+  g.use('fsp');
+  g.until(() => g.only('bat').length > 0);
+  assert.deepEqual([p.owner, Math.sign(p.vx)], [0, 1]);
+  g.until(() => g.v.hp < 100);
+  assert.equal(g.f.hp, 100);
+  const late = setup('ace', 'snooze', 300);
+  late.step({}, { press: 'sp' });
+  late.until(() => late.s.proj.length > 0);
+  late.use('fsp');
+  late.until(() => late.f.hp < 100);
+  assert.equal(late.only('bat').length, 0);
+});
+
+test('Sleepwalk goes through a shot, and stops at the first person he bumps into', () => {
+  const g = setup('snooze', 'dusty', 420);
+  g.step({}, { press: 'sp' });
+  g.until(() => g.s.proj.length > 0);
+  g.use('fsp');
+  g.until(() => g.f.landed);
+  assert.equal(g.f.hp, 100);
+  const m = moveOf('snooze', 'fsp'), at = g.f.x;
+  assert.ok(g.f.t >= m.s + m.a - 1, 'the walk is over');
+  g.until(() => g.f.st === 'idle');
+  assert.ok(Math.abs(g.f.x - at) < 40);
+});
+
+test('Stache goes under a high shot and over a low one', () => {
+  const under = setup('stache', 'dusty', 330);
+  under.step({}, { press: 'sp' });
+  for (let i = 0; i < 8; i++) under.step();
+  under.use('sp');
+  under.until(() => under.v.st === 'held');
+  assert.equal(under.f.hp, 100);
+  const over = setup('stache', 'gozan', 400);
+  over.step({}, { press: 'sp' });
+  over.until(() => over.s.proj.length > 0);
+  over.use('fsp');
+  over.until(() => over.f.st === 'idle');
+  assert.equal(over.f.hp, 100);
+});
+
+test('Pork Drop comes down on where you are, unless you move, and nothing reaches him up there', () => {
+  const still = setup('swine', 'ace', 600);
+  still.use('dsp');
+  let high = 0;
+  still.until(() => {
+    high = Math.min(high, still.f.lift);
+    return still.v.st === 'held';
+  });
+  assert.ok(high < -600);
+  const away = setup('swine', 'ace', 600);
+  away.use('dsp');
+  away.until(() => away.f.t === 35);
+  away.v.x += 260;
+  away.until(() => away.f.st === 'idle');
+  assert.equal(away.v.hp, 100);
+  assert.equal(away.only('quake').length, 1);
+  assert.equal(away.f.lift, 0);
+});
+
+test('a good CPU bats shots back, and a weak one hardly ever does', () => {
+  const bats = (skill: number) => {
+    let n = 0;
+    for (let seed = 1; seed <= 24; seed++) {
+      const s = new Sim('ace', 'snooze', seed), ais = [new AI(0, skill), new AI(1, 0.5)];
+      for (let i = 0; s.phase !== 'end' && i < 40000; i++) {
+        s.step([ais[0].think(s), ais[1].think(s)]);
+        n += s.ev.splice(0).filter((e) => e.e === 'bat').length;
+      }
+    }
+    return n;
+  };
+  const good = bats(0.9), weak = bats(0.1);
+  assert.ok(good > weak && good > 5, `${good} ${weak}`);
 });
 
 test('the CPU uses all four specials of every fighter, and powers some up', () => {

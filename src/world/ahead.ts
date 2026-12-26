@@ -5,8 +5,9 @@ import { BROUGHT } from './brought.ts';
 import { entrails, hog, offal, severed } from './butchery.ts';
 import { bigFace, glove, gutDog, horse, jackHead, popcorn } from './fairground.ts';
 import { pigLegShape, pigShape, pigWingShape } from './piglets.ts';
-import { boards, texture, tiles, type Rock } from './materials.ts';
+import { boards, drain, texture, tiles, type Rock } from './materials.ts';
 import { fishShape, headShape, lanternShape, poleShape } from './oddments.ts';
+import { face, foot, hand, heart, lung, patient, plumbing, specimen } from './surgery.ts';
 
 export const PARTS = {
   /** Close enough to touch. */
@@ -25,6 +26,15 @@ export const PARTS = {
   dog: () => gutDog(4),
   bigGlove: () => glove(7),
   boards,
+  patient: () => patient(20),
+  heart: () => heart(8),
+  lung: () => lung(8),
+  plumbing: () => plumbing(9),
+  face: () => face(10),
+  foot: () => foot(9),
+  hand: () => hand(12),
+  specimen: () => specimen(2.3),
+  drain,
   /** Things to throw. */
   pole: poleShape,
   lantern: lanternShape,

@@ -14,6 +14,7 @@ type Doing = (m: Mess, x: number, y: number) => void;
 
 const EMBERS = ['#fff', '#ffd36a', '#ff7a1f', '#ff3a0a'],
   BRASS = ['#fff', '#ffe9a0', '#c9a94a'],
+  STEEL = ['#fff', '#d8fff6', '#8fc8c0'],
   CHIPS = ['#d9b98a', '#8a5a34', '#5a3520'];
 const either = () => (Math.random() < 0.5 ? 1 : -1);
 const sparks = ({ fx }: Mess, x: number, y: number, n: number, c: string[]) => {
@@ -80,6 +81,28 @@ const DOES: Record<ThingId, Partial<Record<Happening, Doing>>> = {
       play(m, ['snap', 1], ['wood', 1, 0.02], ['clink', 0.6, 0.12]);
       sparks(m, x, y - 20, 26, CHIPS);
       m.fx.gore.spill(x, y - 20, either(), 2, 0.8, ['bone', 'tooth']);
+      m.shake(7);
+    },
+  },
+  scalpel: {
+    stick(m, x, y) {
+      play(m, ['slice', 1], ['stab', 0.9, 0.02], ['gush', 0.7, 0.08]);
+      for (const d of [1, -1]) m.fx.blood(x, y, d, 26, 1, 1);
+      m.fx.gutSpill(x, y, either(), 2);
+      m.fx.gore.spill(x, y, either(), 3, 0.9, ['kidney', 'strip', 'stomach']);
+      m.shake(11);
+    },
+    land(m, x) {
+      play(m, ['clang', 0.5], ['clink', 0.7, 0.05]);
+      sparks(m, x, -8, 8, STEEL);
+    },
+    crack(m, x, y) {
+      play(m, ['clink', 0.9], ['slide', 0.3]);
+      sparks(m, x, y - 20, 12, STEEL);
+    },
+    break(m, x, y) {
+      play(m, ['snap', 0.9], ['clang', 0.9, 0.02], ['clink', 0.7, 0.14]);
+      sparks(m, x, y - 20, 30, STEEL);
       m.shake(7);
     },
   },

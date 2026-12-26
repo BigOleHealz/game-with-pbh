@@ -37,7 +37,7 @@ const { values: o } = parseArgs({
     against: { type: 'string', multiple: true, default: [] },
     try: { type: 'string', multiple: true, default: [] },
     scenes: { type: 'string', default: 'calm,everything,finisher,secret,arena,aftermath' },
-    stages: { type: 'string', default: 'lake,abattoir,carnival' },
+    stages: { type: 'string', default: 'lake,abattoir,carnival,theatre' },
     fighters: { type: 'string', default: '' },
     rounds: { type: 'string', default: '3' },
     matches: { type: 'string', default: '10' },
@@ -254,6 +254,13 @@ function prepare(scale: number) {
     pixel = new Uint8Array(4),
     /** Wait until the graphics card has drawn everything. */
     settle = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+  /** Let the graphics card finish what a scene was set up with, which isn't part of the scene. */
+  const catchUp = () => {
+    for (let i = 0; i < 6; i++) {
+      g.render();
+      settle();
+    }
+  };
   const where = () =>
     `${g.sim.phase} ${g.sim.pt}${g.sim.f.map((f: any) => (f.lock ? ` lock ${f.lock}` : '')).join('')}`;
 
@@ -264,11 +271,7 @@ function prepare(scale: number) {
       begin(a, b, stage, seed);
       const step = scenes[name](),
         out: Frame[] = [];
-      // the graphics card is still working through what the scene was set up with, which isn't part of the scene
-      for (let i = 0; i < 6; i++) {
-        g.render();
-        settle();
-      }
+      catchUp();
       for (let n = 0; ; n++) {
         if (!step(n)) return out;
         const t0 = performance.now();
@@ -297,6 +300,7 @@ function prepare(scale: number) {
       };
       const next = () => new Promise<number>(requestAnimationFrame);
       let last = await next();
+      catchUp();
       for (let i = 0; i < 30; i++) last = await next();
       while (on) {
         const now = await next();

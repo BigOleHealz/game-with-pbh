@@ -37,6 +37,23 @@ export const THINGS = {
       stick: { on: 'chest', for: 300, dmg: 0.9, every: 30, pace: 0.65 },
     },
   },
+  /** Long and light, and goes in deep. */
+  scalpel: {
+    half: 17,
+    height: 250,
+    hp: 2,
+    back: 1000,
+    lift: {
+      dmg: 13,
+      slam: 15,
+      speed: 29,
+      kb: 9,
+      rise: 1,
+      air: { half: 105, height: 24 },
+      light: true,
+      stick: { on: 'chest', for: 210, dmg: 1.1, every: 30, pace: 0.75 },
+    },
+  },
   /** Sets fire to the floor, for both. */
   lantern: {
     half: 38,

@@ -218,6 +218,57 @@ export function tiles(): Rock {
   return { map: texture(d, S, true), normalMap: bumps(h, S, 6) };
 }
 
+/** The bottom of a steel tray, with rows of holes to drain it, scratched by everything that has been dropped on it.
+ *  Alpha says where water collects. */
+export function drain(): Rock {
+  const S = 1024,
+    N = 12,
+    fine = clouds(S, 8, 6, 35),
+    big = clouds(S, 3, 4, 341),
+    brush = clouds(S, 64, 3, 393),
+    h = new Float32Array(S * S),
+    d = new Uint8Array(S * S * 4),
+    w = S / N;
+  for (let y = 0, i = 0; y < S; y++)
+    for (let x = 0; x < S; x++, i++) {
+      // every other row is moved along by half
+      const row = Math.floor(y / w),
+        fx = ((x + (row % 2 ? w / 2 : 0)) % w) - w / 2,
+        fy = (y % w) - w / 2,
+        // sheets of it are welded together, and have no holes there
+        seam = Math.min(y, S - y),
+        solid = row === 0 || row === N - 1,
+        r = solid ? 99 : Math.hypot(fx, fy),
+        rim = Math.min(1, Math.max(0, Math.abs(r - 19) / 5)),
+        hole = Math.min(1, Math.max(0, (17 - r) / 2.5)),
+        weld = Math.min(1, seam / 7),
+        // scratches along it, and rust that starts at the holes
+        g = brush[(y >> 0) * S + ((x >> 4) % S)],
+        rust = Math.min(
+          1,
+          Math.max(0, (big[i] * 0.62 + fine[i] * 0.5 + Math.max(0, 1 - (r - 17) / 26) * 0.12 - 0.62) * 5),
+        ),
+        l =
+          (0.8 + 0.34 * g) *
+          (0.82 + 0.26 * big[i]) *
+          (0.78 + 0.22 * weld) *
+          (1.12 - 0.12 * rim) *
+          (1 - hole * 0.94);
+      h[i] = (1 - hole) * 0.55 + (1 - rim) * 0.16 + weld * 0.12 + g * 0.03 + fine[i] * 0.05;
+      const wet = Math.max(0, Math.min(1, (0.6 - big[i]) * 3.4 + 0.2 + hole));
+      d.set(
+        [
+          Math.min(255, l * (158 + rust * 22)),
+          Math.min(255, l * (196 - rust * 92)),
+          Math.min(255, l * (190 - rust * 128)),
+          wet * 255,
+        ],
+        i * 4,
+      );
+    }
+  return { map: texture(d, S, true), normalMap: bumps(h, S, 7) };
+}
+
 /** Fairground boards that run towards the viewer, with what is left of their paint. Alpha says where water collects. */
 export function boards(): Rock {
   const S = 1024,

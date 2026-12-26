@@ -153,7 +153,7 @@ export class Awards {
         begun = w && (f.st !== w.st || f.t < w.t);
       if (f.st === 'down') d.floor++;
       if (begun && f.st === 'jump') d.jumps++;
-      if (begun && f.st === 'throw') d.throws++;
+      if (begun && f.st === 'throw' && !isSpecial(f.toss)) d.throws++;
       // a swing is over, and nothing came of it. Specials may still be on their way
       if (
         begun &&
