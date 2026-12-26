@@ -67,6 +67,7 @@ import { within, Wounds, type Blow } from './wounds.ts';
 import { Vector3, type Matrix4 } from 'three';
 import type { Drop } from './fx.ts';
 import type { Peek } from './world/inside.ts';
+import type { Flown } from './world/regalia.ts';
 import type { PlanId } from './world/plans.ts';
 import type { Remains } from './world/remains.ts';
 
@@ -215,6 +216,8 @@ export class FighterView {
   /** Where a scene has put the head of a 3D fighter, for this frame, and which way that looks. See shown.ts. */
   headAt: Matrix4 | null = null;
   headFace = 1;
+  /** Where a scene has the halo of the boss, for this frame, instead of behind his head. */
+  halo: Flown | null = null;
   /** A look at the bones in a 3D fighter, while a scene shows them. */
   peek: Peek | null = null;
   /** Something has gone right through them, and left a hole. */

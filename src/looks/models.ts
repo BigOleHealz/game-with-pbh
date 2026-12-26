@@ -1,6 +1,7 @@
 // The fighters who are 3D models. Each needs models/<id>.glb, made by tools/rig-model.py.
 import type { CharId } from '../moves.ts';
 import { WISHED } from '../finishers/gozan.ts';
+import { goodbye } from '../finishers/swine.ts';
 import { CROUCH, mix, wrestle, type Atk, type Pose } from '../poses.ts';
 import type { Poses } from '../ultimates/show.ts';
 import { show as ace } from '../ultimates/ace.ts';
@@ -823,12 +824,6 @@ export const MODELS = {
       },
     },
     ultra: swine,
-    // hooves can't hold a wishbone
-    finisher: (t) =>
-      t < 172
-        ? wishbone(t)
-        : t < 226
-          ? [apart, 0.5]
-          : [[-12, -22, 124, 158, -118, -154, -24, -20, 24, 0, 0, 0], 0.1],
+    finisher: goodbye,
   },
 } satisfies Record<CharId, ModelLook>;
