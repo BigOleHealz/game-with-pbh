@@ -58,11 +58,33 @@ Played at real speed, before the new staging and at full resolution, 1 of 16,231
 
 Before any of this work, and before those features, "everything at once" was at 93.5% in the lake and 95.6% in the slaughterhouse.
 
-## Why it draws 60 times a second, and not 120
+## 120 pictures a second
 
-The fight moves in 60 steps a second. Until December 2026, a 120 Hz screen got every picture twice, for twice the work.
+The fight moves in 60 steps a second, and always will: matches and recordings depend on it. A screen that is faster than that gets pictures in between, which show everything part of the way from the last step to this one. Slow motion gets them on any screen.
 
-Smooth motion at 120 Hz would need new pictures in between the steps, each within 8.3 ms. On an M2 Pro a calm frame takes about 8 ms and a bloody one 12 to 15, so it would only work at a visibly lower resolution. So the game draws each step once, on any screen. `Game.frame` in `src/main.ts` does this, and `e2e/input.spec.ts` checks it from 60 to 240 Hz. This is worth another look if a calm frame ever takes less than about 6 ms.
+- `Between` (`src/world/between.ts`) remembers where everything was a step ago. Limbs turn about their joints, the camera moves too, and whatever jumps, or is a new shot, is not joined up. The rules never see any of it. A new thing that moves needs nothing if it is an ordinary mesh, skeleton, `InstancedMesh` or `BatchedMesh`. Corners that move need the name `MOVES` on their list, instances that change places need `userData.from`, and `userData.still` leaves something out.
+- At 120 Hz a new step is shown half of the way at once, and all of the way on the next picture. A blow that lands, which stops the fight for a moment, is shown whole at once.
+- `World.arrange` does what is needed once a step (the scene, the sky or the mirror, the 2D sheet). `World.draw` makes each picture.
+- `Pace` (`src/pace.ts`) goes back to 60 even pictures when a fifth of the last 30 refreshes of the screen came too late, and tries again after 1 to 16 seconds, or in the next fight.
+
+Input lag, from a key press to the first picture that shows the attack, over 60 presses at different moments, simulated by calling `Game.frame` at the speed of the screen (it leaves out what the browser and the screen add):
+
+| Screen | First seen, before | First seen, now | Whole pose, before | Whole pose, now |
+| ------ | ------------------ | --------------- | ------------------ | --------------- |
+| 60 Hz  | 16.7 ms            | 16.7 ms         | 16.7 ms            | 16.7 ms         |
+| 120 Hz | 12.5 ms            | 12.6 ms         | 12.5 ms            | 21.0 ms         |
+
+A picture has to take less than 8.33 ms for this. Measured on 26 December 2026 on an M2 Pro at 2560x1440, in fights between two CPU players run at 120 pictures a second without waiting for a screen. Each moment is a quarter of a second:
+
+| Arena          | Fight                 | Moments under 8.33 ms, before | Now | Half of them under, now |
+| -------------- | --------------------- | ----------------------------- | --- | ----------------------- |
+| Lake           | Ace against Dusty     | 83%                           | 92% | 6.7 ms                  |
+| Slaughterhouse | Ace against Dusty     | 33%                           | 92% | 7.4 ms                  |
+| Carnival       | Ace against Dusty     | 11%                           | 91% | 7.7 ms                  |
+| Theatre        | Ace against Dusty     | 17%                           | 88% | 7.5 ms                  |
+| Carnival       | Stache against Snooze | not measured                  | 92% | 7.7 ms                  |
+
+"Before" is two whole pictures for each step. Ultimates, finishers and the bloodiest moments take longer than 8.33 ms, and are shown at 60. None of this has been watched on a real 120 Hz screen yet, only measured and looked at picture by picture.
 
 ## Memory and loading
 
@@ -79,6 +101,9 @@ The game is ready to play 1.4 seconds after opening it from this computer. Since
 
 ## What keeps it fast
 
+- Noise whose cells are whole numbers is looked up in a table (`known` in `src/world/materials.ts`).
+- Lamps are skipped where a surface faces away from them, along with their shadow (`FACES` in `src/world/world.ts` and `src/surface.ts`).
+- 2D effects that take up less than half of the screen each way go on a sheet of a quarter of the size, just as sharp (`Sheet` in `src/world/cards.ts`). Whatever draws there has to say where it will be (`bitsBox`, `trailBox`).
 - Everything that piles up has a limit: loose organs, ropes of guts, drops, strands and stains. See the constants at the top of `src/fx.ts` and `src/gore.ts`.
 - A 3D body is cut up by a worker (`src/world/carver.ts`) as soon as the fighters are chosen, for every way this pair can kill each other. So is the skeleton for the inside view. Cutting it in the game itself would take 70 to 330 ms. If a skeleton isn't ready yet, the scene goes on without the inside view.
 - Most of a severed part uses the fighter's own vertices and textures. Only what a cut goes through is new.
