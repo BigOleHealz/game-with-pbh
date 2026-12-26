@@ -60,6 +60,7 @@ import {
   type Palette,
   type Part,
   type Pt,
+  type Grapple,
 } from './rig.ts';
 import { drawScars } from './scars.ts';
 import { GRAB, HURL, LIFT, SMASH, type Fighter, type Sim } from './sim.ts';
@@ -701,8 +702,16 @@ export class FighterView {
     this.emote(f, s);
   }
 
+  /** Let go of in the middle of a throw, lying or upside down: they fall from there, and are not stood up first. */
+  private tipped = false;
+  private release(f: Fighter) {
+    if (f.st === 'held') this.tipped = Math.abs(f.rot) > 25;
+    else if (f.st !== 'launched') this.tipped = false;
+  }
+
   update(f: Fighter, s: Sim) {
     this.halted = false;
+    this.release(f);
     this.time++;
     this.sting++;
     this.extra = undefined;
@@ -717,7 +726,11 @@ export class FighterView {
     if (f.st !== 'attack') this.swinging = null;
     const [to, rate] = this.target(f, s),
       // nothing gets ready to be hit: the pause shows them struck already, not on their way to it
-      hit = !!this.footing && this.sting === 1 && !f.rot && (f.st === 'hurt' || f.st === 'launched'),
+      hit =
+        !!this.footing &&
+        this.sting === 1 &&
+        !f.rot &&
+        (f.st === 'hurt' || (f.st === 'launched' && !this.tipped)),
       t = this.look.armed
         ? this.sheer(hit && f.st === 'launched' ? this.struck(f, 0) : to, f, foe, s)
         : hit && f.st === 'launched'
@@ -741,7 +754,7 @@ export class FighterView {
     this.last = [...this.pose];
     this.pose = this.pose.map((v, i) =>
       i > 9 || !loose
-        ? v + (t[i] - v) * k
+        ? v + (t[i] - v) * (i === 10 && this.tipped ? Math.min(k, 0.14) : k)
         : v + (t[i] - v) * k * (i > 1 && i < 6 ? 0.8 : 1) + clamp(v - was[i], -30, 30) * loose,
     );
     this.weigh(f);
@@ -1260,8 +1273,13 @@ export class FighterView {
   hold(f: Fighter, foe: FighterView, s: Sim) {
     const ult = this.act(f, s),
       now = ult ? ult.n : f.t,
-      grips = (f.st === 'throw' ? this.look.throws[f.toss].grips : ult?.mine && ult.act.grips) || [],
       { ua, fa } = this.look.dim,
+      v = s.f[f.id ? 0 : 1],
+      // hands go for the neck from the start, not through the head and back to it
+      grabs = f.st === 'grab' && v.y === 0 && !v.flat && (v.x - f.x) * f.face < ua + fa + 40,
+      grips: Grapple['grips'] = grabs
+        ? [[0, 99, 'neck', 'both']]
+        : (f.st === 'throw' ? this.look.throws[f.toss].grips : ult?.mine && ult.act.grips) || [],
       p = this.pose,
       cos = Math.cos(p[10] * rad),
       sin = Math.sin(p[10] * rad);
@@ -1304,7 +1322,7 @@ export class FighterView {
       });
     });
     if (any || touched) this.solve(f);
-    if (!any) return;
+    if (!any || grabs) return;
     const on = this.hands.filter((h) => h.k),
       short = (of: 'x' | 'y') =>
         on.reduce((sum, h) => sum + (this.j[h === this.hands[0] ? 'h1' : 'h2'][of] - h[of]) * h.k, 0) /
