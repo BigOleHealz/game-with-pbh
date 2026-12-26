@@ -815,21 +815,21 @@ export class FighterView {
     this.clasp(f);
     this.aside(f);
     this.watch(f, s);
-    this.aura +=
-      ((f.mv === 'super' || f.st === 'finish'
-        ? // in a cutscene, the light is enough
-          this.look.actor && (f.lock || s.phase === 'finisher')
-          ? 0
-          : 1
-        : f.amp
-          ? 0.9
-          : this.guarded(f)
-            ? 0.6
-            : f.meter >= 100
-              ? 0.45
-              : 0) -
-        this.aura) *
-      0.1;
+    // in a cutscene the light is enough. A line round someone is flat and thick from close by, and shines through cuts
+    const staged =
+        !!this.look.actor && (s.phase === 'finisher' || s.phase === 'end' || s.f.some((q) => q.lock)),
+      glow = staged
+        ? 0
+        : f.mv === 'super' || f.st === 'finish'
+          ? 1
+          : f.amp
+            ? 0.9
+            : this.guarded(f)
+              ? 0.6
+              : f.meter >= 100
+                ? 0.45
+                : 0;
+    this.aura += (glow - this.aura) * (staged ? 0.3 : 0.1);
     this.shadow = clamp(1 + f.y / 500);
     if (this.j) this.been.push(this.j);
     if (this.been.length > 2) this.been.shift();
