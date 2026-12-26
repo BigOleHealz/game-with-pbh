@@ -133,11 +133,11 @@ test('each fighter is introduced alone before the first round, and any player ca
   expect(rest).toEqual(['fight', '2p', 'intro', 1]);
   expect(Math.abs(zoom - x)).toBeLessThan(0.05);
   // the second time, player 2 is in a hurry
-  await run(page, (w) => { w.g.present('gozan', 'folly', '2p', 'lake'); w.tap(1, 0); });
+  await run(page, (w) => { w.g.present('vesna', 'folly', '2p', 'lake'); w.tap(1, 0); });
   expect(await see()).toEqual(['versus', true, false]);
   await run(page, (w) => { w.step(20); w.tap(1, 0); });
   expect(await see()).toEqual(['fight', true, true]);
-  expect(await run(page, (w) => [...w.g.sim.f.map((f: any) => f.ch), ...w.g.views.map((v: any) => v.show)])).toEqual(['gozan', 'folly', undefined, undefined]);
+  expect(await run(page, (w) => [...w.g.sim.f.map((f: any) => f.ch), ...w.g.views.map((v: any) => v.show)])).toEqual(['vesna', 'folly', undefined, undefined]);
 });
 
 test('pause resumes, shows moves and settings, restarts and quits, by controller', async ({ page }) => {
