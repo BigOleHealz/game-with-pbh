@@ -18,7 +18,7 @@ import {
 } from 'three';
 import { part } from './ahead.ts';
 import { BROUGHT } from './brought.ts';
-import { ball, BONE, disc, slab, tube, v } from './clay.ts';
+import { ball, BONE, slab, tube, v } from './clay.ts';
 import { CRITTERS } from './critters.ts';
 import { NOISE, withNoise } from '../noise.ts';
 import type { Shared } from './materials.ts';
@@ -39,26 +39,6 @@ export interface Placed {
   rz?: number;
 }
 
-/** Grains of rice, packed into a pillow. */
-const rice = (w: number, h: number, d: number) => [
-  dye(slab(w, h, d, h * 0.45), '#fff6ea'),
-  ...Array.from({ length: 46 }, (_, i) => {
-    const a = i * 2.4,
-      k = (i % 9) / 9;
-    return dye(
-      at(
-        new CapsuleGeometry(2.6, 5, 3, 6),
-        Math.cos(a) * w * 0.47,
-        (k - 0.5) * h * 0.8,
-        Math.sin(a) * d * 0.47,
-        i,
-        i * 1.7,
-        i * 0.6,
-      ),
-      i % 6 ? '#fffdf6' : '#ffc2c8',
-    );
-  }),
-];
 const RED = '#c4122e',
   DARK = '#5e0a1e';
 
@@ -426,30 +406,6 @@ const SHAPES = {
     }
     return [dye(new ShapeGeometry(s).rotateX(-Math.PI / 2).scale(1, 1, 0.6), '#ff5a14')];
   },
-  nigiri: () => [
-    ...rice(74, 30, 42).map((g) => g.translate(0, 17, 0)),
-    dye(at(new CapsuleGeometry(24, 52, 8, 16), 0, 38, 0, 0, 0, Math.PI / 2).scale(1, 0.62, 1), '#d3203c'),
-    ...[-26, -9, 8, 25].map((x) =>
-      dye(at(new TorusGeometry(22, 1.8, 5, 14, Math.PI), x, 25, 0, 0, Math.PI / 2 + 0.3), '#ffb6b4'),
-    ),
-    dye(at(slab(15, 42, 50, 5), 0, 24, 0), '#123026'),
-  ],
-  maki: () => [
-    disc(31, 40, '#123026').translate(0, 20, 0),
-    disc(27, 42, '#fff6ea').translate(0, 20, 0),
-    disc(14, 43, RED).translate(0, 20, 0),
-    disc(7, 44, '#ffb0b0').translate(3, 20, 2),
-  ],
-  // an eye on a bed of rice, wrapped in seaweed
-  gunkan: () => [
-    disc(33, 38, '#123026').translate(0, 19, 0),
-    disc(29, 40, '#fff6ea').translate(0, 19, 0),
-    ball(21, '#fffaf2', 0, 48),
-    ball(10.5, '#36a0ff', 0, 60, 8, 1, 0.8, 1),
-    ball(5.6, '#0a0410', 0, 66, 11, 1, 0.7, 1),
-    tube([v(-12, 42, -10), v(-26, 40, -14), v(-32, 26, -20)], 3, RED, 8),
-  ],
-  wasabi: () => [ball(20, '#8ccf3a', 0, 12, 0, 1.2, 0.8, 1), ball(12, '#a6e04a', 4, 25, 0)],
   // the ballpark
   bun: () => [
     dye(at(new CapsuleGeometry(62, 330, 10, 22), 0, 0, 0, 0, 0, Math.PI / 2).scale(1, 0.95, 0.72), '#e2a052'),
@@ -491,22 +447,6 @@ const SHAPES = {
       8,
       '#ffd21f',
       150,
-    ),
-  ],
-  // bedtime
-  bed: () => [
-    dye(at(slab(470, 44, 250, 10), 0, 60, 0), '#7a4526'),
-    dye(at(slab(456, 56, 238, 24), 0, 104, 0), '#f4eee6'),
-    dye(at(slab(330, 40, 252, 18), 62, 122, 0), '#6a4ad8'),
-    ...[-60, 20, 100, 180].map((x) => dye(at(slab(18, 42, 254, 8), x, 122, 0), '#9a7aff')),
-    dye(at(slab(92, 34, 176, 16), -174, 140, 0, 0, 0, 0.12), '#ffffff'),
-    dye(at(slab(26, 210, 262, 12), -240, 130, 0), '#5e3018'),
-    dye(at(slab(24, 130, 262, 12), 240, 92, 0), '#5e3018'),
-    ...[-1, 1].flatMap((x) =>
-      [-1, 1].flatMap((z) => [
-        dye(at(new CylinderGeometry(13, 9, 60, 12), x * 226, 28, z * 112), '#5e3018'),
-        ball(18, '#d9a050', x * 240, x < 0 ? 244 : 164, z * 122),
-      ]),
     ),
   ],
   // half a zip, 100 long, and the tab that closes it

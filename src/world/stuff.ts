@@ -17,7 +17,8 @@ import {
 import { REAL } from '../post.ts';
 import { NOISE, rand, SCENERY, type Shared } from './materials.ts';
 
-/** `wood` has its grain along y, `plank` along x. `lacquer` and `beam` are the same with paint that flakes off. */
+/** `wood` has its grain along y, `plank` along x. `lacquer` and `beam` are the same with paint that flakes off.
+ *  `cloth` is coarse, for ropes and rags, and `linen` is woven. */
 export const STUFF = [
   'stone',
   'wood',
@@ -31,6 +32,7 @@ export const STUFF = [
   'hide',
   'meat',
   'cloth',
+  'linen',
 ] as const;
 export type Kind = (typeof STUFF)[number];
 
@@ -52,6 +54,7 @@ const LOOKS: Record<
   hide: [4, 0.42, 0, 54, 0.75, '#7a2733', 0.34],
   meat: [5, 0.22, 0, 60, 1.1, '#d39c86', 0.27],
   cloth: [1, 0.92, 0, 34, 0.7, '#6d5a4a', 0.36],
+  linen: [6, 0.94, 0, 52, 0.9, '#4b3a30', 0.2],
 };
 
 const SIZE = 512;
@@ -152,6 +155,18 @@ function detail(): DataArrayTexture {
     ],
     // meat: bundles of fibres
     [8, (i) => grain[i] * 0.62 + big[i] * 0.3 + line(split[i], 16) * 0.14],
+    // linen: threads that go over and under each other, some thicker, and creases
+    [
+      5,
+      (i) => {
+        const x = (i % SIZE) / SIZE,
+          y = Math.floor(i / SIZE) / SIZE,
+          a = Math.abs(Math.sin(x * Math.PI * 64)),
+          b = Math.abs(Math.sin(y * Math.PI * 64)),
+          over = (Math.floor(x * 64) + Math.floor(y * 64)) % 2;
+        return (over ? a * 0.7 + b * 0.3 : b * 0.7 + a * 0.3) * 0.3 + mid[i] * 0.3 + big[i] * 0.34;
+      },
+    ],
   ];
   const data = new Uint8Array(SIZE * SIZE * 4 * layers.length),
     h = new Float32Array(SIZE * SIZE),

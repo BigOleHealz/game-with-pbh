@@ -1,7 +1,7 @@
 // The better part of what a finisher brings along (see props.ts): bones, tools and furniture that the camera gets
 // close to, made of the same worn and bloody materials as the arenas.
-import { Shape, TorusGeometry, type BufferGeometry } from 'three';
-import { grit, join, plate, rod, skull, slab } from './relics.ts';
+import { Color, Quaternion, Shape, SphereGeometry, TorusGeometry, Vector3, type BufferGeometry } from 'three';
+import { front, grit, join, plate, rod, skull, slab, turned } from './relics.ts';
 import { at } from './shapes.ts';
 import { ball, bar, block, cord, sculpt, type Look, type Lump, type P3 } from './sculpt.ts';
 import { of } from './stuff.ts';
@@ -227,6 +227,400 @@ const sticks = () =>
     ]),
   );
 
+/** Thread pulled tight and dirt between the patches of the quilt, which are 41 wide. */
+function seamed(g: BufferGeometry) {
+  const { position: p, color: c } = g.attributes,
+    off = (v: number) => Math.abs((((v % 41) + 41) % 41) - 20.5);
+  for (let i = 0; i < p.count; i++) {
+    const near = Math.max(off(p.getX(i) + 98.5), Math.abs(p.getZ(i)) < 118 ? off(p.getZ(i) + 20.5) : 0),
+      k = 1 - 0.65 * Math.max(0, (near - 14.5) / 6);
+    c.setXYZ(i, c.getX(i) * k, c.getY(i) * k, c.getZ(i) * k);
+  }
+  return g;
+}
+
+/** A bed from the attic: turned posts, boards with a brass moon, a mattress that has seen things, and a patchwork quilt.
+ *  Its head is at -x, and whoever sleeps in it lies at a height of 142. */
+const SPLASHED: [x: number, y: number, z: number, r: number][] = [
+  [-60, 128, 124, 78],
+  [-186, 100, 120, 50],
+  [96, 104, 130, 62],
+  [150, 140, 60, 44],
+  [-30, 140, -70, 60],
+  [205, 118, 128, 40],
+  [-150, 158, 90, 30],
+];
+/** Blood that has landed in some places and spread from there. */
+function soaked(g: BufferGeometry, spots: typeof SPLASHED) {
+  const { position: p, mat } = g.attributes;
+  for (let i = 0; i < p.count; i++) {
+    let most = 0;
+    for (const [x, y, z, r] of spots)
+      most = Math.max(most, 1 - Math.hypot(p.getX(i) - x, (p.getY(i) - y) * 0.7, p.getZ(i) - z) / r);
+    mat.setZ(i, most * 0.95);
+  }
+  return g;
+}
+function bed() {
+  const OAK = '#7d4a29',
+    rail = (x: number, y: number, h: number, d = 236) =>
+      at(slab(17, h, d, 'plank', '#6b3c20', 0.1, 5), x, y, 0),
+    post = (x: number, z: number, top: number) =>
+      at(
+        turned(
+          [
+            [0, 0],
+            [7, 0],
+            [10, 10],
+            [8, 22],
+            [13, 30],
+            [13.5, 84],
+            [9, 92],
+            [12.5, 101],
+            [11, top * 0.62],
+            [8, top - 24],
+            [12, top - 17],
+            [8.5, top - 9],
+            [8.5, top],
+          ],
+          'wood',
+          OAK,
+          0.12,
+          20,
+        ),
+        x,
+        0,
+        z,
+      ),
+    end = (x: number, top: number) => [
+      ...[-1, 1].flatMap((z) => [
+        post(x, z * 121, top),
+        at(
+          turned(
+            [
+              [0, -2],
+              [8, 0],
+              [6, 4],
+              [15, 11],
+              [17, 20],
+              [13, 30],
+              [5, 35],
+              [0, 36],
+            ],
+            'steel',
+            '#d8a548',
+            0.05,
+            20,
+          ),
+          x,
+          top,
+          z * 121,
+        ),
+      ]),
+      rail(x, 44, 26),
+      rail(x, top - 34, 20),
+      // boards that no longer quite meet
+      ...[-2, -1, 0, 1, 2].map((i) =>
+        at(
+          slab(9, top - 90, 42.6, 'wood', ['#8a5631', '#7a4826', '#935d36'][(i + 3) % 3], 0.14, 2.5),
+          x + (i % 2),
+          (top + 10) / 2,
+          i * 43.6,
+        ),
+      ),
+    ],
+    sheet: Look = { color: '#e9e0d2', kind: 'linen', blood: 0 },
+    patch = ['#6e4fe0', '#3a2690', '#a08af4', '#2b2066', '#cbbcea'],
+    // what shows where the patches meet
+    patches: Lump[] = [block([64, 122, 0], [166, 12, 126], 8, { color: '#2a1c66', kind: 'linen', blood: 0 })];
+  for (let i = 0; i < 8; i++) {
+    const x = -78 + i * 41;
+    for (let j = 0; j < 6; j++)
+      patches.push(
+        block([x, 131 + ((i * 5 + j * 3) % 3) * 0.7, (j - 2.5) * 41], [20.6, 10, 20.6], 9, {
+          color: patch[(i * 2 + j * 3) % 5],
+          kind: 'linen',
+          blood: 0,
+        }),
+      );
+    // it hangs down at both sides, further in some places
+    for (const s of [-1, 1])
+      patches.push(
+        block([x, 112 - ((i * 7) % 5) * 1.6, s * (127 + ((i * 3) % 4))], [20.6, 25, 7], 6.5, {
+          color: patch[(i * 2 + s + 6) % 5],
+          kind: 'linen',
+          blood: 0,
+        }),
+      );
+  }
+  const moon = new Shape().absarc(0, 0, 26, 0.9, -0.9 + Math.PI * 2, false);
+  moon.quadraticCurveTo(-9, 0, Math.cos(0.9) * 26, Math.sin(0.9) * 26);
+  return join([
+    ...end(-240, 226),
+    ...end(240, 146),
+    ...[-1, 1].map((z) => at(slab(470, 34, 14, 'plank', OAK, 0.16, 4), 0, 60, z * 119)),
+    at(plate(moon, 4, 'steel', '#d8a548', 0.1, 1.2), -230, 158, 0, 0, Math.PI / 2),
+    ...[
+      // the mattress sags, and is buttoned along its side
+      front(
+        sculpt({
+          lumps: [
+            block([0, 103, 0], [227, 27, 118], 16, sheet),
+            ...[-1, 1].flatMap((z) => [
+              bar([-214, 126, z * 113], [214, 126, z * 113], 4, 4, { ...sheet, color: '#b9a88e' }),
+              bar([-214, 82, z * 113], [214, 82, z * 113], 4, 4, { ...sheet, color: '#b9a88e' }),
+              ...Array.from({ length: 9 }, (_, i) =>
+                ball([-196 + i * 49, 104, z * 121], [6, 6, 7], { ...sheet, color: '#a8967c', cut: true }),
+              ),
+            ]),
+          ],
+          from: [-234, 70, -126],
+          to: [234, 136, 126],
+          cell: 9,
+          melt: 5,
+          rough: 1.6,
+          bumps: (x, y, z) => grit(x, y, z, 0.06) * 1.4,
+        }),
+        (p, n) => n.y < 0.5 || p.x < -76,
+      ),
+      seamed(
+        front(
+          sculpt({
+            lumps: patches,
+            from: [-106, 80, -142],
+            to: [234, 150, 142],
+            cell: 6.4,
+            melt: 5,
+            rough: 1.4,
+            bumps: (x, y, z) => grit(x, y, z, 0.12) * 1.1,
+          }),
+          (p, n) => n.y > -0.3 && (p.y > 124 || Math.abs(p.z) > 122),
+        ),
+      ),
+      // the top sheet is folded back over it, and two pillows have been slept on for years
+      front(
+        sculpt({
+          lumps: [
+            ...cord(
+              Array.from({ length: 9 }, (_, i) => [
+                -101 + (i % 2) * 2.5,
+                i % 8 ? 135 : 108,
+                -128 + i * 32,
+                i % 8 ? 9 : 7,
+              ]),
+              { ...sheet, color: '#f2ebdf' },
+            ),
+            ...[-1, 1].flatMap((z): Lump[] => [
+              block([-172 - z * 3, 142, z * 57], [42, 15, 51], 14, { ...sheet, color: '#f4eee4' }),
+              ball([-170 - z * 3, 160, z * 55], [27, 7, 31], { ...sheet, color: '#e6dccb', cut: true }),
+            ]),
+          ],
+          from: [-222, 92, -140],
+          to: [-84, 166, 140],
+          cell: 6,
+          melt: 9,
+          rough: 2,
+          bumps: (x, y, z) => grit(x, y, z, 0.1) * 1.5,
+        }),
+        (p, n) => n.y > -0.5 && p.y > 104,
+      ),
+    ].map((g) => soaked(g, SPLASHED)),
+  ]);
+}
+
+/** Cooked rice between `low` and `high`: grains that lie every way around a lump of `[w, d]`, or on top of a round one. */
+function rice(w: number, d: number, low: number, high: number, many: number, top = false) {
+  const g: BufferGeometry[] = [];
+  for (let i = 0; i < many; i++) {
+    const a = i * 2.39996,
+      k = top ? Math.sqrt((i + 0.5) / many) : 1,
+      grain = new SphereGeometry(2.6, 6, 5)
+        .scale(1, 1.9, 1)
+        .rotateX(i * 1.9)
+        .rotateZ(i * 1.13);
+    if (top) grain.scale(1, 0.6, 1);
+    g.push(
+      of(
+        grain.translate(
+          // the sides of a pressed lump are flatter than an oval's
+          Math.sign(Math.cos(a)) * Math.abs(Math.cos(a)) ** 0.7 * w * k,
+          top ? high : low + ((i * 0.618) % 1) * (high - low),
+          Math.sign(Math.sin(a)) * Math.abs(Math.sin(a)) ** 0.7 * d * k,
+        ),
+        'bone',
+        i % 7 ? '#fffaf0' : '#f3c9c4',
+        i % 11 ? 0 : 0.5,
+      ),
+    );
+  }
+  return g;
+}
+const NORI = '#15291f';
+/** A sheet of seaweed round something, a little crumpled. */
+function wrap(r: number, h: number) {
+  const g = turned(
+      [
+        [r - 2, h - 1],
+        [r - 2, h],
+        [r, h + 0.6],
+        [r + 1.4, h - 1],
+        [r + 1.2, h * 0.75],
+        [r + 1.2, h * 0.5],
+        [r + 1.2, h * 0.25],
+        [r + 1.4, 0],
+        [r - 2, 0],
+      ].reverse() as [number, number][],
+      'hide',
+      NORI,
+      0,
+      40,
+    ),
+    p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const [x, y, z] = [p.getX(i), p.getY(i), p.getZ(i)],
+      k = 1 + (grit(x, y * 0.4, z, 0.3) * 0.9) / r;
+    p.setXYZ(i, x * k, y + (y > h / 2 ? grit(x, 0, z, 0.2) : 0), z * k);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+const packed = (r: number, h: number) => at(rod(r, r, h, 'bone', '#efe3d2', 0, 24), 0, h / 2, 0);
+
+/** A slice of whoever it was, laid over rice and tied down with seaweed. */
+function nigiri() {
+  const cut = (x: number): P3 => [x, 37 - (x / 40) ** 2 * 7, 0];
+  return join([
+    at(slab(70, 28, 38, 'bone', '#efe3d2', 0, 12), 0, 15, 0),
+    ...rice(35, 19, 4, 27, 90),
+    sculpt({
+      lumps: [
+        ...[-34, -17, 0, 17, 34].map((x) =>
+          ball(cut(x), [17, 8.4, 25], { color: '#c93a35', kind: 'meat', blood: 0.1 }),
+        ),
+        // fat runs across it aslant
+        ...[-33, -20, -7, 6, 19, 32]
+          .map((x) => {
+            const [, y] = cut(x);
+            return cord(
+              [
+                [x - 7, y - 1, -23, 2.2],
+                [x - 1, y + 7.6, -8, 2.2],
+                [x + 3, y + 7.6, 8, 2],
+                [x + 8, y - 1, 23, 1.8],
+              ],
+              { color: '#f0c0ac', kind: 'meat' },
+            );
+          })
+          .flat(),
+      ],
+      from: [-54, 16, -28],
+      to: [54, 50, 28],
+      cell: 2.5,
+      melt: 3,
+    }),
+    at(slab(15, 37, 47, 'hide', NORI, 0, 5), 0, 29.5, 0),
+  ]);
+}
+/** A roll with a marrowbone in the middle, and meat round that. */
+const maki = () =>
+  join([
+    wrap(31, 40),
+    packed(29.5, 38.5),
+    ...rice(27.5, 27.5, 0, 39, 110, true),
+    sculpt({
+      lumps: [
+        ball([0, 38, 0], [15, 5.5, 14], { color: '#b3262e', kind: 'meat', blood: 0.2 }),
+        ball([-8, 39, 7], [7, 5, 6], { color: '#c94a44', kind: 'meat', blood: 0.1 }),
+        ball([3, 41, 1], [7.4, 4, 7], { color: '#ecd9b8', kind: 'bone' }),
+        ball([3, 45, 1], [3.6, 4.4, 3.4], { color: '#6d1118', kind: 'meat', blood: 0.6, cut: true }),
+      ],
+      from: [-20, 30, -18],
+      to: [20, 48, 18],
+      cell: 1.9,
+      melt: 2.5,
+    }),
+  ]);
+
+/** Wet, bloodshot, and looking up at whoever is about to eat it. */
+function eyeball(r: number, way: Vector3) {
+  // rings round the pupil, close together where one colour ends
+  const rings = [0, 0.12, 0.23, 0.25, 0.33, 0.42, 0.53, 0.56, 0.62, 0.66, 0.76],
+    N = 60;
+  while (rings.at(-1)! < 2.7) rings.push(rings.at(-1)! + 0.13);
+  const g = turned(
+      rings
+        .map((a): [number, number] => {
+          // the clear part stands out a little
+          const k = r * (1 + 0.07 * Math.max(0, 1 - (a / 0.66) ** 2));
+          return [Math.sin(a) * k, Math.cos(a) * k];
+        })
+        .reverse(),
+      'paint',
+      '#f4ece2',
+      0,
+      N,
+    ),
+    { position: p, color: c, mat } = g.attributes,
+    q = new Vector3(),
+    ink = new Color();
+  for (let i = 0; i < p.count; i++) {
+    q.fromBufferAttribute(p, i);
+    const off = Math.atan2(Math.hypot(q.x, q.z), q.y),
+      a = Math.atan2(q.x, q.z);
+    if (off < 0.24) ink.set('#050308');
+    else if (off < 0.545) ink.set(Math.sin(a * 19 + Math.sin(a * 7) * 2) > 0 ? '#58b2ee' : '#2a6fc0');
+    else if (off < 0.64) ink.set('#12305c');
+    else {
+      const vein = Math.abs(Math.sin(a * 4 + Math.sin(off * 7 + a * 2) * 0.8)) < 0.2 * (off - 0.7);
+      ink.set('#f4ece2').lerp(new Color('#b3242a'), vein ? 0.75 : Math.max(0, off - 1.1) * 0.5);
+    }
+    c.setXYZ(i, ink.r, ink.g, ink.b);
+    mat.setZ(i, off > 1.9 ? 0.6 : 0);
+  }
+  return g.applyQuaternion(new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), way));
+}
+const gunkan = () =>
+  join([
+    wrap(33, 39),
+    packed(31.5, 34),
+    ...rice(29, 29, 0, 35, 100, true),
+    at(eyeball(21, new Vector3(0.1, 0.82, 0.56).normalize()), 0, 49, 0),
+    // what it hung by
+    sculpt({
+      lumps: cord(
+        [
+          [-12, 40, -10, 4.4],
+          [-25, 42, -14, 3.6],
+          [-34, 34, -19, 3],
+          [-37, 22, -22, 2.4],
+          [-39, 12, -21, 1.4],
+        ],
+        { color: '#a62a30', kind: 'meat', blood: 0.3 },
+      ),
+      from: [-46, 6, -32],
+      to: [-4, 50, 0],
+      cell: 2,
+      melt: 3,
+      rough: 0.6,
+      bumps: (x, y, z) => grit(x, y, z, 0.5) * 0.5,
+    }),
+  ]);
+/** Two lumps, pressed with a thumb. */
+const wasabi = () =>
+  sculpt({
+    lumps: [
+      ball([0, 11, 0], [24, 14, 20], { color: '#86b83a', kind: 'hide' }),
+      ball([4, 23, 1], [14, 11, 13], { color: '#97c94a', kind: 'hide' }),
+      ball([9, 35, 6], [9, 6, 8], { color: '#79a832', kind: 'hide', cut: true }),
+    ],
+    from: [-28, -4, -24],
+    to: [28, 38, 24],
+    cell: 1.8,
+    melt: 6,
+    rough: 1.6,
+    bumps: (x, y, z) => grit(x, y, z, 0.32) * 1.5,
+  });
+
 /** Someone's, looking along +x. */
 const head = () =>
   skull(2)
@@ -243,4 +637,9 @@ export const BROUGHT = {
   board,
   sticks,
   card,
+  bed,
+  nigiri,
+  maki,
+  gunkan,
+  wasabi,
 } satisfies Record<string, () => BufferGeometry>;
