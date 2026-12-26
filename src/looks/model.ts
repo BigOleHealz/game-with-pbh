@@ -25,6 +25,8 @@ export interface ModelLook {
   hair?: 'short' | 'under a hat';
   /** No shoes, only socks, which reach up to this height, in model units. */
   socks?: number;
+  /** How wide the neck is inside a thick scarf, in model units, for cuts. Long hair hangs down the back too. */
+  scarf?: number;
   /** Boxers, up to this height, where the clothes let the body show at the waist. */
   boxers?: number;
   /** A shirt tucked into a belt under a waistcoat that swings: how high the belt reaches, in front and at the back. */

@@ -3,6 +3,7 @@
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { Limp, type Bulk, type Joint } from '../limp.ts';
 import type { Triple } from './anatomy.ts';
+import { dangle, shred, type Shred } from './shreds.ts';
 import { LIMBS, limbOf, type Limb, type Remains } from './remains.ts';
 
 const WEIGHT: Record<Limb, number> = {
@@ -48,7 +49,9 @@ export class Part {
   readonly index: number;
   readonly limp: Limp;
   /** Where it was cut, on limb `on` of the limp: the place, the way out of the flesh, and how wide it is. */
-  readonly mouths: { on: number; at: Vector3; n: Vector3; r: number }[];
+  readonly mouths: { on: number; at: Vector3; n: Vector3; r: number; roots: Vector3[] }[];
+  /** What hangs out of them, and the mouth and place that each is held at. */
+  readonly shreds: (Shred & { from: number; root: Vector3 })[];
   /** Which solid each bone follows, or which two, about what place. */
   private follow: { a: number; b?: number; at?: Vector3 }[];
 
@@ -148,8 +151,13 @@ export class Part {
           at: world(l, m.at as Triple),
           n: turned(l, v(...(m.n as Triple))),
           r: m.r * bone(l).getMaxScaleOnAxis(),
+          // nothing hangs out of a lock of hair
+          roots: m.roots.filter((q) => !it.scarf || q[2] > -0.128).map((q) => world(l, q as Triple)),
         };
       });
+    this.shreds = this.mouths.flatMap(({ roots, n, r }, from) =>
+      roots.map((root, i) => ({ ...shred(root, n, r, index * 31 + from * 7 + i), from, root })),
+    );
   }
 
   private joint(
@@ -216,6 +224,19 @@ export class Part {
       remains.put(index, i, M);
     });
   }
+  /** Move what hangs out of it. */
+  dangle() {
+    for (const s of this.shreds) {
+      this.root(s, P);
+      const m = this.mouths[s.from];
+      dangle(s, P, N.copy(m.n).applyQuaternion(this.limp.solids[m.on].turn));
+    }
+  }
+  /** Where one of them is held right now. */
+  root(s: Part['shreds'][number], to: Vector3) {
+    const { mid, turn, at } = this.limp.solids[this.mouths[s.from].on];
+    return to.copy(s.root).sub(mid).applyQuaternion(turn).add(at);
+  }
   /** Where a cut is now, and the way it looks. */
   mouth(i: number, at: Vector3, n: Vector3) {
     const m = this.mouths[i],
@@ -228,5 +249,6 @@ export class Part {
 const M = new Matrix4(),
   T = new Matrix4(),
   P = new Vector3(),
+  N = new Vector3(),
   Q = new Quaternion(),
   W = (c: { limb: number }) => WEIGHT[LIMBS[c.limb]];

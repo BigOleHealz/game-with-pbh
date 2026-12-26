@@ -18,7 +18,7 @@ import {
 } from 'three';
 import { REAL } from '../post.ts';
 import type { Rest } from './anatomy.ts';
-import { NOISE, withNoise } from '../noise.ts';
+import { NOISE, SMALL_CELLS, withNoise, withSmallCells } from '../noise.ts';
 import type { Splinters } from './skeleton.ts';
 
 /** Where the hole can be. Arms and legs are whichever is nearer to the camera. */
@@ -115,12 +115,15 @@ export const gnawIn = /* glsl */ `
     diffuseColor.rgb = mix(diffuseColor.rgb, raw, smoothstep(.17, .13, left) * step(.001, gnaw));
   }`;
 
-/** The far wall of the hole: the inside of the skin, lined with muscle. */
-function lining(peek: Vector4, gnaw: { value: number }, loose?: Insider['loose']) {
+/** The far wall of the hole: the inside of the skin, lined with muscle, and with whatever lies in front of that. `parts`
+ *  are heights: the lowest rib, the collar bones, the jaw and the eyebrows. */
+function lining(peek: Vector4, gnaw: { value: number }, parts: Vector4, loose?: Insider['loose']) {
   const m = new MeshStandardMaterial({ side: BackSide, roughness: 0.4, envMapIntensity: 0.3 });
   m.customProgramCacheKey = () => (loose ? 'loose lining' : 'lining');
   m.onBeforeCompile = (s) => {
     withNoise(s);
+    withSmallCells(s);
+    s.uniforms.parts = { value: parts };
     s.uniforms.peek = { value: peek };
     s.uniforms.gnaw = gnaw;
     if (loose) s.uniforms.loose = loose;
@@ -136,7 +139,7 @@ function lining(peek: Vector4, gnaw: { value: number }, loose?: Insider['loose']
     s.fragmentShader = s.fragmentShader
       .replace(
         '#include <common>',
-        `#include <common>\nvarying vec3 vRest; varying float vWhat;\n${NOISE}${peekPars}${gnawPars}`,
+        `#include <common>\nvarying vec3 vRest; varying float vWhat; uniform vec4 parts;\n${NOISE}${SMALL_CELLS}${peekPars}${gnawPars}`,
       )
       .replace(
         '#include <color_fragment>',
@@ -145,9 +148,49 @@ function lining(peek: Vector4, gnaw: { value: number }, loose?: Insider['loose']
         if (gnaw > 0. && lasts(vRest) < -.16) discard;
         // an arm in front of the hole has one of its own
         if (-vViewPosition.z > (viewMatrix * vec4(peek.xyz, 1.)).z + 9. && toHole(-vViewPosition, vRest) < 0.) discard;
-        float strand = noise(vRest * vec3(190., 26., 190.)), clump = noise(vRest * 34.);
-        diffuseColor.rgb = mix(vec3(.035, .001, .002), vec3(.20, .012, .014), strand * .7 + clump * .3);
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.36, .16, .11), smoothstep(.76, .88, strand) * .4);`,
+        float n1 = noise(vRest * 34.), n2 = noise(vRest * 110.), n3 = noise(vRest * 15. + 5.), relief;
+        vec3 col;
+        float inTrunk = step(abs(vRest.x), .17), high = vRest.y + (n1 - .5) * .02;
+        if (high > parts.w - .02) {
+          // the folds of a brain
+          vec3 bent = vRest * 22. + vec3(n1, noise(vRest * 25. + 40.), noise(vRest * 25. + 80.)) * 1.5;
+          float fold = abs(fract(noise(bent) * 4.5) - .5) * 2.;
+          col = mix(vec3(.045, .002, .004), vec3(.30, .11, .10), smoothstep(.05, .55, fold));
+          relief = smoothstep(.0, .7, fold) * .008;
+        } else if (inTrunk * step(parts.x, high) * step(high, parts.y) > .5) {
+          // lungs, in little lobes, and dark between them
+          vec2 lobe = smallCells(vRest * 62. + n2 * .3);
+          float gap = smoothstep(.05, .0, abs(n3 - .5));
+          col = mix(vec3(.10, .010, .016), vec3(.29, .085, .085), n3 * .5 + lobe.y * .5) * (.45 + .6 * smoothstep(.0, .25, lobe.x));
+          col = mix(col, vec3(.02, .0, .002), gap * .85);
+          relief = smoothstep(.0, .3, lobe.x) * .0016 - gap * .008 + n1 * .004;
+        } else {
+          // bundles of muscle that run along, in pale sheaths, with fat in some of the gaps
+          vec3 bent = vRest + (vec3(n1, 0., n3) - .5) * .03;
+          vec2 bundle = smallCells(bent * vec3(46., 5., 46.));
+          float strand = noise(bent * vec3(330., 26., 330.)), seam = smoothstep(.16, .02, bundle.x);
+          col = mix(vec3(.075, .002, .004), vec3(.25, .016, .016), bundle.y * .6 + strand * .4) * (.6 + .6 * strand);
+          col = mix(col, vec3(.02, .0, .002), smoothstep(.22, .10, bundle.x) * .7);
+          col = mix(col, mix(vec3(.24, .10, .075), vec3(.34, .21, .085), smoothstep(.45, .7, n3)), seam * smoothstep(.35, .6, n1) * .8);
+          relief = smoothstep(.0, .5, bundle.x) * .008 + strand * .0012;
+        }
+        // vessels that branch across all of it, and blood that has run down
+        float vein = abs(noise(vRest * 24. + n2 * .35 + 31.) - .5), twig = abs(noise(vRest * 62. + n2 * .3 + 47.) - .5);
+        float vessel = max(smoothstep(.035, .012, vein), smoothstep(.04, .012, twig) * smoothstep(.2, .05, vein) * .8) * smoothstep(.35, .5, n3);
+        col = mix(col, mix(vec3(.23, .008, .012), vec3(.07, .012, .045), step(.5, noise(vRest * 9. + 60.))), vessel * .85);
+        relief += vessel * .0022;
+        float run = smoothstep(.56, .68, noise(vRest * vec3(48., 9., 48.) + 90.) * .7 + n1 * .3);
+        col = mix(col, vec3(.055, .0, .002), run * .85);
+        diffuseColor.rgb = col;`,
+      )
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(.46, .2, run);')
+      .replace(
+        '#include <normal_fragment_maps>',
+        `{
+          vec3 dx = dFdx(-vViewPosition), dy = dFdy(-vViewPosition), r1 = cross(dy, normal), r2 = cross(normal, dx);
+          float det = dot(dx, r1), size = min(length(dx) / max(length(dFdx(vRest)), 1e-6), 260.);
+          normal = normalize(abs(det) * normal - sign(det) * (dFdx(relief) * r1 + dFdy(relief) * r2) * size * .5);
+        }`,
       )
       .replace(
         '#include <lights_fragment_end>',
@@ -270,8 +313,8 @@ export function insideSample() {
   // the kind for loose clothes too
   const loose = { value: new Float32Array(LINKS * 12) };
   for (const m of [
-    lining(new Vector4(), { value: 0 }),
-    lining(new Vector4(), { value: 0 }, loose),
+    lining(new Vector4(), { value: 0 }, new Vector4()),
+    lining(new Vector4(), { value: 0 }, new Vector4(), loose),
     boneMaterial().m,
   ]) {
     const o = new SkinnedMesh(one, m);
@@ -350,7 +393,8 @@ export class Inside {
     this.peek = peek;
     this.gnaw = gnaw;
     this.look = boneMaterial(it.joints.indexOf('chest'));
-    this.wall = lining(peek, gnaw, it.loose);
+    const { spine, neck } = it.rest;
+    this.wall = lining(peek, gnaw, new Vector4(spine.y + 0.075, neck.y - 0.045, it.chin, it.brow), it.loose);
     this.object.visible = false;
   }
   private add(g: BufferGeometry, m: MeshStandardMaterial) {

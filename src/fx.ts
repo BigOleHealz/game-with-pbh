@@ -393,7 +393,7 @@ export class Fx {
     else
       for (let k = 0; k < 4; k++)
         gore.rope(ctr.x, ctr.y + R(-20, 20), 18 + k * 2, (k % 2 ? 1 : -1) * R(3, 12), -R(6, 15));
-    const kinds = [...INNARDS, 'brain', 'eye', 'eye', 'jaw'] as const,
+    const kinds = [...INNARDS, 'brain', 'eye', 'eye', 'jaw', 'tongue'] as const,
       n = style === 'burst' ? 30 : 22;
     for (let i = 0; i < n; i++)
       gore.add(

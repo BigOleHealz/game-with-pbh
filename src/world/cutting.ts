@@ -84,8 +84,9 @@ export interface Carved {
   raw: Raw;
   /** What each piece has of each limb. */
   chunks: Chunk[];
-  /** Every cut face: the piece it is on, its middle, the way it looks, and about how wide it is. */
-  mouths: { part: number; at: V3; n: V3; r: number }[];
+  /** Every cut face: the piece it is on, its middle, the way it looks, about how wide it is, and where shreds hang out
+   *  of it. Clean cuts have none. */
+  mouths: { part: number; at: V3; n: V3; r: number; roots: V3[] }[];
 }
 /** The part of one limb that ended up in one piece, for whatever makes it fall. */
 export interface Chunk {
@@ -385,7 +386,7 @@ export function carve(body: Flesh, cuts: readonly Cut[], inside: Inside, same = 
       index: new Uint32Array(raw.index[0]),
     },
     chunks: chunks(body, near.label, near.parts.length),
-    mouths: near.mouths.map(({ v, at, n, r }) => ({ part: near.store.label[v - N], at, n, r })),
+    mouths: near.mouths.map(({ v, ...m }) => ({ part: near.store.label[v - N], ...m })),
   };
 }
 
@@ -480,7 +481,7 @@ function gather(from: [Store, number[], ArrayLike<number>][]) {
 
 type Edge = [behind: number, ahead: number];
 /** A cut face, and a vertex on it to tell which piece it is on in the end. */
-type Mouth = { v: number; at: V3; n: V3; r: number };
+type Mouth = { v: number; at: V3; n: V3; r: number; roots: V3[] };
 /** Cut one list of triangles. With `inside`, the cuts get surfaces too. */
 function slice(
   body: Flesh,
@@ -853,12 +854,23 @@ function face(
     // one cut can go through both legs, and leaves a wound on each
     for (const face of faces) {
       const mid = face.reduce((a, b) => (deep[b] > deep[a] ? b : a)),
-        inner = face.filter((i) => i >= edge).length;
+        inner = face.filter((i) => i >= edge).length,
+        // not far under the skin, all round it
+        rag = how === 'clean' ? [] : face.filter((i) => deep[i] > 0.004 && deep[i] < 0.024),
+        many = Math.min(rag.length, inner > 60 ? 5 : inner > 12 ? 4 : 2),
+        roots = Array.from({ length: many }, (_, i) => {
+          const a = ((i + hash(i, seed, 8 + s)) / many) * Math.PI * 2,
+            out = (k: number) => (xs[k] - xs[mid]) * Math.cos(a) + (ys[k] - ys[mid]) * Math.sin(a);
+          return rag.reduce((p, q) => (out(q) > out(p) ? q : p));
+        });
       mouths.push({
         v: mine[mid],
         at: [0, 1, 2].map((k) => at[k] + xs[mid] * U[k] + ys[mid] * V[k]) as never,
         n: n.map((c) => c * s) as never,
         r: Math.sqrt((Math.max(1, inner) * GRID * GRID * 0.866) / Math.PI),
+        roots: [...new Set(roots)].map(
+          (i) => [0, 1, 2].map((k) => at[k] + xs[i] * U[k] + ys[i] * V[k]) as never,
+        ),
       });
     }
     const from = out.length;

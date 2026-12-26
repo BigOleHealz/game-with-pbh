@@ -30,6 +30,9 @@ export const KINDS = {
   brain: { r: 12, bounce: 0.36, soft: 1, slide: 0.7 },
   eye: { r: 9, bounce: 0.66, soft: 0.5, slide: 0.9 },
   meat: { r: 9, bounce: 0.28, soft: 0.8, slide: 0.66 },
+  tongue: { r: 6, bounce: 0.24, soft: 1.3, slide: 0.76 },
+  windpipe: { r: 5, bounce: 0.3, soft: 0.6, slide: 0.68 },
+  fat: { r: 7, bounce: 0.2, soft: 1.4, slide: 0.82 },
   strip: { r: 4, bounce: 0.14, soft: 1, slide: 0.6 },
   bone: { r: 6, bounce: 0.5, soft: 0, slide: 0.7 },
   ribs: { r: 13, bounce: 0.38, soft: 0, slide: 0.66 },
@@ -50,7 +53,9 @@ export const INNARDS = [
   'kidney',
   'meat',
   'lung',
+  'fat',
   'bone',
+  'windpipe',
   'kidney',
   'strip',
 ] as const satisfies readonly PieceKind[];
@@ -302,8 +307,11 @@ export class Gore {
 
   private move(p: Piece) {
     const K = KINDS[p.kind];
+    if (p.part) {
+      if (!p.held) this.flop(p, p.part);
+      return p.part.dangle();
+    }
     if (p.held) return;
-    if (p.part) return this.flop(p, p.part);
     if (p.wait > 0) {
       p.wait--;
       return;
