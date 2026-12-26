@@ -69,8 +69,10 @@ test('losing keeps your place and wears the opponent down a little, until you wi
 test('the way up goes through every arena, and the boss is at home', () => {
   const r = climb('vesna', ROSTER, 'easy'), seen = new Set<string>();
   while (!atTop(r)) { seen.add(arenaOf(r)); won(r); }
-  assert.deepEqual([...seen].sort(), Object.keys(STAGES).sort());
+  // which is the only fight there
   assert.equal(arenaOf(r), 'abattoir');
+  assert.ok(!seen.has('abattoir'));
+  assert.deepEqual([...seen, arenaOf(r)].sort(), Object.keys(STAGES).sort());
 });
 
 test('a run takes under 15 minutes for someone as good as the level they chose, losses and menus included', () => {

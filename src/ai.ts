@@ -238,6 +238,9 @@ export class AI {
         const i = noInput(),
           side = f.x === flee.x ? (this.id ? 1 : -1) : Math.sign(f.x - flee.x);
         if (trap && Arena.speed(trap)) i.u = true;
+        // one that stays low can be jumped by whoever has no time to walk off it
+        else if (trap && trap.spec.height < 80 && trap.st === 'warn' && trap.t < 14)
+          i.u = i[side > 0 ? 'r' : 'l'] = true;
         else i[side > 0 ? 'r' : 'l'] = true;
         return i;
       }
