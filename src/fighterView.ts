@@ -753,11 +753,12 @@ export class FighterView {
   /** Turn a blade that nobody is cutting with away from whoever stands too close, or it goes right through them. */
   private sheer(p: Pose, f: Fighter, foe: Fighter): Pose {
     if (!['idle', 'walk', 'crouch', 'land', 'hurt', 'held', 'dizzy'].includes(f.st)) return p;
-    const near = clamp((250 - (foe.x - f.x) * f.face) / 70);
+    const near = clamp((300 - (foe.x - f.x) * f.face) / 90);
     // turned away, or past them already
     if (!near || (foe.x - f.x) * f.face < -20) return p;
     const a = p[11],
-      to = a > 75 ? Math.max(a, 196) : Math.min(a, -28);
+      // whichever side it is on already, or it would sweep through them on the way
+      to = a > 75 || this.pose[11] > 110 ? Math.max(a, 201) : Math.min(a, -28);
     return p.map((v, i) => (i === 11 ? a + (to - a) * near : v)) as unknown as Pose;
   }
 
