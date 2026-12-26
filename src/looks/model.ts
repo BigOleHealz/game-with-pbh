@@ -23,6 +23,8 @@ export interface ModelLook {
   plate?: 'L' | 'R';
   /** Short hair of which single strands stand out, and not whole locks. Under a hat, none grows on the hat. */
   hair?: 'short' | 'under a hat';
+  /** No shoes, only socks, which reach up to this height, in model units. */
+  socks?: number;
   /** The foot of a tuft that the scan left standing off the head like a horn, in model units. It is laid down. */
   horn?: readonly [number, number, number];
   /** The second player's clothes, trimmings, seams and hair each get a colour of their own. */
