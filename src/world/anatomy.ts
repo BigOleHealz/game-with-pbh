@@ -25,20 +25,26 @@ export type Back = (y: number) => number;
 
 export function backOf(position: ArrayLike<number>): Back {
   const STEP = 0.02,
-    far = new Map<number, number>();
+    far = new Map<number, number>(),
+    front = new Map<number, number>();
   for (let i = 0; i < position.length; i += 3) {
     if (Math.abs(position[i]) > 0.03) continue;
     const k = Math.round(position[i + 1] / STEP);
     far.set(k, Math.min(far.get(k) ?? 0, position[i + 2]));
+    front.set(k, Math.max(front.get(k) ?? 0, position[i + 2]));
   }
   return (y) => {
-    const k = Math.round(y / STEP);
-    // hair and collars stick out, so the middle of a few heights around it
-    const some = [-2, -1, 0, 1, 2]
-      .map((d) => far.get(k + d))
-      .filter((z) => z !== undefined)
-      .sort((p, q) => p - q);
-    return some[some.length >> 1] ?? -0.1;
+    const k = Math.round(y / STEP),
+      // hair and collars stick out, so the middle of a few heights around it
+      middle = (of: Map<number, number>) => {
+        const some = [-2, -1, 0, 1, 2]
+          .map((d) => of.get(k + d))
+          .filter((z) => z !== undefined)
+          .sort((p, q) => p - q);
+        return some[some.length >> 1];
+      };
+    // nobody is much deeper behind their joints than in front. That is long hair, a hood or a tail
+    return Math.max(middle(far) ?? -0.1, -1.25 * Math.max(0.08, middle(front) ?? 0.15));
   };
 }
 
@@ -51,7 +57,9 @@ export function spineOf(rest: Rest, back: Back): Vector3[] {
     const k = Math.max(0, Math.min(1, (y - 0.5) / 0.12)),
       at = low + ((y - SPINE[1]) / (SPINE[8] - SPINE[1])) * (high - low);
     // deep in the small of the back, and in the middle of the neck
-    return new Vector3(0, at, back(at) + 0.052 + k * 0.012 + 0.012 * Math.sin((y / 0.6) * Math.PI));
+    const z = back(at) + 0.052 + k * 0.012 + 0.012 * Math.sin((y / 0.6) * Math.PI);
+    // whatever is wrapped round the neck, it can't be far from its joint
+    return new Vector3(0, at, k === 1 ? Math.max(z, rest.neck.z - 0.045) : z);
   });
 }
 

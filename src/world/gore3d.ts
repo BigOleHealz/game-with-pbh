@@ -29,11 +29,12 @@ import {
 import { MAX_DROPS, MAX_STRANDS, type Fx, type Strand } from '../fx.ts';
 import { KINDS, MAX_PIECES, MAX_ROPES, SLEEP, type Piece, type Rope } from '../gore.ts';
 import { shown, type Cord } from '../shown.ts';
-import { flesh, heldFlesh } from './flesh.ts';
+import { flesh, heldFlesh, TISSUE, type Tissue } from './flesh.ts';
 import { rand, see, type Shared } from './materials.ts';
 import { organs, type Organ } from './organs.ts';
 import type { Remains } from './remains.ts';
 import type { Part } from './ragdoll.ts';
+import { NODES, SHREDS, SLACK, type Shred } from './shreds.ts';
 
 /** Blood with nothing in it: dark where it is thick, bright where light gets through the edge. */
 function bloodMaterial() {
@@ -64,7 +65,9 @@ class Tubes {
     rings: number,
     sides: number,
     m: Material,
-    tint: (ring: number, tube: number) => Color,
+    /** Its colour, by ring and by how far round it is, from 0 to 1. */
+    tint: (ring: number, tube: number, round: number) => Color,
+    of: (tube: number) => Tissue = () => 'gut',
     /** How far apart the rings usually are, so that the pattern on it isn't squeezed. */
     apart = 3.3,
   ) {
@@ -81,10 +84,10 @@ class Tubes {
     this.normal = new BufferAttribute(new Float32Array(n * 3), 3).setUsage(DynamicDrawUsage);
     for (let t = 0, v = 0; t < count; t++)
       for (let i = 0; i < rings; i++) {
-        const c = tint(i, t);
         for (let k = 0; k < row; k++, v++) {
-          const a = (k / sides) * Math.PI * 2;
-          rest.set([Math.cos(a) * 7, i * apart + t * 50, Math.sin(a) * 7], v * 3);
+          const a = (k / sides) * Math.PI * 2,
+            c = tint(i, t, (k % sides) / sides);
+          rest.set([i * apart + t * 50, Math.cos(a) * 7, Math.sin(a) * 7], v * 3);
           colour.set([c.r, c.g, c.b], v * 3);
           if (i < rings - 1 && k < sides) index.push(v, v + 1, v + row, v + 1, v + row + 1, v + row);
         }
@@ -93,14 +96,21 @@ class Tubes {
     g.setAttribute('normal', this.normal);
     g.setAttribute('rest', new BufferAttribute(rest, 3));
     g.setAttribute('color', new BufferAttribute(colour, 3));
-    g.setAttribute('soft', new Float32BufferAttribute(new Float32Array(n).fill(1), 1));
+    g.setAttribute(
+      'made',
+      new Float32BufferAttribute(
+        Array.from({ length: n }, (_, v) => [1, TISSUE[of(Math.floor(v / (rings * row)))], 1]).flat(),
+        3,
+      ),
+    );
     g.setIndex(index);
     this.mesh = new Mesh(g, m);
     this.mesh.frustumCulled = false;
   }
 
-  /** Lay tube `t` through n places. `line` has x, y, z and thickness for each. */
-  lay(t: number, line: Float32Array, n: number) {
+  /** Lay tube `t` through n places. `line` has x, y, z and thickness for each. With `frill`, what held it to the back of
+   *  the belly still hangs along one side of it. */
+  lay(t: number, line: Float32Array, n: number, frill = false) {
     this.full[t] = true;
     const { rings, sides } = this,
       row = sides + 1,
@@ -149,9 +159,11 @@ class Tubes {
         N[v] = nx;
         N[v + 1] = ny;
         N[v + 2] = nz;
-        P[v] = line[o] + nx * r;
-        P[v + 1] = line[o + 1] + ny * r;
-        P[v + 2] = line[o + 2] + nz * r;
+        const off = Math.abs(k - FRILL),
+          out = frill && off < 2 ? r * (1 + (frilled(i, t) - 1) * (off ? 0.45 : 1)) : r;
+        P[v] = line[o] + nx * out;
+        P[v + 1] = line[o + 1] + ny * out;
+        P[v + 2] = line[o + 2] + nz * out;
       }
     }
     this.at.needsUpdate = this.normal.needsUpdate = true;
@@ -172,9 +184,16 @@ class Tubes {
     this.mesh.geometry.setDrawRange(0, (last + 1) * (this.rings - 1) * this.sides * 6);
   }
 }
+/** Which side of a gut the fat hangs from, and how far out: in lobes, with bare stretches in between. */
+const FRILL = 3,
+  SIDES = 12;
+const frilled = (ring: number, tube: number) =>
+  1 +
+  Math.max(0, 0.16 + 0.2 * Math.sin(ring * 0.9 + tube) + 0.3 * Math.sin(ring * 0.37 + tube * 2)) *
+    Math.min(1, ring / 6);
 const COS: Record<number, number[]> = {},
   SIN: Record<number, number[]> = {};
-for (const n of [6, 10]) {
+for (const n of [6, SIDES]) {
   COS[n] = Array.from({ length: n + 1 }, (_, k) => Math.cos((k / n) * Math.PI * 2));
   SIN[n] = Array.from({ length: n + 1 }, (_, k) => Math.sin((k / n) * Math.PI * 2));
 }
@@ -185,6 +204,9 @@ const FINE = 4,
 /** Cords that a scene can hold up at once: intestines, and as many muscles after them. Rings in each. */
 const CORDS = 12,
   RINGS = 150;
+/** Shreds that hang out of torn flesh, and rings in each. */
+const RAGS = 72,
+  RAG_RINGS = (NODES - 1) * 3 + 1;
 /** Drawn after the sheet in front of the fighters. */
 const HELD = 32;
 /** Screen pixels to a world unit from which loose organs need all of their triangles. In a fight there are 1.6 to
@@ -211,6 +233,8 @@ export class GoreView {
   private near = false;
   private ropes: Tubes;
   private laid: (Rope | null)[] = new Array(MAX_ROPES).fill(null);
+  private rags: Tubes;
+  private hung: (Shred | null)[] = new Array(RAGS).fill(null);
   private strands: Tubes;
   private strung: (Strand | null)[] = new Array(MAX_STRANDS).fill(null);
   private drops: InstancedMesh;
@@ -239,23 +263,41 @@ export class GoreView {
       this.free.push(this.pieces.addInstance(this.ids.heart[0]));
       this.pieces.setVisibleAt(i, false);
     }
-    const gut = [new Color('#d9837f'), new Color('#b9525a'), new Color('#e6a594')];
-    this.ropes = new Tubes(MAX_ROPES, LONG * FINE, 10, flesh, (i, t) =>
-      gut[0].clone().lerp(gut[1 + (t % 2)], 0.5 + 0.5 * Math.sin(i * 0.17 + t * 2)),
-    );
-    const muscle = [new Color('#8e1024'), new Color('#b8283a')];
+    const gut = [new Color('#b56c5c'), new Color('#8c3f39'), new Color('#bd8a72')],
+      lard = new Color('#dcb878'),
+      bowel = (i: number, t: number, round: number) => {
+        const c = gut[0].clone().lerp(gut[1 + (t % 2)], 0.5 + 0.5 * Math.sin(i * 0.17 + t * 2)),
+          far = Math.abs(round * SIDES - FRILL);
+        return far < 1.5 ? c.lerp(lard, Math.min(0.8, (frilled(i, t) - 1) * 1.7) * (far < 0.5 ? 1 : 0.4)) : c;
+      };
+    this.ropes = new Tubes(MAX_ROPES, LONG * FINE, SIDES, flesh, bowel);
+    const muscle = [new Color('#6c1418'), new Color('#8c2022')];
+    // the two kinds of cord share a mesh
     this.cords = new Tubes(
       CORDS * 2,
       RINGS,
-      10,
+      SIDES,
       heldFlesh,
-      (i, t) =>
+      (i, t, round) =>
         t < CORDS
-          ? gut[0].clone().lerp(gut[1 + (t % 2)], 0.5 + 0.5 * Math.sin(i * 0.17 + t * 2))
+          ? bowel(i, t, round)
           : muscle[0].clone().lerp(muscle[1], 0.5 + 0.5 * Math.sin(i * 0.31 + t)),
+      (t) => (t < CORDS ? 'gut' : 'muscle'),
       1.1,
     );
     this.cords.mesh.renderOrder = HELD;
+    const rag = ['#7a171a', '#b99a80', '#5a1522', '#a5402f'].map((c) => new Color(c));
+    this.rags = new Tubes(
+      RAGS,
+      RAG_RINGS,
+      6,
+      flesh,
+      // pale where a sinew starts, and dark at the end
+      (i, t) => rag[t % SHREDS].clone().multiplyScalar(1.15 - (i / RAG_RINGS) * 0.55),
+      (t) => (t % SHREDS === 2 ? 'organ' : 'muscle'),
+      1.6,
+    );
+    this.rags.mesh.receiveShadow = true;
     const blood = bloodMaterial();
     this.strands = new Tubes(MAX_STRANDS, 20, 6, blood, () => gut[0]);
     // a drop: round in front, drawn out to a point behind
@@ -321,7 +363,15 @@ export class GoreView {
     mist.renderOrder = 15;
     for (const m of [this.pieces, this.ropes.mesh, this.cords.mesh]) m.castShadow = m.receiveShadow = true;
     this.strands.mesh.castShadow = true;
-    for (const m of [this.pieces, this.ropes.mesh, this.cords.mesh, this.strands.mesh, this.drops, mist]) {
+    for (const m of [
+      this.pieces,
+      this.ropes.mesh,
+      this.cords.mesh,
+      this.rags.mesh,
+      this.strands.mesh,
+      this.drops,
+      mist,
+    ]) {
       m.frustumCulled = false;
       this.object.add(m);
     }
@@ -336,6 +386,7 @@ export class GoreView {
     this.drawPieces(fx.gore.pieces, rough, rough !== this.rough);
     this.rough = rough;
     this.drawRopes(fx.gore.ropes);
+    this.drawRags(fx.gore.pieces);
     this.drawStrands(fx.strands);
     this.drawDrops(fx);
     this.drawMist(fx);
@@ -365,7 +416,7 @@ export class GoreView {
       const some = cords.filter((c) => c.meat === meat);
       for (let i = 0; i < CORDS; i++) {
         const t = i + (meat ? CORDS : 0);
-        if (some[i]) this.cords.lay(t, this.thread(some[i], t), RINGS);
+        if (some[i]) this.cords.lay(t, this.thread(some[i], t), RINGS, !meat);
         else this.cords.hide(t);
       }
     }
@@ -463,7 +514,7 @@ export class GoreView {
       let i = laid.indexOf(r);
       if (i >= 0 && r.still > SLEEP) continue;
       if (i < 0) laid[(i = laid.indexOf(null))] = r;
-      this.ropes.lay(i, this.line, this.coil(r));
+      this.ropes.lay(i, this.line, this.coil(r), true);
     }
     this.ropes.trim();
   }
@@ -514,6 +565,47 @@ export class GoreView {
     line[7] *= 0.75;
     line[o - 5] *= 0.75;
     return o / 4;
+  }
+
+  private drawRags(pieces: Piece[]) {
+    const { hung, line } = this,
+      now = new Map<Shred, Vector3>();
+    // scenes may have moved the piece since the last tick
+    for (const { part } of pieces)
+      if (part) for (const s of part.shreds) now.set(s, part.root(s, new Vector3()).sub(s.p[0]));
+    hung.forEach((s, i) => {
+      if (!s || now.has(s)) return;
+      hung[i] = null;
+      this.rags.hide(i);
+    });
+    for (const [s, off] of now) {
+      let i = hung.indexOf(s);
+      if (i >= 0 && s.still > SLACK && off.lengthSq() < 0.01) continue;
+      if (i < 0) {
+        i = hung.findIndex((q, k) => !q && k % SHREDS === s.kind);
+        if (i < 0) continue;
+        hung[i] = s;
+      }
+      const { p } = s,
+        last = NODES - 1;
+      for (let j = 0, o = 0; j < RAG_RINGS; j++, o += 4) {
+        const k = Math.min(last - 1, Math.floor(j / 3)),
+          t = j / 3 - k,
+          [a, b, c, d] = [p[Math.max(0, k - 1)], p[k], p[k + 1], p[Math.min(last, k + 2)]],
+          u = j / (RAG_RINGS - 1);
+        line[o] = off.x + smooth(a.x, b.x, c.x, d.x, t);
+        line[o + 1] = Math.max(s.r * 0.5, off.y + smooth(a.y, b.y, c.y, d.y, t));
+        line[o + 2] = off.z + smooth(a.z, b.z, c.z, d.z, t);
+        // meat is thick where it starts, and frays. The others end in a stump
+        const thick =
+          s.kind % 3
+            ? 1 - 0.35 * u + 0.12 * Math.sin(j * 2.1 + i)
+            : 1.35 - 1.05 * u + 0.28 * Math.sin(j * 1.7 + i);
+        line[o + 3] = j === RAG_RINGS - 1 ? 0 : s.r * Math.max(0.15, thick);
+      }
+      this.rags.lay(i, line, RAG_RINGS);
+    }
+    this.rags.trim();
   }
 
   private drawStrands(strands: Strand[]) {

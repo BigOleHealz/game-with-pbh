@@ -57,6 +57,12 @@ const soft = (hard: number): Layer[] => [[hard > 0.5 ? 'squish' : 'wet', 1]],
     ],
     liver: (hard) => [[hard > 0.5 ? 'splat' : 'wet', 0.8]],
     kidney: soft,
+    fat: () => [['wet', 0.8, 0, 0.85]],
+    tongue: () => [['slurp', 0.6]],
+    windpipe: () => [
+      ['wet', 0.7],
+      ['crunch', 0.3, 0.01, 1.3],
+    ],
     brain: () => [
       ['chew', 0.6],
       ['wet', 0.6],

@@ -154,6 +154,7 @@ const { lp, hp, lk, cl, chp, clk, alp, alk, ahp } = attacks;
 export const vesna: ModelLook = {
   height: 350,
   sleeve: 0.14,
+  scarf: 0.052,
   carries: () => new Katana(),
   sharp: true,
   dyes: ['#7a1a44', '#ffc21a', '#ff5cb0', '#3a2a5c'],

@@ -9,6 +9,7 @@ import {
   Vector3,
 } from 'three';
 import type { PieceKind } from '../gore.ts';
+import { TISSUE, type Tissue } from './flesh.ts';
 import { rand } from './materials.ts';
 import { net } from './nets.ts';
 
@@ -20,6 +21,8 @@ interface Blob {
   tint: Tint;
   /** Carved out instead of added. */
   cut?: boolean;
+  /** Has an edge of its own, and doesn't melt into the others. */
+  hard?: boolean;
 }
 interface Shape {
   blobs: Blob[];
@@ -33,6 +36,8 @@ interface Shape {
   melt: number;
   /** 1 is wet flesh, 0 is bone. */
   soft: number;
+  /** What kind of flesh it is. */
+  of?: Tissue;
   /** Pushes the surface in and out. */
   bumps?(x: number, y: number, z: number): number;
 }
@@ -65,11 +70,11 @@ const bar = (a: P3, b: P3, ra: number, rb: number, tint: Tint, cut = false): Blo
 const tube = (p: [...P3, number][], tint: Tint, cut = false) =>
   p.slice(1).map((q, i) => bar([p[i][0], p[i][1], p[i][2]], [q[0], q[1], q[2]], p[i][3], q[3], tint, cut));
 
-const BONE = '#ead9b4',
-  RAW = '#b3122a',
-  DARK = '#3d0410',
-  FAT = '#e8c06a',
-  PINK = '#dd8078';
+const BONE = '#dccba4',
+  RAW = '#86161c',
+  DARK = '#2a0408',
+  FAT = '#dcb878',
+  PINK = '#c08c78';
 const wave = (x: number, y: number, z: number) =>
   Math.sin(x * 0.31 + Math.sin(y * 0.23) * 2) * Math.sin(y * 0.29 + z * 0.35 + 1) +
   Math.sin(z * 0.4 + x * 0.17);
@@ -81,11 +86,12 @@ const SHAPES: Record<Exclude<Organ, 'eye' | 'stone'>, Shape> = {
     cell: 2.29,
     melt: 3,
     soft: 1,
+    of: 'muscle',
     blobs: [
-      ball([1, -1, 0], [15, 14, 11], '#a3142a'),
-      bar([0, -4, 1], [4, -18, 2], 10, 4.5, '#a3142a'),
-      ball([-10, 8, 2], [8, 7.5, 7], '#7d1626'),
-      ball([10, 7, 0], [8.5, 8, 7.5], '#7d1626'),
+      ball([1, -1, 0], [15, 14, 11], '#74181c'),
+      bar([0, -4, 1], [4, -18, 2], 10, 4.5, '#74181c'),
+      ball([-10, 8, 2], [8, 7.5, 7], '#5e161c'),
+      ball([10, 7, 0], [8.5, 8, 7.5], '#5e161c'),
       ...tube(
         [
           [-1, 9, 0, 5],
@@ -93,14 +99,14 @@ const SHAPES: Record<Exclude<Organ, 'eye' | 'stone'>, Shape> = {
           [6, 24, -1, 4.4],
           [13, 20, -2, 4.2],
         ],
-        '#cf3a3c',
+        '#c08a74',
       ),
       ...tube(
         [
           [-8, 9, 1, 3.6],
           [-9, 24, 1, 3.6],
         ],
-        '#4a5596',
+        '#4e4458',
       ),
       ...tube(
         [
@@ -108,7 +114,7 @@ const SHAPES: Record<Exclude<Organ, 'eye' | 'stone'>, Shape> = {
           [-4, 18, 6, 3.6],
           [-14, 19, 5, 3.4],
         ],
-        '#5a62a0',
+        '#5e5064',
       ),
       // yellow fat along the grooves
       ...tube(
@@ -139,15 +145,15 @@ const SHAPES: Record<Exclude<Organ, 'eye' | 'stone'>, Shape> = {
     melt: 5,
     soft: 1,
     blobs: [
-      ball([-10, 1, 0], [19, 13, 8], '#6e1520'),
-      ball([14, 3, 0], [15, 8, 5.5], '#7a1a24'),
-      ball([4, -4, 1], [13, 7, 6], '#64121c'),
+      ball([-10, 1, 0], [19, 13, 8], '#4c1a14'),
+      ball([14, 3, 0], [15, 8, 5.5], '#562018'),
+      ball([4, -4, 1], [13, 7, 6], '#441510'),
       ...tube(
         [
           [-2, -6, 6, 3.4],
           [5, -12, 6, 4],
         ],
-        '#5c6b26',
+        '#5d6a2a',
       ),
       ...tube(
         [
@@ -155,7 +161,7 @@ const SHAPES: Record<Exclude<Organ, 'eye' | 'stone'>, Shape> = {
           [8, -1, 8, 2],
           [13, -5, 8, 1.6],
         ],
-        '#bf8a72',
+        '#a87c60',
       ),
     ],
     bumps: (x, y, z) => wave(x * 0.8, y, z) * 0.6,
@@ -165,16 +171,17 @@ const SHAPES: Record<Exclude<Organ, 'eye' | 'stone'>, Shape> = {
     cell: 2.43,
     melt: 4,
     soft: 1,
+    of: 'lung',
     blobs: [
-      ball([0, -5, 0], [14.5, 15, 9], '#cf7a80'),
-      ball([-1, 6, 0], [10.5, 13, 7.5], '#d88a8c'),
+      ball([0, -5, 0], [14.5, 15, 9], '#b48480'),
+      ball([-1, 6, 0], [10.5, 13, 7.5], '#be928a'),
       ...tube(
         [
           [-3, 8, 1, 3.6],
           [-7, 18, 1, 3.8],
           [-10, 26, 1, 3.8],
         ],
-        (_x, y) => (y % 3 < 1.4 ? '#f0dcc4' : '#d49a90'),
+        (_x, y) => (y % 3 < 1.4 ? '#dccab0' : '#a8685e'),
       ),
       bar([-9.5, 23, 1], [-12, 32, 1], 2.5, 2.5, DARK, true),
     ],
@@ -186,6 +193,7 @@ const SHAPES: Record<Exclude<Organ, 'eye' | 'stone'>, Shape> = {
     cell: 2.56,
     melt: 5,
     soft: 1,
+    of: 'gut',
     blobs: [
       ...tube(
         [
@@ -225,7 +233,7 @@ const SHAPES: Record<Exclude<Organ, 'eye' | 'stone'>, Shape> = {
           [-5, -3, 0, 7],
           [1, -8, 0, 6],
         ],
-        '#7c1c26',
+        '#551a18',
       ),
       ball([4, 0, 0], [5, 4.5, 4.5], FAT),
       ...tube(
@@ -234,14 +242,14 @@ const SHAPES: Record<Exclude<Organ, 'eye' | 'stone'>, Shape> = {
           [10, -5, 1, 1.9],
           [18, -7, 0, 1.6],
         ],
-        '#e2b765',
+        '#d8b680',
       ),
       ...tube(
         [
           [4, 2, 1, 1.9],
           [14, 5, 0, 1.7],
         ],
-        '#b8202e',
+        '#8c2426',
       ),
     ],
   },
@@ -250,16 +258,17 @@ const SHAPES: Record<Exclude<Organ, 'eye' | 'stone'>, Shape> = {
     cell: 2.03,
     melt: 2,
     soft: 0.8,
+    of: 'brain',
     blobs: [
-      ball([0, 7, 1], [20, 9, 12], '#d99a94'),
-      ball([0, -7, 1], [20, 9, 12], '#d99a94'),
-      ball([-15, 0, -7], [7, 9, 6], '#c17f78'),
+      ball([0, 7, 1], [20, 9, 12], '#c4a294'),
+      ball([0, -7, 1], [20, 9, 12], '#c4a294'),
+      ball([-15, 0, -7], [7, 9, 6], '#ae8474'),
       ...tube(
         [
           [-14, 0, -8, 3.6],
           [-20, 0, -12, 3],
         ],
-        '#e6b6a0',
+        '#d8bca4',
       ),
     ],
     // deep, winding folds
@@ -278,10 +287,11 @@ const SHAPES: Record<Exclude<Organ, 'eye' | 'stone'>, Shape> = {
     rough: 1,
     melt: 4,
     soft: 1,
+    of: 'muscle',
     blobs: [
       ball([-4, 0, 0], [13, 11, 8], RAW),
-      ball([7, 3, 1], [10, 8, 7], '#c4263a'),
-      ball([6, -6, 0], [8, 6, 6], '#8f1022'),
+      ball([7, 3, 1], [10, 8, 7], '#982226'),
+      ball([6, -6, 0], [8, 6, 6], '#661216'),
       ball([-5, 5, 5], [11, 6, 3.5], FAT),
       bar([8, 0, 0], [19, -3, 1], 2.2, 1.4, BONE),
     ],
@@ -293,6 +303,7 @@ const SHAPES: Record<Exclude<Organ, 'eye' | 'stone'>, Shape> = {
     rough: 1.5,
     melt: 3,
     soft: 1,
+    of: 'muscle',
     blobs: [
       ...tube(
         [
@@ -302,7 +313,7 @@ const SHAPES: Record<Exclude<Organ, 'eye' | 'stone'>, Shape> = {
           [12, 2, 0, 3.6],
           [27, -1, 0, 1.2],
         ],
-        '#bb1a30',
+        '#8c1a1e',
       ),
       ...tube(
         [
@@ -311,21 +322,21 @@ const SHAPES: Record<Exclude<Organ, 'eye' | 'stone'>, Shape> = {
           [6, 2, 1, 2.4],
           [22, 4, 0, 0.9],
         ],
-        '#9a1226',
+        '#701418',
       ),
       ...tube(
         [
           [-30, -3, 0, 0.8],
           [-20, 0, 2, 1.3],
         ],
-        '#efd9c0',
+        '#dcc8b0',
       ),
       ...tube(
         [
           [19, 1, 2, 1.3],
           [30, -2, 0, 0.7],
         ],
-        '#efd9c0',
+        '#dcc8b0',
       ),
     ],
     bumps: (x, y, z) => Math.sin(y * 2.4 + z * 2 + Math.sin(x * 0.2)) * 0.4,
@@ -336,14 +347,14 @@ const SHAPES: Record<Exclude<Organ, 'eye' | 'stone'>, Shape> = {
     melt: 3.5,
     soft: 0,
     blobs: [
-      bar([-20, 0, 0], [17, 0, 0], 4.2, 3.9, (x) => (x > 12 ? '#c98a72' : BONE)),
-      ball([-23, 5.5, 0], [6, 5.6, 5.6], '#f1e4c8'),
-      ball([-23, -5.5, 0], [6, 5.6, 5.6], '#f1e4c8'),
+      bar([-20, 0, 0], [17, 0, 0], 4.2, 3.9, (x) => (x > 12 ? '#9c5040' : BONE)),
+      ball([-23, 5.5, 0], [6, 5.6, 5.6], '#e6d9ba'),
+      ball([-23, -5.5, 0], [6, 5.6, 5.6], '#e6d9ba'),
       bar([10, 2, 0], [25, 3.5, 1], 2, 0.6, BONE),
       bar([10, -2, 1], [21, -4, 0], 2, 0.5, BONE),
       // shreds still holding on
       ball([-13, 2, 2], [6, 4, 4], RAW),
-      ball([15, 0, 0], [5, 4.4, 4.4], '#8f1022'),
+      ball([15, 0, 0], [5, 4.4, 4.4], '#661216'),
       bar([14, 0, 0], [26, 0, 0], 1.8, 2.4, DARK, true),
     ],
   },
@@ -361,7 +372,7 @@ const SHAPES: Record<Exclude<Organ, 'eye' | 'stone'>, Shape> = {
           [0, -14, 10, 3],
           [0, -23, 8, 1.6],
         ],
-        '#e2cda2',
+        '#d0bd94',
       ),
       ...[1, -1].flatMap((s) =>
         [0, 1, 2, 3].flatMap((i) => {
@@ -383,9 +394,11 @@ const SHAPES: Record<Exclude<Organ, 'eye' | 'stone'>, Shape> = {
       ),
       // flesh between them
       ...[1, -1].flatMap((s) => [
-        ball([s * 11, 13, 9.5], [8, 3.4, 2.2], RAW),
-        ball([s * 13, 2, 9], [9, 3.6, 2.4], '#8f1022'),
-        ball([s * 21, -4, 2], [2.6, 4.6, 6], RAW),
+        ball([s * 11, 13.5, 9.5], [9, 5, 1.9], RAW),
+        ball([s * 13, 3.5, 9], [11, 5, 2], '#661216'),
+        ball([s * 11, -6.5, 8.5], [8, 4.6, 1.9], RAW),
+        ball([s * 22, 4, 1.5], [2, 6, 6.5], '#661216'),
+        ball([s * 21.5, -6, 0], [2, 5, 6], RAW),
       ]),
     ],
   },
@@ -403,7 +416,7 @@ const SHAPES: Record<Exclude<Organ, 'eye' | 'stone'>, Shape> = {
           [12, 1, 0, 2.4],
           [37, -3, 0, 1.4],
         ],
-        '#a8203a',
+        '#7c1c22',
       ),
       ...Array.from({ length: 7 }, (_, i) => {
         const x = -28 + i * 9.4,
@@ -413,7 +426,7 @@ const SHAPES: Record<Exclude<Organ, 'eye' | 'stone'>, Shape> = {
           bar([x, y + 3, 0], [x - 2.5, y + 11, 0], 1.9, 1, BONE),
           bar([x, y, 3], [x - 1, y + 3, 9.5], 1.7, 1, BONE),
           bar([x, y, -3], [x - 1, y + 3, -9.5], 1.7, 1, BONE),
-          ball([x + 4.7, y, 0], [1.6, 4.4, 4.4], '#c25a60'),
+          ball([x + 4.7, y, 0], [1.6, 4.4, 4.4], '#a87468'),
         ];
       }).flat(),
     ],
@@ -444,15 +457,108 @@ const SHAPES: Record<Exclude<Organ, 'eye' | 'stone'>, Shape> = {
           [9, -8, 3, 2.3],
           [15, 1, 3, 2.2],
         ],
-        '#b8404c',
+        '#98403e',
       ),
       ...Array.from({ length: 11 }, (_, i) => {
         const a = ((i - 5) / 5) * 1.32,
           x = Math.sin(a) * 15.5,
           y = 3 - Math.cos(a) * 14;
-        return bar([x, y, 3], [x, y, i === 3 ? 4 : 7.4], 1.7, 1.35, '#f7efd8');
+        const t = bar([x, y, 3], [x * 1.02, y * 1.02, i === 3 ? 4 : 8.6], 2, 1.75, '#ece2c4');
+        return { ...t, hard: true };
       }),
       ball([-18, 11, 1], [4, 4, 3.6], RAW),
+    ],
+  },
+  tongue: {
+    box: [32, 13, 9],
+    cell: 2.03,
+    rough: 1.4,
+    melt: 4,
+    soft: 1,
+    of: 'gut',
+    blobs: [
+      ball([12, 0, 0], [15, 9, 5], '#a85c54'),
+      ball([-4, 0, 0], [13, 10, 6.5], '#9c4a46'),
+      ball([-16, 1, -1], [10, 8, 6], RAW),
+      ...tube(
+        [
+          [-20, 3, 0, 2.6],
+          [-29, 6, 1, 1],
+        ],
+        '#661216',
+      ),
+      ...tube(
+        [
+          [-20, -3, 0, 2.2],
+          [-28, -6, -1, 0.9],
+        ],
+        RAW,
+      ),
+      // the groove along its middle
+      bar([-6, 0, 7.6], [22, 0, 6], 1.7, 1, '#7c3434', true),
+    ],
+    bumps: (x, y, z) => wave(x * 2.2, y * 2.2, z * 2) * 0.22,
+  },
+  windpipe: {
+    box: [35, 13, 9],
+    cell: 1.9,
+    rough: 1.5,
+    melt: 1.6,
+    soft: 1,
+    blobs: [
+      // rings of gristle, and what holds them together
+      ...tube(
+        [
+          [-24, 1, 0, 5],
+          [0, -1, 0, 5],
+          [18, 1, 0, 4.8],
+        ],
+        (x) => (Math.abs((((x + 60) % 6) - 3) / 3) > 0.42 ? '#d8cbb0' : '#8c4640'),
+      ),
+      ...tube(
+        [
+          [18, 1, 0, 3.8],
+          [31, 9, 0, 3],
+        ],
+        (x) => (x > 30 ? DARK : '#a8706a'),
+      ),
+      ...tube(
+        [
+          [18, 1, 0, 3.8],
+          [31, -7, 1, 2.8],
+        ],
+        (x) => (x > 30 ? DARK : '#a8706a'),
+      ),
+      ball([-26, 1, 1.5], [5, 6.6, 6], '#cdbd9c'),
+      ...tube(
+        [
+          [-20, 5, -1, 1.8],
+          [0, 5.4, -1, 1.5],
+          [15, 6, 1, 0.8],
+        ],
+        RAW,
+      ),
+      bar([-36, 1, 1.5], [-22, 1, 1], 3, 2.2, DARK, true),
+    ],
+    bumps: (x) => (x < 16 ? Math.cos(((x + 60) / 6) * Math.PI * 2) * 0.35 : 0),
+  },
+  fat: {
+    box: [22, 17, 10],
+    cell: 2.29,
+    rough: 1.4,
+    melt: 1.4,
+    soft: 1,
+    blobs: [
+      ...Array.from({ length: 11 }, (_, i) => {
+        const a = i * 2.4,
+          r = 4 + i * 1.05;
+        return ball(
+          [Math.cos(a) * r * 1.2, Math.sin(a) * r * 0.85, (rand(i + 4) - 0.5) * 4],
+          [5.4 + rand(i) * 2, 5 + rand(i + 20) * 1.6, 5],
+          i % 3 ? '#d9b26c' : '#e0c48c',
+        );
+      }),
+      ball([-3, -2, 4.6], [9, 5, 2.4], '#8c2a26'),
     ],
   },
   // one bone of a backbone that still hangs together
@@ -477,7 +583,7 @@ const SHAPES: Record<Exclude<Organ, 'eye' | 'stone'>, Shape> = {
     blobs: [
       ball([-1, 9, 0], [22, 20, 21], BONE),
       ball([7, -4, 5], [14, 12, 14], BONE),
-      ball([6, -19, 6], [11, 5.5, 10], (_, y) => (y < -20 ? '#c98a72' : BONE)),
+      ball([6, -19, 6], [11, 5.5, 10], (_, y) => (y < -20 ? '#9c5040' : BONE)),
       ball([-12, -8, 4], [6, 10, 7], RAW),
       ball([1, 5, 20], [6.6, 6.4, 8], DARK, true),
       ball([17, 5, 14], [6, 6.4, 8], DARK, true),
@@ -492,7 +598,7 @@ const SHAPES: Record<Exclude<Organ, 'eye' | 'stone'>, Shape> = {
     melt: 1.4,
     soft: 0,
     blobs: [
-      ball([0, 3, 0], [3.8, 3.6, 3], '#f7efd8'),
+      ball([0, 3, 0], [3.8, 3.6, 3], '#ece2c4'),
       bar([-1.8, 1, 0], [-2.6, -7, 0], 1.7, 0.7, '#e0b890'),
       bar([1.8, 1, 0], [2.4, -6, 0], 1.7, 0.7, '#d08a78'),
       ball([0, 7.4, 0], [2, 1.4, 1.4], '#cdb48a', true),
@@ -501,14 +607,14 @@ const SHAPES: Record<Exclude<Organ, 'eye' | 'stone'>, Shape> = {
 };
 
 /** Turn a shape into triangles. */
-function mesh({ blobs, box, cell, melt, soft, bumps }: Shape): BufferGeometry {
+function mesh({ blobs, box, cell, melt, soft, of = 'organ', bumps }: Shape): BufferGeometry {
   const add = blobs.filter((b) => !b.cut),
     cut = blobs.filter((b) => b.cut);
   const dist = (x: number, y: number, z: number) => {
     let d = 1e9;
     for (const b of add) {
       const e = b.d(x, y, z),
-        h = Math.max(0, melt - Math.abs(d - e)) / melt;
+        h = b.hard ? 0 : Math.max(0, melt - Math.abs(d - e)) / melt;
       d = Math.min(d, e) - h * h * melt * 0.25;
     }
     if (bumps && d < 4) d += bumps(x, y, z);
@@ -533,6 +639,7 @@ function mesh({ blobs, box, cell, melt, soft, bumps }: Shape): BufferGeometry {
   const { position: pos, index } = net(grid, [nx, ny, nz], [at(0, nx), at(0, ny), at(0, nz)], cell),
     nor: number[] = [],
     col: number[] = [],
+    open: number[] = [],
     n = new Vector3(),
     c = new Color(),
     E = cell * 0.4;
@@ -544,6 +651,14 @@ function mesh({ blobs, box, cell, melt, soft, bumps }: Shape): BufferGeometry {
       dist(X, Y, Z + E) - dist(X, Y, Z - E),
     ).normalize();
     nor.push(n.x, n.y, n.z);
+    // down in a fold, there is something else just outside
+    open.push(
+      [2.5, 6].reduce(
+        (s, h) =>
+          s + 0.5 * Math.min(1, Math.max(0, dist(X + n.x * h, Y + n.y * h, Z + n.z * h) / (h * 0.85))),
+        0,
+      ),
+    );
     // the nearest blobs colour it
     c.setRGB(0, 0, 0);
     let sum = 0;
@@ -564,16 +679,22 @@ function mesh({ blobs, box, cell, melt, soft, bumps }: Shape): BufferGeometry {
   g.setAttribute('normal', new Float32BufferAttribute(nor, 3));
   g.setAttribute('color', new Float32BufferAttribute(col, 3));
   g.setIndex(index);
-  return finish(g, soft);
+  return finish(g, soft, of, open);
 }
 
-/** What the flesh material in gore3d.ts also wants to know: the place on the shape at rest, and how soft it is. */
-function finish(g: BufferGeometry, soft: number) {
+/** What the flesh material also wants to know: the place on the shape at rest, and what it is made of. */
+function finish(g: BufferGeometry, soft: number, of: Tissue = 'organ', open?: number[]) {
   g.deleteAttribute('uv');
   const n = g.attributes.position.count;
   if (!g.index) g.setIndex(Array.from({ length: n }, (_, i) => i));
   g.setAttribute('rest', g.attributes.position.clone());
-  g.setAttribute('soft', new Float32BufferAttribute(new Float32Array(n).fill(soft), 1));
+  g.setAttribute(
+    'made',
+    new Float32BufferAttribute(
+      Array.from({ length: n }, (_, i) => [soft, TISSUE[of], open?.[i] ?? 1]).flat(),
+      3,
+    ),
+  );
   return g;
 }
 
