@@ -40,8 +40,10 @@ export const dusty: Basics = {
   // hands on the floor, both spurs in the air
   chp: {
     wind: [64, -20, 40, 20, 30, 10, ...CROUCH, 0, 0],
-    hit: [-74, 40, -34, -20, -20, -8, 146, 152, 128, 120, 0, 0],
+    hit: [-46, 26, -34, -14, -22, -4, 146, 152, 128, 120, 0, 0],
     still: true,
+    props: true,
+    hop: 30,
     hands: 'splay',
   },
   clk: {

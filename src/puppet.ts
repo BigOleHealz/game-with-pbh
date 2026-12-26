@@ -494,6 +494,8 @@ export interface Shot3 {
   aura: number;
   /** What the near and far hands hold: a place in the world (y down), and how firmly from 0 to 1. */
   hands?: { x: number; y: number; z: number; k: number }[];
+  /** Hands that would go into the floor lie flat on it. */
+  props?: boolean;
   /** Where the near and far feet stand, as src/footwork.ts has it. */
   feet?: readonly Foot[];
   /** How much of a turn from facing the other way is still to come: 1 is all of it. */
@@ -554,6 +556,8 @@ const X = new Vector3(1, 0, 0),
   DOWN = new Vector3(0, -1, 0);
 const rot = (axis: Vector3, deg: number) => new Quaternion().setFromAxisAngle(axis, deg * rad);
 /** 0 below a, 1 above b, and smooth between them. */
+/** How high a wrist is above the floor when the hand lies flat on it, in model units. */
+const WRIST = 0.03;
 const ease = (a: number, b: number, v: number) => {
   const t = clamp((v - a) / (b - a));
   return t * t * (3 - 2 * t);
@@ -709,7 +713,7 @@ export class Puppet {
     this.far = far;
     const kind = surface && reader(surface.kind),
       colour = surface && reader(map);
-    if (kind && colour) cover(this.geometry, kind, colour);
+    if (kind && colour) for (const g of [this.geometry, far]) cover(g, kind, colour);
     if (colour) for (const g of [this.geometry, far]) trim(g, colour);
     if (own.belt) for (const g of [this.geometry, far]) tuck(g, own.belt[1]);
     if (kind && own.horn) layDown([this.geometry, far], own.horn, kind);
@@ -1413,18 +1417,11 @@ export class Puppet {
       [out, out2]: readonly [number, number],
       turn: number,
       hand?: { x: number; y: number; z: number; k: number },
+      tip = end === 'hand' ? 'palm' : end,
     ) => {
       const twist = facing(turn),
         [fixA, fixB] = hand?.k
-          ? reach(
-              [up + n, lo + n, (end === 'hand' ? 'palm' : end) + n],
-              hand,
-              a,
-              b,
-              from,
-              [out, out2],
-              end === 'hand' ? 0 : 0.3,
-            )
+          ? reach([up + n, lo + n, tip + n], hand, a, b, from, [out, out2], end === 'hand' ? 0 : 0.3)
           : [still, still];
       const top = chain(fixA, all, rot(Z, s * a), rot(X, out), twist, this.hang(up + n, lo + n));
       this.place(up + n, this.follow(from, up + n), top);
@@ -1468,7 +1465,31 @@ export class Puppet {
         held = { x: at.x, y: -at.y, z: at.z, k: holds };
       }
       const [up, fore] = o.flare?.slice(i - 2, i) ?? [9, 3.6],
-        q = limb(n, 'uarm', 'farm', 'hand', p[i], p[i + 1], 'chest', [z * up, z * fore], chestTurn, held);
+        // where the wrist would end up, and how flat that puts the hand
+        way = (a: number, out: number) =>
+          DOWN.clone().applyQuaternion(chain(all, rot(Z, s * a), rot(X, out))),
+        wrist =
+          o.props && !held?.k
+            ? this.follow('chest', 'uarm' + n)
+                .addScaledVector(way(p[i], z * up), this.length('uarm' + n, 'farm' + n))
+                .addScaledVector(way(p[i + 1], z * fore), this.length('farm' + n, 'hand' + n))
+            : null,
+        high = WRIST * this.scale,
+        flat = wrist ? 1 - ease(high, high * 3, wrist.y) : 0;
+      if (wrist && wrist.y < high) held = { x: wrist.x, y: -high, z: wrist.z, k: 1 };
+      const q = limb(
+        n,
+        'uarm',
+        'farm',
+        'hand',
+        p[i],
+        p[i + 1],
+        'chest',
+        [z * up, z * fore],
+        chestTurn,
+        held,
+        wrist ? 'hand' : 'palm',
+      );
       const top = this.shareOut('uarm' + n, 'farm' + n, chestQ, q[0]);
       if ('uarm3' + n in this.index) {
         // an arm can go past straight up, from where the shortest way back to the chest is the wrong way round
@@ -1489,7 +1510,12 @@ export class Puppet {
             .normalize();
         this.forearm(n, q[0], q[1], over * (1 - holds) + twisted(q[1], own, axis) * holds);
         this.wrist[n].slerp(own, holds);
-      } else this.forearm(n, q[0], q[1], over);
+      } else this.forearm(n, q[0], q[1], over * (1 - flat));
+      if (flat) {
+        // bent back at the wrist until the palm is down
+        const palm = this.built[n].palm.clone().applyQuaternion(this.wrist[n]);
+        this.wrist[n].premultiply(still.clone().slerp(new Quaternion().setFromUnitVectors(palm, DOWN), flat));
+      }
       this.grasp(n, o.hold[i === 2 ? 0 : 1]);
       if (armed && i === 2) {
         const hand = this.mats[this.index['hand' + n]];

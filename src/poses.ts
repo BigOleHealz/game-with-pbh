@@ -16,6 +16,8 @@ export type Atk = {
   hands?: Shape | [near: Shape, far: Shape];
   /** They run into it: their feet go on taking steps for as long as it lasts. */
   run?: boolean;
+  /** They hold themselves up on their hands: those lie flat on the floor, however low the pose puts them. */
+  props?: boolean;
   /** How far it takes them off the floor, for the look of it only. In world units. */
   hop?: number;
   /** On the way back from it, for whoever ends up on the floor: poses, each with the frame after the contact that it

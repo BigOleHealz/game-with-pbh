@@ -16,6 +16,7 @@ test('only skin well inside a sleeve is dressed', () => {
     'uv',
     new BufferAttribute(new Float32Array(parts.flatMap((p) => [p === 7 ? 0.75 : 0.25, 0.5])), 2),
   );
+  body.setIndex([4, 5, 6]);
   const done = dress(
     body,
     (u, _, channel) => (channel === 0 && u > 0.5 ? 1 : 0),
@@ -25,6 +26,11 @@ test('only skin well inside a sleeve is dressed', () => {
   assert.deepEqual(
     [4, 5, 6, 7].map((v) => body.attributes.uv.getX(v)),
     [0.25, 0.75, 0.75, 0.75],
+  );
+  // a triangle that is partly dressed has no stripes, and the skin next to it keeps its own
+  assert.deepEqual(
+    [0, 1, 2].map((i) => body.attributes.uv.getX(body.index!.getX(i))),
+    [0.25, 0.25, 0.25],
   );
 });
 
