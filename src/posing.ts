@@ -66,13 +66,27 @@ function meeting(game: Game, i: 0 | 1): Spot | null {
   };
 }
 
+/** Ticks for which each fighter is on the title screen, one after another. */
+const STAR = 330;
+const star = (game: Game) => ROSTER[Math.floor(game.t / STAR) % ROSTER.length];
+/** Whoever is on the title stands to the right of the menu, looking at it. */
+function starring(game: Game, i: 0 | 1): Spot | null {
+  return i ? { ch: star(game), alt: false, x: 210, face: -1, turn: 0, act: 'taunt' } : null;
+}
+
+/** Who stands on side i of the screen that is up. */
+const SPOTS: Partial<Record<Game['screen'], (game: Game, i: 0 | 1) => Spot | null>> = {
+  title: starring,
+  select: chosen,
+  versus: meeting,
+};
 /** Whether the screen that is up shows fighters off, instead of a fight. */
-export const posing = (game: Game) => game.screen === 'select' || game.screen === 'versus';
+export const posing = (game: Game) => game.screen in SPOTS;
 
 /** One tick of standing there. The rules of the fight don't move. */
 export function pose(game: Game) {
   for (const i of [0, 1] as const) {
-    const s = game.screen === 'versus' ? meeting(game, i) : chosen(game, i),
+    const s = SPOTS[game.screen]!(game, i),
       f = game.sim.f[i];
     f.hidden = !s;
     if (!s) continue;
@@ -81,8 +95,10 @@ export function pose(game: Game) {
     Object.assign(f, { x: s.x, y: 0, face: s.face });
     f.t++;
     v.warp.turn = s.turn;
-    v.rim = P_COL[i];
-    if (v.show?.act !== s.act) v.show = { act: s.act, t: 0 };
+    // the colour of the player, once there is one
+    v.rim = game.screen === 'title' ? undefined : P_COL[i];
+    if (v.show?.act !== s.act || (game.screen === 'title' && game.t % STAR === 0))
+      v.show = { act: s.act, t: 0 };
     else v.show.t++;
   }
 }
@@ -90,6 +106,7 @@ export function pose(game: Game) {
 /** Where the camera is while they do. */
 export function stands(game: Game): Aim {
   if (game.screen === 'versus') return meets(game);
+  if (game.screen === 'title') return stars(game);
   return {
     x: Math.sin(game.t * 0.007) * 6,
     zoom: 1.54,
@@ -99,6 +116,23 @@ export function stands(game: Game): Aim {
     roll: 0,
     cut: false,
     ease: 0.16,
+  };
+}
+/** Low, close and slowly around them, a little differently each time. */
+function stars(game: Game): Aim {
+  const t = game.t % STAR,
+    k = t / STAR,
+    way = Math.floor(game.t / STAR) % 2 ? 1 : -1,
+    tall = CHARS[star(game)].height;
+  return {
+    x: 210 - tall * 0.4,
+    zoom: (300 / tall) * (2.45 + 0.35 * k),
+    h: tall * (0.68 + 0.03 * k),
+    orbit: -0.38 + way * (0.16 - 0.32 * k),
+    rise: -80,
+    roll: 0,
+    cut: t <= 1,
+    ease: 1,
   };
 }
 function meets(game: Game): Aim {

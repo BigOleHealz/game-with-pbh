@@ -1360,7 +1360,9 @@ export class Game {
           ? 0.5
           : 0
         : posing(this)
-          ? 0.55
+          ? this.screen === 'title'
+            ? 0.3
+            : 0.55
           : ult || this.cineT > 0
             ? 0.4
             : 0) -
@@ -1368,7 +1370,9 @@ export class Game {
       0.14;
     const lit = posing(this) && !(this.screen === 'versus' && shotAt(this.bill!.n) === 2);
     p.show += ((lit ? 1 : 0) - p.show) * 0.2;
-    p.lime = p.lime.map((v, i) => v + ((lit && !s.f[i].hidden ? 1 : 0) - v) * 0.15) as [number, number];
+    p.lime = p.lime.map(
+      (v, i) => v + ((lit && this.screen !== 'title' && !s.f[i].hidden ? 1 : 0) - v) * 0.15,
+    ) as [number, number];
     // the world turns the colour of whoever's ultimate this is
     if (ult) p.dye = ult.cut.dye;
     p.wash += ((ult?.cut.wash ?? 0) - p.wash) * 0.16;
