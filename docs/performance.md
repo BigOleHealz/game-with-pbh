@@ -67,9 +67,10 @@ The game is ready to play 1.4 seconds after opening it from this computer. Since
 ## What keeps it fast
 
 - Everything that piles up has a limit: loose organs, ropes of guts, drops, strands and stains. See the constants at the top of `src/fx.ts` and `src/gore.ts`.
-- A body is cut up from a single picture that is read back once. The first picture of a fighter takes about 60 ms, so `Fx.rehearse` takes it before the fight starts.
 - A 3D body is cut up by a worker (`src/world/carver.ts`) as soon as the fighters are chosen, for every way this pair can kill each other. So is the skeleton for the inside view. Cutting it in the game itself would take 70 to 330 ms. If a skeleton isn't ready yet, the scene goes on without the inside view.
 - Most of a severed part uses the fighter's own vertices and textures. Only what a cut goes through is new.
+- The depth of the main picture never leaves the graphics chip (`pic` in `src/world/world.ts`). Set `resolveDepthBuffer` and `storeMultisampledDepthBuffer` to false on any new target with `samples` whose depth nobody reads.
+- The sheet for 2D effects is only sent and laid over the picture when something has been drawn on it (`Sheet` in `src/world/cards.ts`), and ropes and strings of blood only up to the last one there is (`Tubes.trim` in `src/world/gore3d.ts`).
 - Loose organs have two shapes. The simple one is shown unless the camera comes close (`CLOSE` in `src/world/gore3d.ts`). Ribs and chunks of meat keep all their triangles.
 - Random numbers and small cells in skin, fur and flesh are looked up in small 3D textures (`src/noise.ts`). Only cells a few pixels wide come from there. Bigger ones would show how coarse it is.
 - Streaks in hair and fur are worked out once per pixel, and not again for every lamp (`src/surface.ts`).
