@@ -458,7 +458,7 @@ const haloCut: Cut = {
       },
     ],
     cues: [
-      [12, (q) => q.cry('foe', 'whimper')],
+      [4, (q) => q.cry('foe', 'whimper')],
       [
         BUMP,
         (q) => {
@@ -475,7 +475,7 @@ const haloCut: Cut = {
       ...times([60, 70, 78, 85, 91, 96, 100], (q, i) =>
         q.snd.play([['whoosh', 0.35 + i * 0.07], ...(i > 2 ? [['clink', 0.12 * i] as Layer] : [])]),
       ),
-      build(64, PASS),
+      build(74, PASS),
       [86, (q) => q.cry('foe', 'plea')],
       [
         THROW,
@@ -958,8 +958,8 @@ const spareRibs: Cut = {
         ]);
         if (i === 1) q.hang();
         if (i === 3) q.fx.gutSpill(q.gut.x, q.gut.y, q.dir, 1);
-        if (i < 7)
-          q.cry('foe', (['yell', 'scream', 'shriek', 'choke', 'scream', 'gurgle', 'whimper'] as const)[i]);
+        // every other one, or none of them would get further than the first breath
+        if (i < 7 && i % 2 === 0) q.cry('foe', (['yell', 'shriek', 'scream', 'gurgle'] as const)[i / 2]);
       }),
       // teeth, all the time
       ...times([71, 81, 90, 98, 106, 114, 122, 129], (q, i) => q.snd.play([[i % 2 ? 'chew' : 'grind', 0.5]])),
@@ -1535,7 +1535,7 @@ const wurst: Cut = {
           q.shake(26);
         },
       ],
-      [IN - 10, (q) => q.cry('foe', 'scream')],
+      [IN - 20, (q) => q.cry('foe', 'scream')],
       [
         IN,
         (q) => {
@@ -1553,7 +1553,7 @@ const wurst: Cut = {
           q.snd.hush(0.5);
         },
       ],
-      [IN + 20, (q) => q.cry('foe', 'laugh')],
+      [IN + 8, (q) => q.cry('foe', 'laugh')],
       [TURNS[0] - 12, (q) => q.snd.play([['winch', 0.7]])],
       build(TURNS[0] - 8, UNDER),
       ...times(TURNS, (q, i) => {
@@ -1581,7 +1581,7 @@ const wurst: Cut = {
           )[i % 3],
           at,
         );
-        if (i < 6) q.cry('foe', (['scream', 'shriek', 'yell', 'scream', 'shriek', 'gurgle'] as const)[i]);
+        if (i < 6 && i % 2 === 0) q.cry('foe', (['scream', 'shriek', 'gurgle'] as const)[i / 2]);
         for (const s of [1, -1]) q.fx.blood(at.x, at.y, s, 12 + i * 2, 0.8, 1.6);
         q.fx.gore.spill(at.x, at.y - 10, i % 2 ? 1 : -1, 2, 1.1, [
           (['bone', 'kidney', 'liver', 'stomach', 'lung', 'ribs', 'heart'] as const)[i],

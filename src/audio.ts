@@ -15,6 +15,52 @@ type Note = [number, number];
 /** A sound, how loud, and how many seconds after the hit. */
 export type Layer = [sound: Foley, volume: number, after?: number];
 
+/** What each kind of piece sounds like on the floor, by how hard it lands, from 0 to 1. */
+const soft = (hard: number): Layer[] => [[hard > 0.5 ? 'squish' : 'wet', 1]],
+  LANDS: Record<PieceKind, (hard: number) => Layer[]> = {
+    body: () => [
+      ['fall', 1.7],
+      ['squish', 1, 0.02],
+    ],
+    stone: () => [['crack', 0.8]],
+    tooth: () => [['teeth', 0.7]],
+    bone: () => [
+      ['crack', 0.8],
+      ['wet', 0.5, 0.01],
+    ],
+    jaw: () => [
+      ['crack', 0.7],
+      ['teeth', 0.6, 0.03],
+    ],
+    spine: () => [
+      ['spine', 0.7],
+      ['wet', 0.4, 0.01],
+    ],
+    ribs: () => [
+      ['crunch', 0.7],
+      ['wet', 0.4, 0.02],
+    ],
+    // some are full of something, some of air, and an eye just goes
+    heart: () => [
+      ['squish', 0.9],
+      ['pop', 0.4, 0.01],
+    ],
+    stomach: (hard) => [['slurp', 0.6], ...(hard > 0.5 ? ([['splat', 0.5]] as Layer[]) : [])],
+    lung: () => [
+      ['wet', 0.9],
+      ['stretch', 0.4, 0.02],
+    ],
+    liver: (hard) => [[hard > 0.5 ? 'splat' : 'wet', 0.8]],
+    kidney: soft,
+    brain: () => [
+      ['chew', 0.6],
+      ['wet', 0.6],
+    ],
+    eye: () => [['pop', 0.9]],
+    meat: soft,
+    strip: () => [['wet', 1]],
+  };
+
 const BLUNT: Record<Power, Layer[]> = {
   light: [
     ['smack', 0.8],
@@ -563,21 +609,15 @@ export class Sound {
       v = 0.12 + 0.3 * hard;
     if (t - this.landed < 0.045) return; // it rains sometimes
     this.landed = t;
-    this.play(
-      kind === 'tooth'
-        ? [['teeth', v * 0.7]]
-        : kind === 'bone' || kind === 'spine' || kind === 'jaw' || kind === 'ribs'
-          ? [
-              ['crack', v * 0.8],
-              ['wet', v * 0.5, 0.01],
-            ]
-          : kind === 'body'
-            ? [
-                ['fall', v * 1.7],
-                ['squish', v, 0.02],
-              ]
-            : [[hard > 0.5 ? 'squish' : 'wet', v]],
-    );
+    this.play(LANDS[kind](hard).map(([s, k, after = 0]): Layer => [s, v * k, after]));
+  }
+  /** Everything that was in somebody, coming out at once. */
+  spill() {
+    this.play([
+      ['gush', 0.9],
+      ['splat', 0.8, 0.03],
+      ['slurp', 0.6, 0.12],
+    ]);
   }
   /** The music holds its breath for this many seconds. */
   hush(seconds: number) {
