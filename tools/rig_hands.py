@@ -263,3 +263,21 @@ class Hand:
         root = knuckle * 0.42 + self.wrist * [self.s, 1, 1] * 0.58
         root[1] = knuckle[1] * 0.6 + self.wrist[1] * 0.4
         self.J[0] = [root, knuckle, knuckle + (end - knuckle) * 0.5, end]
+
+
+class Hoof:
+    """What a hand is to someone with hooves: all of it goes with the wrist. It gets fingers in name only, side by side, so
+    that the skeleton is everyone's and the game can tell which way the hand lies."""
+
+    def __init__(self, P, s, wrist, tip, wide):
+        self.s, self.wrist, self.F = s, wrist, np.empty((0, 3), int)
+        a, b = wrist * [s, 1, 1], tip * [s, 1, 1]
+        ahead = np.array([0, -1.0, 0])  # the thumb's side is the front
+        out = lambda k, t: a + (b - a) * t + ahead * wide * k
+        self.J = {i: [out(k, t) for t in (0.5, 0.68, 0.84, 1)] for i, k in enumerate((1.0, 0.6, 0.2, -0.2, -0.6))}
+
+    def cut_label(self, q):
+        return np.full(len(q), -1)
+
+    def label(self, q):
+        return np.ones(len(q), int)

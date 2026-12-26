@@ -4,6 +4,7 @@ import { BufferAttribute, BufferGeometry } from 'three';
 import { BROUGHT } from './brought.ts';
 import { entrails, hog, offal, severed } from './butchery.ts';
 import { bigFace, horse, jackHead, popcorn } from './fairground.ts';
+import { pigLegShape, pigShape, pigWingShape } from './piglets.ts';
 import { boards, texture, tiles, type Rock } from './materials.ts';
 import { fishShape, headShape, lanternShape, poleShape } from './oddments.ts';
 
@@ -27,6 +28,10 @@ export const PARTS = {
   lantern: lanternShape,
   head: headShape,
   fish: fishShape,
+  /** The boss's flock. */
+  pig: pigShape,
+  pigLeg: pigLegShape,
+  pigWing: pigWingShape,
   /** What finishers bring along. */
   ...BROUGHT,
 };

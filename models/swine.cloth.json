@@ -1,0 +1,7 @@
+{
+ "parts": [
+  {"name": "ear", "kind": "soft", "mirror": true, "box": {"up": [0.6, 1.1], "side": [0.24, 0.6], "front": [-0.2, 0.5]}, "axis": [[0.24, 0.92, 0.08], [0.4, 0.74, 0.27]], "links": 2, "free": 0.3, "fade": 0.05, "stiff": 0.12, "drag": 0.05, "limit": 34, "weight": 0.3},
+  {"name": "wing", "kind": "soft", "mirror": true, "box": {"up": [0.1, 1.0], "side": [0.12, 0.95], "front": [-0.75, -0.3]}, "axis": [[0.14, 0.36, -0.28], [0.55, 0.62, -0.5]], "links": 2, "free": 0.1, "fade": 0.05, "stiff": 0.22, "drag": 0.05, "limit": 30, "weight": 0.1},
+  {"name": "belly", "kind": "soft", "box": {"up": [-0.36, 0.22], "side": [-0.42, 0.42], "front": [0.2, 0.8]}, "axis": [[0, 0.02, 0.12], [0, -0.1, 0.52]], "links": 1, "free": 0.05, "fade": 0.25, "stiff": 0.3, "drag": 0.04, "limit": 7, "weight": 0.5}
+ ]
+}

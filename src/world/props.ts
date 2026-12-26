@@ -77,6 +77,9 @@ const SHAPES = {
     return [dye(new ShapeGeometry(s).rotateX(-Math.PI / 2).scale(1, 1, 0.6), '#ff5a14')];
   },
   ...CRITTERS,
+  pig: () => [part('pig')],
+  pigLeg: () => [part('pigLeg')],
+  pigWing: () => [part('pigWing')],
 } satisfies Record<string, () => BufferGeometry[]>;
 export type PropId = keyof typeof SHAPES | keyof typeof BROUGHT;
 

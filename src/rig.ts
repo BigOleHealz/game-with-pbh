@@ -5,7 +5,6 @@ import type { MoveId } from './moves.ts';
 import type { Atk, Pose } from './poses.ts';
 import type { Actor } from './puppet.ts';
 import type { Butcher } from './world/remains.ts';
-import type { Proj } from './sim.ts';
 import type { Show } from './ultimates/show.ts';
 
 export interface Pt {
@@ -235,6 +234,8 @@ export interface Look {
   drawBody?(v: FighterView, c: C2): void;
   /** A new 3D figure of this fighter for a three.js scene. Only looks made from a model have one. */
   actor?(): Actor;
+  /** Screen pixels per world unit from which that figure gets all its triangles, if not as for everyone. */
+  close?: number;
   /** Whoever cuts that figure into pieces. */
   butcher?(): Butcher;
   /** Pose that figure as this fighter is now. */
@@ -250,8 +251,6 @@ export interface Look {
   drawFront?(v: FighterView, c: C2): void;
   /** Over everything: shoulder armour. */
   drawTop?(v: FighterView, c: C2): void;
-  /** The projectile, flying towards +x. */
-  drawShot?(c: C2, p: Palette, t: number, shot: Pick<Proj, 'mv' | 't'>): void;
 }
 
 /** Quick strokes and fills from SVG path strings, for faces. */
