@@ -111,3 +111,92 @@ export function comb(
     },
   };
 }
+
+/** How far around a horn the head is looked at to tell its shape, and how far from its foot anything is moved. */
+const WIDE = 0.07,
+  REACH = 0.055,
+  /** Locks this high stay. Of what stands out further, this much is left. */
+  LOCK = 0.005,
+  LEFT = 0.1;
+
+/** A scan can leave a tuft of hair standing off a head like a horn. This lays the one whose foot is `at` down on the
+ *  head, before any strands grow on it. Every one of `bodies` is the same head, near or far. */
+export function layDown(bodies: BufferGeometry[], at: readonly [number, number, number], kind: Look) {
+  const foot = new Vector3(...at),
+    up = new Vector3(),
+    p = new Vector3();
+  const near = bodies.map(({ attributes: { position, normal, uv, _part } }, i) => {
+    const all: number[] = [];
+    for (let v = 0; v < position.count; v++) {
+      if (_part.getX(v) !== 0 || p.fromBufferAttribute(position, v).distanceTo(foot) > WIDE) continue;
+      // not everything on a horn is marked as hair, but it never is skin
+      if (kind(uv.getX(v), uv.getY(v), 0) > 0.5) continue;
+      all.push(v);
+      if (!i) up.add(p.fromBufferAttribute(normal, v));
+    }
+    return all;
+  });
+  if (near[0].length < 30) return;
+  up.normalize();
+  const x = new Vector3().crossVectors(up, new Vector3(0, 0, 1)).normalize(),
+    y = new Vector3().crossVectors(up, x),
+    /** Where a vertex is, seen from the foot, in units in which the numbers stay close to 1. */
+    seen = (body: BufferGeometry, v: number) => {
+      p.fromBufferAttribute(body.attributes.position, v).sub(foot).divideScalar(WIDE);
+      return [p.dot(x), p.dot(y), p.dot(up)] as const;
+    },
+    row = (a: number, b: number) => [1, a, b, a * a, a * b, b * b];
+  // the head is a smooth dome, and whatever is far from it counts for little
+  const dots = near[0].map((v) => seen(bodies[0], v)),
+    rows = dots.map(([a, b]) => row(a, b));
+  let dome = [0, 0, 0, 0, 0, 0];
+  const height = (r: number[]) => r.reduce((sum, n, i) => sum + n * dome[i], 0),
+    weights = dots.map(() => 1);
+  for (let k = 0; k < 20; k++) {
+    dome = solve(
+      rows[0].map((_, i) => [
+        ...rows[0].map((_, j) =>
+          rows.reduce((sum, r, n) => sum + weights[n] * r[i] * r[j], i === j ? 1e-6 : 0),
+        ),
+        rows.reduce((sum, r, n) => sum + weights[n] * r[i] * dots[n][2], 0),
+      ]),
+    );
+    rows.forEach((r, n) => (weights[n] = 1 / (1 + (((dots[n][2] - height(r)) * WIDE) / 0.004) ** 2)));
+  }
+  bodies.forEach((body, i) => {
+    const { position, normal } = body.attributes;
+    for (const v of near[i]) {
+      const [a, b, h] = seen(body, v),
+        over = (h - height(row(a, b))) * WIDE - LOCK;
+      if (over <= 0 || Math.hypot(a, b) * WIDE > REACH) continue;
+      p.fromBufferAttribute(position, v).addScaledVector(up, -over * (1 - LEFT));
+      position.setXYZ(v, p.x, p.y, p.z);
+      const slope = new Vector3()
+        .copy(up)
+        .addScaledVector(x, -(dome[1] + 2 * dome[3] * a + dome[4] * b))
+        .addScaledVector(y, -(dome[2] + dome[4] * a + 2 * dome[5] * b))
+        .normalize();
+      p.fromBufferAttribute(normal, v)
+        .lerp(slope, Math.min(over / LOCK, 1) * 0.9)
+        .normalize();
+      normal.setXYZ(v, p.x, p.y, p.z);
+    }
+    position.needsUpdate = normal.needsUpdate = true;
+  });
+}
+
+/** Solves equations, each a list of factors with what they add up to behind them. */
+function solve(m: number[][]) {
+  const n = m.length;
+  for (let i = 0; i < n; i++) {
+    let best = i;
+    for (let r = i + 1; r < n; r++) if (Math.abs(m[r][i]) > Math.abs(m[best][i])) best = r;
+    [m[i], m[best]] = [m[best], m[i]];
+    for (let r = 0; r < n; r++) {
+      if (r === i) continue;
+      const by = m[r][i] / m[i][i];
+      for (let c = i; c <= n; c++) m[r][c] -= by * m[i][c];
+    }
+  }
+  return m.map((r, i) => r[n] / r[i]);
+}

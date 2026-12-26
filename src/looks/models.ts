@@ -324,6 +324,7 @@ export const MODELS = {
     sleeve: 0.36,
     hands: 'bare',
     hair: 'short',
+    horn: [-0.043, 0.9, -0.08],
     basics: basics.stache,
     own: basics.specials.stache,
     acting: acts.stache.acting,

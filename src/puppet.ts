@@ -49,7 +49,7 @@ import { screen } from './world/screen.ts';
 import { GUARD, POINT, type Carried } from './world/katana.ts';
 import type { Flown, Worn } from './world/regalia.ts';
 import { dress as cover } from './world/covered.ts';
-import { comb } from './world/comb.ts';
+import { comb, layDown } from './world/comb.ts';
 import { chart, fingers, fingersPars, type Digit } from './world/fingers.ts';
 import { reader, strands, thin } from './world/strands.ts';
 import { swiftMaterial } from './world/swift.ts';
@@ -84,7 +84,7 @@ interface Features {
   tips: Record<'L' | 'R', [number, number, number][]>;
 }
 /** What a fighter's look says about their body. */
-type Own = Pick<ModelLook, 'hands' | 'hair' | 'plate'>;
+type Own = Pick<ModelLook, 'hands' | 'hair' | 'horn' | 'plate'>;
 /** What tools/loosen.py writes down. */
 interface Loose {
   /** How many numbers at the start of each list of triangles close up the body as it was before anything was cut loose. */
@@ -707,6 +707,7 @@ export class Puppet {
     const kind = surface && reader(surface.kind),
       colour = surface && reader(map);
     if (kind && colour) cover(this.geometry, kind, colour);
+    if (kind && own.horn) layDown([this.geometry, far], own.horn, kind);
     this.short = !!own.hair;
     const hat = own.hair === 'under a hat',
       locks = kind && own.hair ? [this.geometry, far].map((g) => comb(g, kind, { ...face, hat })) : [];
