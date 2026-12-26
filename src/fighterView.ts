@@ -31,6 +31,7 @@ import { powerOf } from './impact.ts';
 import { LOOKS } from './looks/index.ts';
 import { CHARS, isSpecial, moveOf, type CharId, type Move, type MoveId } from './moves.ts';
 import {
+  elbows,
   bent,
   clear,
   drape,
@@ -912,7 +913,7 @@ export class FighterView {
       scene = !!act || ['held', 'finish'].includes(f.st);
     recoil.step();
     if (scene) recoil.clear();
-    let p = f.rot || scene ? [...this.body] : recoil.on(this.body);
+    let p = f.rot || scene ? [...this.body] : elbows(recoil.on(this.body));
     const lying = f.st === 'down' || f.st === 'dead';
     const sits = lying && !f.flat;
     this.propped = scene ? 0 : this.propped + ((sits ? 1 : 0) - this.propped) * (sits ? 0.3 : 0.2);
