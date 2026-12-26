@@ -83,12 +83,49 @@ export type Act = [until: number, pose: Pose, rate: number, extra?: Extra][];
  *  A pose only says how they lie seen from the side. A minus brings a forearm back in front of the body. */
 export type Flare = [upNear: number, foreNear: number, upFar: number, foreFar: number];
 
+/** How a body that waits keeps itself loose. Angles in degrees. */
+export interface Rhythm {
+  /** How far through a beat they get in each frame, in radians. */
+  beat: number;
+  /** How far the knees give on each one. */
+  sink: number;
+  /** How far the hips go forwards and back over the feet, once in two beats. */
+  shift: number;
+  /** How far the shoulders rock. */
+  lean: number;
+  /** How far the hands circle. */
+  hands: number;
+}
+/** What a rhythm adds to a pose, `at` radians into it. It starts from the knees, and the hands come last. */
+export function sway(at: number, { sink, shift, lean, hands }: Rhythm): Pose {
+  const down = (1 - Math.cos(at)) / 2,
+    over = Math.sin(at / 2) * shift,
+    late = (by: number, half = 1) => Math.sin(at * half - by);
+  return [
+    late(0.6) * lean + late(0.5, 0.5) * lean * 0.7,
+    -late(1.1) * lean * 0.8,
+    // the elbows go up and down and the hands go round, near and far not quite together
+    late(1) * hands * 0.7,
+    late(1.9) * hands,
+    late(1.7) * hands * 0.6,
+    late(2.7) * hands,
+    down * sink + over,
+    -down * sink * 1.3 + over,
+    -down * sink * 0.6 + over,
+    -down * sink * 1.3 + over,
+    0,
+    late(2, 0.5) * hands * 0.6,
+  ];
+}
+
 /** The things a fighter does that nobody else would. */
 export interface Acting {
   /** Where their elbows and hands are when they stand ready. */
   guard?: Flare;
   /** Breathing while they stand and wait: how fast, and what it moves. */
   breath: { speed: number; by: Pose };
+  /** The rhythm in which they keep moving while they hold any pose. */
+  stance: Rhythm;
   /** Now and then, when nobody is near. Also as a round begins. */
   fidget: Act;
   /** Having won. The last `again` frames repeat for as long as they are on screen. */
@@ -160,7 +197,9 @@ export function swing(t: number, m: Timing, a: Atk, from: Pose, big: boolean, si
   }
   // it doesn't stop dead: most of what is left goes in a frame or two, and the rest for as long as the contact lasts
   const on = t - m.s;
-  return waits(m) ? a.hit : beyond(a.wind, a.hit, 0.06 * (1 - 0.5 ** on) + 0.006 * on, 0.03 * (1 - 0.5 ** on));
+  return waits(m)
+    ? a.hit
+    : beyond(a.wind, a.hit, 0.06 * (1 - 0.5 ** on) + 0.006 * on, 0.03 * (1 - 0.5 ** on));
 }
 /** What becomes of a blow after its contact, or nothing once the arm is on its way back. Heavy ones carry on past the
  *  target. */
