@@ -353,21 +353,32 @@ group("tassel", [*curve([[0.012, 0.158, 0.06], [x0, 0.164, 0.0], [x0 + 0.012, 0.
       more=lambda p: 0.0016 * np.where(p[:, 2] < -0.082, np.sin(np.arctan2(p[:, 0] - x0 - 0.013, p[:, 1] - 0.168) * 11), np.sin((p[:, 0] + p[:, 2]) * 480)))
 
 
-def pleats(p):
+def leg(p):
+    """How far down a trouser leg, how much a spot faces the other leg (-1 to 1), and how deep it is in a fold (0 to 1)."""
     h, a, _ = around(p, HIP, KN)
-    low = smooth(0.0, 0.32, h)
-    wob = noise(p * [1, 1, 0.35], 0.07, 101)
-    tie = np.exp(-(((p[:, 2] + 0.6) / 0.06) ** 2))
-    return 0.0085 * low * np.sin(a * 9 + 1.4 * wob) * (1 - tie * 0.4) - 0.007 * tie * np.sin(a * 17 + wob) - 0.004 * noise(p, 0.05, 102) + 0.004 * np.exp(-(((p[:, 2] + 0.47) / 0.07) ** 2)) * np.sin(p[:, 2] * 150 + 3 * np.sin(a) + 2 * wob)
+    wob = noise(p * [1, 1, 0.3], 0.08, 101)
+    # each pleat lies over the next one: a slow rise and a sharp drop
+    t = (a * 9 / (2 * np.pi) + 0.22 * wob) % 1
+    return h, -np.sin(a), smooth(0.62, 0.9, t) * smooth(1.0, 0.94, t)
 
 
-gather = lerp(KN, AN, 0.4)
-group("hakama", [loft([(0.115, 0, 0.158, 0.108), (0.04, 0, 0.18, 0.12), (-0.05, 0, 0.196, 0.126)]), rod(HIP, lerp(HIP, KN, 0.6), 0.112, 0.128), rod(lerp(HIP, KN, 0.6), KN, 0.128, 0.124),
-                 rod(KN, lerp(KN, AN, 0.18), 0.124, 0.112), rod(lerp(KN, AN, 0.18), gather, 0.112, 0.058)], 0.035, more=pleats)
+def pleats(p):
+    h, inner, deep = leg(p)
+    _, a, _ = around(p, HIP, KN)
+    low = smooth(-0.02, 0.16, h)
+    tie = np.exp(-(((p[:, 2] - gather[2]) / 0.055) ** 2))
+    droop = np.exp(-(((p[:, 2] - gather[2] - 0.1) / 0.05) ** 2))
+    return (0.017 * low * deep * (1 - 0.6 * tie) + 0.02 * low * smooth(0.0, 0.9, inner) - 0.006 * tie * np.sin(a * 17) - 0.004 * noise(p, 0.05, 102)
+            + 0.005 * droop * np.sin(p[:, 2] * 130 + 3 * np.sin(a) + 2 * noise(p, 0.09, 103)))
+
+
+gather = lerp(KN, AN, 0.2)
+group("hakama", [loft([(0.115, 0, 0.158, 0.108), (0.04, 0, 0.18, 0.12), (-0.05, 0, 0.19, 0.122)]), rod(HIP + [0.01, 0, 0], lerp(HIP, KN, 0.6), 0.108, 0.12), rod(lerp(HIP, KN, 0.6), lerp(HIP, KN, 0.9), 0.12, 0.114),
+                 rod(lerp(HIP, KN, 0.9), gather, 0.114, 0.064)], 0.03, more=pleats)
 group("tie", [s for a0 in (-0.012, 0.012) for s in path([gather + A([np.sin(a) * 0.071, np.cos(a) * 0.071, a0 + 0.006 * np.sin(a)]) for a in np.linspace(0, 2 * np.pi, 13)], 0.0125)], 0.003, more=lambda p: 0.0014 * np.sin(p[:, 0] * 420 + p[:, 2] * 520))
 group("frill", own=lambda p: (lambda h, a, r: np.maximum(np.maximum(abs(r - 0.055 - 0.35 * np.clip(h, 0, 0.1) - 0.006 * np.sin(a * 11)) - 0.0045, -h), h - 0.05 - 0.008 * np.sin(a * 5)) * 0.8)(*around(p, gather + [0, 0, -0.014], AN)), at=[(lerp(gather, AN, 0.2), 0.11)])
 
-calf = [rod(lerp(KN, AN, 0.3), lerp(KN, AN, 0.62), 0.06, 0.053), rod(lerp(KN, AN, 0.62), AN, 0.053, 0.045), ball(lerp(KN, AN, 0.48) + [0.004, -0.024, 0], [0.051, 0.05, 0.09]), ball(AN + [0.026, 0, 0.002], 0.021), ball(AN + [-0.026, 0.004, 0.008], 0.021)]
+calf = [rod(lerp(KN, AN, 0.08), lerp(KN, AN, 0.62), 0.062, 0.053), rod(lerp(KN, AN, 0.62), AN, 0.053, 0.045), ball(lerp(KN, AN, 0.48) + [0.004, -0.024, 0], [0.051, 0.05, 0.09]), ball(AN + [0.026, 0, 0.002], 0.021), ball(AN + [-0.026, 0.004, 0.008], 0.021)]
 TOES = [(-0.036, 0.165, 0.0275), (0.004, 0.178, 0.0245), (0.041, 0.158, 0.0225)]
 foot = [rod(AN, AN + [0, -0.026, -0.062], 0.04, 0.04), rod(AN + [0, 0.01, -0.02], AN + [0.002, 0.095, -0.068], 0.041, 0.034), ball(AN + [0.002, 0.075, -0.075], [0.054, 0.06, 0.03])]
 for x, f, r in TOES:
@@ -573,6 +584,17 @@ def colours(p):
             v, kk[:] = one * CLOTH, COTTON
             v = mix(v, one * LILAC, 0.8 * smooth(-0.22, -0.68, Z + 0.06 * grime))
             v = mix(v, one * hexed("#3b2a30"), 0.55 * smooth(0.3, 0.75, noise(P_, 0.06, 161) + 0.3 * fine) * smooth(-0.1, -0.5, Z))
+            if n_ == "hakama":
+                h, inner, deep = leg(Q_)
+                # a row of scales above the knot, as on the robes of a demon in a play
+                _, a, _ = around(Q_, HIP, KN)
+                up = Z - gather[2] - 0.045
+                row = np.floor(up / 0.042)
+                scale = (row >= 0) & (row < 2) & (abs(((a / (2 * np.pi) * 14 + 0.5 * row) % 1) - 0.5) * 2 < 1 - (up / 0.042 - row))
+                v = np.where(scale[:, None], one * hexed("#3a2442"), v)
+                v = mix(v, one * hexed("#33233a"), 0.72 * deep * smooth(0.0, 0.14, h))
+                # what faces the other leg is in its shade, so that the far leg stands out against the near one
+                v = mix(v, one * hexed("#241a2c"), 0.88 * smooth(-0.05, 0.6, inner) * smooth(0.04, 0.16, h))
             stain = smooth(0.35, 0.5, noise(P_, 0.045, 31) + 0.3 * fine) * smooth(-0.1, -0.35, Z)
             v = mix(v, one * hexed("#5d1016"), 0.7 * stain)
         solid = ~np.isin(kk, (SKIN, FIRE))
