@@ -26,7 +26,7 @@ import {
   Vector3,
   type Material,
 } from 'three';
-import { MAX_STRANDS, type Fx, type Strand } from '../fx.ts';
+import { MAX_DROPS, MAX_STRANDS, type Fx, type Strand } from '../fx.ts';
 import { KINDS, MAX_PIECES, MAX_ROPES, SLEEP, type Piece, type Rope } from '../gore.ts';
 import { shown, type Cord } from '../shown.ts';
 import { flesh, heldFlesh } from './flesh.ts';
@@ -264,7 +264,7 @@ export class GoreView {
         8,
       ),
       blood,
-      620,
+      MAX_DROPS,
     );
     this.drops.instanceMatrix.setUsage(DynamicDrawUsage);
 
