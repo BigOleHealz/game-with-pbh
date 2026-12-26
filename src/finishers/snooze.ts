@@ -18,6 +18,7 @@ import {
 import type { Placed } from '../world/props.ts';
 import type { Cuts } from './index.ts';
 import type { C2 } from '../rig.ts';
+import type { Place } from '../shown.ts';
 import { erupt, neck, organ, ramp, sinew, thump, times } from './kit.ts';
 
 const LANDS = 78,
@@ -120,34 +121,55 @@ function grope({ own, foe, dir }: Pick<Prop, 'own' | 'foe' | 'dir'>, n: number) 
     },
   ];
 }
-/** Bare muscle over bone, with fingers. */
+/** Bare muscle over bone, with a hand. */
 function arm(c: C2, [a, b, d]: ReturnType<typeof grope>) {
-  for (const [p, q, w] of [
-    [a, b, 11],
-    [b, d, 8],
-  ] as const) {
+  const along = (p: Required<Place>, q: Required<Place>) => {
     const dx = q.x - p.x,
       dy = q.y - p.y,
-      long = Math.hypot(dx, dy) || 1,
-      on = (k: number, side: number, z = 0) => ({
-        x: p.x + dx * k - (dy / long) * side,
-        y: p.y + dy * k + (dx / long) * side,
-        z: p.z + (q.z - p.z) * k + z,
-      });
-    // the bone shows between two muscles that swell in the middle and thin out to the joints
-    for (const k of [0.22, 0.5, 0.78]) organ(c, 'bone', on(k, 0, 5), 0.62, Math.atan2(dy, dx));
-    for (const s of [1, -1]) sinew(c, [on(0, s * 2), on(0.3, s * w), on(0.62, s * w * 0.8), on(1, s)], w);
+      long = Math.hypot(dx, dy) || 1;
+    return (k: number, side: number, z = 0) => ({
+      x: p.x + dx * k - (dy / long) * side,
+      y: p.y + dy * k + (dx / long) * side,
+      z: p.z + (q.z - p.z) * k + z,
+    });
+  };
+  // two muscles lie against each other along each bone, and thin out into the joints
+  for (const [p, q, w] of [
+    [a, b, 17],
+    [b, d, 14],
+  ] as const) {
+    const on = along(p, q);
+    for (const [s, z] of [
+      [-1, 0.2],
+      [1, -0.2],
+    ])
+      sinew(
+        c,
+        [
+          on(0, s * 3, z * 3),
+          on(0.3, s * w * 0.42, z * w * 0.42),
+          on(0.66, s * w * 0.34, z * w * 0.34),
+          on(1, s * 2, z * 2),
+        ],
+        w,
+      );
   }
-  for (let i = -2; i < 3; i++)
-    sinew(
-      c,
-      [
-        d,
-        { x: d.x + i * 3, y: d.y - 9, z: d.z + i * 6 },
-        { x: d.x + i * 5 + (i === 2 ? 10 : 0), y: d.y + 12, z: d.z + i * 8 },
-      ],
-      5,
-    );
+  // the end of the bone sticks out at the elbow
+  organ(c, 'bone', { x: b.x, y: b.y - 5, z: b.z + 4 }, 0.6, Math.atan2(b.y - a.y, b.x - a.x));
+  const reach = Math.hypot(d.x - b.x, d.y - b.y) || 1,
+    hand = along(b, d),
+    /** Past the wrist by this much. */
+    past = (far: number, side: number, z: number, down = 0) => {
+      const at = hand(1 + far / reach, side, z);
+      return { ...at, y: at.y + down };
+    };
+  for (const s of [-1, 1]) sinew(c, [past(-6, s * 2, 0), past(8, s * 5, 1), past(20, s * 6, 0)], 14);
+  for (let i = 0; i < 4; i++) {
+    const s = (i - 1.5) * 6,
+      long = i === 0 || i === 3 ? 0.84 : 1;
+    sinew(c, [past(14, s, 0), past(20 + 13 * long, s * 1.25, 3), past(20 + 30 * long, s * 1.4, 0, 5)], 6.5);
+  }
+  sinew(c, [past(2, 8, 2), past(12, 17, 5), past(24, 21, 4, 3)], 7);
 }
 
 const bedtime: Cut = {
@@ -214,14 +236,13 @@ const bedtime: Cut = {
         to: { orbit: 0.05, zoom: 1.2 },
       },
       {
-        at: HOPS[1] - 5,
-        zoom: 1.12,
+        at: HOPS[0] - 8,
+        zoom: 0.95,
         orbit: 0.4,
         on: 1,
-        h: 230,
-        rise: -150,
+        h: 330,
         cut: true,
-        to: { orbit: 0.2, zoom: 1.2 },
+        to: { orbit: 0.2, zoom: 1 },
       },
       {
         at: 186,
@@ -653,8 +674,9 @@ export const cuts: Cuts = () => ({
         c,
         'brain',
         {
-          x: (a.x + b.x) / 2 + (head.x + dir * 30 - (a.x + b.x) / 2) * nap * 0.85,
-          y: (a.y + b.y) / 2 - 12 + (head.y + 10 - (a.y + b.y) / 2 + 12) * nap * 0.85,
+          // in both hands, then up against the cheek that lies on it
+          x: (a.x + b.x) / 2 + (head.x + dir * 27 - (a.x + b.x) / 2) * nap * 0.8,
+          y: (a.y + b.y) / 2 - 12 + (head.y + 16 - (a.y + b.y) / 2 + 12) * nap * 0.7,
           z: ((a.z ?? 0) + (b.z ?? 0)) / 2 - 14 * nap,
         },
         1.25 + Math.sin(t * 0.05) * 0.03,
