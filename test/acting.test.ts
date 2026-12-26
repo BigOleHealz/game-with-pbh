@@ -6,16 +6,24 @@ import {
   beatOf,
   crossing,
   FACES,
+  feeling,
+  habitual,
   looped,
+  ouch,
+  quiver,
   spring,
   strike,
+  suffering,
   sway,
   swing,
   swung,
   wring,
   type Act,
+  type Expr,
 } from '../src/acting.ts';
+import { ace, dusty, snooze, stache } from '../src/looks/acts.ts';
 import type { Pose } from '../src/poses.ts';
+import { Sim } from '../src/sim.ts';
 
 const rest: Pose = [6, 0, 30, 80, -20, 60, -24, -50, 30, -10, 0, 90],
   wind: Pose = [-16, 0, -60, 20, 60, 90, -30, -50, 20, -10, 0, 90],
@@ -152,4 +160,60 @@ test('no two forward or plain specials look alike', () => {
     hits.forEach((a, i) => hits.slice(i + 1).forEach((b) => assert.ok(apart(a, b) > 150, mv)));
   }
   assert.ok(all.every((s) => s.fsp));
+});
+
+test('a face shows how hard a blow was and where it landed, and then the pain', () => {
+  assert.equal(ouch({ ago: 0, force: 0.12, at: 'high' }), 'wince');
+  assert.equal(ouch({ ago: 0, force: 0.7, at: 'mid' }), 'gasp', 'it takes their breath');
+  assert.equal(ouch({ ago: 0, force: 0.7, at: 'high' }), 'agony');
+  for (const at of ['high', 'mid', 'low'] as const) assert.equal(ouch({ ago: 40, force: 0.7, at }), 'hurt');
+});
+
+test('the victim of a scene dreads it, screams at every blow and goes under, but a joke keeps its face', () => {
+  const felt = (ago: number) => ({ ago, force: 1, at: 'mid' as const });
+  assert.equal(suffering('terror', felt(99), 0), 'terror');
+  assert.equal(suffering('terror', felt(2), 1), 'agony');
+  assert.equal(suffering(undefined, felt(2), 3), 'agony');
+  assert.equal(suffering(undefined, felt(60), 8), 'fading');
+  for (const e of ['smug', 'cool', 'asleep'] as Expr[]) assert.equal(suffering(e, felt(2), 8), e);
+});
+
+test('a blow is a set jaw, a shout and a breath, and one that was taken still rankles', () => {
+  const s = new Sim('dusty', 'ace'),
+    [f] = s.f,
+    long = { ago: 999, force: 0, at: 'high' as const };
+  s.phase = 'fight';
+  s.set(f, 'attack');
+  const seen = (['before', 'on', 'after'] as const).map((stage) => feeling(f, s, true, long, stage));
+  assert.equal(new Set(seen).size, 3, seen.join());
+  assert.equal(seen[1], 'rage');
+  s.set(f, 'idle');
+  assert.equal(feeling(f, s, false, long), 'cool');
+  assert.equal(feeling(f, s, false, { ...long, ago: 40 }), 'stung');
+});
+
+test('no living face is ever quite still, and a dead one is', () => {
+  for (const e of Object.keys(FACES) as Expr[]) {
+    const at = (t: number) => {
+        const f = { ...FACES[e] };
+        quiver(f, e, t);
+        return f;
+      },
+      moves = Object.entries(at(3)).some(([k, v]) => v !== at(20)[k as 'open']);
+    assert.equal(moves, e !== 'dead', e);
+    for (let t = 0; t < 400; t++) assert.ok(at(t).open >= 0, e + ' closes its jaw through its teeth');
+  }
+});
+
+test('the four each have a habit that comes and goes without a jump, and faces of their own', () => {
+  const four = { dusty, ace, stache, snooze };
+  for (const [id, { acting }] of Object.entries(four)) {
+    const h = acting.habit!;
+    assert.ok(h.lasts < h.every / 2, id);
+    assert.equal(habitual(0, h), 0);
+    assert.ok(habitual(h.lasts - 1, h) < 0.15, id);
+    assert.ok(Math.max(...Array.from({ length: h.lasts }, (_, t) => habitual(t, h))) > 0.8, id);
+  }
+  for (const e of ['cool', 'smug', 'stung', 'terror'] as Expr[])
+    assert.equal(new Set(Object.values(four).map((c) => JSON.stringify(c.faces?.[e]))).size, 4, e);
 });

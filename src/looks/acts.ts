@@ -37,8 +37,19 @@ export const dusty: Character = {
   jump: [10, 0, 40, 96, 60, 128, 20, -64, 74, -34, 0, 0],
   // one arm across, and his hat pulled down behind it
   guard: [8, 18, 86, 160, 24, 118],
-  faces: { smug: { near: 1.1, far: 0, lids: -0.5 } },
+  // takes his time over everything, and looks at the world through narrow eyes
+  faces: {
+    cool: { lids: -0.22, squint: 0.4, brow: -0.15, near: 0.12 },
+    smug: { near: 1.15, far: -0.05, lids: -0.5, squint: 0.65, tilt: 0.7, arch: 0.3 },
+    set: { lids: -0.55, squint: 0.7, near: 0.15 },
+    strain: { near: 0.35, far: -0.5, lids: -0.5, squint: 0.8 },
+    // spits out a tooth, and has made up his mind
+    stung: { lids: -0.55, squint: 0.8, brow: -0.6, near: 0.4, far: -0.35, sneer: 0.6, tilt: -0.4 },
+    terror: { lids: 0.8, bite: 0.4, wide: 0.5 },
+  },
   acting: {
+    // chews on something
+    habit: { every: 230, lasts: 84, times: 4, by: { open: 0.16, near: 0.35, far: -0.2, wide: -0.35 } },
     guard: [24, -26, 18, -18],
     gait: {
       // a stroll, with his boots passing each other and his shoulders rolling
@@ -118,8 +129,41 @@ export const ace: Character = {
   jump: [16, 4, 60, 140, 34, 118, 62, -58, 84, -48, 0, 0],
   // behind both gloves, elbows in
   guard: [10, 14, 60, 172, 56, 166],
-  faces: { smug: { open: 0.3, bite: 1, near: 1.1, far: 0.7, wide: 0.9, lids: -0.2 } },
+  // all of it shows at once
+  faces: {
+    cool: { arch: 0.2, lids: 0.1, near: 0.12 },
+    smug: {
+      open: 0.3,
+      bite: 1,
+      near: 1.1,
+      far: 0.6,
+      wide: 0.9,
+      lids: -0.15,
+      squint: 0.6,
+      tilt: 0.7,
+      sneer: 0.15,
+    },
+    strain: { wide: 1, open: 0.5, lids: -0.1, arch: 0.2 },
+    rage: { lids: 0.5, open: 1.45, bite: 0.6 },
+    gasp: { lids: 1, brow: 1 },
+    // did you see that? That was a foul!
+    stung: {
+      brow: 0.35,
+      arch: 0.6,
+      lids: 0.6,
+      open: 0.5,
+      wide: 0.15,
+      near: -0.5,
+      far: -0.3,
+      tilt: 0.8,
+      squint: 0,
+      sneer: 0.3,
+    },
+    terror: { open: 1.2, lids: 1 },
+  },
   acting: {
+    // his eyebrows go up as if to say: well?
+    habit: { every: 190, lasts: 46, times: 2, by: { arch: 0.8, brow: 0.3, tilt: 0.4, near: 0.4, lids: 0.2 } },
     guard: [14, -16, 12, -14],
     gait: {
       // on his toes: quick little hops that never bring his feet together
@@ -159,15 +203,17 @@ export const ace: Character = {
       [40, wind, 0.4, { face: 'strain' }],
       [60, pump, 0.55, { face: 'rage' }],
       // calls his shot, like at the plate
-      [150, call, 0.16, { face: 'smug', hands: ['point', 'fist'] }],
+      [128, call, 0.16, { face: 'smug', hands: ['point', 'fist'] }],
+      // well?
+      [176, call, 0.16, { face: 'cool', hands: ['point', 'fist'] }],
       [
-        210,
+        250,
         [-4, -6, 104, 108, -24, 60, -18, -18, 22, 0, 0, 0],
         0.1,
         { face: 'smug', hands: ['point', 'fist'] },
       ],
     ],
-    again: 150,
+    again: 128,
     // can't look
     loss: [
       [18, BACK, 0.4],
@@ -213,10 +259,29 @@ export const stache: Character = {
   // arms crossed, chin out over them
   guard: [4, -4, 64, 140, 80, 186],
   faces: {
-    rage: { open: 1, bite: 0, wide: 0.4 },
-    smug: { arch: 1, near: 0.9, far: 0.9 },
+    // looks down his nose, one eyebrow at the ready
+    cool: { brow: -0.2, tilt: 0.45, lids: -0.12 },
+    rage: { open: 1.4, bite: 0.15, wide: 0.45, sneer: 0.7 },
+    smug: { arch: 0.7, near: 0.9, far: 0.9, tilt: 1, lids: -0.4, squint: 0.45 },
+    set: { brow: -1, sneer: 0.6, flush: 0.4 },
+    // how dare you, sir
+    stung: {
+      brow: -0.6,
+      tilt: 1.1,
+      arch: 0.3,
+      lids: 0.05,
+      near: -0.7,
+      far: -0.7,
+      sneer: 0.9,
+      squint: 0.1,
+      flush: 0.7,
+    },
+    // he tries to keep it in
+    terror: { open: 0.6, bite: 0.6, wide: 0.45, near: -1, far: -1 },
   },
   acting: {
+    // his moustache twitches
+    habit: { every: 170, lasts: 40, times: 3, by: { near: 0.6, far: -0.2, sneer: 0.7 } },
     guard: [24, -14, 24, -18],
     gait: {
       // stomps, and his whole weight goes from one side to the other
@@ -370,11 +435,28 @@ export const snooze: Character = {
   // as if someone had put the light on
   guard: [-10, -8, 98, 176, 88, 152],
   faces: {
-    cool: { lids: -0.42, arch: -0.2 },
-    smug: { lids: -0.6, near: 0.7, far: 0.4, arch: 0.3 },
-    strain: { lids: -0.55 },
+    cool: { lids: -0.42, arch: -0.2, brow: 0.15 },
+    smug: { lids: -0.6, near: 0.7, far: 0.4, arch: 0.3, squint: 0.3, tilt: 0.2 },
+    strain: { lids: -0.55, brow: -0.4 },
+    set: { lids: -0.5, brow: -0.5, sneer: 0.1 },
+    // who put the light on?
+    stung: {
+      lids: -0.5,
+      brow: -0.85,
+      squint: 0.9,
+      wink: 0.35,
+      open: 0.12,
+      near: -0.5,
+      far: -0.7,
+      sneer: 0.5,
+    },
+    // wide awake for once
+    terror: { lids: 1, brow: 1.1, open: 1.1 },
+    gasp: { lids: 1 },
   },
   acting: {
+    // nods off for a moment
+    habit: { every: 260, lasts: 90, by: { lids: -0.62, open: 0.18, brow: 0.35 } },
     guard: [16, -10, 20, -16],
     gait: {
       // shuffles. His slippers hardly leave the floor, and his head lolls
