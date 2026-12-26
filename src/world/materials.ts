@@ -402,6 +402,63 @@ export function mistMaterial(s: Shared, color: string, amount: number) {
   });
 }
 
+/** Paper with a light behind it: a window with bars across it, or else a lantern. Its uv goes round it and up it. */
+export function paperMaterial(s: Shared, color: string, power: number, bars: boolean) {
+  return new ShaderMaterial({
+    uniforms: {
+      time: s.time,
+      tint: { value: new Color(color).multiplyScalar(power) },
+      fogColor: s.fogColor,
+      fogDensity: s.fogDensity,
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv; varying vec3 vN; varying float vId, vFar;
+      void main() {
+        vUv = uv; mat4 to = modelMatrix * instanceMatrix; vec4 w = to * vec4(position, 1.);
+        ${bars ? 'vId = floor(w.x * .013) * 7.3 + floor(w.y * .017) * 3.1;' : 'vId = float(gl_InstanceID) * 1.7;'}
+        vec4 v = viewMatrix * w; vFar = -v.z; vN = normalize((viewMatrix * to * vec4(normal, 0.)).xyz); gl_Position = projectionMatrix * v;
+      }`,
+    fragmentShader: /* glsl */ `
+      uniform float time, fogDensity; uniform vec3 tint, fogColor; varying vec2 vUv; varying vec3 vN; varying float vId, vFar;
+      ${NOISE}
+      void main() {
+        float own = h2(vec2(vId, 4.)), burn = .78 + .3 * n2(vec2(time * 3. + own * 50., own * 9.));
+        vec3 c;
+        ${
+          bars
+            ? `// a lamp stands low in the room, and now and then somebody walks past it who isn't quite somebody
+        vec2 q = vUv - vec2(.5 + (own - .5) * .5, .28); float near_ = exp(-dot(q * vec2(1.5, 1.1), q * vec2(1.5, 1.1)) * 2.6);
+        c = tint * (.12 + near_) * burn * mix(.45, 1.1, own) * mix(vec3(1.), vec3(1., .55, .5), smoothstep(.0, .9, length(q)));
+        float walk = fract(time * .02 * (1. + own) + own * 7.) * 5. - 2.; vec2 b = vUv - vec2(walk, .0);
+        float who = min(length((b - vec2(0., .62)) * vec2(1., 1.6)) - .16, max(abs(b.x) - .2 + .1 * b.y, b.y - .5)); who = min(who, max(abs(abs(b.x) - .12 - (b.y - .7) * .3) - .03, abs(b.y - .8) - .12));
+        c *= mix(1., .16, smoothstep(.04, -.02, who));
+        c *= .8 + .4 * n2(vUv * vec2(9., 26.) + vId); // the grain of the paper
+        vec2 g = abs(fract(vUv * vec2(3., 5.)) - .5); float px = fwidth(vUv.x) * 3., py = fwidth(vUv.y) * 5.;
+        float wood = max(smoothstep(.41 - px, .41 + px, g.x), smoothstep(.42 - py, .42 + py, g.y));
+        c *= mix(1., .07, wood * clamp(1.4 - max(px, py) * 1.2, .3, 1.));`
+            : `// brightest where the candle is, ribbed with wire, and painted with an eye that follows nobody
+        float face = clamp(vN.z, 0., 1.), y = vUv.y;
+        c = tint * mix(vec3(1., .4, .22), vec3(1.), face) * (.25 + 1.1 * face * exp(-pow((y - .34) * 2.7, 2.))) * burn;
+        c *= .74 + .26 * abs(sin(y * 25.13)); c *= .82 + .3 * n2(vec2(vUv.x * 40., y * 22.) + vId * 9.);
+        vec2 e = vec2((fract(vUv.x * 3.) - .5) * 2.1, y - .5); float lid = abs(e.y) - .17 * (1. - e.x * e.x * 2.4), ink = smoothstep(.035, .02, abs(lid)) * step(abs(e.x), .66);
+        ink = max(ink, smoothstep(.1, .08, length(e * vec2(.9, 1.)))); c *= mix(vec3(1.), vec3(.3, .03, .03), ink);
+        c *= mix(1., .05, smoothstep(.42, .45, abs(y - .5)));`
+        }
+        c = mix(fogColor, c, exp(-pow(vFar * fogDensity, 2.) * .6));
+        gl_FragColor = vec4(c, ${SCENERY.toFixed(2)});
+      }`,
+  });
+}
+/** Light that hangs in the air or lies on the water around a lamp. On planes, whose uv runs from edge to edge. */
+export function haloMaterial(color: string, power: number) {
+  return new ShaderMaterial({
+    ...see(true),
+    uniforms: { tint: { value: new Color(color).multiplyScalar(power) } },
+    vertexShader: `varying vec2 q; void main() { q = uv * 2. - 1.; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.); }`,
+    fragmentShader: `uniform vec3 tint; varying vec2 q; void main() { float r = max(0., 1. - length(q)); gl_FragColor = vec4(tint * (r * r * .55 + pow(r, 5.) * .8), 0.); }`,
+  });
+}
+
 /** Flames, one instance each, always upright. */
 export function fireMaterial(s: Shared) {
   return new ShaderMaterial({
