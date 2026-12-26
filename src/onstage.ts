@@ -54,6 +54,10 @@ export interface Turn {
   /** When they say their line. */
   says?: number;
   shots: Angle[];
+  /** How much of the floor this takes on both sides of them, if it can't be done on top of a huge body. */
+  room?: number;
+  /** How far from a wall it has to be, when the wall would be in the way of it or of the camera. */
+  off?: number;
   /** Solid props on tick n. */
   set?(n: number, at: Site): Placed[];
   cues?: [at: number, go: (q: Hand) => void][];

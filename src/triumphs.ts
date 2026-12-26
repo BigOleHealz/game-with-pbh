@@ -18,6 +18,8 @@ const hatOff: Pose = [12, 30, -30, 60, 66, 150, ...EASE, 0, 0],
   belt: Pose = [-10, -10, -34, 52, -28, 56, -14, -10, 18, 4, 0, 0];
 const dusty: Turn = {
   ends: 158,
+  // he backs away, and is seen from behind that
+  off: 420,
   beats: [
     [44, hatOff, 0.13, { face: 'cool', touch: [1, 25, -5, 2], hands: ['open', 'grip'] }],
     [102, null, 0.3, { face: 'smug' }],
@@ -314,6 +316,9 @@ const TIP = 66,
   tucked: Pose = [-4, 16, 172, 250, 14, 24, 10, -4, 4, -4, -88, 0];
 const snooze: Turn = {
   ends: 150,
+  // for the bed
+  room: 200,
+  off: 300,
   beats: [
     [40, yawn, 0.12, { face: 'yawn', fist: 0.7 }],
     [TIP - 12, sway, 0.1, { face: 'asleep', fist: 0.3 }],
