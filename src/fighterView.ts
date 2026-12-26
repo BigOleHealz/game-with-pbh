@@ -60,6 +60,7 @@ import {
   type Palette,
   type Part,
   type Pt,
+  type Grapple,
 } from './rig.ts';
 import { drawScars } from './scars.ts';
 import { GRAB, HURL, LIFT, SMASH, type Fighter, type Sim } from './sim.ts';
@@ -1261,8 +1262,13 @@ export class FighterView {
   hold(f: Fighter, foe: FighterView, s: Sim) {
     const ult = this.act(f, s),
       now = ult ? ult.n : f.t,
-      grips = (f.st === 'throw' ? this.look.throws[f.toss].grips : ult?.mine && ult.act.grips) || [],
       { ua, fa } = this.look.dim,
+      v = s.f[f.id ? 0 : 1],
+      // hands go for the neck from the start, not through the head and back to it
+      grabs = f.st === 'grab' && v.y === 0 && !v.flat && (v.x - f.x) * f.face < ua + fa + 40,
+      grips: Grapple['grips'] = grabs
+        ? [[0, 99, 'neck', 'both']]
+        : (f.st === 'throw' ? this.look.throws[f.toss].grips : ult?.mine && ult.act.grips) || [],
       p = this.pose,
       cos = Math.cos(p[10] * rad),
       sin = Math.sin(p[10] * rad);
@@ -1305,7 +1311,7 @@ export class FighterView {
       });
     });
     if (any || touched) this.solve(f);
-    if (!any) return;
+    if (!any || grabs) return;
     const on = this.hands.filter((h) => h.k),
       short = (of: 'x' | 'y') =>
         on.reduce((sum, h) => sum + (this.j[h === this.hands[0] ? 'h1' : 'h2'][of] - h[of]) * h.k, 0) /
