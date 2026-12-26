@@ -244,10 +244,8 @@ export function arena(game: Game, h: C2) {
   g.addColorStop(1, 'rgba(5,0,14,.92)');
   h.fillStyle = g;
   h.fillRect(0, 0, W, H);
-  if (game.arena === 'random') shade(h, 0.6);
   drip(h, 'CHOOSE THE KILLING FLOOR', 640, 62, 74, game.t);
-  if (game.arena === 'random') text(h, '?', 640, 330, 330, '#fff', { al: 'center', ink: '#5b1fff' });
-  text(h, game.arena === 'random' ? 'RANDOM' : STAGES[game.arena].name, 640, 560, 86, '#ffec3d', {
+  text(h, game.arena === 'random' ? 'RANDOM' : STAGES[game.arena].name, 640, 580, 80, '#ffec3d', {
     al: 'center',
     ink: '#a8002c',
   });
@@ -255,10 +253,10 @@ export function arena(game: Game, h: C2) {
     cells.forEach((_, i) => {
       h.fillStyle = i === n ? '#ffec3d' : 'rgba(255,255,255,.5)';
       h.beginPath();
-      h.arc(640 + (i - (cells.length - 1) / 2) * 34, 492, i === n ? 9 : 6, 0, 7);
+      h.arc(640 + (i - (cells.length - 1) / 2) * 34, 520, i === n ? 9 : 6, 0, 7);
       h.fill();
     });
-  text(h, `HAZARDS:  ${game.hazards ? 'ON' : 'OFF'}`, 640, 626, 40, game.hazards ? '#ff5a78' : '#b9a9c9', {
+  text(h, `HAZARDS:  ${game.hazards ? 'ON' : 'OFF'}`, 640, 634, 34, game.hazards ? '#ff5a78' : '#b9a9c9', {
     al: 'center',
   });
   hints(h, [
@@ -292,7 +290,6 @@ export function versus(game: Game, h: C2) {
   h.globalAlpha = 1;
 }
 
-/** Between two fights: how far up you are, and who is next. The two of you are standing there behind this. */
 /** A bone from one place to another, with a knuckle at each end. */
 function bone(h: C2, x0: number, y0: number, x1: number, y1: number, r: number) {
   const l = Math.hypot(x1 - x0, y1 - y0),
@@ -323,6 +320,7 @@ function bone(h: C2, x0: number, y0: number, x1: number, y1: number, r: number) 
   h.restore();
 }
 
+/** Between two fights: how far up you are, and who is next. They are waiting beside it. */
 export function ladder(game: Game, h: C2) {
   const run = game.run!,
     k = menuKeys(game),
@@ -526,9 +524,11 @@ export function results(game: Game, h: C2) {
 }
 
 export function pauseMenu(game: Game, h: C2) {
-  shade(h, 0.74);
   const gone = game.missing(),
-    k = menuKeys(game);
+    k = menuKeys(game),
+    full = !!gone.length || game.page === 'moves' || game.page === 'binds';
+  // the fight stays in the picture, unless there is a lot to read
+  shade(h, full ? 0.74 : 0.25);
   if (gone.length) {
     const i = gone[0];
     drip(h, 'CONTROLLER LOST', 640, 190, 110, 70);
@@ -547,10 +547,11 @@ export function pauseMenu(game: Game, h: C2) {
     return;
   }
   if (game.page) return page(game, h);
-  drip(h, game.practicing ? 'TRAINING' : 'PAUSED', 640, 130, 120, game.pausedFor / 16);
+  column(h);
+  drip(h, game.practicing ? 'TRAINING' : 'PAUSED', LEFT, 130, 120, game.pausedFor / 16);
   // practice has more to choose from
-  if (game.practicing) list(game, h, 236, 52, 32);
-  else list(game, h, 280, 68);
+  if (game.practicing) list(game, h, 236, 52, 32, LEFT);
+  else list(game, h, 280, 68, 40, LEFT);
   hints(h, [
     [k.move, 'CHOOSE'],
     [k.ok, 'SELECT'],
@@ -562,17 +563,15 @@ export function pauseMenu(game: Game, h: C2) {
 function page(game: Game, h: C2) {
   const k = menuKeys(game);
   if (game.page === 'moves') return moves(game, h);
-  const home = game.screen === 'title',
-    x = home ? LEFT : 640;
   if (game.page === 'binds') {
-    if (home) shade(h, 0.74);
+    if (game.screen === 'title') shade(h, 0.74);
     return binds(game, h);
   }
-  if (home) column(h);
+  column(h);
   const name = game.page === 'sound' ? 'SOUND' : game.page === 'controls' ? 'CONTROLS' : 'SETTINGS';
-  drip(h, name, x, 100, 100, 70);
-  if (game.page === 'settings') list(game, h, 215, 58, 36, x);
-  else list(game, h, 250, 68, 40, x);
+  drip(h, name, LEFT, 100, 100, 70);
+  if (game.page === 'settings') list(game, h, 215, 58, 36, LEFT);
+  else list(game, h, 250, 68, 40, LEFT);
   hints(h, [
     [k.move, 'CHOOSE'],
     ...(game.page === 'controls' ? [] : ([[k.side, 'ADJUST']] as [string, string][])),
