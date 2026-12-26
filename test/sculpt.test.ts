@@ -6,12 +6,14 @@ import { BROUGHT } from '../src/world/brought.ts';
 import { entrails, hog, offal, severed } from '../src/world/butchery.ts';
 import {
   bigFace,
+  FACES,
   gutDog,
   HEADS,
   horse,
   jackHead,
   popcorn,
-  regular,
+  sleeves,
+  suit,
   talon,
   winch,
 } from '../src/world/fairground.ts';
@@ -85,7 +87,10 @@ test('props are made of something, and stay light enough to draw many of', () =>
     ['skull', skull(6), 1500],
     ['stone', hewn(1, '#777777', 20), 600],
     ['horse', horse(5), 6000],
-    ['someone in the crowd', regular(8), 1500],
+    // there are 72 of them
+    ['a suit in the crowd', suit(), 1500],
+    ['its sleeves', sleeves(), 1500],
+    ...FACES.map((f, i): [string, BufferGeometry, number] => [`face ${i} in the crowd`, f(), 2500]),
     ...HEADS.map((h, i): [string, BufferGeometry, number] => [`head ${i}`, h(6), 2500]),
     ['balloon dog', gutDog(4), 3500],
     ['popcorn', popcorn(), 16000],
