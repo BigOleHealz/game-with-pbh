@@ -96,7 +96,16 @@ function snores(game: Game): Placed[] {
 
 /** The killing under way, as its props need to know it. */
 function scene({ sim: s, views, t }: Game, { who, part, n }: Reel): Prop {
-  return { own: views[who], foe: views[who ? 0 : 1], f: s.f[who], part, n, t, dir: s.mark.dir };
+  return {
+    own: views[who],
+    foe: views[who ? 0 : 1],
+    f: s.f[who],
+    part,
+    n,
+    t,
+    dir: s.mark.dir,
+    mark: s.mark.x,
+  };
 }
 /** Everything on stage that brings props along: a killing, or else whoever is in the middle of their ultimate. */
 function staged(game: Game, r: Reel | null): [cut: Pick<Show, 'draw' | 'set'>, p: Prop][] {
@@ -114,6 +123,7 @@ function staged(game: Game, r: Reel | null): [cut: Pick<Show, 'draw' | 'set'>, p
         n: f.lock || f.t,
         t,
         dir: s.mark.dir,
+        mark: s.mark.x,
       },
     ]);
 }

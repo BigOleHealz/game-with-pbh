@@ -227,6 +227,8 @@ export class FighterView {
   hollow = false;
   /** Something has been eating them. */
   gnawed: Gnawed | null = null;
+  /** In something up to this height, in world units, so that no more of them shows than what sticks out. */
+  within = 0;
   /** Swollen up to this many times their size. Someone tiny does it like a cat, for as long as a scene has hold of them. */
   puff = 1;
   /** Slabs of hide that are still whole. See world/crust.ts. */
