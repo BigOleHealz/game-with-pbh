@@ -21,6 +21,8 @@ export type Atk = {
   /** On the way back from it, for whoever ends up on the floor: poses, each with the frame after the contact that it
    *  lasts until and how fast to blend into it. */
   back?: [until: number, pose: Pose, rate: number][];
+  /** While they stand there and wait to be hit: they go from `hit` to this and back once in so many frames. */
+  goad?: [every: number, pose: Pose];
 };
 
 /** Both legs folded, for crouching poses. */

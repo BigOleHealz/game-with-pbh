@@ -198,8 +198,16 @@ export function swing(t: number, m: Timing, a: Atk, from: Pose, big: boolean, si
   // it doesn't stop dead: most of what is left goes in a frame or two, and the rest for as long as the contact lasts
   const on = t - m.s;
   return waits(m)
-    ? a.hit
+    ? goad(t - m.s, a)
     : beyond(a.wind, a.hit, 0.06 * (1 - 0.5 ** on) + 0.006 * on, 0.03 * (1 - 0.5 ** on));
+}
+/** Where someone who waits to be hit is, `on` frames into it. */
+export function goad(on: number, { hit, goad }: Atk): Pose {
+  if (!goad) return hit;
+  const [every, to] = goad,
+    k = (1 - Math.cos((on / every) * Math.PI * 2)) / 2;
+  // the hand flicks after the arm, and the head after both
+  return hit.map((v, i) => v + (to[i] - v) * (i === 3 || i === 5 ? k ** 1.6 : i === 1 ? k ** 1.3 : k));
 }
 /** What becomes of a blow after its contact, or nothing once the arm is on its way back. Heavy ones carry on past the
  *  target. */
