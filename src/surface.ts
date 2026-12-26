@@ -122,6 +122,7 @@ export const rich = {
     uniform float now;
     float skin, hair, fuzz, shut, fire; // shut: how closed in by other surfaces, 1 is open
     float streak; // lighter and darker along the hair. Worked out once, not again for every light
+    float crown; // 1 on top of a head with short hair
     vec3 soft, strand, restN, bump;`,
 
   /** After the colour texture. */
@@ -153,8 +154,20 @@ export const rich = {
         if (part == LASH) diffuseColor.rgb = vec3(.03, .02, .016);
         diffuseColor.rgb *= (.6 + .8 * streak) * mix(.7, 1.15, vPart.z);
       } else {
+      #ifdef SHORT_HAIR
+        // the single hairs over it have the shape of locks. What is under them only has to be dark and quiet
+        vec3 round = normalize(vSmooth);
+        restN = normalize(mix(restN, round, .7));
+        // the texture has painted hairs, which are blotches from close by
+        diffuseColor.rgb = mix(diffuseColor.rgb, texture2D(map, vMapUv, 3.5).rgb, .75);
+        // combed forwards on top and down everywhere else
+        crown = step(.62, round.y);
+        streak = noise(vRest * mix(vec3(460.0, 36.0, 460.0), vec3(460.0, 460.0, 36.0), crown));
+        diffuseColor.rgb *= .62 + .5 * streak;
+      #else
         streak = noise(vRest * vec3(460.0, 36.0, 460.0));
         diffuseColor.rgb *= .72 + .56 * streak;
+      #endif
       }
     }
     if (skin > .5 || weave > .5) {
@@ -196,7 +209,11 @@ export const rich = {
     // hair hangs down, more or less
     if (hair > .5) {
       if (part < STRAND) {
+      #ifdef SHORT_HAIR
+        vec3 lay = vec3((streak - .5) * .7, crown - 1.0, crown);
+      #else
         vec3 lay = vec3(noise(vRest * 60.0) - .5, -1.0, noise(vRest * 60.0 + 7.0) - .5);
+      #endif
         strand = normalize(normalMatrix * (vBone * (lay - restN * dot(lay, restN))));
       } else {
         // the way from its root to its tip, as it lies on the screen

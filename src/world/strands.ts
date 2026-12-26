@@ -10,6 +10,8 @@ import { clamp } from '../rig.ts';
 const DENSE = 95000,
   BROWS = 620000,
   MOST = 11000,
+  /** How much closer together the hairs of a short beard are. */
+  BEARD = 2,
   /** Fur has longer and thicker strands, which cost more each. */
   FURRY = 4000;
 /** Texture pixels to look at when finding the hair. */
@@ -21,6 +23,11 @@ const STRAND = 9,
   LASH = 10,
   LID = 5;
 
+/** Hair under a hat hangs down, and the brim lies flat. It comes down lower at the back, and what is right under it there
+ *  would grow through it. */
+export const onHat = (y: number, z: number, up: number, brow: number) =>
+  (y > brow - 0.04 && Math.abs(up) > 0.55) || (z < -0.05 && y > brow - 0.025);
+
 export interface Hairy {
   /** Skin, hair and cloth, and the colours. */
   kind: Texture;
@@ -31,6 +38,10 @@ export interface Hairy {
   mouth: readonly number[];
   /** From 0 for short hair that stands off a little to 1 for long hair that is combed straight. */
   sleek?: number;
+  /** Whether they wear a hat, on which none grows, even where the texture says so. */
+  hat?: boolean;
+  /** How much each vertex stands out, from 0 to 1. More grows there. */
+  out?: ArrayLike<number>;
   /** Fur all over instead: where it spreads out from on the face, and the height where the face begins. */
   fur?: readonly number[];
 }
@@ -142,6 +153,7 @@ export function strands(body: BufferGeometry, face: Hairy): BufferGeometry | nul
     p1.fromBufferAttribute(position, v[1]);
     p2.fromBufferAttribute(position, v[2]);
     const area = p1.sub(p0).cross(p2.sub(p0)).length() / 2;
+    if (face.hat && onHat(y, position.getZ(v[0]), normal.getY(v[0]), face.brow)) continue;
     if (kind(u, w, 1) < 0.5) {
       const x = Math.abs(p0.x);
       if (
@@ -154,7 +166,9 @@ export function strands(body: BufferGeometry, face: Hairy): BufferGeometry | nul
         maybe.push({ i, area, light: light(u, w) });
       continue;
     }
-    hair.add(i, area);
+    // a beard has shorter hairs, so it needs more of them
+    const beard = face.out && y < face.chin + 0.1 && position.getZ(v[0]) > 0 ? BEARD : 1;
+    hair.add(i, area * beard * (1 + 3 * (face.out?.[v[0]] ?? 0)));
     for (const k of v) {
       if (known.has(k)) continue;
       known.add(k);

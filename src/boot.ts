@@ -1,6 +1,7 @@
 // Loads the 3D fighters, then starts the game. A fighter whose model isn't on this computer is left out. Those of real
 // people aren't in the repository.
 import { LOOKS } from './looks/index.ts';
+import type { ModelLook } from './looks/model.ts';
 import { ROSTER, type CharId } from './moves.ts';
 
 const files = import.meta.glob<string>(['/models/*.glb', '/src/looks/*.glb'], {
@@ -37,10 +38,7 @@ async function loadModels() {
       const url = urls.get(id);
       if (!url) return missing.push(id);
       try {
-        LOOKS[id as CharId] = modelLook(
-          await Puppet.load(url, look.height, 'hands' in look ? look.hands : undefined),
-          look,
-        );
+        LOOKS[id as CharId] = modelLook(await Puppet.load(url, look.height, look as ModelLook), look);
       } catch (e) {
         console.error(`Could not load ${id}'s model`, e);
         broken.push(id);
