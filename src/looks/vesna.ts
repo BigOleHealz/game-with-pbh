@@ -113,6 +113,7 @@ const acting: Acting = {
     nod: 1,
   },
   breath: { speed: 0.08, by: [2, 0, 4, 5, 0, 5, -2, -2, 2, -2, 0, 4] },
+  stance: { beat: 0.091, sink: 5.5, shift: 4.8, lean: 3, hands: 10 },
   // looks along the edge, then flicks it clean
   fidget: [
     [30, [2, 8, 66, 138, 40, 120, -20, -40, 26, -8, 0, 186], 0.16],

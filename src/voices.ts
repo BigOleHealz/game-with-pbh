@@ -184,7 +184,7 @@ export const VOICES: Record<CharId, Voice> = {
     finisher: line('Halo goodbye!', 'hh ey1 l ow g uh2 d b ay1'),
     endings: {
       second: line('Spare ribs!', 's p eh1 r r ih2 b z'),
-      secret: line('Whole hog!', 'hh ow1 l hh ao2 g'),
+      secret: line('The Wurst!', 'dh ax w er1 s t'),
     },
     lines: [
       line('You are what I eat.', 'y uw1 aa r w ah1 t ay iy2 t'),

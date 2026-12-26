@@ -174,6 +174,7 @@ export const MODELS = {
   dusty: {
     height: 374,
     basics: basics.dusty,
+    own: basics.specials.dusty,
     acting: acts.dusty.acting,
     faces: acts.dusty.faces,
     sleeve: 0.25,
@@ -248,6 +249,7 @@ export const MODELS = {
     hands: 'bare',
     hair: 'under a hat',
     basics: basics.ace,
+    own: basics.specials.ace,
     acting: acts.ace.acting,
     faces: acts.ace.faces,
     poses: acts.stances(acts.ace),
@@ -324,6 +326,7 @@ export const MODELS = {
     hair: 'short',
     horn: [-0.043, 0.9, -0.08],
     basics: basics.stache,
+    own: basics.specials.stache,
     acting: acts.stache.acting,
     faces: acts.stache.faces,
     poses: acts.stances(acts.stache),
@@ -401,6 +404,7 @@ export const MODELS = {
   snooze: {
     height: 360,
     basics: basics.snooze,
+    own: basics.specials.snooze,
     acting: acts.snooze.acting,
     faces: acts.snooze.faces,
     sleeve: 0.03,
@@ -420,6 +424,10 @@ export const MODELS = {
         wind: [36, 20, 20, 40, 10, 30, ...CROUCH, 0, 0],
         hit: [-4, 16, 172, 250, 14, 24, 12, -10, 46, -40, -88, 0],
         still: true,
+        back: [
+          [5, [40, 34, -118, -112, 40, 10, 60, -50, 30, -30, -70, 0], 0.42],
+          [10, [46, 40, 34, 20, -2, 6, 84, -16, 24, -74, 0, 0], 0.46],
+        ],
       },
       bsp: {
         wind: [-16, -30, 150, 226, 146, 222, -14, -20, 16, 0, 0, 0],
