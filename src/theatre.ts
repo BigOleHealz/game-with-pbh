@@ -42,6 +42,7 @@ import {
   HOLE,
   jarEnds,
   jarGlass,
+  jarSkin,
   lampHead,
   LAMPS7,
   lightbox,
@@ -340,6 +341,9 @@ function specimenJar(s: Shared) {
     ),
     ends = new Mesh(s.once('jarEnds', jarEnds), stock(s));
   shell.renderOrder = 0.8;
+  // what is drawn is the far side of the glass, but blood lands on the near one, and never on who is in there
+  shell.userData.wet = s.once('jarSkin', jarSkin);
+  inside.userData.dry = true;
   object.add(inside, shell, ends);
   return { object, inside, ends };
 }

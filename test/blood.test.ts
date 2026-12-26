@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Group, Mesh, MeshStandardMaterial, PlaneGeometry, Vector3, type BufferAttribute } from 'three';
+import { Group, Mesh, MeshStandardMaterial, PlaneGeometry, ShaderMaterial, Vector3, type BufferAttribute } from 'three';
 import { Splashes } from '../src/world/blood.ts';
 import type { Shared } from '../src/world/materials.ts';
 
@@ -48,4 +48,18 @@ test('new blood takes the place of the oldest when there is no more room, and ca
       assert.ok(start >= 0 && count >= 0 && start + count <= w.coat(k).array.length);
   w.on.wipe();
   assert.equal(w.face.children.length, 0);
+});
+
+test('blood lands on glass, and not on what is behind it', () => {
+  const w = wall(8),
+    pane = new Mesh(new PlaneGeometry(400, 400), new ShaderMaterial());
+  // the glass is drawn from behind, so its own shape faces the wrong way
+  pane.geometry.rotateY(Math.PI / 2);
+  w.face.parent!.add(pane);
+  w.face.userData.dry = true;
+  assert.equal(w.hit(60), false);
+  pane.userData.wet = w.face.geometry;
+  assert.equal(w.hit(60), true);
+  assert.equal(w.face.children.length, 0);
+  assert.equal(pane.children.length, 1);
 });

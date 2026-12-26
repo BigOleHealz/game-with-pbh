@@ -637,16 +637,26 @@ export const jarEnds = () =>
       0,
     ),
   ]);
-export const jarGlass = () =>
+const GLASS = [
+  [40, 46],
+  [44, 40],
+  [46, 28],
+  [46, -46],
+  [42, -54],
+];
+const blown = (line: number[][]) =>
   new LatheGeometry(
-    [
-      [40, 46],
-      [44, 40],
-      [46, 28],
-      [46, -46],
-      [42, -54],
-    ].map(([a, b]) => new Vector2(a, b)),
+    line.map(([a, b]) => new Vector2(a, b)),
     30,
+  );
+/** The far side of the glass, seen from within. */
+export const jarGlass = () => blown(GLASS);
+/** The outside of it, for blood to land on, in rows low enough for a drop not to need all of its height. */
+export const jarSkin = () =>
+  blown(
+    [...GLASS.slice(3), ...[-31, -16, -1, 14].map((y) => [46, y]), ...GLASS.slice(0, 3)].sort(
+      (a, b) => a[1] - b[1],
+    ),
   );
 /** Who is in it: small, unborn, and not pleased. Its middle is at 0. */
 export const specimen = (cell: number) => {

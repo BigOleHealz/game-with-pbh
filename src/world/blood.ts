@@ -166,6 +166,8 @@ function facesOf(g: BufferGeometry): Faces {
   }
   return f;
 }
+/** The shape that blood lies on. */
+const skin = (m: Mesh) => (m.userData.wet as BufferGeometry | undefined) ?? m.geometry;
 /** The blood on one mesh: a ring of triangles, where the newest take the place of the oldest. */
 interface Coat {
   mesh: Mesh;
@@ -238,7 +240,8 @@ export class Splashes {
   }
 
   /** Splash onto whatever part of `root` lies at `at`, for blood going the way of `dir`. False if nothing does. A `body`
-   *  leaves more than a drop, and drops don't take its place. */
+   *  leaves more than a drop, and drops don't take its place. A mesh with `userData.dry` is behind glass, and one with
+   *  `userData.wet` is that glass: the blood lies on that shape. */
   splat(root: Object3D, at: Vector3, dir: Vector3, size: number, body = false): boolean {
     root.updateWorldMatrix(true, true);
     const z = dir.clone().negate().normalize(),
@@ -254,7 +257,11 @@ export class Splashes {
     root.traverseVisible((o) => {
       const m = o as Mesh;
       if (m.isMesh && !(m as InstancedMesh).isInstancedMesh && m.material !== this.material)
-        if ((m.material as MeshStandardMaterial).isMeshStandardMaterial) hit.push(m);
+        if (
+          m.userData.wet ||
+          ((m.material as MeshStandardMaterial).isMeshStandardMaterial && !m.userData.dry)
+        )
+          hit.push(m);
     });
     return hit.filter((m) => this.wrap(m, from, z, seed, body)).length > 0;
   }
@@ -262,7 +269,7 @@ export class Splashes {
   /** Copy the triangles that lie in the box and face the blood. */
   private wrap(m: Mesh, from: Matrix4, toward: Vector3, seed: number, body: boolean): boolean {
     const box = from.clone().multiply(m.matrixWorld).elements,
-      { at, normal } = facesOf(m.geometry),
+      { at, normal } = facesOf(skin(m)),
       // the way the blood comes from, as this mesh has it
       way = toward.clone().applyMatrix3(new Matrix3().setFromMatrix4(m.matrixWorld).transpose()),
       p = new Float32Array(9),
@@ -328,7 +335,7 @@ export class Splashes {
     return mesh;
   }
   private coat(m: Mesh, body: boolean): Coat {
-    const room = body ? Math.min(SMASHED, Math.max(COAT, facesOf(m.geometry).at.length / 9)) : COAT,
+    const room = body ? Math.min(SMASHED, Math.max(COAT, facesOf(skin(m)).at.length / 9)) : COAT,
       mesh = this.blank(room * 3);
     m.add(mesh);
     const c = { mesh, next: 0, room };
