@@ -202,7 +202,9 @@ const sink = /* glsl */ `
       vec3 k, q = position - woundAt[i].xyz; float s = woundDist(i, q, k);
       if (s > 1.) continue;
       float hard = abs(woundIn[i].w - 2.5) < 1. ? .16 : .42;
-      if (_part.x > 8.5) { transformed = vec3(0); break; } // where flesh is missing, so is the hair
+      // Where flesh is missing, so is the hair: it goes in under the flesh. Only a part of a hair can be in there, so it
+      // can't go far, or it is pulled into a long spike.
+      if (_part.x > 8.5) { transformed -= normal * woundAt[i].w * .6 * smoothstep(1., .85, s); continue; }
       transformed -= normal * (_part.x > 7.5 ? -1. : 1.) * woundAt[i].w * hard * woundOpen(i) * (1. - smoothstep(.25, .95, s));
     }`;
 

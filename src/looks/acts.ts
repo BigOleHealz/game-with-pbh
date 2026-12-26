@@ -343,7 +343,8 @@ export const nibbles: Character = {
   },
 };
 
-const stretch: Pose = [-12, -26, 150, 226, 146, 222, -12, -10, 14, 2, 0, 0];
+/** With the arms up beside his head, so that they don't hide his face. */
+const stretch: Pose = [-10, -10, 198, 226, 164, 186, -12, -10, 14, 2, 0, 0];
 /** Half asleep at the best of times. */
 export const snooze: Character = {
   idle: [11, 9, -4, 58, 22, 126, -12, -28, 20, -6, 0, 0],
@@ -491,8 +492,31 @@ export const folly: Character = {
   },
 };
 
-const bellow = (k: number): Pose => [-24 - k * 6, -38 - k * 5, -46 - k * 8, 14 - k * 10, -60 - k * 8, 0 - k * 10, -30, -42, 34, -2, 0, 0],
-  thump = (near: boolean): Pose => [-6, -20, ...(near ? [44, 146, -34, 64] : [-30, 60, 54, 152]), -26, -38, 30, -4, 0, 0];
+const bellow = (k: number): Pose => [
+    -24 - k * 6,
+    -38 - k * 5,
+    -46 - k * 8,
+    14 - k * 10,
+    -60 - k * 8,
+    0 - k * 10,
+    -30,
+    -42,
+    34,
+    -2,
+    0,
+    0,
+  ],
+  thump = (near: boolean): Pose => [
+    -6,
+    -20,
+    ...(near ? [44, 146, -34, 64] : [-30, 60, 54, 152]),
+    -26,
+    -38,
+    30,
+    -4,
+    0,
+    0,
+  ];
 /** A beast that has learned to stand up. Knuckles low, head lower, and all of his weight behind both. */
 export const gozan: Character = {
   idle: [24, -16, 16, 66, 40, 78, -34, -52, 44, -14, 0, 0],
@@ -533,9 +557,19 @@ export const gozan: Character = {
     win: [
       [18, [44, 12, 30, 50, 24, 46, 40, -58, 30, -70, 0, 0], 0.25, { face: 'strain' }],
       [30, bellow(0), 0.45, { face: 'rage', hands: 'splay' }],
-      ...Array.from({ length: 10 }, (_, i): Acting['win'][number] => [34 + i * 4, bellow(i % 2), 0.5, { face: 'rage', hands: 'splay' }]),
+      ...Array.from({ length: 10 }, (_, i): Acting['win'][number] => [
+        34 + i * 4,
+        bellow(i % 2),
+        0.5,
+        { face: 'rage', hands: 'splay' },
+      ]),
       // on his chest
-      ...Array.from({ length: 8 }, (_, i): Acting['win'][number] => [82 + i * 11, thump(i % 2 > 0), 0.42, { face: 'rage' }]),
+      ...Array.from({ length: 8 }, (_, i): Acting['win'][number] => [
+        82 + i * 11,
+        thump(i % 2 > 0),
+        0.42,
+        { face: 'rage' },
+      ]),
       [220, [4, -16, -10, 34, 10, 44, -26, -38, 34, -8, 0, 0], 0.12, { face: 'smug' }],
     ],
     again: 202,
