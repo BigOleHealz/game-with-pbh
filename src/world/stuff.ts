@@ -14,6 +14,7 @@ import {
   type MeshStandardMaterialParameters,
   type Texture,
 } from 'three';
+import { REAL } from '../post.ts';
 import { NOISE, rand, SCENERY, type Shared } from './materials.ts';
 
 /** `wood` has its grain along y, `plank` along x. `lacquer` and `beam` are the same with paint that flakes off. */
@@ -227,6 +228,8 @@ export interface Extra {
   far?: boolean;
   /** More or less worn than usual. */
   wear?: number;
+  /** In someone's hand, or part of what they do, so a cutscene doesn't darken it with the scenery. */
+  held?: boolean;
 }
 const table = (k: number) => {
   const rows = STUFF.map((q) => {
@@ -318,13 +321,15 @@ export const LAMPS = /* glsl */ `
 export function stuff(
   s: Shared,
   p: MeshStandardMaterialParameters = {},
-  { hot, ice, far, wear = 0 }: Extra = {},
+  { hot, ice, far, wear = 0, held }: Extra = {},
 ) {
   // far off, haze hides what things reflect
   const m = far
     ? new MeshLambertMaterial({ vertexColors: true })
     : new MeshStandardMaterial({ vertexColors: true, ...p });
-  m.defines = { ...m.defines, ...(ice ? { ICE: 1 } : {}), ...(far ? { FAR: 1 } : {}) };
+  // materials that differ only here would share one shader if this weren't a define
+  const ALPHA = (held ? REAL : SCENERY).toFixed(2);
+  m.defines = { ...m.defines, ALPHA, ...(ice ? { ICE: 1 } : {}), ...(far ? { FAR: 1 } : {}) };
   if (m instanceof MeshStandardMaterial) s.scenery.push(m);
   m.onBeforeCompile = (q) => {
     Object.assign(q.uniforms, {
@@ -476,7 +481,7 @@ export function stuff(
         #endif`,
       )
       .replace('#include <fog_fragment>', HAZE)
-      .replace('#include <dithering_fragment>', `gl_FragColor.a = ${SCENERY.toFixed(2)};`);
+      .replace('#include <dithering_fragment>', 'gl_FragColor.a = ALPHA;');
   };
   return m;
 }

@@ -630,6 +630,7 @@ export const MODELS = {
   gozan: {
     height: 392,
     sleeve: 0.45,
+    plate: 'R',
     basics: basics.gozan,
     acting: acts.gozan.acting,
     faces: acts.gozan.faces,

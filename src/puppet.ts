@@ -84,7 +84,7 @@ interface Features {
   tips: Record<'L' | 'R', [number, number, number][]>;
 }
 /** What a fighter's look says about their body. */
-type Own = Pick<ModelLook, 'hands' | 'hair'>;
+type Own = Pick<ModelLook, 'hands' | 'hair' | 'plate'>;
 /** What tools/loosen.py writes down. */
 interface Loose {
   /** How many numbers at the start of each list of triangles close up the body as it was before anything was cut loose. */
@@ -529,6 +529,23 @@ const partOf = (bone: string) =>
     : /^(jaw|eye|lid)/.test(bone)
       ? 'head'
       : ({ elbow: 'farm', knee: 'shin' }[bone.replace(/[LR]$/, '')] ?? bone.replace(/\d?[LR]$/, ''));
+/** How far a shoulder plate goes along with the arm. In degrees. */
+const PLATE = 40;
+/** tools/rig-model.py fixes a plate to the top of the arm, where skin always belongs to several bones. Give it its own. */
+function loosenPlate({ skeleton, geometry }: SkinnedMesh, far: BufferGeometry, n: 'L' | 'R') {
+  const from = skeleton.bones.findIndex((b) => b.name === 'uarm0' + n),
+    own = new Bone();
+  own.name = 'uarm3' + n;
+  const to = skeleton.bones.push(own) - 1;
+  skeleton.boneInverses.push(skeleton.boneInverses[from].clone());
+  for (const g of [geometry, far]) {
+    const { skinIndex, skinWeight } = g.attributes;
+    for (let v = 0; v < skinIndex.count; v++)
+      for (let k = 0; k < 4; k++)
+        if (skinWeight.getComponent(v, k) > 0.999 && skinIndex.getComponent(v, k) === from)
+          skinIndex.setComponent(v, k, to);
+  }
+}
 const chain = (...q: Quaternion[]) => q.reduce((a, b) => a.clone().multiply(b));
 
 /** How far a bone is turned about its own length, compared with the one it hangs from. In degrees. Folded right back,
@@ -641,6 +658,7 @@ export class Puppet {
     surface?: Surface,
     own: Own = {},
   ) {
+    if (own.plate) loosenPlate(skinned, far, own.plate);
     this.hanging = fromTheBody(
       loose?.chains ?? [],
       skinned.skeleton.bones.map((b) => b.name),
@@ -1387,7 +1405,14 @@ export class Puppet {
       }
       const [up, fore] = o.flare?.slice(i - 2, i) ?? [9, 3.6],
         q = limb(n, 'uarm', 'farm', 'hand', p[i], p[i + 1], 'chest', [z * up, z * fore], chestTurn, held);
-      this.shareOut('uarm' + n, 'farm' + n, chestQ, q[0]);
+      const top = this.shareOut('uarm' + n, 'farm' + n, chestQ, q[0]);
+      if ('uarm3' + n in this.index) {
+        // an arm can go past straight up, from where the shortest way back to the chest is the wrong way round
+        const up = p[i] + p[0] * 1.25,
+          past = up - clamp(up, -90, 90),
+          axis = Z.clone().applyQuaternion(all);
+        this.plate(n, chestQ, chain(rot(axis, -s * past), top));
+      }
       // an arm thrown out straight turns the back of the hand up
       const out = 1 - ease(12, 52, Math.abs(p[i + 1] - p[i])),
         level = ease(38, 72, p[i + 1]) * (1 - ease(118, 158, p[i + 1])),
@@ -1494,9 +1519,18 @@ export class Puppet {
       by = twisted(parent, q, axis),
       name = up.slice(0, -1),
       n = up.slice(-1),
-      at = this.follow(up, up);
-    this.place(name + 0 + n, at, chain(q, rot(axis, -by)));
+      at = this.follow(up, up),
+      top = chain(q, rot(axis, -by));
+    this.place(name + 0 + n, at, top);
     this.place(name + 1 + n, at, chain(q, rot(axis, -by / 2)));
+    return top;
+  }
+  /** An iron plate goes along with an arm at first. After that the arm slides out from under it, because a plate that
+   *  turned as far as an arm held up high would hang below the shoulder like a bowl. */
+  private plate(n: 'L' | 'R', chest: Quaternion, q: Quaternion) {
+    const by = q.angleTo(chest) / rad,
+      most = Math.min(by, PLATE + Math.max(0, by - PLATE) * 0.15);
+    this.place('uarm3' + n, this.follow('uarm' + n, 'uarm' + n), chest.clone().slerp(q, by ? most / by : 1));
   }
   /** `over` turns the back of the hand up: the whole of it at the wrist and none at the elbow. */
   private forearm(n: 'L' | 'R', top: Quaternion, q: Quaternion, over: number) {

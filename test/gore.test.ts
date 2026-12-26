@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Object3D, Vector3 } from 'three';
-import { Fx, type Drop } from '../src/fx.ts';
+import { Fx, MAX_DROPS, type Drop } from '../src/fx.ts';
 import { DEPTH, Gore, INNARDS, KINDS, MAX_PIECES, MAX_ROPES } from '../src/gore.ts';
 
 const make = () => {
@@ -179,4 +179,15 @@ test('guts stay as long as they are, however hard the body is thrown about', () 
       assert.ok(d < 16, `a piece is ${d} long at step ${i}`);
     }
   }
+});
+
+test('organs that hit a wall never put more blood in the air than the graphics card has room for', () => {
+  const fx = new Fx(),
+    piece = { x: 900, y: -200, z: 0 },
+    { on } = fx.gore as unknown as { on: { slap(p: object, side: number): void } };
+  for (let i = 0; i < 200; i++) fx.blood(0, -200, 1, 60, 1, 1);
+  assert.equal(fx.drops.length, MAX_DROPS);
+  for (let i = 0; i < 9; i++) on.slap(piece, 1);
+  assert.equal(fx.drops.length, MAX_DROPS);
+  assert.equal(fx.drops.at(-1)!.x, 900);
 });

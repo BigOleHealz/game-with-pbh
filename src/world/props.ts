@@ -1,7 +1,6 @@
 // Solid things that a finisher brings along. A finisher's `set` lists what is where on each frame. Each shape is
-// made the first time it is needed, and all of them share two materials.
+// made the first time it is needed, and all of them share a few materials.
 import {
-  BackSide,
   CapsuleGeometry,
   CatmullRomCurve3,
   ConeGeometry,
@@ -9,7 +8,6 @@ import {
   LatheGeometry,
   Group,
   Mesh,
-  MeshBasicMaterial,
   MeshStandardMaterial,
   Shape,
   ShapeGeometry,
@@ -18,11 +16,14 @@ import {
   Vector2,
   type BufferGeometry,
 } from 'three';
-import { ball, BONE, disc, pill, slab, tube, v } from './clay.ts';
 import { part } from './ahead.ts';
+import { BROUGHT } from './brought.ts';
+import { ball, BONE, disc, slab, tube, v } from './clay.ts';
 import { CRITTERS } from './critters.ts';
 import { NOISE, withNoise } from '../noise.ts';
+import type { Shared } from './materials.ts';
 import { at, dye, horn, merge } from './shapes.ts';
+import { stuff } from './stuff.ts';
 
 export interface Placed {
   id: PropId;
@@ -396,10 +397,6 @@ const SHAPES = {
     dye(at(new CylinderGeometry(2, 2, 26, 8), 0, 60, 0), '#6e5a30'),
     ball(7, '#c9b98a', 0, 74, 0),
   ],
-  bone: () => [
-    pill(6, 44, BONE),
-    ...[-1, 1].flatMap((s) => [ball(9, BONE, -6, s * 27), ball(9, BONE, 6, s * 27)]),
-  ],
   /** A piece of a stone floor that has been broken up, and what burns underneath: a hole with cracks running from it. */
   flag: () => [
     ...[
@@ -429,37 +426,6 @@ const SHAPES = {
     }
     return [dye(new ShapeGeometry(s).rotateX(-Math.PI / 2).scale(1, 1, 0.6), '#ff5a14')];
   },
-  /** The ends are what gets pulled. Then what each of the two is left with, from the hand up. */
-  wishbone: () => [
-    ...[1, -1].flatMap((s) => [
-      tube([v(s * 31, -34, 0), v(s * 27, -8, 2), v(s * 13, 18, 1), v(0, 30, 0)], 4.2, BONE),
-      ball(6.4, BONE, s * 31, -35, 0),
-    ]),
-    ball(8, BONE, 0, 33, 0, 0.8, 1.3, 0.6),
-  ],
-  wishLong: () => [
-    tube([v(0, 0, 0), v(4, 26, 2), v(18, 52, 1), v(31, 64, 0)], 4.2, BONE),
-    ball(6.4, BONE, 0, -1, 0),
-    ball(8, BONE, 31, 67, 0, 0.8, 1.3, 0.6),
-    ball(3.4, '#8a1020', 36, 62, 0),
-  ],
-  wishShort: () => [
-    tube([v(0, 0, 0), v(-4, 26, 2), v(-14, 46, 1)], 4.2, BONE),
-    ball(6.4, BONE, 0, -1, 0),
-    ball(3.6, '#8a1020', -14, 46, 1),
-  ],
-  skull: () => [
-    ball(26, BONE, 0, 8, 0, 1, 1, 0.95),
-    dye(at(slab(30, 20, 26, 7), 5, -16, 0), BONE),
-    ...[1, -1].map((s) => ball(8.5, '#1a0510', 14, 5, s * 11)),
-    ...[-2, -1, 0, 1, 2].map((i) => dye(at(slab(3, 8, 4, 1), 21, -22, i * 5), '#fffdf0')),
-  ],
-  // sushi
-  board: () => [
-    dye(at(slab(620, 22, 250, 6), 0, 45, 0), '#c98f52'),
-    ...[-80, 0, 80].map((z) => dye(at(slab(612, 2, 3, 1), 0, 57, z), '#8a5426')),
-    ...[-210, 210].map((x) => dye(at(slab(34, 36, 236, 5), x, 18, 0), '#a06a36')),
-  ],
   nigiri: () => [
     ...rice(74, 30, 42).map((g) => g.translate(0, 17, 0)),
     dye(at(new CapsuleGeometry(24, 52, 8, 16), 0, 38, 0, 0, 0, Math.PI / 2).scale(1, 0.62, 1), '#d3203c'),
@@ -484,10 +450,6 @@ const SHAPES = {
     tube([v(-12, 42, -10), v(-26, 40, -14), v(-32, 26, -20)], 3, RED, 8),
   ],
   wasabi: () => [ball(20, '#8ccf3a', 0, 12, 0, 1.2, 0.8, 1), ball(12, '#a6e04a', 4, 25, 0)],
-  sticks: () =>
-    [-6, 6].map((z) =>
-      dye(at(new CylinderGeometry(3.4, 2, 190, 8), 0, 0, z, 0, 0, Math.PI / 2 + z * 0.004), '#d8002b'),
-    ),
   // the ballpark
   bun: () => [
     dye(at(new CapsuleGeometry(62, 330, 10, 22), 0, 0, 0, 0, 0, Math.PI / 2).scale(1, 0.95, 0.72), '#e2a052'),
@@ -599,33 +561,6 @@ const SHAPES = {
       ),
     ),
   ],
-  // a playing card. The other side says who wins
-  card: () => [
-    dye(slab(30, 44, 1.6, 0.8), '#f6efdf'),
-    dye(at(slab(25, 39, 0.8, 0.4), 0, 0, -0.9), '#157a5c'),
-    ...[-1, 0, 1].map((i) => dye(at(slab(9, 9, 0.8, 0.4), 0, i * 12, -1.5, 0, 0, Math.PI / 4), '#d9a93f')),
-    dye(at(slab(13, 13, 0.8, 0.4), 0, 0, 1, 0, 0, Math.PI / 4), '#c4122e'),
-    ...[-1, 1].map((s) => dye(at(slab(5, 5, 0.8, 0.4), s * 9.5, s * 16, 1, 0, 0, Math.PI / 4), '#c4122e')),
-  ],
-  // a two-foot handsaw, held at the origin, with its teeth down
-  saw: () => [
-    dye(at(slab(214, 30, 2.4, 1), 126, 0, 0, 0, 0, 0.035), '#b9c2cc'),
-    dye(at(slab(190, 20, 2.8, 1), 116, -10, 0), '#a4aebb'),
-    ...Array.from({ length: 24 }, (_, i) =>
-      dye(
-        at(new ConeGeometry(5.4, 13, 4), 26 + i * 8.6, -25, 0, 0, 0, Math.PI),
-        i % 5 ? '#d5dce4' : '#7a1220',
-      ),
-    ),
-    tube(
-      [v(20, 14, 0), v(4, 20, 0), v(-12, 10, 0), v(-14, -12, 0), v(0, -24, 0), v(20, -18, 0)],
-      7,
-      '#5e3018',
-      40,
-    ),
-    dye(at(slab(22, 34, 9, 3), 20, -2, 0), '#6e3a1e'),
-    ...[-9, 7].map((y) => ball(3.4, '#d9a93f', 21, y, 4.6)),
-  ],
   // what the butcher sells it on: white foam with a pad to soak up the rest
   tray: () => [
     dye(slab(330, 9, 176, 4), '#f1ece2'),
@@ -674,9 +609,9 @@ const SHAPES = {
   pigLeg: () => [part('pigLeg')],
   pigWing: () => [part('pigWing')],
 } satisfies Record<string, () => BufferGeometry[]>;
-export type PropId = keyof typeof SHAPES;
+export type PropId = keyof typeof SHAPES | keyof typeof BROUGHT;
 
-const METAL = new Set<PropId>(['clock', 'zip', 'tab', 'saw']);
+const METAL = new Set<PropId>(['clock', 'zip', 'tab']);
 
 /** Nothing anyone brings to a killing is new: colours fade in patches, dirt settles in, and old blood stays. */
 function worn(m: MeshStandardMaterial) {
@@ -698,6 +633,15 @@ function worn(m: MeshStandardMaterial) {
       .replace(
         '#include <roughnessmap_fragment>',
         '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + (.5 - age) * .5, .16, .95);',
+      )
+      .replace(
+        '#include <normal_fragment_maps>',
+        `{
+          // and nothing is quite smooth
+          vec3 dx = dFdx(-vViewPosition), dy = dFdy(-vViewPosition), r1 = cross(dy, normal), r2 = cross(normal, dx);
+          float relief = age * 1.6 + grit * .5, det = dot(dx, r1);
+          normal = normalize(abs(det) * normal - sign(det) * (dFdx(relief) * r1 + dFdy(relief) * r2));
+        }`,
       );
   };
 }
@@ -714,37 +658,36 @@ export class Props {
     emissive: '#6a45c8',
     emissiveIntensity: 0.55,
   });
-  private ink = new MeshBasicMaterial({ color: '#0b0412', side: BackSide });
+  /** What bones and tools are made of, see brought.ts. */
+  private real: MeshStandardMaterial;
 
-  constructor() {
+  constructor(shared: Shared) {
     for (const m of [this.skin, this.steel]) worn(m);
-    // the same dark edge as the fighters have
-    this.ink.onBeforeCompile = (s) => {
-      s.vertexShader = s.vertexShader.replace(
-        '#include <begin_vertex>',
-        '#include <begin_vertex>\ntransformed += normalize(normal) * 1.1;',
-      );
-    };
+    this.real = stuff(shared, {}, { wear: -0.22, held: true }) as MeshStandardMaterial;
   }
 
   private one(id: PropId, n: number) {
     let kind = this.made.get(id);
-    if (!kind) this.made.set(id, (kind = { shape: merge(SHAPES[id]()), all: [] }));
+    if (!kind) {
+      const shape =
+        id in BROUGHT ? part(id as keyof typeof BROUGHT) : merge(SHAPES[id as keyof typeof SHAPES]());
+      this.made.set(id, (kind = { shape, all: [] }));
+    }
     if (!kind.all[n]) {
       const m = new Mesh(
         kind.shape,
-        METAL.has(id)
-          ? this.steel
-          : id === 'zed'
-            ? this.soft
-            : id === 'shoe' || id === 'crack'
-              ? this.hot
-              : this.skin,
+        id in BROUGHT
+          ? this.real
+          : METAL.has(id)
+            ? this.steel
+            : id === 'zed'
+              ? this.soft
+              : id === 'shoe' || id === 'crack'
+                ? this.hot
+                : this.skin,
       );
       m.castShadow = m.receiveShadow = true;
-      // what is made of sleep has no edges
-      if (id !== 'zed') m.add(new Mesh(kind.shape, this.ink));
-      for (const q of [m, ...m.children]) q.frustumCulled = false;
+      m.frustumCulled = false;
       this.root.add((kind.all[n] = m));
     }
     return kind.all[n];
