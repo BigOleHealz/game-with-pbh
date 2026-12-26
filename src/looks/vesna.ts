@@ -121,12 +121,12 @@ const acting: Acting = {
     [74, [14, -2, 26, 8, -36, 40, -26, -52, 36, -14, 0, -14], 0.2],
   ],
   win: [
-    [16, [-8, -8, 150, 190, -30, 60, -18, -20, 20, 0, 0, 230], 0.3],
+    [16, [-8, -8, 150, 190, -30, 60, -18, -20, 20, 0, 0, 230], 0.3, { face: 'cool' }],
     [26, [20, -6, 44, 26, -44, 20, -30, -48, 40, -10, 0, 18], 0.6, { face: 'strain' }],
-    [60, [14, -4, 10, -8, -40, 30, -26, -42, 34, -8, 0, -30], 0.2],
+    [60, [14, -4, 10, -8, -40, 30, -26, -42, 34, -8, 0, -30], 0.2, { face: 'cool' }],
     // the blade over her shoulder
     [170, [-7, -10, 26, 142, -36, 62, -14, -10, 12, 2, 0, 236], 0.12, { face: 'smug' }],
-    [230, [-5, 4, 24, 140, -34, 60, -13, -10, 13, 2, 0, 234], 0.06],
+    [230, [-5, 4, 24, 140, -34, 60, -13, -10, 13, 2, 0, 234], 0.06, { face: 'cool' }],
   ],
   again: 170,
   // one last reach for the sword
@@ -178,7 +178,12 @@ export const vesna: ModelLook = {
   ],
   poses,
   acting,
-  faces: { smug: { lids: -0.5 } },
+  // her mouth is small. When she is angry it goes wide and shows teeth, for an open one is only round
+  faces: {
+    smug: { lids: -0.5 },
+    strain: { open: 0.22, wide: 1.2 },
+    rage: { open: 0.42, bite: 1, near: 0.2, far: 0.2, wide: 1.4 },
+  },
   basics: { lp, hp, lk, cl, chp, clk, alp, alk, ahp },
   attacks,
   throws: {
