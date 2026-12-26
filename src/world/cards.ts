@@ -232,6 +232,7 @@ export class FighterBody {
         for (const b of (actor.object as SkinnedMesh).skeleton.bones) b.matrixWorld.premultiply(by);
       }
       actor.bore(view.hollow);
+      actor.sink(view.within);
       this.bend(actor);
       actor.carry(view.halo, view.gnawed?.fell);
       view.halo = null;
@@ -287,6 +288,7 @@ export class FighterBody {
     if (!actor || !view.headAt || !this.stood) return false;
     this.near = density > this.close;
     actor.object.visible = false;
+    actor.sink(0);
     this.undone.headless(
       actor,
       (actor.object as SkinnedMesh).skeleton.bones,

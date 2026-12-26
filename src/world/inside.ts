@@ -91,6 +91,11 @@ export const peekIn = /* glsl */ `
     diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.55, .05, .04), vec3(.75, .42, .22), smoothstep(1.4, 2.6, lip)), smoothstep(5., 3.6, lip));
   }`;
 
+/** For the skin of somebody who is in something: `sunk` is the height below which there is nothing to see. */
+export const sunkPars = 'uniform float sunk;';
+export const sunkIn = /* glsl */ `
+  if (sunk > 0. && dot(viewMatrix[1].xyz, -vViewPosition - viewMatrix[3].xyz) < sunk) discard;`;
+
 /** For the skin, and for the lining, which goes later: `gnaw` is how much of it has been eaten. */
 export const gnawPars = /* glsl */ `
   uniform float gnaw;

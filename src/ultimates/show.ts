@@ -125,6 +125,8 @@ export interface Prop {
   /** Frames since the game began, for things that wobble. */
   t: number;
   dir: number;
+  /** Where the victim was caught, which is where every place in a scene is counted from. */
+  mark: number;
 }
 
 /** Dread, from one frame until just before the blow on another. */

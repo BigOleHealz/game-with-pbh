@@ -8,6 +8,7 @@ import { of } from './stuff.ts';
 import { bag, baseball, bat, clock, flag, glove, iron, line, noose, stick, tab, zip } from './kit.ts';
 import { bun, candy, frank, mustard, parsley, stump, tag, tray } from './snacks.ts';
 import { steer } from './steer.ts';
+import { banger, crank, grinder, mince } from './grinder.ts';
 import { card } from './thrown.ts';
 
 /** Picked clean not long ago, so it isn't brown yet, and what was missed. */
@@ -692,6 +693,10 @@ export const BROUGHT = {
   bone: thigh,
   rack,
   ribMeat,
+  grinder,
+  crank,
+  mince,
+  banger,
   wishbone,
   wishLong,
   wishShort,
