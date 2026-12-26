@@ -157,6 +157,32 @@ export const rich = {
       diffuseColor.rgb = mix(vec3(.012, .012, .014), vec3(.07, .068, .07) * (1.0 + .5 * cos(vRest.y * 2000.0) * ribs), band);
     }
     #endif
+    #ifdef BELT
+    float girth = 0.0, tucked = 0.0;
+    if (vRest.y < .42 && vRest.y > .0 && abs(vRest.x) < .22 && (part == UNDER || part == 0)) {
+      // The belt was cut away with the hem that hung over it, and only flat colour was put under that. So the belt
+      // goes on all the way round, and the shirt under the waistcoat goes into it
+      girth = atan(vRest.x, vRest.z);
+      float top = mix(BELT.x, BELT.y, smoothstep(.3, 1.6, abs(girth))), low = top - .038;
+      if (part == UNDER) {
+        skin = hair = 0.0;
+        if (vRest.y > top) {
+          weave = 2.0; fuzz = .5; tucked = 1.0;
+          orm = vec3(.9, .9, 0.0);
+          // it goes in behind the belt, so it is darker there
+          shut = mix(.35, .9, smoothstep(0.0, .02, vRest.y - top));
+        } else {
+          bool leather = vRest.y > low;
+          weave = leather ? 1.0 : 3.0; fuzz = 0.0; shut = .85;
+          orm = vec3(.85, leather ? .55 : .9, 0.0);
+          float edge = smoothstep(.0, .0035, min(top - vRest.y, vRest.y - low));
+          diffuseColor.rgb = leather ? vec3(.07, .026, .014) * mix(.45, 1.0, edge) : vec3(.013, .022, .05);
+        }
+      } else if (weave > .5 && weave < 1.5 && vRest.y < low && diffuseColor.b > diffuseColor.r * 1.25) {
+        weave = 3.0; orm.g = max(orm.g, .82); // denim, up to the belt
+      }
+    }
+    #endif
     bump = vec3(0);
     if (hair > .5) {
       if (part >= STRAND) {
@@ -192,6 +218,15 @@ export const rich = {
       float h = dot(vec3(gx.z, gy.z, gz.z), w);
       diffuseColor.rgb *= 1.0 + (h - .55) * (skin > .5 ? .16 : .34);
     }
+    #ifdef BELT
+    if (tucked > .5) {
+      // pulled together at the belt, and looser further up
+      float pull = 1.0 - .75 * smoothstep(.0, .13, vRest.y - BELT.y);
+      float a = girth * 13.0 + noise(vRest * vec3(24.0, 9.0, 24.0)) * 5.0;
+      bump += vec3(cos(girth), 0, -sin(girth)) * cos(a) * .55 * pull;
+      diffuseColor.rgb *= .9 + .16 * sin(a) * pull;
+    }
+    #endif
     #ifdef SOCKS
     if (vRest.y < SOCKS && part == 0 && skin < .5) {
       // the picture only has a flat colour here. They are knitted in ribs, down the leg and then along the foot
