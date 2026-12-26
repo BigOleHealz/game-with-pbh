@@ -11,14 +11,6 @@ const body: Joints = {
 };
 const blow = (x: number, y: number, force = 0.5) => ({ x, y, dir: 1, force, slash: false });
 
-test('a blow leaves its mark on the part of the body it hit', () => {
-  for (const [x, y, part] of [[0, -292, 60], [0, -190, 40], [22, -45, 31], [80, -230, 51]]) {
-    const w = new Wounds();
-    w.strike(blow(x, y), body);
-    assert.deepEqual(w.scars.map((s) => s.part), [part]);
-  }
-});
-
 test('harder blows cut deeper, and deeper still into someone already wrecked', () => {
   const w = new Wounds(), fresh = w.bite(0.5);
   assert.ok(w.bite(0.12) < 0.2, 'a jab only bruises');
@@ -51,32 +43,15 @@ test('wounds are capped, and past that the nearest one gets worse', () => {
   assert.equal(w.marks.length, MAX_WOUNDS);
   assert.ok(w.marks[5].depth > before);
   assert.notEqual(w.key, key);
-  for (let i = 0; i < 200; i++) { w.mark(mark(5)); w.strike(blow(0, -190, 1), body); }
+  for (let i = 0; i < 200; i++) { w.mark(mark(5)); w.strike(blow(0, -190, 1)); }
   assert.ok(w.marks.every((m) => m.depth <= 1 && m.r <= 0.095));
-  assert.ok(w.scars.length <= MAX_WOUNDS && w.scars.every((s) => s.depth <= 1 && s.r <= 1));
   assert.ok(w.fresh.length <= 4, 'blows nobody drew do not pile up');
 });
 
-test('blood sticks to the part of the body it lands on, and does not pile up', () => {
-  for (const [x, y, part] of [[0, -292, 60], [0, -190, 40], [22, -45, 31]]) {
-    const w = new Wounds();
-    w.splash({ x, y, z: 0, r: 6 }, body);
-    assert.deepEqual(w.spots.map((s) => s.part), [part]);
-    assert.equal(w.scars.length, 0, 'a splash is not a wound');
-  }
+test('blood that nobody drew does not pile up', () => {
   const w = new Wounds();
-  for (let i = 0; i < 300; i++) w.splash({ x: 0, y: -190, z: 0, r: 6 }, body);
-  assert.ok(w.spots.length <= 46 && w.splashes.length <= 24);
-});
-
-test('blood dries, and wounds stay', () => {
-  const w = new Wounds();
-  w.strike(blow(0, -190), body);
-  for (let i = 0; i < 10; i++) w.splash({ x: 0, y: -190, z: 0, r: 5 }, body);
-  for (let i = 0; i < 60 * 30; i++) w.dry();
-  assert.equal(w.spots.length, 0);
-  assert.equal(w.dried, 60 * 30, 'the 3D figure is told as well');
-  assert.equal(w.scars.length, 1);
+  for (let i = 0; i < 300; i++) w.splash({ x: 0, y: -190, z: 0, r: 6 });
+  assert.ok(w.splashes.length <= 24);
 });
 
 test('a body only catches what flies into it', () => {

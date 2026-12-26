@@ -153,7 +153,7 @@ finisher: {
 
 `kill.style` is how the body comes apart: `petals` (sliced), `tear` (pulled in half), `burst`, `cubes`, `waist` (cut in two), `head` (knocked off), `pop` (the head bursts), `thirds` (head, body and legs) or `split` (from top to bottom). The tests fail if two fighters' first finishers, or an arena's, end the same way.
 
-Drawn fighters are cut out of a picture of themselves. 3D fighters are cut up for real, with flesh, fat, organs and bone on every face, and nothing has to be made for each one: the bones are worked out from the joints and the skin. A blade cuts clean, a pull tears, and a heavy blow crushes. `HOW` in `src/world/plans.ts` says which of those each style is, and where it cuts.
+Fighters are cut up for real, with flesh, fat, organs and bone on every face, and nothing has to be made for each one: the bones are worked out from the joints and the skin. A blade cuts clean, a pull tears, and a heavy blow crushes. `HOW` in `src/world/plans.ts` says which of those each style is, and where it cuts.
 
 If a finisher needs something new, add a kind of beat to `Beat` in `src/moves.ts` and to `beat()` in `src/sim.ts`. Describe the action, not the fighter, so others can use it too.
 

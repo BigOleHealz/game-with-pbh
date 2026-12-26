@@ -752,7 +752,6 @@ const spareRibs: Cut = {
       fell = Math.max(0, n - PLUCK - 5);
     q.foe.gnawed = { k: 0.16 + 0.84 * k, fell, ribs: n >= PLUCK };
     // a drawing has no bones to show
-    if (!q.foe.look.actor && n >= PLUCK) q.foe.warp.wide = q.foe.warp.tall = 0.01;
   },
   act: {
     poses: [

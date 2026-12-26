@@ -11,7 +11,7 @@ test('wounds stay for the whole match and heal for the next one', async ({ page 
     w.key('Enter'); w.key('Space');
     g.inputs = () => [w.noInput(), w.noInput()];
     while (g.sim.phase === 'intro') w.step();
-    const look = () => { const v = g.views[1]; return { lost: v.wounds.lost, dmg: v.dmg, scars: v.wounds.scars.length, guts: g.fx.gore.ropes.filter((q: any) => q.who === 1).length }; };
+    const look = () => { const v = g.views[1]; return { lost: v.wounds.lost, dmg: v.dmg, scars: v.wounds.fresh.length + v.wounds.marks.length, guts: g.fx.gore.ropes.filter((q: any) => q.who === 1).length }; };
     const clean = look();
     g.sim.f[1].hp = 40;
     g.on({ e: 'hit', x: g.sim.f[1].x, y: -190, dir: 1, gore: 5, kind: 'slash', vic: 1, dmg: 60, power: 'heavy' });

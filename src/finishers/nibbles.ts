@@ -7,7 +7,7 @@ import type { Layer } from '../audio.ts';
 import { build, LIMP, palm, type Cue, type Cut, snaps } from '../ultimates/show.ts';
 import type { Pt } from '../rig.ts';
 import type { Cuts } from './index.ts';
-import { erupt, neck, organ, ramp, severed, stump, thump, times } from './kit.ts';
+import { erupt, neck, organ, ramp, severed, thump, times } from './kit.ts';
 
 const DIVE = 52,
   RUMMAGE = [70, 86, 100, 114],
@@ -483,7 +483,6 @@ const puppetShow: Cut = {
   },
   draw(c, { own, foe, n, t, dir }) {
     if (n < OFF) return;
-    if (n < IN - 2) stump(c, foe);
     const a = palm(own),
       b = palm(own, true),
       away = ramp(n, IN - 14, IN + 10),

@@ -1,4 +1,4 @@
-// Turns sim state into a posed, inked, cel-shaded character with cloth and hair physics.
+// Turns sim state into a posed character.
 // What is particular to each fighter comes from their Look, in src/looks.
 import {
   goad,
@@ -50,21 +50,15 @@ import { HEAVE, mix, PINNED, SAGGING, TUCK, wrestle, type Pose } from './poses.t
 import {
   clamp,
   hash,
-  INK,
-  inverse,
-  limb,
   rad,
   TURNED,
   type C2,
-  type Chain,
   type Joints,
   type Look,
   type Palette,
-  type Part,
   type Pt,
   type Grapple,
 } from './rig.ts';
-import { drawScars } from './scars.ts';
 import { GRAB, HURL, LIFT, SMASH, type Fighter, type Sim } from './sim.ts';
 import { share, skin } from './touch.ts';
 import type { Act } from './ultimates/show.ts';
@@ -112,7 +106,7 @@ const LIMP: Record<Expr, number> = {
   yawn: 0.8,
 };
 
-/** From the ankle to the floor, on a drawing of a standing foot. */
+/** From the ankle to the floor, for someone standing. */
 const ANKLE = 13;
 /** How far the hips come up in one frame, at most, when somebody gets up off the floor. */
 const CLIMB = 12;
@@ -145,9 +139,6 @@ export class FighterView {
   headRot = 0;
   face = 1;
   trail: { a: Pt; b: Pt; on: boolean }[] = [];
-  back: Chain[];
-  scarf: Chain[];
-  tails: Chain[];
   time = Math.random() * 100;
   /** How wrecked they look, 0 to 1. It builds up over the whole match. */
   dmg = 0;
@@ -158,8 +149,6 @@ export class FighterView {
   mood: Face = { ...FACES.cool };
   /** What the mouth does to make the noise that it is making. */
   talk?: Lips;
-  /** How much whatever moves too fast to see is drawn out along its path, 0 to 1. For drawn fighters. */
-  smear = 0;
   /** In the pause of a blow, when nothing moves. */
   halted = false;
   /** In a cutscene, and how many drops have landed on them in it. */
@@ -216,6 +205,8 @@ export class FighterView {
   show?: Show;
   /** The colour of the light along their edges, if not their own. */
   rim?: string;
+  /** How fast their limbs are, 0 to 1. A pause takes that away, and then where the body was is forgotten. */
+  private fast = 0;
   /** Where the body was on the last few frames. */
   private been: Joints[] = [];
   aura = 0;
@@ -227,20 +218,20 @@ export class FighterView {
     { x: 0, y: 0, z: 0, k: 0 },
     { x: 0, y: 0, z: 0, k: 0 },
   ];
-  /** How far the middles of the near and the far hand of a 3D fighter are from where the pose has them. */
+  /** How far the middles of the near and the far hand of a fighter are from where the pose has them. */
   readonly palms = [new Vector3(0, 0, 24), new Vector3(0, 0, -10)];
   /** Where their near and far ankles were last seen. y goes up. */
   readonly ankles = [new Vector3(), new Vector3()];
   /** Bent out of shape by a finisher: turned round like a top, in radians, stretched, and the size of the head. */
   warp: Warp = { ...STRAIGHT };
-  /** Where a scene has put the head of a 3D fighter, for this frame, and which way that looks. See shown.ts. */
+  /** Where a scene has put the head of a fighter, for this frame, and which way that looks. See shown.ts. */
   headAt: Matrix4 | null = null;
   /** Once they are flat: where that is, if not on the floor. For one frame, by the scene that has them. */
   pressed: Pressed | null = null;
   headFace = 1;
   /** Where a scene has the halo of the boss, for this frame, instead of behind his head. */
   halo: Flown | null = null;
-  /** A look at the bones in a 3D fighter, while a scene shows them. */
+  /** A look at the bones in a fighter, while a scene shows them. */
   peek: Peek | null = null;
   /** Something has gone right through them, and left a hole. */
   hollow = false;
@@ -259,7 +250,7 @@ export class FighterView {
   /** How far the figure is knocked sideways right now. It rattles during a hit pause. */
   jolt = 0;
 
-  /** Cuts a 3D fighter into pieces, as they stand right now. Set by whoever draws them. */
+  /** Cuts a fighter into pieces, as they stand right now. Set by whoever draws them. */
   carve?: (plan: PlanId) => Remains | null;
 
   /** In their second colours. */
@@ -275,7 +266,6 @@ export class FighterView {
     this.body = [...this.pose];
     const { gait } = this.look.acting;
     if (gait) this.footing = new Footwork(gait);
-    ({ back: this.back, scarf: this.scarf, tails: this.tails } = this.look.chains());
   }
 
   /** The ultimate this fighter is in the middle of, on either end, and its current frame. */
@@ -713,12 +703,12 @@ export class FighterView {
       to = hood && orbit !== null && flat ? clamp(90 - hood - (this.face * orbit) / rad - TURNED, 0, 46) : 0;
     this.cheat = cut ? to : this.cheat + (to - this.cheat) * 0.25;
   }
-  /** Held in the pause of a blow. The body stops, but the face takes it in and the smear catches up. */
+  /** Held in the pause of a blow. The body stops, but the face takes it in. */
   still(f: Fighter, s: Sim) {
     this.halted = true;
-    this.smear *= 0.62;
-    if (this.smear < 0.25) {
-      this.smear = 0;
+    this.fast *= 0.62;
+    if (this.fast < 0.25) {
+      this.fast = 0;
       this.been.length = 0;
     }
     this.emote(f, s);
@@ -816,8 +806,7 @@ export class FighterView {
     this.aside(f);
     this.watch(f, s);
     // in a cutscene the light is enough. A line round someone is flat and thick from close by, and shines through cuts
-    const staged =
-        !!this.look.actor && (s.phase === 'finisher' || s.phase === 'end' || s.f.some((q) => q.lock)),
+    const staged = s.phase === 'finisher' || s.phase === 'end' || s.f.some((q) => q.lock),
       glow = staged
         ? 0
         : f.mv === 'super' || f.st === 'finish'
@@ -1271,7 +1260,7 @@ export class FighterView {
     const { hips, chest, head, roll } = this.sway;
     return { hips: hips.x, chest: chest.x, head: head.x, roll: roll.x };
   }
-  /** Throw the whole body behind a heavy blow, and smear whatever crosses the screen in a frame or two. */
+  /** Throw the whole body behind a heavy blow. */
   private weigh(f: Fighter) {
     let to = 0,
       rate = 0.16,
@@ -1287,13 +1276,10 @@ export class FighterView {
       if (m.leap && f.t < m.s + m.a + m.r * 0.4)
         [to, rate] = f.t < m.s - 3 ? [-m.leap * 0.3, 0.3] : [m.leap, f.t < m.s + m.a + 2 ? 0.55 : 0.1];
       if (out && !m.rest) fast = big ? 1 : 0.5;
-    } else if (f.lock || ['finish', 'throw', 'hurl', 'smash'].includes(f.st))
-      // cutscenes are seen from close by, where a long smear is all there would be to see
-      fast = this.filmed ? 0.3 : 1;
+    } else if (f.lock || ['finish', 'throw', 'hurl', 'smash'].includes(f.st)) fast = this.filmed ? 0.3 : 1;
     this.lunge += (to - this.lunge) * rate;
-    // short limbs leave short streaks
-    this.smear = Math.max(fast * Math.min(1, (CHARS[this.ch].height / 300) ** 2), this.smear * 0.5);
-    if (this.smear < 0.03) this.smear = 0;
+    this.fast = Math.max(fast * Math.min(1, (CHARS[this.ch].height / 300) ** 2), this.fast * 0.5);
+    if (this.fast < 0.03) this.fast = 0;
   }
 
   /** In the middle of an armored move, with a plate left to take a hit. */
@@ -1398,11 +1384,11 @@ export class FighterView {
       if (++this.masked > MASKED) return true;
       r = r * 0.4 - 1;
     }
-    this.wounds.splash({ x, y, z, r: this.filmed ? 3 + r : 2 + r * 0.7 }, this.j);
+    this.wounds.splash({ x, y, z, r: this.filmed ? 3 + r : 2 + r * 0.7 });
     return true;
   }
   wound(b: Blow, from?: FighterView) {
-    this.wounds.strike(b, this.j);
+    this.wounds.strike(b);
     this.sting = 0;
     const chestY = this.j.chest.y,
       hipY = this.j.hip.y;
@@ -1541,94 +1527,6 @@ export class FighterView {
     this.j = j;
   }
 
-  /** Move hair and cloth, once the body is where it will be drawn. */
-  cloth() {
-    const { j, face: s } = this,
-      t = this.time,
-      wind = -s * 0.22 + Math.sin(t * 0.045) * 0.16 + Math.sin(t * 0.13) * 0.07;
-    const r = this.headRot,
-      H = (x: number, y: number): Pt => ({
-        x: j.head.x + (x * Math.cos(r) - y * Math.sin(r)) * s,
-        y: j.head.y + x * Math.sin(r) + y * Math.cos(r),
-      });
-    this.look.drape(this, H, wind);
-  }
-
-  /** Ink outlines, flat colour, a shadow edge, wounds, then a rim light. */
-  paint(c: C2, parts: Part[], ink: number, rimC = this.pal.rim) {
-    c.lineJoin = 'round';
-    c.strokeStyle = INK;
-    c.lineWidth = ink;
-    for (const q of parts) c.stroke(q.p);
-    for (const q of parts) {
-      c.fillStyle = q.c;
-      c.fill(q.p);
-      c.save();
-      c.clip(q.p);
-      c.fillStyle = q.s;
-      c.fill(inverse(q.p, this.face * 5, -7), 'evenodd');
-      if (q.w) this.bleed(c, q.w);
-      c.globalAlpha = 0.9;
-      c.fillStyle = rimC;
-      c.fill(inverse(q.p, -this.face * 0.5, 2.4), 'evenodd');
-      c.globalAlpha = 1;
-      q.post?.();
-      c.restore();
-    }
-  }
-
-  /** Blood soaks in as the fighter loses health. */
-  private bleed(c: C2, w: { a: Pt; b: Pt; r: number; seed: number }) {
-    const lvl = clamp(this.dmg * 0.7 + this.bloody * 0.5);
-    for (let i = 0; i < 7; i++) {
-      const h = hash(w.seed * 13 + i * 7.7);
-      if (lvl < 0.12 + h * 0.8) continue;
-      const t = hash(w.seed + i * 3.1),
-        x = w.a.x + (w.b.x - w.a.x) * t + (hash(i + w.seed * 5) - 0.5) * w.r * 1.7,
-        y = w.a.y + (w.b.y - w.a.y) * t + (hash(i * 2 + w.seed) - 0.5) * w.r * 1.5;
-      const r = w.r * (0.18 + 0.34 * hash(i * 9 + w.seed));
-      c.fillStyle = i % 3 ? '#c4001f' : '#7a0018';
-      c.beginPath();
-      c.ellipse(x, y, r * 1.3, r, h * 3, 0, 7);
-      c.ellipse(x + r * 1.4, y - r * 0.6, r * 0.45, r * 0.35, 0, 0, 7);
-      c.fill();
-      c.fillRect(x - r * 0.3, y, r * 0.5, r * (1.5 + h * 3));
-    }
-    drawScars(c, this.wounds, w.seed, w.a, w.b, w.r, this.pal.skin);
-  }
-
-  /** Foot `len` long at ankle a, below knee k. Flattens out as it nears the ground. */
-  boot(a: Pt, k: Pt, seed: number, len: number, col: string, shade: string): Part {
-    const s = this.face,
-      an = Math.atan2(a.x - k.x, a.y - k.y);
-    const near = clamp(1 - (-a.y - 14) / 40) * (Math.abs(this.pose[10]) > 30 ? 0 : 1);
-    let dx = Math.cos(an) * s,
-      dy = -Math.sin(an) * s; // perpendicular to the shin, toes forward
-    dx = dx * (1 - near) + near;
-    dy *= 1 - near;
-    const l = Math.hypot(dx, dy) || 1;
-    dx /= l;
-    dy /= l;
-    const P = (f: number, u: number): [number, number] => [
-      a.x + (dx * f + dy * u) * s,
-      a.y + dy * f - Math.abs(dx) * u + (Math.abs(dx) < 0.3 ? 0 : 0),
-    ];
-    const p = new Path2D(),
-      L = len;
-    p.moveTo(...P(-13, 10));
-    p.lineTo(...P(-14, -11));
-    p.lineTo(...P(L, -11));
-    p.quadraticCurveTo(...P(L + 3, -2), ...P(L - 14, 3));
-    p.quadraticCurveTo(...P(14, 8), ...P(12, 14));
-    p.closePath();
-    return {
-      p,
-      c: col,
-      s: shade,
-      w: { a, b: { x: a.x + s * 30, y: a.y }, r: 12, seed },
-    };
-  }
-
   /** Head is drawn in its own space so it can be reused at any size for portraits. */
   drawHead(c: C2, x: number, y: number, scale: number, rot: number, face: number) {
     c.save();
@@ -1643,42 +1541,13 @@ export class FighterView {
   }
 
   drawTrail(c: C2) {
-    const T = this.trail,
-      P = this.pal;
     c.save();
     c.globalCompositeOperation = 'lighter';
-    if (this.look.actor) {
-      this.drawWake(c);
-      c.restore();
-      return;
-    }
-    for (let i = 1; i < T.length; i++) {
-      const a = T[i - 1],
-        b = T[i];
-      if (!a.on || !b.on || Math.hypot(a.b.x - b.b.x, a.b.y - b.b.y) > 320) continue;
-      const k = i / T.length;
-      for (const [col, m, al] of [
-        [P.glow2, 0, 0.55],
-        [P.glow, 0.35, 0.8],
-        ['#ffffff', 0.75, 0.95],
-      ] as const) {
-        if (!this.look.sharp && m > 0.7) continue;
-        const L = (t: { a: Pt; b: Pt }) =>
-          [t.a.x + (t.b.x - t.a.x) * m, t.a.y + (t.b.y - t.a.y) * m] as const;
-        c.globalAlpha = al * k * k;
-        c.fillStyle = col;
-        c.beginPath();
-        c.moveTo(...L(a));
-        c.lineTo(a.b.x, a.b.y);
-        c.lineTo(b.b.x, b.b.y);
-        c.lineTo(...L(b));
-        c.fill();
-      }
-    }
+    this.drawWake(c);
     c.restore();
   }
 
-  /** The same for 3D fighters: a thin line of light along the way the hand came, which thins out behind it. */
+  /** A thin line of light along the way the hand came, which thins out behind it. */
   private drawWake(c: C2) {
     const at = this.trail.slice(-6).map(({ a, b, on }) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, on })),
       from = at.map(({ on }) => on).lastIndexOf(false) + 1,
@@ -1733,125 +1602,5 @@ export class FighterView {
       for (const [x, y] of [...sides[0], ...sides[1].reverse()]) c.lineTo(x, y);
       c.fill();
     }
-  }
-
-  /** The arm or leg that is crossing the screen, drawn as one torn streak along its path. For drawn fighters. */
-  drawSmear(c: C2) {
-    const was = this.been[0],
-      { j, smear: k } = this,
-      colours = this.look.smear?.(this.pal);
-    if (!k || !was || !colours) return;
-    const jump = Math.hypot(j.hip.x - was.hip.x, j.hip.y - was.hip.y);
-    if (jump > 130) return; // they were somewhere else entirely
-    for (const [a, b, leg] of [
-      ['e2', 'h2', 0],
-      ['k2', 'f2', 1],
-      ['k1', 'f1', 1],
-      ['e1', 'h1', 0],
-    ] as const) {
-      const far = Math.hypot(j[b].x - was[b].x, j[b].y - was[b].y);
-      if (far < 46 || far > 420) continue;
-      const root = leg ? j.hip : a === 'e1' ? j.s1 : j.s2,
-        // round the shoulder or hip, not straight across
-        on = (p: Pt, q: Pt, t: number): Pt => {
-          const x = p.x + (q.x - p.x) * t,
-            y = p.y + (q.y - p.y) * t,
-            r0 = Math.hypot(p.x - root.x, p.y - root.y),
-            r1 = Math.hypot(q.x - root.x, q.y - root.y),
-            r = r0 + (r1 - r0) * t,
-            d = Math.max(20, Math.hypot(x - root.x, y - root.y)),
-            m = 1 + (Math.min(1.5, r / d) - 1) * 0.85;
-          return { x: root.x + (x - root.x) * m, y: root.y + (y - root.y) * m };
-        },
-        path = new Path2D(),
-        from = 1 - k * 0.86,
-        N = 6;
-      path.moveTo(j[b].x, j[b].y);
-      for (let i = 1; i <= N; i++) {
-        const q = on(j[b], was[b], (i / N) * (1 - from));
-        path.lineTo(q.x, q.y);
-      }
-      // torn into tails at the far end
-      for (let i = 1; i < 6; i++) {
-        const t =
-            (1 - from) * (i % 2 ? 0.45 + hash(this.time + i) * 0.2 : 0.8 + hash(this.time * 3 + i) * 0.2),
-          p = on(j[b], was[b], t),
-          q = on(j[a], was[a], t),
-          m = i / 6;
-        path.lineTo(p.x + (q.x - p.x) * m, p.y + (q.y - p.y) * m);
-      }
-      path.lineTo(j[a].x, j[a].y);
-      path.closePath();
-      c.save();
-      c.lineJoin = 'round';
-      c.strokeStyle = INK;
-      c.lineWidth = 7;
-      c.stroke(path);
-      c.fillStyle = colours[leg];
-      c.fill(path);
-      c.restore();
-    }
-  }
-
-  /** Everything, aura included. */
-  draw(c: C2) {
-    this.drawAura(c);
-    this.drawBody(c);
-  }
-  drawAura(c: C2) {
-    const { j, look, pal: P } = this;
-    // 3D fighters burn round the edges instead, as flames drawn behind them would end up in front
-    if (this.aura > 0.02 && !look.actor) {
-      c.save();
-      c.globalCompositeOperation = 'lighter';
-      const t = this.time;
-      for (let i = 0; i < 16; i++) {
-        const q = (t * 0.03 + i / 16) % 1,
-          x = j.hip.x + Math.sin(i * 2.4) * look.auraWidth * (1 - q * 0.6),
-          y = -10 - q * 360 + (j.hip.y + 160) * 0.8,
-          h = 70 * (1 - q) + 14;
-        c.globalAlpha = this.aura * (1 - q) * 0.55;
-        c.fillStyle = i % 2 ? P.glow : P.glow2;
-        c.beginPath();
-        c.moveTo(x - 13 * (1 - q), y);
-        c.quadraticCurveTo(x + Math.sin(t * 0.2 + i) * 14, y - h, x, y - h * 1.7);
-        c.quadraticCurveTo(x + 8, y - h * 0.6, x + 13 * (1 - q), y);
-        c.fill();
-      }
-      c.restore();
-    }
-  }
-  drawBody(c: C2) {
-    const { j, look, pal: P } = this;
-    if (look.drawBody) return look.drawBody(this, c);
-    look.drawBack(this, c);
-    this.drawSmear(c);
-    this.paint(
-      c,
-      this.tails.slice(0, 2).map((h, i) => ({
-        p: h.path(),
-        c: look.tailColor(P),
-        s: look.tailColor(P),
-        w: { a: h.p[0], b: h.p[5], r: 18, seed: 70 + i },
-      })),
-      8,
-    );
-    look.drawArm(this, c, j.s2, j.e2, j.h2, 10, true);
-    look.drawLeg(this, c, { x: j.hip.x + this.face * 6, y: j.hip.y + 4 }, j.k2, j.f2, 20, true);
-    look.drawLeg(this, c, { x: j.hip.x - this.face * 4, y: j.hip.y + 4 }, j.k1, j.f1, 30, false);
-    this.paint(
-      c,
-      this.tails
-        .slice(2)
-        .map((h, i) => ({ p: h.path(), c: P.a, s: P.aS, w: { a: h.p[0], b: h.p[5], r: 18, seed: 80 + i } })),
-      8,
-    );
-    this.paint(c, [{ p: limb(j.chest, j.head, ...look.neck), c: P.skinS, s: P.skinS }], 7);
-    look.drawTorso(this, c);
-    if (this.warp.head > 0.05)
-      this.drawHead(c, j.head.x, j.head.y, look.headScale * this.warp.head, this.headRot, this.face);
-    look.drawFront?.(this, c);
-    look.drawArm(this, c, j.s1, j.e1, j.h1, 50, false);
-    look.drawTop?.(this, c);
   }
 }

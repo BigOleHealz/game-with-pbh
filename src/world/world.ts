@@ -45,7 +45,6 @@ import { GoreView } from './gore3d.ts';
 import { CRITTERS } from './critters.ts';
 import { domeMaterial, Shared } from './materials.ts';
 import { Props, type Placed, type PropId } from './props.ts';
-import { hide, slab } from './slab.ts';
 import { Swift } from './swift.ts';
 
 /** Where the lights are, relative to what the camera looks at. */
@@ -60,8 +59,7 @@ export class World {
   readonly post: Post;
   readonly shared = new Shared();
   readonly scene = new Scene();
-  /** 2D effects behind the fighters, and in front of them. */
-  readonly back = new Sheet(1);
+  /** 2D effects in front of the fighters. */
   readonly front = new Sheet(20);
   private props = new Props(this.shared);
   private stage?: Stage;
@@ -77,7 +75,13 @@ export class World {
   private within = new Map<Stage, Texture>();
   /** Lights up whoever is near a hit. */
   private hit = new PointLight(HIT, 0, 900, 1.3);
-  private pic = new WebGLRenderTarget(1, 1, { samples: 4, colorSpace: 'srgb' });
+  /** Nobody looks at how deep it is, so the graphics card needn't write that to memory, at four numbers a pixel. */
+  private pic = new WebGLRenderTarget(1, 1, {
+    samples: 4,
+    colorSpace: 'srgb',
+    resolveDepthBuffer: false,
+    storeMultisampledDepthBuffer: false,
+  });
   private mirror = new WebGLRenderTarget(1, 1, {
     colorSpace: 'srgb',
     generateMipmaps: true,
@@ -104,6 +108,7 @@ export class World {
       canvas,
       alpha: false,
       antialias: false,
+      depth: false, // the last step only copies a finished picture there
       powerPreference: 'high-performance',
     });
     screen.gl = this.gl;
@@ -165,7 +170,7 @@ export class World {
     this.dome.frustumCulled = false;
     this.dome.renderOrder = 0.9; // last of all solid things, so that it is only worked out where it shows
     scene.add(this.dome, eye, eye.target, key, key.target, this.ambient);
-    scene.add(this.hit, this.back.mesh, this.front.mesh, this.props.root, this.gore.object, this.shots.root);
+    scene.add(this.hit, this.front.mesh, this.props.root, this.gore.object, this.shots.root);
   }
 
   /** Soft light and glints from all around, so that nothing looks like it is in a void. */
@@ -308,7 +313,7 @@ export class World {
       body.dispose();
     }
     this.cast = views.map(
-      (view) => was.find((c) => c.view === view) ?? { view, body: new FighterBody(view, this.shared) },
+      (view) => was.find((c) => c.view === view) ?? { view, body: new FighterBody(view) },
     );
     // three.js wants to know how far a figure reaches before it first draws it, to sort by distance. Going through all
     // corners of a fighter for that takes 10 ms, in the middle of the fight for what only turns up then.
@@ -319,27 +324,17 @@ export class World {
     this.scene.add(...this.cast.map((c) => c.body.object));
   }
 
-  /** Load every modelled fighter onto the graphics card now, so that the first fight doesn't stutter. */
+  /** Load every fighter onto the graphics card now, so that the first fight doesn't stutter. */
   warm(ids: CharId[]) {
     this.post.warm();
-    const actors = ids.flatMap((id) => LOOKS[id].actor?.() ?? []),
+    const actors = ids.flatMap((id) => LOOKS[id].actor()),
       all = actors.map((a) => a.object);
     this.gore.show({ organs: [{ kind: 'tooth', at: new Matrix4() }], cords: [] });
     // what turns up in the middle of a fight can't make it wait
     this.props.set([...Object.keys(CRITTERS), 'sticks'].map((id) => ({ id: id as PropId, x: 0, y: -100 })));
     this.shots.sample();
     // gore and splashes too, which are kept so that the graphics card doesn't forget them
-    const px = document.createElement('canvas');
-    px.width = px.height = 20;
-    this.kept = [
-      slab(hide(px), { x: 0, y: 0, w: 20, h: 20, solid: () => true }, { x: 10, y: 10 }, 1, () => 9),
-      this.splashes.sample(),
-      insideSample(),
-    ];
-    for (const id of ids) {
-      const flesh = LOOKS[id].butcher?.().sample();
-      if (flesh) this.kept.push(flesh);
-    }
+    this.kept = [this.splashes.sample(), insideSample(), ...ids.map((id) => LOOKS[id].butcher().sample())];
     all.push(...this.kept);
     this.scene.add(...all);
     this.gl.setRenderTarget(this.pic);
@@ -413,7 +408,7 @@ export class World {
     this.mirror.setSize(Math.round(w * 0.36), Math.round(h * 0.36));
     this.post.resize(w, h);
     this.redraw();
-    for (const s of [this.back, this.front]) s.resize(w, h);
+    this.front.resize(w, h);
   }
 
   /** Put all blood and guts where they are now. */
@@ -427,14 +422,8 @@ export class World {
     for (const { body } of this.cast) body.soak(this.gl);
   }
 
-  /** `order` lists the fighters from back to front. `front` ones have their arms around the other,
-   *  and `behind` ones are being beaten by someone whose whole body should show. `flat` fighters have been squashed onto the floor. */
-  render(
-    cam: Camera,
-    p: PostState,
-    order: { i: number; flat: boolean; front: boolean; behind: boolean }[],
-    px: number,
-  ) {
+  /** `seen` lists the fighters who show. `flat` ones have been squashed onto the floor. */
+  render(cam: Camera, p: PostState, seen: { i: number; flat: boolean }[], px: number) {
     const { gl, scene, shared, eye, key } = this,
       { eye: lens } = cam,
       stage = this.stage!;
@@ -450,14 +439,14 @@ export class World {
       .copy(lens.position)
       .add(new Vector3(0, stage.art.skyHeight / 1.539, -1).multiplyScalar(6000));
     for (const { body } of this.cast) body.object.visible = false;
-    order.forEach(({ i, flat, front, behind }, n) => {
+    seen.forEach(({ i, flat }) => {
       const { view, body } = this.cast[i];
       body.object.visible = true;
-      body.update(px * cam.z, n + (front ? 9 : behind ? -8 : 4), flat);
+      body.update(px * cam.z, flat);
       shared.feet.value[i].set(view.j.hip.x, view.shadow);
     });
     for (const i of [0, 1])
-      if (!order.some((o) => o.i === i)) {
+      if (!seen.some((o) => o.i === i)) {
         // there may still be a head
         const { body } = this.cast[i];
         body.object.visible = body.served(px * cam.z);
@@ -498,7 +487,7 @@ export class World {
       gl,
       lens,
       px * cam.z,
-      order.flatMap(({ i }) => this.cast[i].body.swift),
+      seen.flatMap(({ i }) => this.cast[i].body.swift),
     );
     this.post.render(this.pic.texture as Texture, p, blur ? this.swift : null);
   }

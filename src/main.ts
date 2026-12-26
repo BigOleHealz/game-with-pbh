@@ -379,10 +379,7 @@ export class Game {
   }
   /** Let a fighter who has just turned up get into their stance. */
   private settle(i: 0 | 1) {
-    for (let k = 0; k < 40; k++) {
-      this.views[i].update(this.sim.f[i], this.sim);
-      this.views[i].cloth();
-    }
+    for (let k = 0; k < 40; k++) this.views[i].update(this.sim.f[i], this.sim);
   }
   resize() {
     this.world.resize(W * this.scale, H * this.scale);
@@ -1149,8 +1146,8 @@ export class Game {
         stare: (power) => (this.stare = power),
         slow: (ticks) => (this.slow = Math.max(this.slow, ticks)),
         inside: (spot, { breaks = 7, hold = 14, force = 1, size = 1, way = { x: q.dir, y: 0 } } = {}) => {
-          // drawings have no bones, and nobody should have to wait for them
-          if (!foe.look.actor || !foe.look.butcher?.().boned) return;
+          // nobody should have to wait for the bones
+          if (!foe.look.butcher().boned) return;
           const l = Math.hypot(way.x, way.y) || 1;
           foe.peek = {
             spot,
@@ -1263,8 +1260,8 @@ export class Game {
     const f = this.sim.f[who],
       v = this.views[who];
     v.wounds.belly = Math.min(1, Math.max(0.7, v.wounds.belly + 0.1));
-    // out of the hole in the front of them, which is further forward on a drawing
-    const [z, out] = v.look.actor ? [26, 17] : [48, 5];
+    // out of the hole in the front of them
+    const [z, out] = [26, 17];
     this.fx.hang(who, () => {
       const { hip, chest } = v.j,
         at = (a: number, b: number) => a + (b - a) * 0.42;
@@ -1403,14 +1400,11 @@ export class Game {
       w.yield(s.f[1], v);
       v.hold(s.f[0], w, s);
       w.hold(s.f[1], v, s);
-      v.cloth();
-      w.cloth();
     } else if (s.freeze > 0)
       // only whoever is about to strike moves
       s.f.forEach((f, i) => {
         if (f.mv !== 'super') return this.views[i].still(f, s);
         this.views[i].update(f, s);
-        this.views[i].cloth();
       });
     else s.f.forEach((f, i) => this.views[i].still(f, s));
     for (const go of this.marks) go();
@@ -1578,7 +1572,6 @@ export class Game {
     this.stageId = stage;
     this.speaker.hush();
     this.start(a, b, mode);
-    for (const v of this.views) this.fx.rehearse(v);
     this.sharpen();
     this.screen = 'fight';
     this.paused = false;
@@ -1634,9 +1627,9 @@ export class Game {
     });
     for (const [ch, ids] of all) {
       const { butcher } = LOOKS[ch];
-      butcher?.().keep(ids);
-      butcher?.().prepare(ids);
-      butcher?.().bone();
+      butcher().keep(ids);
+      butcher().prepare(ids);
+      butcher().bone();
     }
   }
   /** The same fight from the top. */

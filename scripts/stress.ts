@@ -264,8 +264,11 @@ function prepare(scale: number) {
       begin(a, b, stage, seed);
       const step = scenes[name](),
         out: Frame[] = [];
-      g.render();
-      settle();
+      // the graphics card is still working through what the scene was set up with, which isn't part of the scene
+      for (let i = 0; i < 6; i++) {
+        g.render();
+        settle();
+      }
       for (let n = 0; ; n++) {
         if (!step(n)) return out;
         const t0 = performance.now();

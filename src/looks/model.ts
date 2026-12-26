@@ -160,7 +160,6 @@ export function modelLook(m: Puppet, d: ModelLook): Look {
   /** Select screen portraits, kept because they are large and hold still. */
   const busts = new Map<string, HTMLCanvasElement>();
   const px = (v: number) => v * m.scale;
-  const nothing = () => {};
 
   function bust(v: FighterView, face: number, density: number) {
     const rage = v.expr === 'rage',
@@ -276,12 +275,7 @@ export function modelLook(m: Puppet, d: ModelLook): Look {
     shoulders: [-18, 20, px(0.07)],
     hips: [-8, 8],
     neck: [14, 12],
-    headScale: 1,
     hood: d.hood,
-    auraWidth: 58,
-    tailColor: (p) => p.aS,
-    chains: () => ({ back: [], scarf: [], tails: [] }),
-    drape: nothing,
     trail(j) {
       // the outer part of the blade
       if (d.carries)
@@ -298,17 +292,6 @@ export function modelLook(m: Puppet, d: ModelLook): Look {
     actor: () => m.actor(false, d.crust),
     butcher: () => m.butcher,
     stand: (v, a) => a.pose(figure(v)),
-    drawBody(v, c) {
-      const t = c.getTransform(),
-        o = { ...figure(v), density: Math.hypot(t.a, t.b) },
-        { half, mid } = o,
-        shot = m.render(o);
-      c.drawImage(shot.image, 0, 0, shot.size, shot.size, mid.x - half, mid.y - half, half * 2, half * 2);
-    },
-    drawBack: nothing,
-    drawArm: nothing,
-    drawLeg: nothing,
-    drawTorso: nothing,
     drawHead(v, c: C2) {
       const t = c.getTransform(),
         left = t.a < 0,

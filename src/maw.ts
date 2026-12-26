@@ -439,7 +439,7 @@ export function eater(s: Shared): Prop<Feast> {
         again = eating ? ramp(n, E.drag - 14, E.drag - 2) * (1 - ramp(n, E.gulp - 16, E.gulp)) : 0;
       if (again > 0) {
         // back for the two halves, and whatever is attached to them
-        const halves = pieces.filter((p) => p.shape && Math.abs(p.x - x) < 700).slice(-2);
+        const halves = pieces.filter((p) => p.part && Math.abs(p.x - x) < 700).slice(-2);
         [0, 1].forEach((i) => {
           const p = halves.find((h) => h.x > x === !!i) ?? halves[i];
           if (p) take(i, again, { x: p.x, y: p.y - 14 }, { x: p.x + 40, y: p.y - 14 }, 30, t, 130);

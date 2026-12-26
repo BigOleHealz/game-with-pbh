@@ -9,7 +9,6 @@ import type { StageDef } from './stages.ts';
 import type { How } from './world/cutting.ts';
 import { planId } from './world/plans.ts';
 import { Part } from './world/ragdoll.ts';
-import { hide, slab, thickness } from './world/slab.ts';
 type C2 = CanvasRenderingContext2D;
 const R = (a: number, b: number) => a + Math.random() * (b - a);
 const pick = <T>(a: readonly T[]) => a[Math.floor(Math.random() * a.length)];
@@ -19,14 +18,6 @@ export const MAX_STRANDS = 30;
 const MAX_STAINS = 900;
 /** Drops that may land on fighters and scenery in one tick. The rest fly past. */
 const CATCH = 5;
-/** The picture that a body is cut out of: its size, and how many pixels there are to a world unit. */
-const FRAME = 1000,
-  SHARP = 1.5;
-const hash = (n: number) => {
-  const s = Math.sin(n * 127.1) * 43758.5453;
-  return s - Math.floor(s);
-};
-
 /** Blood in the air. x and y are as in the fight rules, and z is toward the camera. */
 export interface Drop {
   x: number;
@@ -377,34 +368,12 @@ export class Fx {
     if (this.stains.length < MAX_STAINS) this.stains.push({ x, z, r, vx, vz });
   }
 
-  /** A picture of a fighter as they are now, `S` pixels to a world unit, and what is in the middle of it. */
-  private photograph(v: FighterView, S: number, size: number) {
-    const ctr = { x: (v.j.hip.x + v.j.chest.x) / 2, y: (v.j.hip.y + v.j.chest.y) / 2 },
-      src = document.createElement('canvas');
-    src.width = src.height = size;
-    // kept in ordinary memory, since it is read back to see where the body is
-    const c = src.getContext('2d', { willReadFrequently: true })!;
-    c.translate(size / 2, size / 2);
-    c.scale(S, S);
-    c.translate(-ctr.x, -ctr.y);
-    v.draw(c);
-    return { src, ctr, picture: c.getImageData(0, 0, size, size) };
-  }
-  private posed = new Set<string>();
-  /** The first picture of a fighter takes a while to get ready. Take it now, and not in the middle of a kill. */
-  rehearse(v: FighterView) {
-    // 3D ones are cut up by world/remains.ts
-    if (v.look.actor || this.posed.has(v.ch)) return;
-    this.posed.add(v.ch);
-    this.photograph(v, SHARP, FRAME);
-  }
-
   /** Take a fighter apart. `how` says what did it: a blade, being pulled, or being smashed. */
   dismember(v: FighterView, style: DiceStyle, dir: number, how?: How) {
     const { hip, chest, head } = v.j,
       ctr = { x: (hip.x + chest.x) / 2, y: (hip.y + chest.y) / 2 },
       beheaded = style === 'head' || style === 'pop',
-      made = this.sever(v, style, dir, how) ?? this.slice(v, style, dir),
+      made = this.sever(v, style, dir, how),
       late = style === 'petals' ? 20 : style === 'cubes' ? 16 : style === 'split' ? 26 : 0,
       [a, b] = made;
     if (beheaded) {
@@ -451,10 +420,10 @@ export class Fx {
       });
   }
 
-  /** Cut up a 3D body. Returns nothing for drawn fighters. */
-  private sever(v: FighterView, style: DiceStyle, dir: number, how?: How): Piece[] | null {
+  /** Cut up a body. There is nothing to cut before it has been drawn for the first time. */
+  private sever(v: FighterView, style: DiceStyle, dir: number, how?: How): Piece[] {
     const remains = v.carve?.(planId(style, how));
-    if (!remains) return null;
+    if (!remains) return [];
     const made: Piece[] = [];
     remains.names.forEach((name, i) => {
       if (!remains.chunks.some((c) => c.part === i)) return;
@@ -547,111 +516,6 @@ export class Fx {
       G.vy = -R(8, 21);
       whirl(R(-0.3, 0.3));
     }
-  }
-
-  /** Take a picture of a drawn fighter, and cut that into real pieces. */
-  private slice(v: FighterView, style: DiceStyle, dir: number): Piece[] {
-    const S = SHARP,
-      W = FRAME,
-      H = FRAME,
-      { src, ctr, picture } = this.photograph(v, S, FRAME),
-      { data } = picture,
-      thick = thickness(picture, S);
-    let polys: Pt[][] = [
-      [
-        { x: 0, y: 0 },
-        { x: W, y: 0 },
-        { x: W, y: H },
-        { x: 0, y: H },
-      ],
-    ];
-    const cuts: [Pt, number][] = [];
-    const { hip, chest, head } = v.j,
-      at = (a: Pt, b: Pt, k: number) => ({ x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k }),
-      neck = at(chest, head, 0.3),
-      /** A cut square across the line from a to b. */
-      across = (o: Pt, a: Pt, b: Pt): [Pt, number] => [
-        { x: (o.x - ctr.x) * S + W / 2, y: (o.y - ctr.y) * S + H / 2 },
-        Math.atan2(b.y - a.y, b.x - a.x) + Math.PI / 2 + R(-0.12, 0.12),
-      ],
-      beheaded = style === 'head' || style === 'pop';
-    if (style === 'tear') cuts.push([{ x: (hip.x - ctr.x) * S + W / 2, y: H / 2 }, Math.PI / 2 + 0.12]);
-    else if (style === 'waist') cuts.push(across(at(hip, chest, 0.35), hip, chest));
-    else if (style === 'thirds')
-      cuts.push(across(at(hip, chest, 0.3), hip, chest), across(neck, chest, head));
-    // from the top of the head to between the legs
-    else if (style === 'split')
-      cuts.push([{ x: W / 2, y: H / 2 }, Math.atan2(head.y - hip.y, head.x - hip.x) + R(-0.05, 0.05)]);
-    else if (beheaded) cuts.push(across(neck, chest, head));
-    else if (style === 'cubes') {
-      for (let i = 0; i < 7; i++) cuts.push([{ x: W / 2, y: H / 2 - 215 + i * 74 }, R(-0.07, 0.07)]);
-      for (const x of [-34, 34]) cuts.push([{ x: W / 2 + x, y: H / 2 }, Math.PI / 2 + R(-0.06, 0.06)]);
-    } else {
-      const n = style === 'petals' ? 6 : 8;
-      for (let i = 0; i < n; i++)
-        cuts.push([
-          { x: W / 2 + R(-20, 20), y: H / 2 - 230 + (i / (n - 1)) * 430 },
-          (i % 2 ? 1 : -1) * R(0.15, 0.75),
-        ]);
-      if (style === 'burst') cuts.push([{ x: W / 2, y: H / 2 }, Math.PI / 2 + R(-0.2, 0.2)]);
-    }
-    for (const [o, a] of cuts) polys = polys.flatMap((p) => split(p, o, { x: Math.cos(a), y: Math.sin(a) }));
-    polys = polys.map(ragged);
-    const skin = hide(carve(src, polys)),
-      made: Piece[] = [];
-    for (const p of polys) {
-      const xs = p.map((q) => q.x),
-        ys = p.map((q) => q.y),
-        x0 = Math.floor(Math.min(...xs)),
-        y0 = Math.floor(Math.min(...ys)),
-        w = Math.ceil(Math.max(...xs)) - x0,
-        h = Math.ceil(Math.max(...ys)) - y0;
-      if (w < 6 || h < 6) continue;
-      const within = inside(p),
-        flesh = (x: number, y: number, least: number) =>
-          data[(Math.floor(y) * W + Math.floor(x)) * 4 + 3] > least && within(x, y);
-      let sx = 0,
-        sy = 0,
-        k = 0;
-      for (let y = Math.max(0, y0); y < Math.min(H, y0 + h); y += 6)
-        for (let x = Math.max(0, x0); x < Math.min(W, x0 + w); x += 6)
-          if (flesh(x, y, 200)) {
-            sx += x;
-            sy += y;
-            k++;
-          }
-      if (k < 45) continue;
-      sx /= k;
-      sy /= k;
-      const wx = ctr.x + (sx - W / 2) / S,
-        wy = ctr.y + (sy - H / 2) / S;
-      const G = this.gore.add('body', wx, wy, 0, 0, {
-        shape: slab(
-          skin,
-          {
-            x: x0,
-            y: y0,
-            w,
-            h,
-            solid: (x, y) => x >= 0 && y >= 0 && x < W && y < H && flesh(x, y, 128),
-          },
-          { x: sx, y: sy },
-          S,
-          thick,
-        ),
-        z: 0,
-        vz: R(-1.5, 3),
-        s: 1,
-        bleed: R(60, 130),
-      });
-      this.send(G, v, style, dir);
-      if (style === 'pop' && Math.hypot(wx - head.x, wy - head.y) < 60) {
-        this.gore.pieces.splice(this.gore.pieces.indexOf(G), 1);
-        continue;
-      }
-      made.push(G);
-    }
-    return made;
   }
 
   /** Blood keeps coming out of here for t ticks, straight up or towards `dir`. */
@@ -897,92 +761,3 @@ function end(p: Piece, other: Piece): Anchor {
 const MID = new Vector3(),
   WAY = new Vector3(),
   between = (a: Pt, b: Pt, k: number) => ({ x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k });
-
-/** The picture of a body with raw flesh along every cut. */
-function carve(src: HTMLCanvasElement, polys: Pt[][]) {
-  const img = document.createElement('canvas');
-  img.width = src.width;
-  img.height = src.height;
-  const g = img.getContext('2d')!;
-  g.drawImage(src, 0, 0);
-  // only where there is any body
-  g.globalCompositeOperation = 'source-atop';
-  g.lineJoin = 'round';
-  for (const [col, lw] of [
-    ['#3a000c', 27],
-    ['#6e0614', 20],
-    ['#b02a35', 9],
-    ['#d8b48c', 3.5],
-  ] as const) {
-    g.strokeStyle = col;
-    g.lineWidth = lw;
-    if (lw === 3.5) g.setLineDash([7, 5, 3, 40]);
-    for (const p of polys) {
-      g.beginPath();
-      for (const q of p) g.lineTo(q.x, q.y);
-      g.closePath();
-      g.stroke();
-    }
-  }
-  return img;
-}
-
-/** A test for whether a place is inside a shape. Quickest when asked row by row. */
-export function inside(p: Pt[]) {
-  let row = NaN,
-    xs: number[] = [];
-  return (x: number, y: number) => {
-    if (y !== row) {
-      row = y;
-      xs = [];
-      for (let i = 0; i < p.length; i++) {
-        const a = p[i],
-          b = p[(i + 1) % p.length];
-        if (a.y > y !== b.y > y) xs.push(a.x + ((y - a.y) / (b.y - a.y)) * (b.x - a.x));
-      }
-    }
-    let odd = false;
-    for (const at of xs) if (at > x) odd = !odd;
-    return odd;
-  };
-}
-
-/** Roughen straight cuts so they read as torn meat. Shared edges get the same noise on both sides. */
-function ragged(p: Pt[]): Pt[] {
-  return p.flatMap((q, i) => {
-    const n = p[(i + 1) % p.length],
-      fwd = q.x < n.x || (q.x === n.x && q.y < n.y),
-      [a, b] = fwd ? [q, n] : [n, q],
-      L = Math.hypot(b.x - a.x, b.y - a.y),
-      k = Math.floor(L / 24),
-      o: Pt[] = [];
-    for (let j = 1; j < k; j++) {
-      const t = j / k,
-        w = (hash(Math.round(a.x + b.y) + j * 1.7) - 0.5) * 9;
-      o.push({
-        x: a.x + (b.x - a.x) * t - ((b.y - a.y) / L) * w,
-        y: a.y + (b.y - a.y) * t + ((b.x - a.x) / L) * w,
-      });
-    }
-    return [q, ...(fwd ? o : o.reverse())];
-  });
-}
-
-function split(p: Pt[], o: Pt, d: Pt): Pt[][] {
-  const side = (q: Pt) => (q.x - o.x) * d.y - (q.y - o.y) * d.x,
-    A: Pt[] = [],
-    B: Pt[] = [];
-  p.forEach((q, i) => {
-    const n = p[(i + 1) % p.length],
-      a = side(q),
-      b = side(n);
-    (a >= 0 ? A : B).push(q);
-    if (a >= 0 !== b >= 0) {
-      const t = a / (a - b),
-        m = { x: q.x + (n.x - q.x) * t, y: q.y + (n.y - q.y) * t };
-      A.push(m);
-      B.push(m);
-    }
-  });
-  return [A, B].filter((q) => q.length > 2);
-}

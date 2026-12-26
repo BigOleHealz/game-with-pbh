@@ -3,7 +3,7 @@
 //
 // Units are the world's: x across, y down with the floor at 0, as in the fight rules, and z toward the camera
 // with the fight line at 0. Turns are as the 3D scene has them, with y up.
-import { Quaternion, Vector3, type Object3D } from 'three';
+import { Quaternion, Vector3 } from 'three';
 import type { Pt } from './rig.ts';
 import type { Part } from './world/ragdoll.ts';
 
@@ -83,10 +83,7 @@ export interface Piece {
   stuck: number;
   /** Ticks left of rolling over onto its flat side, once it is at rest. */
   settling: number;
-  /** A severed body part: its own model in world units, with its middle at 0 and its front along z. It belongs to
-   *  this piece, and is thrown away with it. */
-  shape?: Object3D;
-  /** Or part of a 3D fighter, which bends and falls by itself. The turn and spin above only start it off. */
+  /** A severed part of a fighter, which bends and falls by itself. The turn and spin above only start it off. */
   part?: Part;
   /** How hard blood comes out of where that was cut, and whether that waits until it moves. */
   gush?: number;
@@ -97,7 +94,7 @@ export interface Piece {
   held?: boolean;
 }
 /** Whether it was part of the body itself, and not something from inside. */
-export const severed = (p: Piece) => !!(p.shape || p.part);
+export const severed = (p: Piece) => !!p.part;
 /** What a rope hangs from. Null while that is out of sight. */
 export type Anchor = () => Spot | null;
 interface Node {
@@ -309,11 +306,6 @@ export class Gore {
     if (p.part) return this.flop(p, p.part);
     if (p.wait > 0) {
       p.wait--;
-      if (p.shape && p.wait < 14) {
-        p.x += Math.sign(p.vx) * 0.9;
-        p.y += 0.3;
-      }
-      if (p.wait === 0 && p.shape) this.on.smack(p);
       return;
     }
     if (K.soft) {
@@ -357,7 +349,7 @@ export class Gore {
       if (Math.random() < 0.28)
         this.on.drip(p.x, p.y, p.z, p.vx * 0.3 + R(-2, 2), p.vy * 0.3 - R(0, 3), p.vz * 0.3 + R(-1.5, 1.5));
     }
-    const low = -K.r * (p.shape ? 1 : p.s);
+    const low = -K.r * p.s;
     if (p.y <= low) return;
     p.y = low;
     p.stuck = 0;
@@ -444,7 +436,7 @@ export class Gore {
   private flatten(p: Piece, k: number) {
     if (p.kind === 'eye' || p.kind === 'stone') return;
     V.set(0, 0, 1).applyQuaternion(p.turn);
-    UP.set(0, p.shape || V.y >= 0 ? 1 : -1, 0);
+    UP.set(0, V.y >= 0 ? 1 : -1, 0);
     // straight up on its edge, it has to fall one way
     if (Math.abs(V.y) < 0.02) V.y += 0.04 * UP.y;
     Q.setFromUnitVectors(V.normalize(), UP);

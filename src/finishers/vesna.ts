@@ -627,7 +627,7 @@ const omakase = (A: Attacks): Cut => ({
     if (n < CLICK) return;
     const k = Math.min(1, (n - CLICK) / (HEAD - CLICK)),
       x = foe.j.hip.x - dir * 8,
-      y = (foe.look.actor ? -88 : -98) - (1 - k) * 220 - Math.sin(k * Math.PI) * 330;
+      y = -88 - (1 - k) * 220 - Math.sin(k * Math.PI) * 330;
     severed(c, foe, { x, y, z: 30 }, (1 - k) * 11, 1.15);
     if (k < 1) return;
     // a garnish
