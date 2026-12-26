@@ -2,7 +2,8 @@
 import type { Aim } from './camera.ts';
 import type { Game } from './main.ts';
 import { P_COL } from './hud.ts';
-import { CHARS, ROSTER, type CharId } from './moves.ts';
+import { foe } from './ladder.ts';
+import { BOSS, CHARS, ROSTER, type CharId } from './moves.ts';
 
 /** What someone on show does: wait, fidget once and then wait, or gloat for as long as they are up. */
 export interface Show {
@@ -74,11 +75,19 @@ function starring(game: Game, i: 0 | 1): Spot | null {
   return i ? { ch: star(game), alt: false, x: 210, face: -1, turn: 0, act: 'taunt' } : null;
 }
 
+/** Whoever is on the next rung, waiting beside the ladder. */
+function next(game: Game, i: 0 | 1): Spot | null {
+  const run = game.run!,
+    ch = foe(run);
+  return i ? { ch, alt: ch === run.you, x: 210, face: -1, turn: 0, act: 'taunt' } : null;
+}
+
 /** Who stands on side i of the screen that is up. */
 const SPOTS: Partial<Record<Game['screen'], (game: Game, i: 0 | 1) => Spot | null>> = {
   title: starring,
   select: chosen,
   versus: meeting,
+  ladder: next,
 };
 /** Whether the screen that is up shows fighters off, instead of a fight. */
 export const posing = (game: Game) => game.screen in SPOTS;
@@ -107,6 +116,7 @@ export function pose(game: Game) {
 export function stands(game: Game): Aim {
   if (game.screen === 'versus') return meets(game);
   if (game.screen === 'title') return stars(game);
+  if (game.screen === 'ladder') return looms(game);
   return {
     x: Math.sin(game.t * 0.007) * 6,
     zoom: 1.54,
@@ -116,6 +126,24 @@ export function stands(game: Game): Aim {
     roll: 0,
     cut: false,
     ease: 0.16,
+  };
+}
+/** All of whoever is next, seen from down where you are. */
+function looms(game: Game): Aim {
+  const t = game.views[1].show?.t ?? 0,
+    k = 1 - Math.exp(-t / 60),
+    ch = foe(game.run!),
+    // the boss fills more of the picture than anyone else could
+    tall = CHARS[ch].height * (ch === BOSS ? 0.86 : 1);
+  return {
+    x: 210 - tall * 0.62 + Math.sin(t * 0.006) * 8,
+    zoom: (300 / tall) * (1.62 + 0.16 * k),
+    h: tall * 0.52,
+    orbit: -0.42 + 0.14 * k + Math.sin(t * 0.005) * 0.05,
+    rise: -105,
+    roll: 0,
+    cut: t <= 1,
+    ease: 1,
   };
 }
 /** Low, close and slowly around them, a little differently each time. */

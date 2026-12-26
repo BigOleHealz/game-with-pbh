@@ -293,44 +293,61 @@ export function versus(game: Game, h: C2) {
 }
 
 /** Between two fights: how far up you are, and who is next. The two of you are standing there behind this. */
+/** A bone from one place to another, with a knuckle at each end. */
+function bone(h: C2, x0: number, y0: number, x1: number, y1: number, r: number) {
+  const l = Math.hypot(x1 - x0, y1 - y0),
+    g = h.createLinearGradient(0, -r * 1.5, 0, r * 1.5);
+  for (const [at, col] of [
+    [0, '#fff3d6'],
+    [0.35, '#d9c39a'],
+    [0.75, '#7d5f45'],
+    [1, '#2f1a1c'],
+  ] as const)
+    g.addColorStop(at, col);
+  h.save();
+  h.translate(x0, y0);
+  h.rotate(Math.atan2(y1 - y0, x1 - x0));
+  h.beginPath();
+  h.moveTo(r, -r * 0.8);
+  h.quadraticCurveTo(l / 2, -r * 0.35, l - r, -r * 0.8);
+  for (const s of [-1, 1]) h.arc(l - r * 0.4, s * r * 0.8, r, s < 0 ? -2.4 : -0.6, s < 0 ? 0.6 : 2.4);
+  h.lineTo(l - r, r * 0.8);
+  h.quadraticCurveTo(l / 2, r * 0.35, r, r * 0.8);
+  for (const s of [1, -1]) h.arc(r * 0.4, s * r * 0.8, r, s > 0 ? 0.7 : 2.5, s > 0 ? 3.7 : 5.5);
+  h.closePath();
+  h.shadowColor = 'rgba(0,0,0,.8)';
+  h.shadowBlur = 10;
+  h.shadowOffsetY = 4;
+  h.fillStyle = g;
+  h.fill();
+  h.restore();
+}
+
 export function ladder(game: Game, h: C2) {
   const run = game.run!,
     k = menuKeys(game),
     next = foe(run),
     C = CHARS[next],
     top = run.foes.length - 1,
-    X = 190,
+    X = 130,
+    // the words go between the ladder and whoever is waiting
+    M = 500,
     y = (i: number) => 572 - i * 148,
     g = h.createLinearGradient(0, 0, W, 0);
-  g.addColorStop(0, 'rgba(5,0,14,.94)');
-  g.addColorStop(0.3, 'rgba(5,0,14,.6)');
-  g.addColorStop(0.46, 'rgba(5,0,14,.08)');
+  g.addColorStop(0, 'rgba(5,0,14,.92)');
+  g.addColorStop(0.4, 'rgba(5,0,14,.55)');
+  g.addColorStop(0.62, 'rgba(5,0,14,0)');
   h.fillStyle = g;
   h.fillRect(0, 0, W, H);
-  const low = h.createLinearGradient(0, 330, 0, 560);
+  const low = h.createLinearGradient(0, 560, 0, H);
   low.addColorStop(0, 'rgba(5,0,14,0)');
   low.addColorStop(1, 'rgba(5,0,14,.8)');
   h.fillStyle = low;
-  h.fillRect(0, 330, W, H - 330);
-  // the ladder itself, made out of what was lying around
-  h.lineCap = 'round';
-  for (const [col, w] of [
-    ['#07020f', 20],
-    ['#e8d6b0', 11],
-  ] as const) {
-    h.strokeStyle = col;
-    h.lineWidth = w;
-    h.beginPath();
-    for (const s of [-1, 1]) {
-      h.moveTo(X + s * 84, 700);
-      h.lineTo(X + s * 84, 60);
-    }
-    for (let i = 0; i <= top; i++) {
-      h.moveTo(X - 84, y(i) + 74);
-      h.lineTo(X + 84, y(i) + 74);
-    }
-    h.stroke();
-  }
+  h.fillRect(0, 560, W, H - 560);
+  // the ladder itself, made out of whoever was lying around
+  for (const s of [-1, 1])
+    for (let i = 0; i <= top; i++) bone(h, X + s * 84, y(i) + 84, X + s * 84, y(i) - 64, 9);
+  for (let i = 0; i <= top; i++) bone(h, X - 92, y(i) + 74, X + 92, y(i) + 74, 7);
   run.foes.forEach((ch, i) => {
     const here = i === run.at,
       hidden = i === top && !here,
@@ -366,10 +383,12 @@ export function ladder(game: Game, h: C2) {
     h.restore();
   });
   const boss = atTop(run);
-  text(h, boss ? 'FINAL FIGHT' : `FIGHT ${run.at + 1} OF ${top + 1}`, 330, 92, 44, '#ffec3d', { al: 'left' });
-  drip(h, C.name, 800, 466, boss ? 124 : 116, game.t);
-  line(h, C.title, 800, 552, 36, '#ffb3d0', { max: 820 });
-  line(h, `“${VOICES[next].lines[0].text.toUpperCase()}”`, 800, 598, 40, '#fff', { max: 860 });
+  text(h, boss ? 'FINAL FIGHT' : `FIGHT ${run.at + 1} OF ${top + 1}`, M, 196, 40, '#ffec3d', {
+    al: 'center',
+  });
+  drip(h, C.name, M, 312, 116, game.t, undefined, 470);
+  line(h, C.title, M, 432, 34, '#ffb3d0', { max: 520 });
+  line(h, `“${VOICES[next].lines[0].text.toUpperCase()}”`, M, 488, 38, '#fff', { max: 520 });
   line(
     h,
     [
@@ -377,11 +396,11 @@ export function ladder(game: Game, h: C2) {
       clock(run.ticks),
       ...(run.deaths ? [`YOU DIED ${run.deaths === 1 ? 'ONCE' : `${run.deaths} TIMES`}`] : []),
     ].join('     '),
-    800,
-    640,
-    26,
+    M,
+    540,
+    24,
     '#8ff4ff',
-    { max: 860 },
+    { max: 520 },
   );
   hints(h, [
     [k.ok, 'FIGHT'],
