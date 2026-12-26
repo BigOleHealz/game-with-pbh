@@ -3,6 +3,7 @@
 import {
   beatOf,
   blend,
+  crossing,
   FACES,
   feeling,
   LEAD,
@@ -10,6 +11,7 @@ import {
   spring,
   spread,
   strike,
+  swing,
   swung,
   working,
   wring,
@@ -298,6 +300,16 @@ export class FighterView {
       // caught someone's blow, or still waiting for one
       if (m.parry && f.t >= m.s + m.a && f.t < m.s + m.a + m.r * (f.landed ? 0.7 : 0.45))
         return f.landed ? [a.follow ?? a.hit, 0.8] : [a.hit, 0.35];
+      if (f.t < m.s + m.a) {
+        const now = this.swinging;
+        if (now?.mv !== f.mv || f.t <= now.t) {
+          const from = [...this.body];
+          from[10] -= 360 * Math.round((from[10] - a.wind[10]) / 360);
+          this.swinging = { mv: f.mv, t: f.t, since: f.t, from };
+        } else now.t = f.t;
+        const { from, since } = this.swinging!;
+        return [swing(f.t, m, a, from, this.big(f), since), 1];
+      }
       return strike(f.t, m, a, P.idle, this.big(f)) ?? [f.y < 0 ? P.jump : P.idle, 0.18];
     }
     if (f.st === 'throw') {
@@ -311,7 +323,9 @@ export class FighterView {
       // off the floor, they are lying already as the roll begins
       return this.footing && f.t < 2 && Math.abs(this.body[10]) > 60 ? [this.shown, 1] : [P.crouch, 0.28];
     }
-    if (f.st === 'land') return [P.crouch, f.stun > 3 ? 0.4 : 0.25];
+    if (f.st === 'land')
+      // the feet are down at once. The rest of them follows, gently at first
+      return [P.crouch, (f.stun > 3 ? 0.4 : 0.25) * (f.stun > 3 ? ([0.4, 0.7][f.t] ?? 1) : 1)];
     if (this.footing) {
       const ahead = Math.sign(Math.round(f.vx * f.face));
       if (f.st === 'jump') return [leap(P.jump, f.t, f.vy, ahead), f.t < 5 ? 0.42 : 0.2];
@@ -435,6 +449,8 @@ export class FighterView {
     return [q, rate];
   }
 
+  /** The blow they are throwing, its last frame, and the pose and frame that it began with. */
+  private swinging: { mv: MoveId; t: number; since: number; from: Pose } | null = null;
   /** What the last blow did to them. In the air it is decided once, since which way they fly may change. */
   private how(f: Fighter): Struck {
     const { at, up } = this.blow,
@@ -660,6 +676,7 @@ export class FighterView {
     this.arrive(f, s);
     this.shown = this.pose;
     this.pose = this.body;
+    if (f.st !== 'attack') this.swinging = null;
     const [to, rate] = this.target(f, s),
       // nothing gets ready to be hit: the pause shows them struck already, not on their way to it
       hit = !!this.footing && this.sting === 1 && !f.rot && (f.st === 'hurt' || f.st === 'launched'),
@@ -1098,9 +1115,14 @@ export class FighterView {
   }
   /** The turn of the body runs from the hips up, like a whip. */
   private wind(f: Fighter, t: Pose, k: number) {
-    const to = wring(t, this.look.poses.idle),
+    const { gait } = this.look.acting,
+      m = f.st === 'attack' && f.mv ? moveOf(this.ch, f.mv, f.amp) : null,
+      // a blow has its own clock. The body is wound up for as long as that takes, and lets go all at once
+      blow = m && this.swinging && f.t < m.s + m.a ? this.look.attacks[f.mv!] : null,
+      gone = !!blow && f.t >= m!.s - crossing(m!, this.big(f)),
+      to = wring(blow ? (gone ? blow.hit : blow.wind) : t, this.look.poses.idle),
       { hips, chest, head, roll } = this.sway,
-      quick = k >= 0.6;
+      quick = blow ? gone : k >= 0.6;
     if (f.st === 'idle') {
       // the weight goes from one foot to the other
       const w = Math.sin(this.lungs * 0.5);
@@ -1108,8 +1130,6 @@ export class FighterView {
       to.chest -= w * 3;
       to.roll += w * 1.2;
     }
-    const { gait } = this.look.acting,
-      m = f.st === 'attack' && f.mv ? moveOf(this.ch, f.mv, f.amp) : null;
     if (gait && f.st === 'walk') {
       const p = this.footing!.beat * Math.PI * 2;
       to.hips += Math.cos(p) * gait.turn;
@@ -1140,8 +1160,8 @@ export class FighterView {
         big = this.big(f),
         out = f.t >= m.s - 1 && f.t < m.s + m.a + 2;
       if (big && f.y >= 0 && !m.rest && !m.parry) {
-        if (f.t < m.s - 1) [to, rate] = [-20, 0.2];
-        else if (f.t < m.s + m.a + m.r * 0.45) [to, rate] = [(m.adv ?? 0) > 9 ? 6 : 15, 0.7];
+        if (f.t < m.s - crossing(m, big)) [to, rate] = [-20, 0.2];
+        else if (f.t < m.s + m.a + m.r * 0.45) [to, rate] = [(m.adv ?? 0) > 9 ? 6 : 15, 0.45];
       }
       if (m.leap && f.t < m.s + m.a + m.r * 0.4)
         [to, rate] = f.t < m.s - 3 ? [-m.leap * 0.3, 0.3] : [m.leap, f.t < m.s + m.a + 2 ? 0.55 : 0.1];
