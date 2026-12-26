@@ -22,6 +22,8 @@ export const setup = async (page: Page) => {
       dispatchEvent(new KeyboardEvent('keydown', { code })); w.step();
       dispatchEvent(new KeyboardEvent('keyup', { code })); w.step();
     };
+    /** Past the introductions of the fighters. */
+    w.skip = () => { w.step(15); w.key('Enter'); };
     w.look = () => ({
       screen: w.g.screen, mode: w.g.mode, paused: w.g.paused, missing: w.g.missing(),
       pads: [w.g.seats.padOf('2p', 0), w.g.seats.padOf('2p', 1)],

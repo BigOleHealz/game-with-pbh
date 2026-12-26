@@ -14,6 +14,7 @@ test('controllers shake harder for harder hits, and ones that cannot shake do no
     w.key('ArrowDown'); w.key('ArrowDown'); w.key('Enter');
     w.tap(0, 0); w.tap(1, 0); w.tap(0, 0); w.tap(1, 0);
     if (w.g.screen === 'arena') w.tap(0, 0);
+    w.skip();
     felt.length = 0;
     const hit = (power: string, counter = false, off = false): any => {
       felt.length = 0;

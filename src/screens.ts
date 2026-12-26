@@ -9,7 +9,7 @@ import { atTop, clock, foe } from './ladder.ts';
 import type { Game } from './main.ts';
 import { ACTION_NAMES, arenaCells, bindable, grid, items, type Pick } from './menus.ts';
 import { CHARS, type CharId } from './moves.ts';
-import { active } from './posing.ts';
+import { active, shotAt, SHOTS } from './posing.ts';
 import { settings, type Attack } from './settings.ts';
 import { STAGES } from './stages.ts';
 import { VOICES } from './voices.ts';
@@ -266,6 +266,29 @@ export function arena(game: Game, h: C2) {
     [k.ok, 'FIGHT'],
     [k.back, 'BACK'],
   ]);
+}
+
+/** Before the first round: a name beside each fighter as they come up. The camera does the rest. */
+export function versus(game: Game, h: C2) {
+  const { n, cast } = game.bill!,
+    i = shotAt(n);
+  if (i === 2) return;
+  const t = n - SHOTS[i],
+    C = CHARS[cast[i]],
+    side = i ? -1 : 1,
+    // it shoots in, and then drifts
+    k = Math.min(1, t / 9) ** 0.5,
+    x = 640 + side * (300 + (1 - k) * 520 - t * 0.25),
+    g = h.createLinearGradient(i ? 760 : 520, 0, i ? 0 : W, 0);
+  g.addColorStop(0, 'rgba(5,0,14,0)');
+  g.addColorStop(1, 'rgba(5,0,14,.7)');
+  h.fillStyle = g;
+  h.fillRect(0, 0, W, H);
+  h.globalAlpha = k;
+  text(h, who(game, i), x, 420, 40, P_COL[i], { al: 'center' });
+  drip(h, C.name, x, 494, 108, t * 1.5, undefined, 560);
+  line(h, C.title, x, 612, 34, '#ffb3d0', { max: 540 });
+  h.globalAlpha = 1;
 }
 
 /** Between two fights: how far up you are, and who is next. The two of you are standing there behind this. */

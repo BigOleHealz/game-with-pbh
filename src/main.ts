@@ -18,7 +18,7 @@ import { closeAll, key, padPress, rival, type ArenaPick, type Page, type Pick } 
 import { BOSS, CHARS, moveOf, ROSTER, type CharId, type MoveId } from './moves.ts';
 import { tension } from './music.ts';
 import type { PostState } from './post.ts';
-import { pose, posing, stands } from './posing.ts';
+import { MET, pose, posing, shotAt, SHOTS, stands } from './posing.ts';
 import { $, mk, render } from './render.ts';
 import { PRIZE_AT } from './screens.ts';
 import { Seats, type Mode } from './seats.ts';
@@ -41,9 +41,9 @@ const params = new URLSearchParams(location.search);
 const STEP = 1000 / 60,
   /** How fast the game runs in slow motion. */
   SLOW = 0.38;
-type Screen = 'title' | 'select' | 'arena' | 'ladder' | 'fight' | 'ending';
+type Screen = 'title' | 'select' | 'arena' | 'versus' | 'ladder' | 'fight' | 'ending';
 /** The menu music builds up towards the fight. */
-const MENU = { title: 0.26, select: 0.4, arena: 0.6, ladder: 0.6, ending: 0.26 };
+const MENU = { title: 0.26, select: 0.4, arena: 0.6, versus: 0.75, ladder: 0.6, ending: 0.26 };
 
 interface Scene {
   who: 0 | 1;
@@ -105,6 +105,8 @@ export class Game {
   /** A solo fight against a dummy, for practice. */
   practicing = false;
   training = new Training();
+  /** Who is introduced before the first round, and for how many ticks that has been going on. */
+  bill: { n: number; cast: [CharId, CharId]; stage: StageId } | null = null;
   /** The ladder was chosen on the title, and the climb once it is under way. */
   climbing = false;
   run: Run | null = null;
@@ -1264,8 +1266,10 @@ export class Game {
     if (this.slow > 0) this.slow--;
     const frozen = s.hitstop > 0 || s.freeze > 0;
     // on some menus they are only there to be looked at
-    if (posing(this)) pose(this);
-    else s.step((this.inp = this.inputs()));
+    if (posing(this)) {
+      if (this.screen === 'versus') this.introduce();
+      pose(this);
+    } else s.step((this.inp = this.inputs()));
     if (this.bored()) this.skip();
     const ev = s.ev.splice(0);
     this.staged = this.planned(ev);
@@ -1350,12 +1354,21 @@ export class Game {
     const base = 0.16 + p.gore * 0.2 + (this.screen !== 'fight' ? 0.12 : 0);
     p.trip += (Math.min(1, base + this.tripKick * 0.62) * m - p.trip) * 0.08;
     p.kal += ((ult ? ult.cut.kal * m : this.kalT > 0 ? 0.92 * m : 0) - p.kal) * 0.07;
-    p.cine += ((posing(this) ? 0.55 : ult || this.cineT > 0 ? 0.4 : 0) - p.cine) * 0.14;
-    p.show += ((posing(this) ? 1 : 0) - p.show) * 0.2;
-    p.lime = p.lime.map((v, i) => v + ((posing(this) && !s.f[i].hidden ? 1 : 0) - v) * 0.15) as [
-      number,
-      number,
-    ];
+    p.cine +=
+      ((this.screen === 'versus'
+        ? shotAt(this.bill!.n) < 2
+          ? 0.5
+          : 0
+        : posing(this)
+          ? 0.55
+          : ult || this.cineT > 0
+            ? 0.4
+            : 0) -
+        p.cine) *
+      0.14;
+    const lit = posing(this) && !(this.screen === 'versus' && shotAt(this.bill!.n) === 2);
+    p.show += ((lit ? 1 : 0) - p.show) * 0.2;
+    p.lime = p.lime.map((v, i) => v + ((lit && !s.f[i].hidden ? 1 : 0) - v) * 0.15) as [number, number];
     // the world turns the colour of whoever's ultimate this is
     if (ult) p.dye = ult.cut.dye;
     p.wash += ((ult?.cut.wash ?? 0) - p.wash) * 0.16;
@@ -1439,6 +1452,33 @@ export class Game {
     // practice starts at once, with no round to announce
     if (this.practicing) this.resetPractice();
     else for (const e of this.sim.ev.splice(0)) this.on(e);
+  }
+  /** Show who is about to fight, each on their own. Any button goes straight to the fight. */
+  present(a: CharId, b: CharId, mode: Mode, stage: StageId) {
+    this.stageId = stage;
+    this.speaker.hush();
+    this.start(a, b, 'demo');
+    this.sim.ev.length = 0;
+    this.mode = mode;
+    this.bill = { n: 0, cast: [a, b], stage };
+    this.screen = 'versus';
+    closeAll(this);
+  }
+  /** One tick of that. */
+  private introduce() {
+    const bill = this.bill!,
+      n = ++bill.n,
+      shot = SHOTS.indexOf(n - 1);
+    if (shot === 0 || shot === 1) {
+      this.snd.boom();
+      this.speaker.hush();
+      this.speaker.boast(shot, bill.cast[shot], 0.25);
+    } else if (shot === 2) this.snd.whoosh(true);
+  }
+  /** On to the fight itself. */
+  met() {
+    const { cast, stage } = this.bill!;
+    this.begin(...cast, this.mode, stage);
   }
   /** Every way in which this fight can end someone in pieces, worked out before anyone needs it. */
   private sharpen() {
@@ -1587,6 +1627,7 @@ export class Game {
         this.tick();
       }
       this.mode = m;
+      if (this.screen === 'versus' && this.bill!.n >= MET) this.met();
     }
     if (this.screen === 'fight')
       this.snd.music(this.stage.def.music, tension(this.sim, this.spilt, !!this.ultimate()), this.paused);
