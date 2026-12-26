@@ -323,6 +323,7 @@ function prepare(scale: number) {
         const now = await next();
         g.frame(Math.min(100, now - last));
         g.quality(now - last);
+        g.pace?.mark(now - last);
         out.push([now - last, where()]);
         last = now;
       }

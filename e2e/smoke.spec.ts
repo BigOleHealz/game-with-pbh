@@ -31,7 +31,7 @@ test('a fight against the CPU starts from the title screen and plays to the end 
     g.scale = 1; // fewer pixels, same drawing code
     g.resize();
     const draw = g.render.bind(g);
-    g.render = () => {};
+    g.render = g.show = () => {};
     let frames = 0;
     const show = () => { draw(); frames++; };
     const key = (type: 'keydown' | 'keyup', code: string) => dispatchEvent(new KeyboardEvent(type, { code }));

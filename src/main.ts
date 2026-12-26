@@ -27,6 +27,7 @@ import { placed, type Hand, type Turn } from './onstage.ts';
 import { $, mk, arrange } from './render.ts';
 import { PRIZE_AT } from './screens.ts';
 import { Seats, type Mode } from './seats.ts';
+import { Pace } from './pace.ts';
 import { save, settings, type Action } from './settings.ts';
 import { gnaw, mess, pull, scorch, type Mess } from './mess.ts';
 import { noInput, OMEN, Sim, SPLAT, type Ev, type Input } from './sim.ts';
@@ -168,13 +169,13 @@ export class Game {
   scale = 2;
   slow = 0;
   acc = 0;
-  /** Milliseconds since the last picture. */
+  /** Milliseconds that there has been time for another picture. */
   private due = 0;
   /** Whether there has been a tick since then, and how much of the last one has been shown. */
   private fresh = false;
   private shown = 1;
-  /** Whether a fast screen gets more than 60 pictures a second. */
-  smooth = true;
+  /** Whether a fast screen gets more than 60 pictures a second right now. */
+  pace = new Pace();
   p: PostState = {
     time: 0,
     trip: 0.2,
@@ -285,6 +286,7 @@ export class Game {
   }
 
   start(a: CharId, b: CharId, mode: Mode) {
+    this.pace.reset();
     this.mode = mode;
     this.encore = null;
     this.setStage(STAGES[this.stageId]);
@@ -1993,13 +1995,17 @@ export class Game {
     this.due += dt;
     this.fresh ||= this.t !== t;
     const slow = step < dt,
-      gap = this.smooth && !this.paused ? STEP / 2 : STEP,
+      gap = this.pace.smooth && !this.paused ? STEP / 2 : STEP,
       // a blow lands at once
       hit = !halted && this.sim.hitstop > 0,
-      k = (this.smooth || slow) && !hit && !this.paused ? Math.min(1, (this.acc + step) / STEP) : 1;
-    if (this.due < (this.fresh ? STEP / 2 : gap) - 0.5) return;
-    if (!this.fresh && !this.paused && k <= this.shown) return;
-    this.due = this.fresh ? 0 : Math.min(this.due - gap, gap);
+      k = (this.pace.smooth || slow) && !hit && !this.paused ? Math.min(1, (this.acc + step) / STEP) : 1;
+    // a new step never waits. The others only come when there is time for them, on a screen of any speed
+    if (!this.fresh && (this.due < gap - 0.5 || (!this.paused && k <= this.shown))) return;
+    this.due = Math.max(-gap, Math.min(this.due - gap, gap));
+    this.show(k);
+  }
+  /** Draw what is `k` of the way from the last tick to this one. */
+  private show(k: number) {
     if (this.fresh || this.paused) arrange(this);
     this.fresh = false;
     this.shown = this.world.draw(this.p, k);
@@ -2028,6 +2034,7 @@ function loop(now: number) {
   last = now;
   g.frame(dt);
   g.quality(dt);
+  g.pace.mark(dt);
   requestAnimationFrame(loop);
 }
 if (params.has('debug')) Object.assign(window, { g, held, noInput, settings }); // drive by hand: g.tick(); g.render()

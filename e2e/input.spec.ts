@@ -17,7 +17,7 @@ for (const hz of [60, 120])
       await page.waitForFunction(() => 'g' in window);
       const r = await page.evaluate(({ hz, when }) => {
         const w = window as any, g = w.g;
-        g.render = () => {};
+        g.render = g.show = () => {};
         g.mode = '2p';
         g.seats.duo = [{ pad: 0, id: 'Xbox', lost: false }, 'keys'];
         g.begin('vesna', 'gozan', g.mode);
@@ -66,7 +66,7 @@ test('a 60 Hz screen with wobbly frame times runs exactly one step per frame', a
   await page.waitForFunction(() => 'g' in window);
   const steps = await page.evaluate(() => {
     const g = (window as any).g;
-    g.render = () => {};
+    g.render = g.show = () => {};
     g.acc = 0;
     return Array.from({ length: 200 }, (_, n) => {
       const t = g.t;
@@ -77,29 +77,41 @@ test('a 60 Hz screen with wobbly frame times runs exactly one step per frame', a
   expect(new Set(steps)).toEqual(new Set([1]));
 });
 
-test('every step of the fight is drawn once, whatever the screen', async ({ page }) => {
+test('a screen gets as many pictures as it has room for, and none twice', async ({ page }) => {
   await page.goto('/?debug&step&seed=1');
   await page.waitForFunction(() => 'g' in window);
   const seen = await page.evaluate(() => {
     const g = (window as any).g;
-    let drawn: number[] = [];
-    g.render = () => drawn.push(g.t);
+    let drawn: string[] = [], whole = 0;
+    g.show = (k: number) => {
+      drawn.push(`${g.t} ${k.toFixed(2)}`);
+      if (k > 0.97) whole++;
+      g.fresh = false;
+      g.shown = k;
+    };
     g.begin('vesna', 'gozan', 'demo');
     return [60, 75, 90, 120, 144, 240].flatMap((hz) =>
-      ['play', 'pause'].map((what) => {
+      ['smooth', 'plain', 'pause'].map((what) => {
         g.paused = what === 'pause';
+        g.pace.smooth = what !== 'plain';
         // out of step with whatever came before
         g.frame(5);
         drawn = [];
+        whole = 0;
         for (let n = 0; n < hz * 3; n++) g.frame(1000 / hz + (n % 2 ? 0.07 : -0.07));
-        return { hz, what, drawn: drawn.length, steps: new Set(drawn).size };
+        return { hz, what, drawn: drawn.length, whole, same: drawn.length - new Set(drawn).size, ticks: new Set(drawn.map((d) => d.split(' ')[0])).size };
       }),
     );
   });
   for (const s of seen) {
     const why = JSON.stringify(s);
-    expect(Math.abs(s.drawn - 180), why).toBeLessThan(4);
-    if (s.what === 'play') expect(s.drawn - s.steps, why).toBeLessThan(3);
+    if (s.what === 'smooth') {
+      // never more than two for each step, and every step is seen
+      expect(s.drawn, why).toBeLessThan(364);
+      expect(s.drawn, why).toBeGreaterThan(Math.min(s.hz, 120) * 3 * 0.9);
+      expect(s.ticks, why).toBeGreaterThan(175);
+    } else expect(Math.abs(s.drawn - 180), why).toBeLessThan(4);
+    if (s.what !== 'pause') expect(s.same, why).toBeLessThan(4);
   }
 });
 
