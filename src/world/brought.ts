@@ -5,6 +5,9 @@ import { front, grit, join, plate, rod, skull, slab, turned } from './relics.ts'
 import { at } from './shapes.ts';
 import { ball, bar, block, cord, sculpt, type Look, type Lump, type P3 } from './sculpt.ts';
 import { of } from './stuff.ts';
+import { bag, baseball, bat, clock, flag, glove, iron, line, noose, stick, tab, zip } from './kit.ts';
+import { bun, candy, frank, mustard, parsley, stump, tag, tray } from './snacks.ts';
+import { steer } from './steer.ts';
 import { card } from './thrown.ts';
 
 /** Picked clean not long ago, so it isn't brown yet, and what was missed. */
@@ -642,4 +645,27 @@ export const BROUGHT = {
   maki,
   gunkan,
   wasabi,
+  steerA: () => steer(1),
+  steerB: () => steer(-1),
+  bun,
+  frank,
+  stump,
+  mustard,
+  candy,
+  tray,
+  parsley,
+  tag,
+  bat,
+  ball: baseball,
+  stick,
+  glove,
+  clock,
+  flag,
+  iron,
+  rope: () => line(60),
+  ropes: () => line(900),
+  loop: noose,
+  zip,
+  tab,
+  bag,
 } satisfies Record<string, () => BufferGeometry>;
