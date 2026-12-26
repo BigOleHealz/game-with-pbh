@@ -24,9 +24,10 @@ import { HOME, met, pose, overlook, posing, shotOf, stands, type Bill } from './
 import { ENTRANCES } from './entrances.ts';
 import { TRIUMPHS } from './triumphs.ts';
 import { placed, type Hand, type Turn } from './onstage.ts';
-import { $, mk, render } from './render.ts';
+import { $, mk, arrange } from './render.ts';
 import { PRIZE_AT } from './screens.ts';
 import { Seats, type Mode } from './seats.ts';
+import { Pace } from './pace.ts';
 import { save, settings, type Action } from './settings.ts';
 import { gnaw, mess, pull, scorch, type Mess } from './mess.ts';
 import { noInput, OMEN, Sim, SPLAT, type Ev, type Input } from './sim.ts';
@@ -168,8 +169,13 @@ export class Game {
   scale = 2;
   slow = 0;
   acc = 0;
-  /** Milliseconds since the last picture. */
+  /** Milliseconds that there has been time for another picture. */
   private due = 0;
+  /** Whether there has been a tick since then, and how much of the last one has been shown. */
+  private fresh = false;
+  private shown = 1;
+  /** Whether a fast screen gets more than 60 pictures a second right now. */
+  pace = new Pace();
   p: PostState = {
     time: 0,
     trip: 0.2,
@@ -280,6 +286,7 @@ export class Game {
   }
 
   start(a: CharId, b: CharId, mode: Mode) {
+    this.pace.reset();
     this.mode = mode;
     this.encore = null;
     this.setStage(STAGES[this.stageId]);
@@ -1692,8 +1699,10 @@ export class Game {
     if (p.t > p.shuts + SHUT) v.peek = null;
   }
 
+  /** One whole picture. */
   render() {
-    render(this);
+    arrange(this);
+    this.world.draw(this.p);
   }
 
   begin(a: CharId, b: CharId, mode: Mode, stage = this.stageId) {
@@ -1962,8 +1971,11 @@ export class Game {
     const beat = Math.round(dt / (STEP / 2)) * (STEP / 2),
       { t } = this;
     if (Math.abs(dt - beat) < 0.5) dt = beat;
+    const step = dt * (this.slow > 0 ? SLOW : 1),
+      halted = this.sim.hitstop > 0;
     if (!this.paused) {
-      this.acc = Math.min(this.acc + dt * (this.slow > 0 ? SLOW : 1), 100);
+      this.acc = Math.min(this.acc + step, 100);
+      if (this.acc >= STEP) this.world.settle();
       const m = this.mode;
       if (this.screen !== 'fight' && !posing(this)) this.mode = 'demo';
       while (this.acc >= STEP) {
@@ -1978,12 +1990,25 @@ export class Game {
     else this.snd.music('menu', MENU[this.screen]);
     // a cutscene has its own sounds
     this.snd.place(this.screen === 'fight' ? this.stageId : null, this.paused ? 0 : this.staged ? 0.3 : 1);
-    // The fight moves 60 times a second. A 120Hz screen would get every picture twice, for twice the work, so it
-    // is drawn as often as it moves. The numbers behind this are in docs/performance.md.
+    // The fight moves 60 times a second. A faster screen, or slow motion, gets pictures in between, which go from the
+    // last tick to this one. The first of them comes as soon as it would without. See docs/performance.md.
     this.due += dt;
-    if (this.due < STEP - 0.5 && (this.t === t || this.due < STEP / 2 - 0.5)) return;
-    this.due = this.t === t ? Math.min(this.due - STEP, STEP) : 0;
-    this.render();
+    this.fresh ||= this.t !== t;
+    const slow = step < dt,
+      gap = this.pace.smooth && !this.paused ? STEP / 2 : STEP,
+      // a blow lands at once
+      hit = !halted && this.sim.hitstop > 0,
+      k = (this.pace.smooth || slow) && !hit && !this.paused ? Math.min(1, (this.acc + step) / STEP) : 1;
+    // a new step never waits. The others only come when there is time for them, on a screen of any speed
+    if (!this.fresh && (this.due < gap - 0.5 || (!this.paused && k <= this.shown))) return;
+    this.due = Math.max(-gap, Math.min(this.due - gap, gap));
+    this.show(k);
+  }
+  /** Draw what is `k` of the way from the last tick to this one. */
+  private show(k: number) {
+    if (this.fresh || this.paused) arrange(this);
+    this.fresh = false;
+    this.shown = this.world.draw(this.p, k);
   }
 }
 
@@ -2009,6 +2034,7 @@ function loop(now: number) {
   last = now;
   g.frame(dt);
   g.quality(dt);
+  g.pace.mark(dt);
   requestAnimationFrame(loop);
 }
 if (params.has('debug')) Object.assign(window, { g, held, noInput, settings }); // drive by hand: g.tick(); g.render()

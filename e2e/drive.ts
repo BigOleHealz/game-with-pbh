@@ -49,7 +49,7 @@ export const setup = async (page: Page) => {
   });
   await page.goto('/?debug&step&seed=1');
   await page.waitForFunction(() => 'g' in window);
-  await page.evaluate(() => { const g = (window as any).g; g.draw = g.render; g.render = () => {}; });
+  await page.evaluate(() => { const g = (window as any).g; g.draw = g.render; g.render = g.show = () => {}; });
 };
 /** For tests that draw whole scenes: without a graphics card, a quarter of the usual pixels saves most of the time. */
 export const coarse = (page: Page) => run(page, (w) => { w.settings.quality = 'low'; w.g.setQuality(); });

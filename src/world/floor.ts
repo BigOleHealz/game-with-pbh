@@ -1,7 +1,7 @@
 // The floor of an arena: wet stone that mirrors the scene, takes blood, and is worn and pitted up close.
 import { Color, Mesh, MeshStandardMaterial, PlaneGeometry, ShaderMaterial } from 'three';
 import { FLOOR } from '../post.ts';
-import { keep, MELT, melting, NOISE, see, type Rock, type Shared } from './materials.ts';
+import { keep, MELT, melting, KNOWN, known, see, type Rock, type Shared } from './materials.ts';
 import { detailMap, HAZE, LAMPS } from './stuff.ts';
 
 /** The strip of floor that keeps blood, from the back of the arena to the front. */
@@ -47,6 +47,7 @@ export function floorMaterial(
   m.normalScale.set(1.1, 1.1);
   m.onBeforeCompile = (q) => {
     Object.assign(q.uniforms, {
+      ...known,
       time: s.time,
       mirrorPic: s.mirror,
       mirrorAt: s.mirrorAt,
@@ -82,7 +83,7 @@ export function floorMaterial(
         uniform highp sampler2DArray detail; uniform float rain;
         uniform sampler2D mirrorPic, stains; uniform float time, reach, shine, spill; uniform vec2 feet[2]; uniform vec3 ripple, loom;
         varying vec4 vMirror; varying vec3 vAt; float wet, rings, gash, flood, shade, touch; vec2 grain, drops;
-        ${NOISE}
+        ${KNOWN}
         ${UNDER}
         ${MELT}
         uniform sampler2D ground; vec2 off; float shines;

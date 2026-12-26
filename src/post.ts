@@ -209,7 +209,7 @@ export class Post {
       minFilter: LinearMipmapLinearFilter,
       anisotropy: 8,
     });
-    this.fb = [0, 1].map(
+    this.fb = [0, 1, 2].map(
       () =>
         new WebGLRenderTarget(1, 1, {
           depthBuffer: false,
@@ -321,11 +321,13 @@ export class Post {
     this.pass(ground, this.groundPic);
   }
 
-  render(scene: Texture, s: PostState, swift: Swift | null) {
-    const cur = this.fb[this.i],
+  /** `whole` pictures leave a trail for the next. One in between two ticks only sees it. */
+  render(scene: Texture, s: PostState, swift: Swift | null, whole = true) {
+    const cur = this.fb[whole ? this.i : 2],
       { uniforms: C } = this.comp,
       { uniforms: F } = this.fin;
-    this.i = 1 - this.i;
+    const last = this.fb[1 - this.i].texture;
+    if (whole) this.i = 1 - this.i;
     this.set(this.comp, s);
     C.scene.value = scene;
     C.blur.value = swift ? 1 : 0;
@@ -333,7 +335,7 @@ export class Post {
       C.speed.value = swift.speed.texture;
       C.reach.value = swift.reach.texture;
     }
-    C.prev.value = this.fb[this.i].texture;
+    C.prev.value = last;
     const w = s.waves.slice(-4);
     (C.wave.value as Vector4[]).forEach((v, i) => (w[i] ? v.fromArray(w[i]) : v.set(0, 0, 0, 0)));
     this.pass(this.comp, cur);

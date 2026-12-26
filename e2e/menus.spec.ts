@@ -247,7 +247,7 @@ test('controls can be moved, work in a fight, and are still there after a reload
   await page.waitForFunction(() => 'g' in window);
   const r = await run(page, (w) => {
     const saved = JSON.parse(localStorage.getItem('hemotrip.settings')!);
-    w.g.render = () => {};
+    w.g.render = w.g.show = () => {};
     w.key('Enter'); w.key('Space');
     while (w.g.sim.phase === 'intro') w.g.tick();
     w.key('KeyV'); w.step(3);

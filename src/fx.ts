@@ -4,7 +4,7 @@ import { Vector3 } from 'three';
 import type { FighterView } from './fighterView.ts';
 import { Gore, INNARDS, severed, type Anchor, type Piece } from './gore.ts';
 import type { DiceStyle } from './moves.ts';
-import type { Pt } from './rig.ts';
+import { widen, type Box, type Pt } from './rig.ts';
 import type { StageDef } from './stages.ts';
 import type { How } from './world/cutting.ts';
 import { planId } from './world/plans.ts';
@@ -647,6 +647,13 @@ export class Fx {
     this.lens = this.lens.filter((l) => ++l.t < 260);
   }
 
+  /** Where they all are, at most. */
+  bitsBox(): Box | null {
+    const box: Box = [1e9, 1e9, -1e9, -1e9];
+    for (const b of this.bits)
+      if (b.k !== 'mist') widen(box, b.x, b.y, b.r * 2.3 + 24 + 2.4 * Math.hypot(b.vx, b.vy));
+    return box[0] < box[2] ? box : null;
+  }
   drawBits(c: C2) {
     c.save();
     c.lineCap = 'round';

@@ -46,6 +46,7 @@ import { Bore, boreIn, borePars } from './world/bore.ts';
 import { Crust, type Slab } from './world/crust.ts';
 import { gnawIn, gnawPars, Inside, peekIn, peekPars, sunkIn, sunkPars } from './world/inside.ts';
 import { screen } from './world/screen.ts';
+import { joints as hinges } from './world/between.ts';
 import { GUARD, POINT, type Carried } from './world/katana.ts';
 import type { Flown, Worn } from './world/regalia.ts';
 import { dress as cover, trim, tuck } from './world/covered.ts';
@@ -1174,6 +1175,10 @@ export class Puppet {
     };
     const names = Object.keys(this.index).sort((a, b) => this.index[a] - this.index[b]),
       sole = new Vector3();
+    hinges.set(skeleton, {
+      rest: Float32Array.from(names.flatMap((n) => this.rest[n].toArray())),
+      rows: cloth?.rows,
+    });
     const object = add(skin),
       outline = add(line);
     object.castShadow = object.receiveShadow = true;

@@ -15,6 +15,7 @@ import {
   type Material,
   type TypedArray,
 } from 'three';
+import { joints as hinges } from './between.ts';
 import { backOf, bonesOf, type BodyBone, type Rest } from './anatomy.ts';
 import type { PartId, Plain } from './ahead.ts';
 import type { BonesOrder, Done, Order, PartOrder } from './carver.ts';
@@ -376,6 +377,9 @@ export class Remains {
     ] as const) {
       this.object.add(skinned(g, m, this.joints));
     }
+    hinges.set(this.joints, {
+      rest: Float32Array.from(this.it.joints.flatMap((j) => this.it.rest[j].toArray())),
+    });
     if (this.made.hairs) {
       this.hairs = skinned(this.made.hairs, skin, this.joints);
       this.hairs.castShadow = false;
