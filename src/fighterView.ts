@@ -4,9 +4,12 @@ import {
   goad,
   beatOf,
   blend,
-  crossing,
   FACES,
+  crossing,
   feeling,
+  habitual,
+  quiver,
+  suffering,
   LEAD,
   looped,
   spring,
@@ -19,6 +22,7 @@ import {
   wring,
   type Act as Performance,
   type Expr,
+  type Stage,
   type Extra,
   type Face,
   type Flare,
@@ -104,6 +108,25 @@ const LIMP: Record<Expr, number> = {
   dead: 0.2,
   asleep: 0.3,
   yawn: 0.8,
+  set: 1,
+  wince: 0.7,
+  gasp: 0.3,
+  agony: 0.3,
+  stung: 1,
+  fading: 0.15,
+};
+
+/** How much of the way to a new expression a face goes in one frame, if it isn't in the usual time. */
+const QUICK: Partial<Record<Expr, number>> = {
+  rage: 0.5,
+  strain: 0.5,
+  agony: 0.55,
+  gasp: 0.6,
+  terror: 0.35,
+  // these come over somebody slowly
+  stung: 0.16,
+  fading: 0.08,
+  asleep: 0.12,
 };
 
 /** From the ankle to the floor, for someone standing. */
@@ -167,6 +190,10 @@ export class FighterView {
   /** Frames since the last blow, and how it bent them. */
   private sting = 99;
   private blow = { at: 'high' as 'high' | 'mid' | 'low', force: 0, up: false };
+  /** Blows felt in the scene they are in. */
+  private torn = 0;
+  /** Goes on in the pause of a blow too, when a face still shakes. */
+  private nerve = 0;
   /** The whole body leans back before a heavy blow and into it. In world units, forwards. */
   private lunge = 0;
   /** The pose one frame ago, which gives everything its momentum. */
@@ -621,23 +648,41 @@ export class FighterView {
   private big(f: Fighter) {
     return !!f.mv && powerOf(f.mv) !== 'light';
   }
+  private stage(f: Fighter): Stage {
+    if (f.st !== 'attack' || !f.mv) return 'on';
+    const m = moveOf(this.ch, f.mv, f.amp);
+    // the shout comes with the swing, and stops when there is no breath left
+    return f.t < m.s - crossing(m, this.big(f)) - 1 ? 'before' : f.t < m.s + m.a + m.r * 0.3 ? 'on' : 'after';
+  }
   private emote(f: Fighter, s: Sim) {
     this.plates = CHARS[this.ch].trait.kind === 'plates' ? f.pips : 0;
-    this.expr = this.extra?.face ?? this.guise ?? feeling(f, s, this.big(f), this.sting);
-    const m = blend(FACES.cool, { ...FACES[this.expr], ...this.look.faces?.[this.expr] }, 1),
-      t = this.time;
-    if (this.expr === 'cool' || this.expr === 'smug') {
+    const felt = { ago: this.sting, force: this.blow.force, at: this.blow.at },
+      victim = f.st === 'held' || (s.phase === 'finisher' && f.id !== s.winner),
+      { acting, faces } = this.look;
+    if (!victim) this.torn = 0;
+    this.expr =
+      this.extra?.face ??
+      (victim && !this.spent ? suffering(this.guise, felt, this.torn) : this.guise) ??
+      feeling(f, s, this.big(f), felt, this.stage(f));
+    const e = this.expr,
+      m = { ...FACES[e], ...faces?.[e] },
+      t = this.time,
+      calm = e === 'cool' || e === 'smug' || e === 'stung';
+    this.nerve++;
+    if (calm) {
       // gasping for air, and a blink now and then
       const worn = s.phase === 'fight' ? clamp((38 - f.hp) / 38) : 0;
       m.open += worn * (0.3 + 0.2 * Math.sin(this.lungs));
       m.brow += worn * 0.5;
-      if ((t + f.id * 97) % 211 < 6) m.lids = -1;
+      m.flush += worn * 0.6;
+      if (acting.habit) {
+        const k = habitual(this.nerve + f.id * 53, acting.habit);
+        if (k) for (const [n, v] of Object.entries(acting.habit.by)) m[n as keyof Face] += v * k;
+      }
+      if ((t + f.id * 97) % 211 < 6 || (t + f.id * 41) % 337 < 5) m.lids = -1;
     }
-    if (this.expr === 'terror') {
-      m.open += Math.sin(t * 1.3) * 0.08;
-      m.wide += Math.sin(t * 1.9) * 0.15;
-    }
-    this.mood = blend(this.mood, m, this.sting < 3 ? 0.85 : this.expr === 'rage' ? 0.5 : 0.28);
+    quiver(m, e, this.nerve + f.id * 40);
+    this.mood = blend(this.mood, m, this.sting < 3 ? 0.85 : (QUICK[e] ?? 0.28));
     if (this.talk && !this.spent && this.expr !== 'dead') {
       // lips follow the sounds, and the rest of the face goes on feeling what it feels
       const [open, wide] = this.talk,
@@ -1411,6 +1456,7 @@ export class FighterView {
   wound(b: Blow, from?: FighterView) {
     this.wounds.strike(b);
     this.sting = 0;
+    this.torn++;
     const chestY = this.j.chest.y,
       hipY = this.j.hip.y;
     this.blow = {
