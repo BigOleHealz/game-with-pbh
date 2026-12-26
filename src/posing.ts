@@ -106,8 +106,9 @@ export function pose(game: Game) {
     v.warp.turn = s.turn;
     // the colour of the player, once there is one
     v.rim = game.screen === 'title' ? undefined : P_COL[i];
-    if (v.show?.act !== s.act || (game.screen === 'title' && game.t % STAR === 0))
-      v.show = { act: s.act, t: 0 };
+    const next = game.screen === 'title' && game.t % STAR === 0;
+    if (next) game.p.melt = 1;
+    if (v.show?.act !== s.act || next) v.show = { act: s.act, t: 0 };
     else v.show.t++;
   }
 }

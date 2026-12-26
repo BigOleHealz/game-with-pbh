@@ -146,6 +146,7 @@ export class Game {
     kal: 0,
     cine: 0,
     show: 0,
+    melt: 1,
     lime: [0, 0],
     lens: [],
     curtain: null,
@@ -264,6 +265,8 @@ export class Game {
     ];
     this.ais = [new AI(0, 0.6), this.opponent(mode)];
     this.snap();
+    // to another place, except when practice only puts everyone back
+    this.p.melt = this.practicing && this.screen === 'fight' ? 0 : 1;
   }
   /** Put someone else on side i of a menu that shows fighters off. The other one stays as they are. */
   swap(i: 0 | 1, ch: CharId, alt: boolean) {
@@ -1377,6 +1380,7 @@ export class Game {
         p.cine) *
       0.14;
     const lit = posing(this) && !(this.screen === 'versus' && shotAt(this.bill!.n) === 2);
+    p.melt = Math.max(0, p.melt - 1 / 16);
     p.show += ((lit || this.screen === 'ending' ? 1 : 0) - p.show) * 0.2;
     p.lime = p.lime.map(
       (v, i) => v + ((lit && this.screen !== 'title' && !s.f[i].hidden ? 1 : 0) - v) * 0.15,
@@ -1491,6 +1495,8 @@ export class Game {
   met() {
     const { cast, stage } = this.bill!;
     this.begin(...cast, this.mode, stage);
+    // the camera is there already
+    this.p.melt = 0;
   }
   /** Every way in which this fight can end someone in pieces, worked out before anyone needs it. */
   private sharpen() {
