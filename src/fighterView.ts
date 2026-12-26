@@ -664,7 +664,7 @@ export class FighterView {
       // nothing gets ready to be hit: the pause shows them struck already, not on their way to it
       hit = !!this.footing && this.sting === 1 && !f.rot && (f.st === 'hurt' || f.st === 'launched'),
       t = this.look.armed
-        ? this.sheer(hit && f.st === 'launched' ? this.struck(f, 0) : to, f, foe)
+        ? this.sheer(hit && f.st === 'launched' ? this.struck(f, 0) : to, f, foe, s)
         : hit && f.st === 'launched'
           ? this.struck(f, 0)
           : to;
@@ -751,7 +751,10 @@ export class FighterView {
   }
 
   /** Turn a blade that nobody is cutting with away from whoever stands too close, or it goes right through them. */
-  private sheer(p: Pose, f: Fighter, foe: Fighter): Pose {
+  private sheer(p: Pose, f: Fighter, foe: Fighter, s: Sim): Pose {
+    // held up by the wrists or the neck for the camera, it would hang down in front of the face
+    if ((f.st === 'held' || this.filmedAsVictim(f, s)) && p[3] > 130 && Math.abs(p[11]) < 60)
+      return p.map((v, i) => (i === 11 ? 232 : v)) as unknown as Pose;
     if (!['idle', 'walk', 'crouch', 'land', 'hurt', 'held', 'dizzy'].includes(f.st)) return p;
     const near = clamp((300 - (foe.x - f.x) * f.face) / 90);
     // turned away, or past them already
