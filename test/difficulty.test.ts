@@ -119,3 +119,37 @@ test('each level beats the one below it, and all of them use the whole game', ()
       assert.ok(used.has(e), `${high} against ${low}: no ${e}`);
   }
 });
+
+test('specials that no block stops come out against someone who blocks', () => {
+  for (const ch of ['gozan', 'nibbles'] as const) {
+    let used = 0;
+    for (let seed = 1; seed <= 10; seed++) {
+      const s = new Sim(ch, 'folly', seed),
+        cpu = new AI(0, CPU.hard);
+      while (s.phase !== 'fight') s.step([noInput(), noInput()]);
+      for (let n = 0; n < 1200; n++) {
+        for (const f of s.f) f.hp = 100;
+        s.step([cpu.think(s), { ...noInput(), r: true, d: true }]);
+        s.ev.length = 0;
+        if (s.f[0].mv === 'bsp' && s.f[0].t === 1 && !s.hitstop) used++;
+      }
+    }
+    // left to chance it was 2 or 3
+    assert.ok(used >= 8, `${ch}: ${used}`);
+  }
+});
+
+test('and the one that catches blows comes out against someone who has just swung', () => {
+  let used = 0;
+  for (let seed = 1; seed <= 100; seed++) {
+    const s = new Sim('stache', 'folly', seed),
+      cpu = new AI(0, CPU.nightmare);
+    while (s.phase !== 'fight') s.step([noInput(), noInput()]);
+    s.f[0].x = -75;
+    s.f[1].x = 75;
+    for (let n = 0; n < 70 && s.f[0].mv !== 'bsp'; n++)
+      s.step([cpu.think(s), { ...noInput(), press: n ? null : 'lp' }]);
+    used += +(s.f[0].mv === 'bsp');
+  }
+  assert.ok(used >= 20, `${used} of 100`);
+});
