@@ -25,8 +25,8 @@ const WIDE = 760,
   HIGH = 190;
 const DEEP = FIELD.front - FIELD.back,
   /** World units a pixel of the first picture covers, and of the second. */
-  FINE = 1.6,
-  COARSE = 2.4,
+  FINE = 2.4,
+  COARSE = 3.6,
   /** How far the darkness around what touches the floor reaches, and around what hangs over it. */
   TOUCH = 17,
   HANG = 72;
@@ -79,8 +79,8 @@ export class Contact {
     // spread along one side of the picture, then along the other. Red stays close to what touches, green goes further
     const spread = /* glsl */ `void main() {
         vec2 sum = vec2(0.), all = vec2(0.);
-        for (int i = -10; i <= 10; i++) {
-          float k = float(i) / 10.; vec2 w = exp(-k * k * vec2(3.2)), near_ = texture2D(from, q + along * k * ${TOUCH}.).rg, far_ = texture2D(from, q + along * k * ${HANG}.).rg;
+        for (int i = -7; i <= 7; i++) {
+          float k = float(i) / 7.; vec2 w = exp(-k * k * vec2(3.2)), near_ = texture2D(from, q + along * k * ${TOUCH}.).rg, far_ = texture2D(from, q + along * k * ${HANG}.).rg;
           sum += w * vec2(near_.r, far_.g); all += w;
         }
         gl_FragColor = vec4(sum / all, 0., 1.);
@@ -101,8 +101,15 @@ export class Contact {
     this.scene.add(this.quad);
   }
 
+  /** Whether it is drawn in this frame. Every other one will do, unless the camera has jumped. */
+  due = true;
+  private last = 0;
+
   /** Look at the part of the floor around x. */
-  aim(x: number) {
+  aim(x: number, turn: boolean) {
+    this.due = turn || Math.abs(x - this.last) > 60;
+    if (!this.due) return;
+    this.last = x;
     const { light } = this,
       z = (FIELD.front + FIELD.back) / 2;
     light.position.set(x, -UNDER, z);
@@ -113,6 +120,7 @@ export class Contact {
 
   /** Turn how high things are into how dark it is under them. */
   darken(gl: WebGLRenderer) {
+    if (!this.due) return;
     this.steps.forEach((m, i) => {
       this.quad.material = m;
       gl.setRenderTarget(this.maps[i % 2]);

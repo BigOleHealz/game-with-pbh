@@ -114,7 +114,12 @@ export class World {
     // see `shadows`
     shadowMap.render = (lights, of, from) => {
       if (of === this.nothing)
-        cast.call(shadowMap, [this.eye, this.key, this.contact.light], this.scene, from);
+        cast.call(
+          shadowMap,
+          [this.eye, this.key, ...(this.contact.due ? [this.contact.light] : [])],
+          this.scene,
+          from,
+        );
       else cast.call(shadowMap, lights, of, from);
     };
     this.post = new Post(this.gl);
@@ -389,7 +394,6 @@ export class World {
       }
     eye.target.position.set(cam.x, 0, 0);
     eye.position.copy(EYE).add(eye.target.position);
-    this.contact.aim(cam.x);
     key.target.position.set(cam.x, 150, 0);
     key.position.copy(KEY).add(key.target.position);
     this.hit.intensity *= 0.8;
@@ -405,6 +409,8 @@ export class World {
 
     // the sky and the reflection take turns, since both know where they were seen from. A cut needs both.
     this.turn = 1 - this.turn;
+    // the reflection costs more than the sky, so what is dark under things is redrawn along with the sky
+    this.contact.aim(cam.x, !this.turn);
     this.shadows(lens);
     this.drawnFrom.forEach((was, i) => {
       if (i !== this.turn && was.at.distanceTo(lens.position) < 60 && was.way.angleTo(lens.quaternion) < 0.05)
