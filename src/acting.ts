@@ -130,32 +130,48 @@ interface Timing {
 }
 /** Frames before contact at which the legs and hips of a blow set off. The shoulders and the arm follow. */
 export const LEAD = 4;
-/** The pose of a blow on frame t, or nothing once the arm is on its way back. Heavy ones coil further and further,
- *  cross the whole distance in the last two frames, and then carry on past the target. */
+/** Lying down, or standing and waiting to be hit, is not a swing. */
+const waits = (m: Timing) => !!(m.parry || m.rest || m.duck);
+/** Frames in which a blow crosses from its wind-up to its target. */
+export const crossing = (m: Timing, big: boolean) => (big && m.s >= 7 ? 3 : m.s > 4 ? 2 : 1);
+/** How late each part of the body joins in: the legs drive, the trunk comes round, and the forearm whips out last.
+ *  Lean, head, two arms of two parts, two legs of two, the turn of the whole body, and the weapon. */
+const LATE = [1.05, 1.3, 1.45, 1.9, 1.45, 1.9, 0.8, 1, 0.8, 1, 1.1, 1.7];
+
+/**
+ * The pose of a blow up to the end of its contact, on frame t. It leaves `from` gently, goes on coiling until it lets
+ * go, and arrives on the frame that the rules say it does. `since` is the frame on which they were in `from`.
+ */
+export function swing(t: number, m: Timing, a: Atk, from: Pose, big: boolean, since = 0): Pose {
+  const n = crossing(m, big),
+    off = m.s - n,
+    // further back than it is drawn, for whoever has the time. Someone lying down has nowhere to go
+    far = big && !waits(m) && !a.wind[10] && !a.hit[10] ? 0.2 : 0,
+    coiled = beyond(from, a.wind, far);
+  if (t < off) {
+    const u = clamp((t - since + 1) / Math.max(1, off - since)),
+      // the last of it comes slowly, but it does come
+      k = ease(u ** 0.8) * 0.88 + u * 0.12;
+    return from.map((v, i) => v + (coiled[i] - v) * k);
+  }
+  if (t < m.s) {
+    const u = (t - off + 1) / (n + 1);
+    return coiled.map((v, i) => v + (a.hit[i] - v) * u ** LATE[i]);
+  }
+  // it doesn't stop dead: most of what is left goes in a frame or two, and the rest for as long as the contact lasts
+  const on = t - m.s;
+  return waits(m) ? a.hit : beyond(a.wind, a.hit, 0.06 * (1 - 0.5 ** on) + 0.006 * on, 0.03 * (1 - 0.5 ** on));
+}
+/** What becomes of a blow after its contact, or nothing once the arm is on its way back. Heavy ones carry on past the
+ *  target. */
 export function strike(t: number, m: Timing, a: Atk, from: Pose, big: boolean): [Pose, number] | null {
-  const snap = big ? 1 : 2,
-    // lying down, or standing and waiting to be hit, is not a swing
-    plain = !big || !!m.parry || !!m.rest || !!m.duck || !!a.wind[10] || !!a.hit[10];
-  if (t < m.s - snap) {
-    const k = t / Math.max(1, m.s - snap),
-      coil = beyond(from, a.wind, 0.02 + 0.2 * k * k);
-    if (plain) return [a.wind, 0.45];
-    // strength being held back
-    if (k > 0.55) coil[2] += (t % 2 ? 1.6 : -1.6) * k;
-    // it starts from the floor: the legs drive before the arm comes round
-    if (t >= m.s - LEAD) for (let i = 6; i < 10; i++) coil[i] = a.hit[i];
-    return [coil, 0.34];
-  }
-  if (t < m.s + m.a)
-    return [plain ? a.hit : beyond(a.wind, a.hit, 0.03 * Math.max(0, t - m.s)), big ? 0.8 : 0.62];
-  if (t < m.s + m.a + m.r * 0.45) {
-    const past = a.follow ?? (plain ? a.hit : beyond(a.wind, a.hit, 0.16, 0.06));
-    if (m.parry || m.rest || m.duck || a.wind[10] || a.hit[10]) return [past, 0.35];
-    // nothing stops at the end of its way: elbows and knees fold at once, and draw the rest home after them
-    const k = ease((t - m.s - m.a) / (m.r * 0.45));
-    return [past.map((v, i) => v + (from[i] - v) * k * (i > 1 && i < 10 && i % 2 ? 0.95 : 0.5)), 0.32];
-  }
-  return null;
+  if (t >= m.s + m.a + m.r * 0.45) return null;
+  const turned = !!a.wind[10] || !!a.hit[10],
+    past = a.follow ?? (waits(m) || turned ? a.hit : beyond(a.wind, a.hit, big ? 0.16 : 0.08, 0.06));
+  if (waits(m) || turned) return [past, 0.35];
+  // nothing stops at the end of its way: elbows and knees fold at once, and draw the rest home after them
+  const k = ease((t - m.s - m.a) / (m.r * 0.45));
+  return [past.map((v, i) => v + (from[i] - v) * k * (i > 1 && i < 10 && i % 2 ? 0.95 : 0.5)), 0.32];
 }
 const ease = (k: number) => k * k * (3 - 2 * k);
 
@@ -171,7 +187,7 @@ export function swung(t: number, m: Timing, a: Atk, guard: Flare, big: boolean):
     n = working(a) * 2,
     k = clamp((t - m.s - m.a) / (m.r * 0.6));
   [to[n], to[n + 1]] =
-    t < m.s - 1
+    t < m.s - crossing(m, big)
       ? [big ? 46 : 26, big ? 14 : 4]
       : t < m.s + m.a
         ? [6, 0]
