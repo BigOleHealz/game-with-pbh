@@ -914,8 +914,10 @@ export class FighterView {
     const upright = !f.rot && Math.abs(p[10]) < 22 && Math.abs(to[10]) < 22 && !scene && !lying,
       m = f.st === 'attack' && f.mv ? moveOf(this.ch, f.mv, f.amp) : null,
       hit = m && look.attacks[f.mv!],
-      on = upright && f.y >= 0 && !m?.leap && !m?.roll && !['launched', 'splat', 'roll'].includes(f.st),
-      walk = f.st === 'walk' && f.vx ? (f.vx * f.face > 0 ? 1 : -1) : 0,
+      hop = hit?.hop ? hit.hop * Math.sin(clamp((f.t - m!.s + 3) / (m!.a + 5)) * Math.PI) : 0,
+      on = upright && f.y >= 0 && !m?.leap && !m?.roll && !hop && !['launched', 'splat', 'roll'].includes(f.st),
+      runs = !!hit?.run && f.t >= m!.s - 1 && f.t < m!.s + m!.a,
+      walk = (f.st === 'walk' || runs) && f.vx ? (f.vx * f.face > 0 ? 1 : -1) : 0,
       // the hips move over the feet, not with them
       hipX = f.x + (this.lunge + recoil.give.x) * f.face,
       stance = (q: Pose) => {
@@ -990,7 +992,7 @@ export class FighterView {
     if (f.y >= 0) {
       const sink = this.low - top;
       this.sunk += (sink - this.sunk) * (sink > this.sunk ? 0.7 : 0.4);
-      this.hips = this.low - this.sunk - (m?.leap ? f.lift : 0);
+      this.hips = this.low - this.sunk - (m?.leap ? f.lift : 0) + hop;
     } else this.hips = this.low - f.y - f.lift - (this.sunk *= 0.6);
     this.stand(p, f);
   }

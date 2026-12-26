@@ -14,6 +14,10 @@ export type Atk = {
   fist?: number;
   /** A shape for both hands, or for the near and the far one. */
   hands?: Shape | [near: Shape, far: Shape];
+  /** They run into it: their feet go on taking steps for as long as it lasts. */
+  run?: boolean;
+  /** How far it takes them off the floor, for the look of it only. In world units. */
+  hop?: number;
 };
 
 /** Both legs folded, for crouching poses. */

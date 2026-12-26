@@ -455,3 +455,60 @@ export const swine: Basics = {
     hit: [52, -14, 62, 46, 68, 54, 16, -76, 44, -66, 0, 0],
   },
 };
+
+/** What tells apart the specials of those four who otherwise started from the same ones. */
+export const specials: Record<'dusty' | 'ace' | 'stache' | 'snooze', Partial<Record<'sp' | 'fsp', Atk>>> = {
+  dusty: {
+    // a ringer: from down behind his boots, and let go at eye level
+    sp: {
+      wind: [26, -20, -96, -76, 60, 96, -34, -60, 52, -16, 0, 0],
+      hit: [14, -10, 104, 112, -34, -8, -44, -66, 54, -4, 0, 0],
+      follow: [0, -4, 146, 160, -44, -20, -40, -62, 44, -4, 0, 0],
+      hands: ['grip', 'open'],
+    },
+    // shoulder first, one hand on his hat, and he doesn't stop running
+    fsp: {
+      wind: [24, -16, -34, 40, ...HAT, -30, -62, 54, -28, 0, 0],
+      hit: [46, -34, 66, 128, ...HAT, -30, -50, 40, -10, 0, 0],
+      follow: [30, -20, 74, 118, ...HAT, -40, -58, 58, -4, 0, 0],
+      still: true,
+      run: true,
+    },
+  },
+  ace: {
+    // off the mound: everything goes after his far fist, and the back leg comes off the floor
+    fsp: {
+      wind: [-14, -4, 70, 120, -84, -20, -20, -40, 62, -34, 0, 0],
+      hit: [56, -42, -62, -30, 98, 94, -84, -112, 52, -16, 0, 0],
+      follow: [66, -40, -84, -60, 74, 40, -92, -124, 48, -18, 0, 0],
+      still: true,
+    },
+  },
+  stache: {
+    // off one foot, knee up, and then the leg kicks back as the fist goes out
+    fsp: {
+      wind: [12, -8, -66, 30, 74, 120, 74, -30, -8, -40, 0, 0],
+      hit: [42, -34, 98, 94, -40, 40, -58, -112, 4, -54, 0, 0],
+      follow: [50, -30, 80, 60, -56, 10, -40, -70, 56, -10, 0, 0],
+      hop: 46,
+    },
+  },
+  snooze: {
+    // the slipper leaves by the foot that it was on
+    sp: {
+      wind: [16, 14, 30, 60, -20, 20, -46, -116, 10, -14, 0, 0],
+      hit: [-22, 20, -34, 4, 46, 78, 88, 86, -6, -16, 0, 0],
+      follow: [-26, 16, -50, -14, 60, 84, 104, 110, -6, -16, 0, 0],
+      still: true,
+      fist: 0.1,
+    },
+    // fast asleep, arms out, into whoever is there
+    fsp: {
+      wind: [-12, 30, 40, 60, 30, 48, -18, -44, 26, -10, 0, 0],
+      hit: [24, 32, 88, 80, 98, 90, -24, -44, 34, -10, 0, 0],
+      follow: [34, 30, 66, 50, 78, 60, -34, -54, 48, -6, 0, 0],
+      hands: 'open',
+      run: true,
+    },
+  },
+};
