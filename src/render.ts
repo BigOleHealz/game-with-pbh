@@ -11,6 +11,7 @@ import { reel, type Reel } from './cinema.ts';
 import { endingOf } from './endings.ts';
 import { dozing, loop, palm, roped, type Prop, type Show } from './ultimates/show.ts';
 import { piglet } from './piglet.ts';
+import { solids } from './trips.ts';
 import type { Placed } from './world/props.ts';
 import { arena, ending, ladder, pauseMenu, results, select, title, versus } from './screens.ts';
 import { practice } from './trainingView.ts';
@@ -95,7 +96,7 @@ function snores(game: Game): Placed[] {
 }
 
 /** The killing under way, as its props need to know it. */
-function scene({ sim: s, views, t }: Game, { who, part, n }: Reel): Prop {
+function scene({ sim: s, views, t, p }: Game, { who, part, n }: Reel): Prop {
   return {
     own: views[who],
     foe: views[who ? 0 : 1],
@@ -103,6 +104,7 @@ function scene({ sim: s, views, t }: Game, { who, part, n }: Reel): Prop {
     part,
     n,
     t,
+    open: p.gone,
     dir: s.mark.dir,
     mark: s.mark.x,
   };
@@ -122,6 +124,7 @@ function staged(game: Game, r: Reel | null): [cut: Pick<Show, 'draw' | 'set'>, p
         part: f.lock ? 'scene' : 'move',
         n: f.lock || f.t,
         t,
+        open: game.p.gone,
         dir: s.mark.dir,
         mark: s.mark.x,
       },
@@ -164,6 +167,7 @@ export function render(game: Game) {
   });
   world.set([
     ...lasso(game),
+    ...(game.p.gone && game.p.world ? solids(game.p.world, game.p.gone, game.t, game.p.turn) : []),
     ...snores(game),
     ...runners(game),
     ...on.flatMap(([cut, p]) => cut.set?.(p) ?? []),

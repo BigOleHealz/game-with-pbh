@@ -10,6 +10,8 @@ import {
   TorusGeometry,
   Vector2,
   Vector3,
+  TubeGeometry,
+  CatmullRomCurve3,
   type BufferGeometry,
 } from 'three';
 import { front, grit, join, plate, rod, skull, slab, turned } from './relics.ts';
@@ -753,7 +755,92 @@ const mum = () =>
     ),
   ]);
 
+/** A corner post for a ring: somebody's backbone, 268 high. */
+const spine = () => {
+  const at = (y: number): P3 => [Math.sin(y * 0.021) * 5, y, Math.sin(y * 0.033 + 1) * 4];
+  return bony(
+    Array.from({ length: 13 }, (_, i) => {
+      const [x, y, z] = at(10 + i * 21),
+        k = 1.45 - i * 0.035;
+      return [
+        ball([x, y, z], [11 * k, 7.6 * k, 10 * k], i % 4 ? FRESH : END),
+        ball([x, y + 10.5, z], [8 * k, 4.6, 7 * k], i % 3 ? SCRAP : MARROW),
+        ...[-1, 1].map((s) => bar([x + s * 6, y, z], [x + s * 23 * k, y - 4, z - 3], 4.4, 2.2, FRESH)),
+        bar([x, y, z + 6], [x, y - 7, z + 19 * k], 4.2, 2, END),
+      ];
+    }).flat(),
+    [-44, -8, -26],
+    [44, 278, 40],
+    3.4,
+  );
+};
+/** What is left of something huge, 400 long: its ribs stand out of the ground, and lean this way and that. */
+const cage = () => {
+  const old: Look = { color: '#d9c49a', kind: 'bone', blood: 0.12 };
+  return sculpt({
+    lumps: [
+      ...[0, 1, 2, 3, 4, 5].flatMap((i) =>
+        [-1, 1].flatMap((s) => {
+          const x = -165 + i * 66,
+            h = 205 - Math.abs(i - 2) * 26 - (s > 0 ? 18 : 0),
+            lean = Math.sin(i * 2.3 + s) * 12,
+            // one has snapped
+            up = i === 3 && s > 0 ? 3 : 5;
+          return cord(
+            (
+              [
+                [x, -14, s * 74, 9],
+                [x + 4, h * 0.35, s * 96, 9.5],
+                [x + 8 + lean * 0.5, h * 0.7, s * 84, 8.5],
+                [x + 12 + lean, h * 0.94, s * 48, 6.5],
+                [x + 14 + lean, h, s * 14, 3.4],
+              ] as [number, number, number, number][]
+            ).slice(0, up),
+            old,
+          );
+        }),
+      ),
+      // and its back
+      ...Array.from({ length: 11 }, (_, i) => ball([-190 + i * 38, 2, 0], [17, 20, 22], old)),
+    ],
+    from: [-222, -18, -112],
+    to: [222, 216, 112],
+    cell: 7.6,
+    melt: 6,
+    rough: 1.4,
+    bumps: (x, y, z) => grit(x, y * 0.3, z, 0.22) * 1.6,
+  });
+};
+/** A ring rope, 480 long and hanging a little: a length of gut, full in some places and pinched in others. */
+const entrail = () => {
+  const c = new CatmullRomCurve3(
+      Array.from({ length: 9 }, (_, i) => {
+        const k = i / 4 - 1;
+        return new Vector3(k * 240, -17 * (1 - k * k) + Math.sin(i * 2.3) * 2.5, Math.sin(i * 1.7) * 4);
+      }),
+    ),
+    N = 120,
+    g = new TubeGeometry(c, N, 7.4, 12),
+    p = g.attributes.position,
+    mid = new Vector3(),
+    q = new Vector3();
+  for (let i = 0; i <= N; i++) {
+    c.getPointAt(i / N, mid);
+    const fat = 0.82 + 0.3 * Math.abs(Math.sin(i * 0.47 + Math.sin(i * 0.13) * 2));
+    for (let j = 0; j < 13; j++) {
+      const o = i * 13 + j;
+      q.fromBufferAttribute(p, o).sub(mid).multiplyScalar(fat).add(mid);
+      p.setXYZ(o, q.x, q.y, q.z);
+    }
+  }
+  g.computeVertexNormals();
+  return of(g, 'meat', '#c9706c', 0.3);
+};
+
 export const BROUGHT = {
+  spine,
+  entrail,
+  cage,
   mum,
   vase,
   bone: thigh,

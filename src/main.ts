@@ -168,6 +168,12 @@ export class Game {
     curtain: null,
     dye: [1, 1, 1],
     wash: 0,
+    world: null,
+    gone: 0,
+    since: 0,
+    beat: 0,
+    turn: 0,
+    calm: 0,
     blink: 0,
     look: [0, 0],
     ca: 0,
@@ -263,7 +269,7 @@ export class Game {
     this.hud.call = null;
     this.snd.release();
     this.struck = [];
-    this.p.gore = this.p.spill = this.spilt = this.p.shock = 0;
+    this.p.gore = this.p.spill = this.spilt = this.p.shock = this.p.gone = this.p.beat = 0;
     this.imp = [];
     this.p.waves = [];
     this.world.set([]);
@@ -551,6 +557,7 @@ export class Game {
         this.views[e.vic].bloody = Math.min(1, this.views[e.vic].bloody + g * 0.02);
         this.views[e.vic ? 0 : 1].bloody = Math.min(1, this.views[e.vic ? 0 : 1].bloody + g * 0.03);
         this.p.gore = Math.min(1, this.p.gore + g * 0.009);
+        this.p.beat = Math.max(this.p.beat, Math.min(1, 0.3 + e.dmg * 0.09));
         this.shock(e.x, { light: 0, heavy: counter ? 0.7 : 0.35, special: 0.8, kill: 1 }[e.power], e.dmg);
         this.land(e.vic, feel);
         if (!this.staged) snd.hit(e.kind === 'slash', e.power, counter, e.by);
@@ -1478,6 +1485,28 @@ export class Game {
     // the world turns the colour of whoever's ultimate this is
     if (ult) p.dye = ult.cut.dye;
     p.wash += ((ult?.cut.wash ?? 0) - p.wash) * 0.16;
+    // and the arena makes way for a world of their own. It is back at once if that was all for nothing
+    const lunge = s.f.find(
+        (f) =>
+          f.st === 'attack' &&
+          f.mv === 'super' &&
+          !f.landed &&
+          f.t <= moveOf(f.ch, 'super').s + moveOf(f.ch, 'super').a,
+      ),
+      world = ult
+        ? ult.part !== 'fatal' || ult.cut.world?.fatal
+          ? ult.cut.world
+          : undefined
+        : lunge && this.views[lunge.id].look.ultra.world;
+    if (world) {
+      if (p.world !== world.id) p.gone = 0;
+      p.world = world.id;
+      p.gone = Math.min(1, p.gone + 1 / 30);
+      p.since = !ult || ult.part === 'omen' ? 0 : ult.part === 'fatal' ? 1e3 : ult.n;
+      p.turn += ((world.turns && p.since >= world.turns ? 1 : 0) - p.turn) * 0.16;
+    } else p.gone = Math.max(0, p.gone - 1 / (s.f.some((f) => f.landed) || fin ? 26 : 12));
+    p.calm = this.calm ? 1 : 0;
+    p.beat *= 0.9;
     p.time = this.t / 60;
     // colours that come apart are for blows in a fight. Here, they would blur what there is to see
     p.ca = Math.min(p.ca * 0.9, this.fx.close ? 0.5 : 9);

@@ -193,6 +193,7 @@ TypeScript, Vite and three.js, and nearly everything is generated in code: art, 
 | `src/limp.ts`, `src/world/ragdoll.ts` | How those pieces fall, bend at their joints and come to rest |
 | `src/world/skeleton.ts`, `src/world/inside.ts` | The bones of a 3D fighter, already in splinters, and the hole in the skin that shows them break |
 | `src/wounds.ts`, `src/scars.ts` | Wounds on the fighters themselves: where they were hit and how the match wears them down (no drawing), and how that looks on the 2D fighters. `src/puppet.ts` shows it on the 3D ones |
+| `src/trips.ts` | The worlds that ultimates open in place of the arena |
 | `src/post.ts` | Full-screen shaders: the sky, feedback trails, kaleidoscope, bloom, impact frames |
 | `src/stage.ts`, `src/backdrops.ts`, `src/lake.ts`, `src/maw.ts`, `src/abattoir.ts`, `src/carnival.ts` | Builds the current arena, the list of arena scenery, and the scenery of the blood lake, the mouth in its floor, the slaughterhouse, and the haunted carnival (its shapes are in `src/world/fairground.ts`). `src/world/shapes.ts` has the shapes they share |
 | `src/world/sculpt.ts`, `src/world/relics.ts`, `src/world/butchery.ts` | Shapes for the scenery, sculpted in code when an arena is first shown: skulls, stones, ropes and tusks, and hogs, hooks and offal |

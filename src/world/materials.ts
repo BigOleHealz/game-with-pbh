@@ -54,6 +54,12 @@ export class Shared {
   rim = { value: new Vector3() };
   /** How wet the place is, 0 to 1. */
   damp = { value: 0 };
+  /** How much of the arena has melted away for the world that an ultimate opens (see trips.ts), 0 to 1, what the
+   *  floor turns into, where it starts, and what burns at the edge. */
+  gone = { value: 0 };
+  ground: Value<Texture | null> = { value: null };
+  goneAt = { value: 0 };
+  edge = { value: new Vector3() };
   /** True while the floor's reflection is drawn, where details would be lost. */
   dim = { value: false };
   /** Materials of the scenery, which reflect the arena they stand in. */
@@ -342,20 +348,38 @@ export function waterMaterial(s: Shared) {
   });
 }
 
+/** For whatever melts with the arena: how much of a place in the world has gone, and how much burns there right now.
+ *  Needs NOISE. */
+export const MELT = /* glsl */ `
+  uniform float gone, goneAt; uniform vec3 edge; uniform sampler2D sky; uniform mat4 skyAt;
+  vec2 melted(vec3 p) {
+    if (gone <= 0.) return vec2(0.);
+    float left = gone * 1.5 - (n2(p.xz * .012 + p.y * .011) * .3 + n2(p.xy * .045) * .12 + min(1., length(p - vec3(goneAt, 100., 0.)) / 2400.) * .9);
+    return vec2(smoothstep(0., .03, left), smoothstep(-.07, 0., left) * smoothstep(.06, .02, left) * step(gone, .999));
+  }
+  vec3 beyond(vec3 p) { vec4 q = skyAt * vec4(p, 1.); return texture2D(sky, q.xy / q.w * .5 + .5).rgb; }`;
+export const melting = (s: Shared) => ({
+  gone: s.gone,
+  goneAt: s.goneAt,
+  edge: s.edge,
+  sky: s.sky,
+  skyAt: s.skyAt,
+});
+
 /** Everything behind everything: shows the picture that post.ts paints of the sky. */
 export function domeMaterial(s: Shared) {
   return new ShaderMaterial({
     side: 1,
     depthWrite: false,
-    uniforms: { sky: s.sky, skyAt: s.skyAt, fogColor: s.fogColor },
+    uniforms: { sky: s.sky, skyAt: s.skyAt, fogColor: s.fogColor, gone: s.gone },
     vertexShader: /* glsl */ `
       uniform mat4 skyAt; varying vec4 vSky; varying float vUp;
       void main() { vec4 w = modelMatrix * vec4(position, 1.); vSky = skyAt * w; vUp = normalize(position).y; gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: /* glsl */ `
-      uniform sampler2D sky; uniform vec3 fogColor; varying vec4 vSky; varying float vUp;
+      uniform sampler2D sky; uniform vec3 fogColor; uniform float gone; varying vec4 vSky; varying float vUp;
       void main() {
         vec3 c = texture2D(sky, vSky.xy / vSky.w * .5 + .5).rgb;
-        gl_FragColor = vec4(mix(c, fogColor, smoothstep(.13, -.01, vUp) * .92), 0.);
+        gl_FragColor = vec4(mix(c, fogColor, smoothstep(.13, -.01, vUp) * .92 * (1. - gone)), 0.);
       }`,
   });
 }

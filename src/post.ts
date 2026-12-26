@@ -20,13 +20,16 @@ import {
   type WebGLRenderer,
 } from 'three';
 import type { Backdrop } from './backdrops.ts';
+import { HELP, TRIPS, type TripId } from './trips.ts';
 import { Film, THROUGH, type Curtain, type Lens } from './film.ts';
 import type { Swift } from './world/swift.ts';
 
 const VS = `in vec3 position; out vec2 uv; void main(){ uv=position.xy*.5+.5; gl_Position=vec4(position.xy,0.,1.); }`;
 
-/** Each stage's GLSL goes in at `@@SKY` and defines `vec3 sky(vec2 q)`. It can use everything above it. */
-const SKY = `
+/** How far the floor goes that an ultimate turns into something else. */
+export const FLOOR = { back: -430, front: 760 };
+
+const TOOLS = `
 precision highp float; in vec2 uv; out vec4 o;
 uniform float time, trip, gore, blink, up, shock, glare; uniform vec2 look; uniform mat4 ray;
 float h(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
@@ -34,6 +37,9 @@ float n(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i
 float fbm(vec2 p){ float s=0.,a=.5; for(int i=0;i<4;i++){ s+=a*n(p); p=mat2(1.6,1.2,-1.2,1.6)*p; a*=.5; } return s; }
 vec3 pal(float t){ return .5+.5*cos(6.2831*(t+vec3(0.,.33,.62))); }
 mat2 rot(float a){ float c=cos(a),s=sin(a); return mat2(c,-s,s,c); }
+`;
+/** Each stage's GLSL goes in at `@@SKY` and defines `vec3 sky(vec2 q)`. It can use everything above it. */
+const SKY = `${TOOLS}
 @@SKY
 void main(){
   vec4 d=ray*vec4(uv*2.-1.,1.,1.); vec3 v=d.xyz/d.w;
@@ -41,11 +47,23 @@ void main(){
   o=vec4(mix(c,vec3(dot(c,vec3(.3,.55,.15))),.2)*.8,1.); // calmer than the fighters, like the scenery. See CALM in world/stuff.ts
 }`;
 
+/** The sky of a world that an ultimate opens, laid over the arena's as that melts. */
+const DREAM = `${TOOLS} uniform float gone; ${HELP}
+@@SKY
+void main(){
+  vec4 d=ray*vec4(uv*2.-1.,1.,1.); vec3 v=d.xyz/d.w; vec2 q=v.xy/max(-v.z,.001)*1.539;
+  o=vec4(clamp(sky(q)*.85,0.,1.),smoothstep(0.,.16,gone*1.4-n(q*5.+3.)*.5-min(1.,length(q)*.45)*.7));
+}`;
+/** What the floor turns into, seen from above: all of the arena across, and FLOOR from the back to the front. */
+const GROUND = `${TOOLS} uniform float reach; ${HELP}
+@@SKY
+void main(){ o=ground(vec2((uv.x*2.-1.)*reach,mix(${FLOOR.back}.,${FLOOR.front}.,uv.y))); }`;
+
 /** The scene arrives in linear light. Its alpha is 1 on fighters, less on scenery and 0 on the sky. */
 const COMP = `
 precision highp float; in vec2 uv; out vec4 o;
 uniform sampler2D scene, prev, sky; uniform highp sampler2D speed, reach;
-uniform float time, trip, kal, cine, wash, blur, melt; uniform vec3 dye; uniform vec2 lime; uniform vec4 wave[4];
+uniform float time, trip, kal, cine, wash, blur, melt, gone; uniform vec3 dye; uniform vec2 lime; uniform vec4 wave[4];
 const float A=16./9.;
 vec3 srgb(vec3 c){ return pow(max(c,0.),vec3(1./2.2)); }
 mat2 rot(float a){ float c=cos(a),s=sin(a); return mat2(c,-s,s,c); }
@@ -75,10 +93,10 @@ void main(){
     float a=atan(c.y,c.x)+time*.25, r=length(c), sg=6.2831/8.; a=abs(mod(a,sg)-sg*.5); vec2 ku=vec2(cos(a),sin(a))*r*.9/vec2(A,1.)+.5;
     col=mix(col,hue(srgb(texture(sky,fract(ku+vec2(0.,.12))).rgb),time*1.4)*1.15,kal*min(1.,far*1.2));
   }
-  col=mix(col,col*vec3(.24,.16,.32),cine*min(1.,far*3.4));
+  col=mix(col,col*vec3(.24,.16,.32),cine*(1.-.7*gone)*min(1.,far*3.4));
   // a haze in the colour of the player on each side, behind whoever they have picked
   if(lime.x+lime.y>.01){ bool l=uv.x<.5; vec2 q=(uv-vec2(l?.16:.84,.56))*vec2(A,1.)*vec2(1.25,1.); col+=(l?vec3(1.,.86,.2)*lime.x:vec3(.16,.86,1.)*lime.y)*exp(-dot(q,q)*8.)*.36*min(1.,far*3.4); }
-  if(wash>.01){ float red=smoothstep(.08,.26,col.r-max(col.g,col.b)); col=mix(col,dye*(dot(col,vec3(.4,.45,.15))*1.15+.015),wash*min(1.,far*3.4)*(1.-red*.8)); }
+  if(wash>.01){ float red=smoothstep(.08,.26,col.r-max(col.g,col.b)); col=mix(col,dye*(dot(col,vec3(.4,.45,.15))*1.15+.015),wash*(1.-gone)*min(1.,far*3.4)*(1.-red*.8)); }
   float fa=.05*trip; vec2 pu=(rot(.006*trip*sin(time*.7))*(uv-.5))*(1.-.018*trip)+.5;
   vec3 pv=hue(texture(prev,pu).rgb,.22*trip);
   col=mix(col,max(col,pv*.975),clamp(trip*1.05-.12,0.,.88)*(1.-s.a*.97)); col=mix(col,pv,fa*far);
@@ -129,6 +147,13 @@ export interface PostState {
   /** The colour an ultimate turns the world, and how much. Blood stays red. */
   dye: [number, number, number];
   wash: number;
+  /** The world that an ultimate has opened, and how much of the arena has gone, 0 to 1. See trips.ts for the rest. */
+  world: TripId | null;
+  gone: number;
+  since: number;
+  beat: number;
+  turn: number;
+  calm: number;
   blink: number;
   look: [number, number];
   ca: number;
@@ -158,6 +183,8 @@ export class Post {
   private fin: RawShaderMaterial;
   private fb: WebGLRenderTarget[] = [];
   readonly skyPic: WebGLRenderTarget;
+  readonly groundPic: WebGLRenderTarget;
+  private worlds = new Map<TripId, { sky: RawShaderMaterial; ground: RawShaderMaterial }>();
   /** Turns a world position into a place in the sky picture. */
   readonly skyAt = new Matrix4();
   private i = 0;
@@ -175,6 +202,13 @@ export class Post {
     this.quad.frustumCulled = false;
     this.scene.add(this.quad);
     this.skyPic = new WebGLRenderTarget(1, 1, { depthBuffer: false, colorSpace: 'srgb' });
+    this.groundPic = new WebGLRenderTarget(1024, 512, {
+      depthBuffer: false,
+      colorSpace: 'srgb',
+      generateMipmaps: true,
+      minFilter: LinearMipmapLinearFilter,
+      anisotropy: 8,
+    });
     this.fb = [0, 1].map(
       () =>
         new WebGLRenderTarget(1, 1, {
@@ -238,13 +272,32 @@ export class Post {
     this.sky = m;
     this.up = art.skyHeight;
   }
+  private world(id: TripId) {
+    let w = this.worlds.get(id);
+    if (!w) {
+      const { glsl } = TRIPS[id],
+        make = (frame: string) =>
+          this.make(
+            frame.replace('@@SKY', () => glsl),
+            { look: new Vector2(), ray: new Matrix4() },
+          );
+      this.worlds.set(id, (w = { sky: make(DREAM), ground: make(GROUND) }));
+      w.sky.transparent = true;
+    }
+    return w;
+  }
+  /** Get every world ready, so that the first ultimate doesn't have to wait for its shaders. */
+  warm() {
+    for (const id of Object.keys(TRIPS) as TripId[])
+      for (const m of Object.values(this.world(id))) this.pass(m, this.groundPic);
+  }
   resize(w: number, h: number) {
     for (const f of this.fb) f.setSize(w, h);
     this.skyPic.setSize(Math.round(w * 0.45), Math.round(h * 0.45));
   }
 
   /** Paint the sky that this camera sees. */
-  paintSky(s: PostState, eye: PerspectiveCamera) {
+  paintSky(s: PostState, eye: PerspectiveCamera, reach: number) {
     const wide = this.m.copy(eye.projectionMatrix);
     wide.elements[0] /= WIDE;
     wide.elements[5] /= WIDE;
@@ -254,7 +307,18 @@ export class Post {
     this.sky.uniforms.ray.value.multiplyMatrices(turn, wide.invert());
     this.set(this.sky, s);
     this.sky.uniforms.up.value = this.up;
-    this.pass(this.sky, this.skyPic);
+    if (!s.world || s.gone < 1) this.pass(this.sky, this.skyPic);
+    if (!s.world || !s.gone) return;
+    const { sky, ground } = this.world(s.world);
+    sky.uniforms.ray.value.copy(this.sky.uniforms.ray.value);
+    this.set(sky, s);
+    this.set(ground, s);
+    ground.uniforms.reach.value = reach;
+    const { autoClear } = this.gl;
+    this.gl.autoClear = s.gone >= 1;
+    this.pass(sky, this.skyPic);
+    this.gl.autoClear = autoClear;
+    this.pass(ground, this.groundPic);
   }
 
   render(scene: Texture, s: PostState, swift: Swift | null) {
