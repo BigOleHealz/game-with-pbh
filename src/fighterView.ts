@@ -320,6 +320,8 @@ export class FighterView {
         // waiting is not the same as standing still, not even for someone asleep
         return [m.parry || m.rest ? this.alive(p, clamp((f.t - m.s) / 8) * (m.parry ? 0.8 : 0.45)) : p, 1];
       }
+      const back = a.back?.find(([until]) => f.t < m.s + m.a + until);
+      if (back) return [back[1], back[2]];
       return strike(f.t, m, a, P.idle, this.big(f)) ?? [f.y < 0 ? P.jump : P.idle, 0.18];
     }
     if (f.st === 'throw') {
@@ -917,7 +919,8 @@ export class FighterView {
       m = f.st === 'attack' && f.mv ? moveOf(this.ch, f.mv, f.amp) : null,
       hit = m && look.attacks[f.mv!],
       hop = hit?.hop ? hit.hop * Math.sin(clamp((f.t - m!.s + 3) / (m!.a + 5)) * Math.PI) : 0,
-      on = upright && f.y >= 0 && !m?.leap && !m?.roll && !hop && !['launched', 'splat', 'roll'].includes(f.st),
+      on =
+        upright && f.y >= 0 && !m?.leap && !m?.roll && !hop && !['launched', 'splat', 'roll'].includes(f.st),
       runs = !!hit?.run && f.t >= m!.s - 1 && f.t < m!.s + m!.a,
       walk = (f.st === 'walk' || runs) && f.vx ? (f.vx * f.face > 0 ? 1 : -1) : 0,
       // the hips move over the feet, not with them
