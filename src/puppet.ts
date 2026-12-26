@@ -70,8 +70,8 @@ interface Features {
   chin: number;
   /** Where the lips meet, half as wide as the mouth is, and how much lower that line is at the corners. */
   mouth: [x: number, y: number, half: number, droop: number];
-  /** How many degrees the jaw drops when the mouth is wide open, if not 17, and how many of those it hangs open in the
-   *  model already. */
+  /** How many degrees the jaw drops when the mouth is wide open, if not 17 or less for a small mouth, and how many of
+   *  those it hangs open in the model already. */
   gape?: number;
   ajar?: number;
   /** How long and straight the hair is, from 0 to 1. See src/world/strands.ts. */
@@ -1455,7 +1455,14 @@ export class Puppet {
       put = (name: string, by: Quaternion) => this.place(name, this.follow('head', name), chain(q, by)),
       [top, low] = this.lids(lids),
       [ahead, up] = this.look(o);
-    put('jaw', rot(X, clamp(open, 0, 1.15) * (this.face.gape ?? 17) - (this.face.ajar ?? 0)));
+    put(
+      'jaw',
+      rot(
+        X,
+        clamp(open, 0, 1.15) * (this.face.gape ?? 17 * Math.min(1, this.face.mouth[2] / 0.0235)) -
+          (this.face.ajar ?? 0),
+      ),
+    );
     ['R', 'L'].forEach((n, i) => {
       const shut = this.face.shut[i] / rad;
       put('eye' + n, chain(rot(Y, ahead), rot(X, -up)));
