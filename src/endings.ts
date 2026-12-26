@@ -31,12 +31,21 @@ const TAU = Math.PI * 2,
   facing = (dir: number, out = 0.4) => (dir > 0 ? -out : Math.PI + out),
   /** Something that keeps coming back: where it is on a lap of `lap` units, centred on 0. */
   lap = (d: number, size: number) => ((((d + size / 2) % size) + size) % size) - size / 2,
-  /** Up close, then back far enough to see the whole mess, then slowly in again. */
-  shots = (wide = 0.95, h = 220): Angle[] => [
-    { at: 0, zoom: 1.7, orbit: 0.3, on: 0, h: h + 30, cut: true, to: { zoom: 1.5, orbit: 0.1 } },
-    { at: 120, zoom: wide, orbit: -0.22, on: 0, h, ease: 0.05 },
-    { at: 340, zoom: wide * 1.08, orbit: 0.2, on: 0, h, rise: -60, ease: 0.02 },
-  ];
+  /** One shot for each line: the winner's face, what the line is about, and all of it. They cut, so that a line that
+   *  is skipped takes its picture along. */
+  shots = (...three: [Partial<Angle>, Partial<Angle>, Partial<Angle>]): Angle[] =>
+    three.map((a, i) => ({ at: i && LINES_AT[i], zoom: 1, on: 0, cut: true, ease: 1, ...a })),
+  /** Slowly past their face, from a little below. */
+  face = (zoom = 2.5, more: Partial<Angle> = {}): Partial<Angle> => ({
+    zoom,
+    look: 'head',
+    h: -22,
+    orbit: 0.62,
+    rise: -30,
+    ahead: 26,
+    to: { zoom: zoom * 1.14, orbit: 0.3 },
+    ...more,
+  });
 
 /** The boss turns up in most of these, one way or another. */
 export const ENDINGS: Partial<Record<CharId, Epilogue>> = {
@@ -47,7 +56,11 @@ export const ENDINGS: Partial<Record<CharId, Epilogue>> = {
       'EVERYTHING ON THE MENU USED TO BE A GOD.',
       'IT HAS FOUR STARS. THE FIFTH CRITIC ASKED TO SEE THE KITCHEN.',
     ],
-    shots: shots(0.92, 200),
+    shots: shots(
+      face(2.5),
+      { zoom: 1.8, h: 128, ahead: 190, orbit: 0.45, rise: 60, to: { ahead: 20, orbit: 0.1 } },
+      { zoom: 1.5, h: 170, orbit: -0.3, rise: 70, to: { zoom: 1.02, orbit: 0.16 } },
+    ),
     // dinner goes past for ever
     set: (n) => [
       { id: 'board', x: -310, y: 0, z: 125, s: [1, 1.2, 0.6] },
@@ -76,7 +89,11 @@ export const ENDINGS: Partial<Record<CharId, Epilogue>> = {
       'THAT WAS NINE YEARS AGO. IT IS STILL NOT THE RIGHT CARD.',
       'THE DUCKS HAVE STARTED TO CLAP. NOBODY LEAVES BEFORE THE ENCORE.',
     ],
-    shots: shots(0.9, 220),
+    shots: shots(
+      face(2.4),
+      { zoom: 1.5, h: 225, orbit: -0.7, rise: -60, to: { orbit: 0.6 } },
+      { zoom: 1.45, h: 130, orbit: 0.3, rise: -20, to: { zoom: 1, h: 215, orbit: -0.1 } },
+    ),
     set: (n) => [
       // the deck goes round and round
       ...range(36).map((i): Placed => {
@@ -115,7 +132,18 @@ export const ENDINGS: Partial<Record<CharId, Epilogue>> = {
       'IT WAS A DUCK.',
       'THE DUCK RUNS THE NINTH PIT NOW. MORALE HAS NEVER BEEN HIGHER.',
     ],
-    shots: shots(0.8, 260),
+    shots: shots(
+      face(2.1, { rise: -80 }),
+      { zoom: 1, h: 270, ahead: 120, orbit: 0.3, rise: -170, to: { zoom: 1.1, orbit: 0.12 } },
+      {
+        zoom: 1.7,
+        h: 90,
+        ahead: -120,
+        orbit: 0.35,
+        rise: -10,
+        to: { zoom: 0.84, h: 260, ahead: 90, orbit: 0 },
+      },
+    ),
     set: (n) => [
       {
         id: 'duck',
@@ -153,7 +181,11 @@ export const ENDINGS: Partial<Record<CharId, Epilogue>> = {
       'IT WAS MIDNIGHT, AND THEY HAD BEEN DEAD FOR YEARS.',
       'NOBODY HAS THE HEART TO TELL THE COWS.',
     ],
-    shots: shots(0.82, 230),
+    shots: shots(
+      face(2.4),
+      { zoom: 1.25, h: 150, orbit: 0.95, rise: -70, to: { zoom: 1.1, orbit: 0.6 } },
+      { zoom: 1, h: 200, orbit: -0.3, rise: 60, to: { zoom: 0.72, h: 240, orbit: 0.12 } },
+    ),
     set: (n) =>
       range(9).map((i): Placed => {
         const back = i % 3 !== 2,
@@ -178,7 +210,11 @@ export const ENDINGS: Partial<Record<CharId, Epilogue>> = {
       'SWINE DIVINE CAME TOO. IN A BUN.',
       'ATTENDANCE IS UP. QUESTIONS ARE NOT ALLOWED.',
     ],
-    shots: shots(0.85, 230),
+    shots: shots(
+      face(2.6),
+      { at: 180, zoom: 0.95, h: 230, orbit: 0.4, rise: -150, to: { zoom: 1.05, orbit: 0.2 } },
+      { zoom: 1.7, h: 220, orbit: 0.5, rise: -40, to: { zoom: 0.92, orbit: -0.05 } },
+    ),
     set: (n) => {
       const y =
           -90 -
@@ -221,7 +257,11 @@ export const ENDINGS: Partial<Record<CharId, Epilogue>> = {
       'ARM DAY IS POPULAR. THE HEARTS ONLY DO CARDIO.',
       'MEMBERSHIP COSTS AN ARM AND A LEG. THEY STAY ON AS TRAINERS.',
     ],
-    shots: shots(0.88, 220),
+    shots: shots(
+      face(2.5),
+      { zoom: 1.3, h: 170, orbit: 0.85, rise: -30, to: { orbit: 0.45 } },
+      { zoom: 1.9, h: 80, orbit: 0.3, rise: 0, to: { zoom: 0.92, h: 215, orbit: 0 } },
+    ),
     set: (n) => [
       // a class of fists, doing what they are told
       ...range(6).map((i): Placed => {
@@ -267,7 +307,11 @@ export const ENDINGS: Partial<Record<CharId, Epilogue>> = {
       'SNOOZE ASKED IF IT RECLINED.',
       'SNOOZE NEVER REACHED THE BED. PLEASE DO NOT WAKE THE NEW GOD.',
     ],
-    shots: shots(0.9, 210),
+    shots: shots(
+      face(2.3, { h: 0, rise: 110, ahead: 0, orbit: 0.4, to: { zoom: 2.6, orbit: 0.1 } }),
+      { zoom: 1.15, h: 190, orbit: 0.5, rise: -40, to: { orbit: 0.1 } },
+      { zoom: 1.7, h: 110, orbit: -0.35, rise: 60, to: { zoom: 1, h: 200, orbit: 0.1 } },
+    ),
     // counting rats
     set: (n) => [
       { id: 'bed', x: 30, y: 0, z: -230, s: 1.25 },
@@ -295,7 +339,11 @@ export const ENDINGS: Partial<Record<CharId, Epilogue>> = {
       'NOBODY WHO DID THE PETTING COULD APPLAUD.',
       'THE THRONE WAS DELICIOUS. HEAVEN IS HIRING.',
     ],
-    shots: shots(1.1, 150),
+    shots: shots(
+      face(3.2, { h: -10, ahead: 14 }),
+      { zoom: 2.3, h: 62, orbit: 0.75, rise: 30, to: { zoom: 2, orbit: 0.3 } },
+      { zoom: 1.9, h: 90, orbit: -0.2, rise: -40, to: { zoom: 1.12, h: 150, orbit: 0.2 } },
+    ),
     // what is left of the queue to pet the new god
     set: (n) => [
       ...range(9).map((i): Placed => {
@@ -328,7 +376,11 @@ export const ENDINGS: Partial<Record<CharId, Epilogue>> = {
 export const PLAIN: Epilogue = {
   arena: 'abattoir',
   lines: ['THE GOD IS DEAD.', 'THERE WERE LEFTOVERS.', 'THERE ARE ALWAYS LEFTOVERS.'],
-  shots: shots(),
+  shots: shots(
+    face(),
+    { zoom: 1.4, h: 130, orbit: 0.5, to: { orbit: 0.1 } },
+    { zoom: 1.4, h: 200, to: { zoom: 0.95 } },
+  ),
   set: (n) =>
     range(7).map((i) => ({
       id: 'skull',

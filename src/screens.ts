@@ -4,7 +4,7 @@ import { FighterView } from './fighterView.ts';
 import { fightKeys, hints, keyCap, line, menuKeys, padCap, type FightKeys } from './glyphs.ts';
 import { drip, P_COL, text } from './hud.ts';
 import type { Award } from './awards.ts';
-import { endingOf } from './endings.ts';
+import { endingOf, LINES_AT } from './endings.ts';
 import { atTop, clock, foe } from './ladder.ts';
 import type { Game } from './main.ts';
 import { ACTION_NAMES, arenaCells, bindable, grid, items, type Pick } from './menus.ts';
@@ -414,14 +414,19 @@ export function ending(game: Game, h: C2) {
     run = game.run!,
     said = endingOf(run.you).lines,
     k = menuKeys(game),
-    g = h.createLinearGradient(0, 0, 0, H);
-  g.addColorStop(0, 'rgba(5,0,14,.75)');
+    g = h.createLinearGradient(0, 0, 0, H),
+    // the heading makes way for the story, and is back once there is all of it to see
+    after = LINES_AT[2] + 100,
+    head = Math.max(0, Math.min(1, n > after - 20 ? (n - after) / 20 : (LINES_AT[1] - 60 - n) / 20));
+  g.addColorStop(0, `rgba(5,0,14,${0.75 * head})`);
   g.addColorStop(0.22, 'rgba(5,0,14,0)');
   g.addColorStop(0.66, 'rgba(5,0,14,0)');
   g.addColorStop(0.84, 'rgba(5,0,14,.9)');
   h.fillStyle = g;
   h.fillRect(0, 0, W, H);
-  drip(h, `${CHARS[run.you].name} WINS EVERYTHING`, 640, 66, 78, n);
+  h.globalAlpha = head;
+  if (head) drip(h, `${CHARS[run.you].name} WINS EVERYTHING`, 640, 66, 78, n);
+  h.globalAlpha = 1;
   if (lines) line(h, said[lines - 1], 640, 598, 42, '#fff', { max: 1180 });
   if (lines === said.length)
     line(

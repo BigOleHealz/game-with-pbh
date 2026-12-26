@@ -110,8 +110,8 @@ export class Game {
   /** The ladder was chosen on the title, and the climb once it is under way. */
   climbing = false;
   run: Run | null = null;
-  /** Ticks into the ending on screen, and how many of its lines are up. */
-  tale = { n: 0, lines: 0 };
+  /** Ticks into the ending on screen, how many of its lines are up, and the camera's shot. */
+  tale = { n: 0, lines: 0, shot: -1 };
   /** Counts down after each player's last press, to light up their name on the select screen. */
   lit = [0, 0];
   /** Reduced flashing. */
@@ -1089,7 +1089,13 @@ export class Game {
       close = this.closeUp();
     if (this.screen === 'ending') {
       const [a, b] = this.views;
-      return frame(endingOf(s.f[0].ch).shots, this.tale.n, a, b, [s.f[0].x, s.f[0].x], 1);
+      const { shots } = endingOf(s.f[0].ch),
+        { tale } = this,
+        // a line may have been skipped to
+        shot = shots.filter((q) => q.at <= tale.n).length - 1,
+        cut = shot !== tale.shot;
+      tale.shot = shot;
+      return { ...frame(shots, tale.n, a, b, [s.f[0].x, s.f[0].x], 1), cut };
     }
     if (close || this.xray) {
       const was = this.xray;
@@ -1371,7 +1377,7 @@ export class Game {
         p.cine) *
       0.14;
     const lit = posing(this) && !(this.screen === 'versus' && shotAt(this.bill!.n) === 2);
-    p.show += ((lit ? 1 : 0) - p.show) * 0.2;
+    p.show += ((lit || this.screen === 'ending' ? 1 : 0) - p.show) * 0.2;
     p.lime = p.lime.map(
       (v, i) => v + ((lit && this.screen !== 'title' && !s.f[i].hidden ? 1 : 0) - v) * 0.15,
     ) as [number, number];
@@ -1573,7 +1579,7 @@ export class Game {
     v.x = 300;
     v.hidden = true;
     this.snap();
-    this.tale = { n: 0, lines: 0 };
+    this.tale = { n: 0, lines: 0, shot: -1 };
     closeAll(this);
     this.screen = 'ending';
   }
