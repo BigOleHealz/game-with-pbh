@@ -943,6 +943,7 @@ export class Game {
         if (sim.f[e.vic].hp > 0) this.gut(e.vic);
         v.bloody = Math.min(1, v.bloody + 0.25);
         v.wound({ x, y: e.y, dir: -e.dir, force: 0.9, slash: false });
+        this.stage.smear(this.world.splashes, e.dir, e.y);
         snd.splat();
         this.cam.shake = Math.max(this.cam.shake, 24);
         this.p.ca = Math.max(this.p.ca, 1.2);

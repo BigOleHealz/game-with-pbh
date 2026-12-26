@@ -10,14 +10,13 @@ import {
   Mesh,
   MeshBasicMaterial,
   Object3D,
-  PlaneGeometry,
   Quaternion,
   type Material,
   type Vector3,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Wall } from '../arena.ts';
-import { painted, rand as r, solid, v3, type Shared } from './materials.ts';
+import { v3 } from './materials.ts';
 
 export const at = (g: BufferGeometry, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0) =>
   g.rotateX(rx).rotateY(ry).rotateZ(rz).translate(x, y, z);
@@ -89,60 +88,12 @@ export const put = (x: number, y: number, z: number, s = 1, ry = 0, rz = 0, rx =
     v3(s, s, s),
   );
 
-/** What the last few fighters to hit a wall left on it, at x = `face`, for walls that face left. Returns a function to
- *  call every frame, which gives how hard the wall is shaking from the latest hit, 0 to 1. */
-export function smears(s: Shared, body: Object3D, face: number) {
-  const gore = s.once('wallGore', () =>
-    solid({
-      alphaTest: 0.5,
-      roughness: 0.18,
-      map: painted(256, 512, (c) => {
-        const blob = (x: number, y: number, q: number) => {
-          c.beginPath();
-          c.arc(x, y, q, 0, 7);
-          c.fill();
-        };
-        for (const [col, k] of [
-          ['#5c0012', 1],
-          ['#a80020', 0.78],
-        ] as const) {
-          c.fillStyle = col;
-          blob(128, 120, 62 * k);
-          for (let i = 0; i < 34; i++) {
-            const a = i * 2.4,
-              d = 50 + r(i) * 66;
-            blob(128 + Math.cos(a) * d, 120 + Math.sin(a) * d, (3 + r(i + 5) * 17) * k);
-          }
-          for (let i = 0; i < 9; i++) {
-            const x = 72 + i * 14,
-              l = 120 + r(i + 8) * 250,
-              w = (3 + r(i + 1) * 7) * k;
-            c.fillRect(x - w, 120, w * 2, l);
-            blob(x, 120 + l, w * 1.5);
-          }
-        }
-      }),
-    }),
-  );
-  const marks = [0, 1, 2, 3].map((i) => {
-    const q = new Mesh(new PlaneGeometry(230, 460).translate(0, -120, 0).rotateY(-Math.PI / 2), gore);
-    q.position.set(face - i * 0.6, 0, 0);
-    q.receiveShadow = true;
-    q.visible = false;
-    body.add(q);
-    return q;
-  });
+/** How hard a wall shakes right now, from 1 as somebody hits it down to 0. */
+export function shaken() {
   let seen = 0,
     shock = 0;
   return (w: Wall) => {
-    if (w.hits > seen) {
-      const q = marks[(w.hits - 1) % marks.length];
-      q.visible = true;
-      q.position.y = 150 - w.y;
-      q.position.z = (r(w.hits) - 0.5) * 70 - 10;
-      q.scale.setScalar(0.85 + r(w.hits + 4) * 0.4);
-      shock = 1;
-    } else if (w.hits < seen) for (const q of marks) q.visible = false; // a new match
+    if (w.hits > seen) shock = 1;
     seen = w.hits;
     return (shock *= 0.86);
   };

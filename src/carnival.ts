@@ -47,7 +47,7 @@ import { floorMaterial } from './world/floor.ts';
 import { part } from './world/ahead.ts';
 import { mistMaterial, rand as r, see, shaftMaterial, v3, type Shared } from './world/materials.ts';
 import { both, join, rod, slab } from './world/relics.ts';
-import { at, box, merge, put, shade, smears, spread } from './world/shapes.ts';
+import { at, box, merge, put, shade, shaken, spread } from './world/shapes.ts';
 import { of, stuff } from './world/stuff.ts';
 
 const TAU = Math.PI * 2,
@@ -1209,7 +1209,7 @@ function wall(s: Shared): Prop<Wall> {
       coil = add(s.once('stalk', () => spring(100, 11, 7, 3.4).rotateZ(Math.PI / 2)));
     return { eye, coil, z: MID + q * 66, q };
   });
-  const show = smears(s, body, X - 30);
+  const show = shaken();
   object.add(body);
   let seen = 0,
     out = 0,
