@@ -236,6 +236,7 @@ export function modelLook(m: Puppet, d: ModelLook): Look {
     tint: v.pal.a,
     ink: 1.3,
     hands: v.hands,
+    props: v.props,
     feet: v.footing?.feet,
     about: v.about,
     mood: v.mood,
