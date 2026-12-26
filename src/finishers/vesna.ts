@@ -110,6 +110,17 @@ const unravelled: Cut = {
   wash: 0.6,
   kal: 0,
   act: {
+    // winding wool is close work
+    faces: [
+      [STAB - 4, 'cool'],
+      [TWISTS[2] + 6, 'strain'],
+      [PULL + 40, 'smug'],
+      [SNAP - 26, 'cool'],
+      [SNAP + 14, 'strain'],
+      [FLICK - 4, 'cool'],
+      [FLICK + 10, 'strain'],
+      [330, 'smug'],
+    ],
     foeFaces: [
       [14, null],
       [STAB, 'terror'],
@@ -386,6 +397,16 @@ const omakase = (A: Attacks): Cut => ({
       [BITE + 4, taste, 0.14],
       [340, bliss, 0.12],
     ],
+    faces: [
+      [SLICES[0] - 2, 'cool'],
+      [80, 'strain'],
+      [BITE - 14, 'cool'],
+      // open wide
+      [BITE + 1, 'yawn'],
+      [BITE + 12, 'cool'],
+      [BITE + 56, 'asleep'],
+      [340, 'smug'],
+    ],
     foeFaces: [
       [18, null],
       [SLICES[0], 'terror'],
@@ -628,6 +649,13 @@ export const cuts: Cuts = (A) => ({
     kal: 0.6,
     act: {
       poses: [],
+      // she hardly notices
+      faces: [
+        [52, 'cool'],
+        [90, 'strain'],
+        [176, 'cool'],
+        [340, 'smug'],
+      ],
       // over so soon that they feel for a wound, find none, and are pleased with themselves
       foe: [
         [47, [-14, -26, 40, 130, 50, 140, -20, -40, 26, -10, 0, 0], 0.4],

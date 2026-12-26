@@ -151,3 +151,9 @@ test('whoever is about to die in a 3D scene sees it coming', async () => {
     }
   }
 });
+
+test('whoever wins has a face for every beat of a finisher, instead of one long shout', () => {
+  for (const ch of ROSTER)
+    for (const [which, { act }] of Object.entries(CUTS[ch](MOVES.attacks, MOVES.poses)))
+      assert.ok(new Set(act.faces?.map(([, face]) => face)).size > 1, `${ch} ${which}`);
+});
