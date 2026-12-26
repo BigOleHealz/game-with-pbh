@@ -1,7 +1,7 @@
 import { Vector3 } from 'three';
 import { AI, CPU } from './ai.ts';
 import { ANTIC_IDS, Antics, type AnticId } from './antics.ts';
-import { Sound } from './audio.ts';
+import { Sound, swingOf } from './audio.ts';
 import { Awards, type Award } from './awards.ts';
 import { Camera, H, W, type Aim } from './camera.ts';
 import { FighterView, PARTING } from './fighterView.ts';
@@ -18,6 +18,7 @@ import { closeAll, key, padPress, rival, type ArenaPick, type Page, type Pick } 
 import { BOSS, CHARS, moveOf, ROSTER, type CharId, type MoveId } from './moves.ts';
 import { tension } from './music.ts';
 import type { PostState } from './post.ts';
+import { MET, pose, overlook, posing, shotAt, SHOTS, stands } from './posing.ts';
 import { $, mk, render } from './render.ts';
 import { PRIZE_AT } from './screens.ts';
 import { Seats, type Mode } from './seats.ts';
@@ -40,9 +41,9 @@ const params = new URLSearchParams(location.search);
 const STEP = 1000 / 60,
   /** How fast the game runs in slow motion. */
   SLOW = 0.38;
-type Screen = 'title' | 'select' | 'arena' | 'ladder' | 'fight' | 'ending';
+type Screen = 'title' | 'select' | 'arena' | 'versus' | 'ladder' | 'fight' | 'ending';
 /** The menu music builds up towards the fight. */
-const MENU = { title: 0.26, select: 0.4, arena: 0.6, ladder: 0.6, ending: 0.26 };
+const MENU = { title: 0.26, select: 0.4, arena: 0.6, versus: 0.75, ladder: 0.6, ending: 0.26 };
 
 interface Scene {
   who: 0 | 1;
@@ -65,6 +66,13 @@ const LAST_BLOW: Angle[] = [
 const SPLINTERS = ['#d9a35a', '#fff1d0', '#8a4a20', '#b81a24'],
   CONFETTI = ['#ffd98a', '#ff5a8a', '#4ad8c0', '#ffffff', '#ff9a30'];
 
+/** Ticks for which each arena is up while nobody knows which it will be. */
+const TOUR = 90;
+
+interface Swing {
+  mv: MoveId;
+  heavy: boolean;
+}
 export class Game {
   world = new World($('gl'));
   hudC = $('hud').getContext('2d')!;
@@ -99,16 +107,20 @@ export class Game {
   arena: ArenaPick = this.arenas[0];
   /** Whether arenas use their hazards. Switched on the arena screen. */
   hazards = true;
+  /** Blows on their way, which have not been heard yet. */
+  private swings: [Swing | null, Swing | null] = [null, null];
   locked = [false, false];
   seats = new Seats();
   /** A solo fight against a dummy, for practice. */
   practicing = false;
   training = new Training();
+  /** Who is introduced before the first round, and for how many ticks that has been going on. */
+  bill: { n: number; cast: [CharId, CharId]; stage: StageId } | null = null;
   /** The ladder was chosen on the title, and the climb once it is under way. */
   climbing = false;
   run: Run | null = null;
-  /** Ticks into the ending on screen, and how many of its lines are up. */
-  tale = { n: 0, lines: 0 };
+  /** Ticks into the ending on screen, how many of its lines are up, and the camera's shot. */
+  tale = { n: 0, lines: 0, shot: -1 };
   /** Counts down after each player's last press, to light up their name on the select screen. */
   lit = [0, 0];
   /** Reduced flashing. */
@@ -142,6 +154,11 @@ export class Game {
     glare: 0,
     kal: 0,
     cine: 0,
+    show: 0,
+    melt: 1,
+    lime: [0, 0],
+    lens: [],
+    curtain: null,
     dye: [1, 1, 1],
     wash: 0,
     blink: 0,
@@ -257,6 +274,24 @@ export class Game {
     ];
     this.ais = [new AI(0, 0.6), this.opponent(mode)];
     this.snap();
+    // to another place, except when practice only puts everyone back
+    this.p.melt = this.practicing && this.screen === 'fight' ? 0 : 1;
+  }
+  /** Put someone else on side i of a menu that shows fighters off. The other one stays as they are. */
+  swap(i: 0 | 1, ch: CharId, alt: boolean) {
+    this.sim.f[i].ch = ch;
+    this.views[i] = new FighterView(ch, alt);
+    this.world.setCast(this.views);
+    this.settle(i);
+  }
+  /** Both players choose again, with nothing left of the last fight. */
+  lineUp() {
+    const { mode, sim } = this;
+    this.speaker.hush();
+    this.start(sim.f[0].ch, sim.f[1].ch, 'demo');
+    this.sim.ev.length = this.sim.arena.hazards.length = 0;
+    this.mode = mode;
+    this.screen = 'select';
   }
   /** Get the next match's surprises ready. All of them come round before any comes back. */
   private surprise(seed: number) {
@@ -305,13 +340,14 @@ export class Game {
     this.world.setStage(this.stage);
   }
   snap() {
-    this.sim.f.forEach((f, i) => {
-      const v = this.views[i];
-      for (let k = 0; k < 40; k++) {
-        v.update(f, this.sim);
-        v.cloth();
-      }
-    });
+    for (const i of [0, 1] as const) this.settle(i);
+  }
+  /** Let a fighter who has just turned up get into their stance. */
+  private settle(i: 0 | 1) {
+    for (let k = 0; k < 40; k++) {
+      this.views[i].update(this.sim.f[i], this.sim);
+      this.views[i].cloth();
+    }
   }
   resize() {
     this.world.resize(W * this.scale, H * this.scale);
@@ -379,9 +415,13 @@ export class Game {
         snd.boom();
         this.wave(this.cam.x, -150, 0.9);
         break;
-      case 'whoosh':
-        snd.whoosh(e.heavy);
+      case 'whoosh': {
+        // hands that reach for somebody are there at once, and a blow is heard when it comes: see swing()
+        const { st, mv } = sim.f[e.who];
+        if (st === 'attack' && mv) this.swings[e.who] = { mv, heavy: e.heavy };
+        else snd.whoosh(e.heavy);
         break;
+      }
       case 'jump':
       case 'dash':
         fx.splash(e.x, 8);
@@ -397,11 +437,11 @@ export class Game {
         this.stage.jolt(sim, e.x, 1);
         this.cam.shake = Math.max(this.cam.shake, 9);
         this.cam.kick(0, 12, -1);
-        snd.fall();
+        // 7 is a trip, and 24 is off somebody's shoulders
+        snd.fall(e.hard ? Math.min(1, Math.max(0, (e.hard - 7) / 17)) : 0.7);
         fx.blood(e.x, -10, 1, 14, 0.6, 3);
         break;
       case 'shoot':
-        snd.whoosh(true);
         snd.squelch(0.4);
         fx.ring(e.x, e.y, 90, LOOKS[e.ch].pal[0].glow);
         break;
@@ -577,6 +617,8 @@ export class Game {
         if (e.style !== 'stays') fx.gore.drop(e.vic);
         // the scenes that leave these to be drawn make their own mess, and noise
         if (e.style !== 'stays' && e.style !== 'gone') {
+          // a scene has a sound for the cut, and the fight has one for all of it
+          fx.opened = this.staged ? () => snd.spill() : () => {};
           fx.dismember(v, e.style, w.face);
           if (!this.staged) snd.dismember();
         }
@@ -881,6 +923,23 @@ export class Game {
     if (this.screen === 'fight' && this.speaker.on(e, sim, this.staged)) hud.call = null;
   }
 
+  /** Blows are heard when the arm comes round, however long it was drawn back for. */
+  private swing(who: 0 | 1) {
+    const due = this.swings[who],
+      f = this.sim.f[who];
+    if (!due) return;
+    if (f.st !== 'attack' || f.mv !== due.mv) {
+      this.swings[who] = null;
+      return;
+    }
+    const m = moveOf(f.ch, due.mv, f.amp),
+      left = m.s - f.t;
+    // lying down or sticking a chin out moves no air
+    if (m.rest || m.parry) due.heavy = false;
+    if (left > swingOf(due.heavy).lead) return;
+    this.swings[who] = null;
+    this.snd.swing(due.heavy, left);
+  }
   /** What a fighter's own trick looks like when it comes off. */
   private payoff(who: 0 | 1, x: number, y: number) {
     const { fx, snd } = this,
@@ -1058,12 +1117,20 @@ export class Game {
   /** Where an ultimate has the camera: on the attacker as it is announced, then back far enough for both
    *  players to see the distance, then wherever the scene wants it. */
   private aim(): Aim | null {
+    if (posing(this)) return stands(this);
+    if (this.screen === 'arena') return overlook(this);
     const u = this.ultimate(),
       s = this.sim,
       close = this.closeUp();
     if (this.screen === 'ending') {
       const [a, b] = this.views;
-      return frame(endingOf(s.f[0].ch).shots, this.tale.n, a, b, [s.f[0].x, s.f[0].x], 1);
+      const { shots } = endingOf(s.f[0].ch),
+        { tale } = this,
+        // a line may have been skipped to
+        shot = shots.filter((q) => q.at <= tale.n).length - 1,
+        cut = shot !== tale.shot;
+      tale.shot = shot;
+      return { ...frame(shots, tale.n, a, b, [s.f[0].x, s.f[0].x], 1), cut };
     }
     if (close || this.xray) {
       const was = this.xray;
@@ -1241,7 +1308,11 @@ export class Game {
       p = this.p;
     if (this.slow > 0) this.slow--;
     const frozen = s.hitstop > 0 || s.freeze > 0;
-    s.step((this.inp = this.inputs()));
+    // on some menus they are only there to be looked at
+    if (posing(this)) {
+      if (this.screen === 'versus') this.introduce();
+      pose(this);
+    } else s.step((this.inp = this.inputs()));
     if (this.bored()) this.skip();
     const ev = s.ev.splice(0);
     this.staged = this.planned(ev);
@@ -1261,6 +1332,8 @@ export class Game {
     v.talk = this.speaker.mouth(0);
     w.talk = this.speaker.mouth(1);
     if (!frozen) {
+      this.swing(0);
+      this.swing(1);
       s.f.forEach((f, i) => this.views[i].update(f, s));
       this.meet();
       for (const go of this.marks.splice(0)) go();
@@ -1301,6 +1374,7 @@ export class Game {
     if (this.screen === 'fight' && s.phase === 'end' && this.prizes[PRIZE_AT.indexOf(s.pt)]) this.snd.nail();
     this.hud.update(this.slow > 0 ? 1 / SLOW : 1);
     if (this.screen === 'ending') this.tell();
+    else if (this.screen === 'arena' && this.arena === 'random' && this.t % TOUR === 0) this.preview();
     else if (this.screen !== 'fight' && s.phase === 'end' && s.pt > 150) {
       if (this.screen === 'arena') this.preview();
       else if (this.screen === 'ladder') this.toLadder(true);
@@ -1326,7 +1400,26 @@ export class Game {
     const base = 0.16 + p.gore * 0.2 + (this.screen !== 'fight' ? 0.12 : 0);
     p.trip += (Math.min(1, base + this.tripKick * 0.62) * m - p.trip) * 0.08;
     p.kal += ((ult ? ult.cut.kal * m : this.kalT > 0 ? 0.92 * m : 0) - p.kal) * 0.07;
-    p.cine += ((ult || this.cineT > 0 ? 0.4 : 0) - p.cine) * 0.14;
+    p.cine +=
+      ((this.screen === 'versus'
+        ? shotAt(this.bill!.n) < 2
+          ? 0.5
+          : 0
+        : posing(this)
+          ? this.screen === 'title'
+            ? 0.3
+            : 0.55
+          : ult || this.cineT > 0
+            ? 0.4
+            : 0) -
+        p.cine) *
+      0.14;
+    const lit = posing(this) && !(this.screen === 'versus' && shotAt(this.bill!.n) === 2);
+    p.melt = Math.max(0, p.melt - 1 / 16);
+    p.show += ((lit || this.screen === 'ending' || over ? 1 : 0) - p.show) * 0.2;
+    p.lime = p.lime.map(
+      (v, i) => v + ((lit && this.screen !== 'title' && !s.f[i].hidden ? 1 : 0) - v) * 0.15,
+    ) as [number, number];
     // the world turns the colour of whoever's ultimate this is
     if (ult) p.dye = ult.cut.dye;
     p.wash += ((ult?.cut.wash ?? 0) - p.wash) * 0.16;
@@ -1411,6 +1504,35 @@ export class Game {
     if (this.practicing) this.resetPractice();
     else for (const e of this.sim.ev.splice(0)) this.on(e);
   }
+  /** Show who is about to fight, each on their own. Any button goes straight to the fight. */
+  present(a: CharId, b: CharId, mode: Mode, stage: StageId) {
+    this.stageId = stage;
+    this.speaker.hush();
+    this.start(a, b, 'demo');
+    this.sim.ev.length = 0;
+    this.mode = mode;
+    this.bill = { n: 0, cast: [a, b], stage };
+    this.screen = 'versus';
+    closeAll(this);
+  }
+  /** One tick of that. */
+  private introduce() {
+    const bill = this.bill!,
+      n = ++bill.n,
+      shot = SHOTS.indexOf(n - 1);
+    if (shot === 0 || shot === 1) {
+      this.snd.boom();
+      this.speaker.hush();
+      this.speaker.boast(shot, bill.cast[shot], 0.25);
+    } else if (shot === 2) this.snd.whoosh(true);
+  }
+  /** On to the fight itself. */
+  met() {
+    const { cast, stage } = this.bill!;
+    this.begin(...cast, this.mode, stage);
+    // the camera is there already
+    this.p.melt = 0;
+  }
   /** Every way in which this fight can end someone in pieces, worked out before anyone needs it. */
   private sharpen() {
     const all = new Map<CharId, PlanId[]>();
@@ -1449,11 +1571,14 @@ export class Game {
   }
   /** Show the arena under the cursor, with the chosen fighters in it. */
   preview() {
-    if (this.arena === 'random') return;
     const { mode } = this,
       [a, b] = this.pick,
       p = a === 'random' ? ROSTER[0] : a;
-    this.stageId = this.arena;
+    // for a random one, whichever is next: they all go by. See TOUR
+    this.stageId =
+      this.arena === 'random'
+        ? this.arenas[(this.arenas.indexOf(this.stageId) + 1) % this.arenas.length]
+        : this.arena;
     this.start(p, b === 'random' ? rival(p) : b, 'demo');
     this.sim.ev.length = 0;
     this.mode = mode;
@@ -1498,7 +1623,7 @@ export class Game {
     v.x = 300;
     v.hidden = true;
     this.snap();
-    this.tale = { n: 0, lines: 0 };
+    this.tale = { n: 0, lines: 0, shot: -1 };
     closeAll(this);
     this.screen = 'ending';
   }
@@ -1552,12 +1677,13 @@ export class Game {
     if (!this.paused) {
       this.acc = Math.min(this.acc + dt * (this.slow > 0 ? SLOW : 1), 100);
       const m = this.mode;
-      if (this.screen !== 'fight') this.mode = 'demo';
+      if (this.screen !== 'fight' && !posing(this)) this.mode = 'demo';
       while (this.acc >= STEP) {
         this.acc -= STEP;
         this.tick();
       }
       this.mode = m;
+      if (this.screen === 'versus' && this.bill!.n >= MET) this.met();
     }
     if (this.screen === 'fight')
       this.snd.music(this.stage.def.music, tension(this.sim, this.spilt, !!this.ultimate()), this.paused);

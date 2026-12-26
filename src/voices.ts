@@ -61,6 +61,8 @@ export interface Voice {
   throat: Throat;
   /** Whose recorded cries they use. A man's, unless this says otherwise. */
   cast?: Cast;
+  /** Which part of the man's recordings are theirs, if they have none of their own: see shareOf in recordings.ts. */
+  share?: number;
   /** For '... wins!'. */
   name: string;
   /** The finisher's name, which the announcer calls out over the pieces. */
@@ -87,6 +89,7 @@ export const VOICES: Record<CharId, Voice> = {
   },
   gozan: {
     throat: { pitch: 58, size: 0.76, growl: 0.75, breath: 0.2, speed: 0.88, drive: 3 },
+    cast: 'beast',
     name: 'g ow1 z aa n',
     finisher: line('Wishbone!', 'w ih1 sh b ow2 n'),
     endings: {
@@ -100,6 +103,7 @@ export const VOICES: Record<CharId, Voice> = {
   },
   dusty: {
     throat: { pitch: 104, size: 0.95, growl: 0.12, breath: 0.15, speed: 0.86, drive: 1.8 },
+    share: 0,
     name: 'd ah1 s t iy',
     finisher: line('Buried at dawn!', 'b eh1 r iy d ae t d ao2 n'),
     endings: {
@@ -113,6 +117,7 @@ export const VOICES: Record<CharId, Voice> = {
   },
   ace: {
     throat: { pitch: 142, size: 1.02, growl: 0.06, breath: 0.12, speed: 1.12, drive: 1.8 },
+    share: 1,
     name: 'ey1 s',
     finisher: line('Strike three!', 's t r ay1 k th r iy2'),
     endings: {
@@ -126,6 +131,7 @@ export const VOICES: Record<CharId, Voice> = {
   },
   stache: {
     throat: { pitch: 90, size: 0.9, growl: 0.4, breath: 0.12, speed: 1, drive: 2.3 },
+    share: 2,
     name: 's t ae1 sh',
     finisher: line('Split decision!', 's p l ih1 t d ih s ih2 zh ax n'),
     endings: {
@@ -139,6 +145,7 @@ export const VOICES: Record<CharId, Voice> = {
   },
   snooze: {
     throat: { pitch: 112, size: 0.98, growl: 0.05, breath: 0.45, speed: 0.76, drive: 1.5 },
+    share: 3,
     name: 's n uw1 z',
     finisher: line('Lights out!', 'l ay1 t s aw2 t'),
     endings: {
@@ -153,6 +160,7 @@ export const VOICES: Record<CharId, Voice> = {
   nibbles: {
     // far too deep for the size of them
     throat: { pitch: 58, size: 0.86, growl: 0.55, breath: 0.2, speed: 0.94, drive: 2.4 },
+    cast: 'vermin',
     name: 'n ih1 b ax l z',
     finisher: line('Bite sized!', 'b ay1 t s ay2 z d'),
     endings: {
@@ -166,6 +174,7 @@ export const VOICES: Record<CharId, Voice> = {
   },
   folly: {
     throat: { pitch: 168, size: 1.06, growl: 0.16, breath: 0.22, speed: 1.14, drive: 2 },
+    cast: 'fool',
     name: 'f aa1 l iy',
     finisher: line('Sawn in half!', 's ao1 n ih n hh ae2 f'),
     endings: {
@@ -180,6 +189,7 @@ export const VOICES: Record<CharId, Voice> = {
   },
   swine: {
     throat: { pitch: 47, size: 0.66, growl: 0.6, breath: 0.3, speed: 0.8, drive: 2.8 },
+    cast: 'pig',
     name: 's w ay1 n d ih v ay2 n',
     finisher: line('Halo goodbye!', 'hh ey1 l ow g uh2 d b ay1'),
     endings: {

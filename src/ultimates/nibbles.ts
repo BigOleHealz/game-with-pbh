@@ -246,6 +246,7 @@ export const show = (_: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
           q.fx.blood(q.foe.j.f1.x, -30, -q.dir, 34, 1, 1);
         },
       ],
+      [19, (q) => q.snd.play([['fall', 0.8], ['wet', 0.5, 0.02]])],
       ...SLAMS.map((at, i): [number, (q: Cue) => void] => [
         at,
         (q) => {
@@ -260,8 +261,8 @@ export const show = (_: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
             ],
             { x, y: -24 },
           );
-          q.cry('foe', (['yell', 'grunt', 'choke', 'gurgle'] as const)[i]);
-          q.cry('own', 'effort');
+          if (i !== 2) q.cry('foe', (['yell', 'grunt', null, 'gurgle'] as const)[i]);
+          if (i < 3) q.cry('own', 'effort');
           q.fx.splash(x, 24, 1.5);
           q.fx.gore.jolt(x, 260, 12);
           q.fx.gore.spill(x, -30, i % 2 ? 1 : -1, 2 + i, 1.1, ['tooth', 'meat', 'eye', 'strip']);
@@ -296,7 +297,7 @@ export const show = (_: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
               ] as Layer[][]
             )[i],
           );
-          q.cry('foe', i ? 'muffled' : 'shriek');
+          if (i !== 1) q.cry('foe', i ? 'muffled' : 'shriek');
         },
       ]),
       build(118, SPIT),

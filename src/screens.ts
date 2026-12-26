@@ -2,19 +2,19 @@
 import { H, W } from './camera.ts';
 import { FighterView } from './fighterView.ts';
 import { fightKeys, hints, keyCap, line, menuKeys, padCap, type FightKeys } from './glyphs.ts';
-import { drip, text } from './hud.ts';
+import { drip, P_COL, text } from './hud.ts';
 import type { Award } from './awards.ts';
-import { endingOf } from './endings.ts';
+import { endingOf, LINES_AT } from './endings.ts';
 import { atTop, clock, foe } from './ladder.ts';
 import type { Game } from './main.ts';
 import { ACTION_NAMES, arenaCells, bindable, grid, items, type Pick } from './menus.ts';
 import { CHARS, type CharId } from './moves.ts';
+import { active, shotAt, SHOTS } from './posing.ts';
 import { settings, type Attack } from './settings.ts';
 import { STAGES } from './stages.ts';
 import { VOICES } from './voices.ts';
 
 type C2 = CanvasRenderingContext2D;
-const P_COL = ['#ffec3d', '#36f0ff'];
 
 /** The choices of the current list, from y down. */
 function list(game: Game, h: C2, y: number, gap = 56, size = 40, x = 640) {
@@ -31,29 +31,30 @@ function shade(h: C2, a: number) {
   h.fillRect(0, 0, W, H);
 }
 
+/** Middle of the menu on the title screen and its pages. The rest is for whoever is on show. */
+const LEFT = 356;
+/** Darkness for that menu. */
+function column(h: C2) {
+  const g = h.createLinearGradient(0, 0, 860, 0),
+    low = h.createLinearGradient(0, 560, 0, H);
+  g.addColorStop(0, 'rgba(5,0,14,.86)');
+  g.addColorStop(0.6, 'rgba(5,0,14,.6)');
+  g.addColorStop(1, 'rgba(5,0,14,0)');
+  h.fillStyle = g;
+  h.fillRect(0, 0, 860, H);
+  low.addColorStop(0, 'rgba(5,0,14,0)');
+  low.addColorStop(1, 'rgba(5,0,14,.9)');
+  h.fillStyle = low;
+  h.fillRect(0, 560, W, H - 560);
+}
+
 export function title(game: Game, h: C2) {
   if (game.page) return page(game, h);
-  const k = menuKeys(game),
-    g = h.createLinearGradient(0, 0, 0, H);
-  g.addColorStop(0, 'rgba(5,0,14,.55)');
-  g.addColorStop(0.5, 'rgba(5,0,14,.12)');
-  g.addColorStop(1, 'rgba(5,0,14,.85)');
-  h.fillStyle = g;
-  h.fillRect(0, 0, W, H);
-  for (const [s, x] of [
-    ['血', 250],
-    ['幻', 1030],
-  ] as const)
-    text(h, s, x, 210, 330, 'rgba(255,255,255,.95)', {
-      jp: true,
-      al: 'center',
-      skew: 0,
-      ink: '#c4002a',
-      w: 20,
-    });
-  drip(h, 'HEMOTRIP', 640, 235, 178, game.t);
-  list(game, h, 366, 46, 35);
-  text(h, 'EXTREME CARTOON GORE, FLASHING LIGHTS', 640, 640, 24, '#e9c9ff', { al: 'center', skew: 0 });
+  const k = menuKeys(game);
+  column(h);
+  drip(h, 'HEMOTRIP', LEFT, 190, 150, game.t);
+  list(game, h, 348, 50, 34, LEFT);
+  text(h, 'EXTREME CARTOON GORE, FLASHING LIGHTS', LEFT, 642, 22, '#e9c9ff', { al: 'center', skew: 0 });
   hints(h, [
     [k.move, 'CHOOSE'],
     ...(game.menu < 2 ? ([[k.side, 'DIFFICULTY']] as [string, string][]) : []),
@@ -90,36 +91,39 @@ function wall(h: C2, col: string, y0: number, y1: number) {
 }
 const glow = (ch: CharId, alt: boolean) => (views.get(ch + alt) ?? new FighterView(ch, alt)).pal.glow2;
 
-/** Whether player i's choice shows in the second colours: the same fighter twice. */
-const mirrored = (game: Game, i: 0 | 1) => i === 1 && game.pick[0] === game.pick[1];
-/** Whether player i has a cursor yet. */
-function active(game: Game, i: 0 | 1) {
-  return game.mode === '2p' ? !!game.seats.duo[i] : !i || game.locked[0];
-}
-
 export function select(game: Game, h: C2) {
   const { cells, rows, cols } = grid(),
     k = menuKeys(game),
     solo = game.mode !== '2p';
-  shade(h, 0.66);
+  // light behind the list and under the names. Whoever is on show stays clear of it
+  const top = h.createLinearGradient(0, 0, 0, 150);
+  top.addColorStop(0, 'rgba(5,0,14,.85)');
+  top.addColorStop(1, 'rgba(5,0,14,0)');
+  h.fillStyle = top;
+  h.fillRect(0, 0, W, 150);
+  const low = h.createLinearGradient(0, 470, 0, H);
+  low.addColorStop(0, 'rgba(5,0,14,0)');
+  low.addColorStop(0.45, 'rgba(5,0,14,.82)');
+  low.addColorStop(1, 'rgba(5,0,14,.96)');
+  h.fillStyle = low;
+  h.fillRect(0, 470, W, H - 470);
+  for (const i of [0, 1] as const) side(game, h, i);
   drip(
     h,
     game.mode === '1p' && game.locked[0] ? 'CHOOSE YOUR VICTIM' : 'CHOOSE YOUR BUTCHER',
     640,
-    58,
-    74,
+    52,
+    66,
     game.t,
   );
-  for (const i of game.climbing ? ([0] as const) : ([0, 1] as const)) panel(game, h, i);
-  if (game.climbing) waiting(game, h);
-  const cw = Math.min(150, 540 / cols),
-    ch = Math.min(170, 420 / rows);
+  const cw = Math.min(136, 420 / cols),
+    ch = Math.min(136, 420 / rows);
   cells.forEach((p, n) => {
     const row = Math.floor(n / cols),
       inRow = Math.min(cols, cells.length - row * cols),
       x = 640 + ((n % cols) - (inRow - 1) / 2) * cw,
-      y = 375 + (row - (rows - 1) / 2) * ch;
-    tile(game, h, p, x, y, cw - 14, ch - 14);
+      y = 350 + (row - (rows - 1) / 2) * ch;
+    tile(game, h, p, x, y, cw - 12, ch - 12);
   });
   if (solo)
     hints(h, [
@@ -181,48 +185,37 @@ function who(game: Game, i: 0 | 1) {
   return `P${i + 1}`;
 }
 
-/** One side of fighter select: who that player has, large, and what to press. */
-function panel(game: Game, h: C2, i: 0 | 1) {
+/** One side of fighter select: who that player has, under the fighter, and what to press. */
+function side(game: Game, h: C2, i: 0 | 1) {
   const p = game.pick[i],
-    here = active(game, i),
-    ready = game.locked[i],
-    alt = mirrored(game, i),
-    box = new Path2D(i ? 'M-165,0 L165,0 L165,400 L-125,400 Z' : 'M-165,0 L165,0 L125,400 L-165,400 Z');
+    climb = game.climbing && i === 1,
+    here = climb || active(game, i),
+    x = i ? W - 34 : 34,
+    al = i ? 'right' : 'left',
+    col = climb ? '#ff5a78' : P_COL[i],
+    X = i ? W - 206 : 206;
   if (game.lit[i] > 0) game.lit[i]--;
-  h.save();
-  h.translate(i ? 1095 : 185, 112);
-  h.save();
-  h.clip(box);
-  if (here && p !== 'random') {
-    wall(h, glow(p, alt), 0, 400);
-    h.fill(box);
-    text(h, CHARS[p].kanji, i ? 50 : -50, 170, 290, 'rgba(255,255,255,.28)', {
-      jp: true,
-      al: 'center',
-      skew: 0,
-      w: 0.01,
-    });
-    portrait(game, h, p, alt, true, 225, 4.3, i ? -1 : 1);
-  } else {
-    wall(h, here ? '#5b1fff' : '#2a1040', 0, 400);
-    h.fill(box);
-    if (here) text(h, '?', 0, 200, 300, '#fff', { al: 'center' });
-  }
-  h.restore();
-  h.lineWidth = ready ? 9 : 5;
-  h.strokeStyle = here ? P_COL[i] : '#8b7f9c';
-  h.stroke(box);
   const name =
     i && game.mode === '1p' && !game.practicing ? `${settings.cpu.toUpperCase()} CPU` : who(game, i);
-  text(h, name, i ? 150 : -150, 30, 54 + game.lit[i], P_COL[i], { al: i ? 'right' : 'left' });
-  if (ready) text(h, 'READY', 0, 366, 66, '#fff', { al: 'center', ink: '#c4002a' });
+  text(h, name, x, 108, 44 + game.lit[i], here ? col : '#8b7f9c', { al });
+  if (climb) {
+    line(h, 'EVERYBODY ELSE', X, 560, 50, '#fff', { max: 380 });
+    line(h, `STARTING ON ${settings.cpu.toUpperCase()}. IT GETS WORSE`, X, 602, 26, '#ffb3d0', { max: 370 });
+    return;
+  }
   if (here) {
-    line(h, p === 'random' ? 'RANDOM' : CHARS[p].name, 0, 436, 50, '#fff', { max: 330 });
-    line(h, p === 'random' ? 'LEAVE IT TO FATE' : CHARS[p].title, 0, 478, 28, '#ffb3d0', { max: 330 });
+    // a line in the player's colour, which fills up as they lock in
+    h.fillStyle = col;
+    h.globalAlpha = game.locked[i] ? 1 : 0.55;
+    h.fillRect(X - 165, 520, 330, game.locked[i] ? 8 : 4);
+    h.globalAlpha = 1;
+    line(h, p === 'random' ? 'RANDOM' : CHARS[p].name, X, 560, 58, '#fff', { max: 380 });
+    line(h, p === 'random' ? 'LEAVE IT TO FATE' : CHARS[p].title, X, 603, 27, '#ffb3d0', { max: 370 });
+    if (game.locked[i])
+      text(h, 'READY', X, 492, 60, '#fff', { al: 'center', ink: i ? '#006d7a' : '#c4002a' });
   }
   const s = say(game, i);
-  if (s) line(h, s, 0, here ? 520 : 200, 30, P_COL[i], { max: here ? 340 : 270 });
-  h.restore();
+  if (s) line(h, s, X, here ? 644 : 380, 28, col, { max: here ? 370 : 300 });
 }
 /** What player i is holding and can press, or how to join. */
 function say(game: Game, i: 0 | 1) {
@@ -251,10 +244,8 @@ export function arena(game: Game, h: C2) {
   g.addColorStop(1, 'rgba(5,0,14,.92)');
   h.fillStyle = g;
   h.fillRect(0, 0, W, H);
-  if (game.arena === 'random') shade(h, 0.6);
   drip(h, 'CHOOSE THE KILLING FLOOR', 640, 62, 74, game.t);
-  if (game.arena === 'random') text(h, '?', 640, 330, 330, '#fff', { al: 'center', ink: '#5b1fff' });
-  text(h, game.arena === 'random' ? 'RANDOM' : STAGES[game.arena].name, 640, 560, 86, '#ffec3d', {
+  text(h, game.arena === 'random' ? 'RANDOM' : STAGES[game.arena].name, 640, 580, 80, '#ffec3d', {
     al: 'center',
     ink: '#a8002c',
   });
@@ -262,10 +253,10 @@ export function arena(game: Game, h: C2) {
     cells.forEach((_, i) => {
       h.fillStyle = i === n ? '#ffec3d' : 'rgba(255,255,255,.5)';
       h.beginPath();
-      h.arc(640 + (i - (cells.length - 1) / 2) * 34, 492, i === n ? 9 : 6, 0, 7);
+      h.arc(640 + (i - (cells.length - 1) / 2) * 34, 520, i === n ? 9 : 6, 0, 7);
       h.fill();
     });
-  text(h, `HAZARDS:  ${game.hazards ? 'ON' : 'OFF'}`, 640, 626, 40, game.hazards ? '#ff5a78' : '#b9a9c9', {
+  text(h, `HAZARDS:  ${game.hazards ? 'ON' : 'OFF'}`, 640, 634, 34, game.hazards ? '#ff5a78' : '#b9a9c9', {
     al: 'center',
   });
   hints(h, [
@@ -276,61 +267,85 @@ export function arena(game: Game, h: C2) {
   ]);
 }
 
-/** On the ladder there is nobody to choose on the other side. They are all up there already. */
-function waiting(game: Game, h: C2) {
+/** Before the first round: a name beside each fighter as they come up. The camera does the rest. */
+export function versus(game: Game, h: C2) {
+  const { n, cast } = game.bill!,
+    i = shotAt(n);
+  if (i === 2) return;
+  const t = n - SHOTS[i],
+    C = CHARS[cast[i]],
+    side = i ? -1 : 1,
+    // it shoots in, and then drifts
+    k = Math.min(1, t / 9) ** 0.5,
+    x = 640 + side * (300 + (1 - k) * 520 - t * 0.25),
+    g = h.createLinearGradient(i ? 760 : 520, 0, i ? 0 : W, 0);
+  g.addColorStop(0, 'rgba(5,0,14,0)');
+  g.addColorStop(1, 'rgba(5,0,14,.7)');
+  h.fillStyle = g;
+  h.fillRect(0, 0, W, H);
+  h.globalAlpha = k;
+  text(h, who(game, i), x, 420, 40, P_COL[i], { al: 'center' });
+  drip(h, C.name, x, 494, 108, t * 1.5, undefined, 560);
+  line(h, C.title, x, 612, 34, '#ffb3d0', { max: 540 });
+  h.globalAlpha = 1;
+}
+
+/** A bone from one place to another, with a knuckle at each end. */
+function bone(h: C2, x0: number, y0: number, x1: number, y1: number, r: number) {
+  const l = Math.hypot(x1 - x0, y1 - y0),
+    g = h.createLinearGradient(0, -r * 1.5, 0, r * 1.5);
+  for (const [at, col] of [
+    [0, '#fff3d6'],
+    [0.35, '#d9c39a'],
+    [0.75, '#7d5f45'],
+    [1, '#2f1a1c'],
+  ] as const)
+    g.addColorStop(at, col);
   h.save();
-  h.translate(1095, 112);
-  wall(h, '#a8002c', 0, 400);
-  const box = new Path2D('M-165,0 L165,0 L165,400 L-125,400 Z');
-  h.fill(box);
-  h.lineWidth = 5;
-  h.strokeStyle = '#ff5a78';
-  h.stroke(box);
-  text(h, '?', 10, 200, 300, '#fff', { al: 'center', ink: '#4a0016' });
-  line(h, 'EVERYBODY ELSE', 0, 436, 50, '#fff', { max: 330 });
-  line(h, `STARTING ON ${settings.cpu.toUpperCase()}. IT GETS WORSE`, 0, 478, 28, '#ffb3d0', { max: 330 });
+  h.translate(x0, y0);
+  h.rotate(Math.atan2(y1 - y0, x1 - x0));
+  h.beginPath();
+  h.moveTo(r, -r * 0.8);
+  h.quadraticCurveTo(l / 2, -r * 0.35, l - r, -r * 0.8);
+  for (const s of [-1, 1]) h.arc(l - r * 0.4, s * r * 0.8, r, s < 0 ? -2.4 : -0.6, s < 0 ? 0.6 : 2.4);
+  h.lineTo(l - r, r * 0.8);
+  h.quadraticCurveTo(l / 2, r * 0.35, r, r * 0.8);
+  for (const s of [1, -1]) h.arc(r * 0.4, s * r * 0.8, r, s > 0 ? 0.7 : 2.5, s > 0 ? 3.7 : 5.5);
+  h.closePath();
+  h.shadowColor = 'rgba(0,0,0,.8)';
+  h.shadowBlur = 10;
+  h.shadowOffsetY = 4;
+  h.fillStyle = g;
+  h.fill();
   h.restore();
 }
 
-/** Between two fights: how far up you are, and who is next. The two of you are standing there behind this. */
+/** Between two fights: how far up you are, and who is next. They are waiting beside it. */
 export function ladder(game: Game, h: C2) {
   const run = game.run!,
     k = menuKeys(game),
     next = foe(run),
     C = CHARS[next],
     top = run.foes.length - 1,
-    X = 190,
+    X = 130,
+    // the words go between the ladder and whoever is waiting
+    M = 500,
     y = (i: number) => 572 - i * 148,
     g = h.createLinearGradient(0, 0, W, 0);
-  g.addColorStop(0, 'rgba(5,0,14,.94)');
-  g.addColorStop(0.3, 'rgba(5,0,14,.6)');
-  g.addColorStop(0.46, 'rgba(5,0,14,.08)');
+  g.addColorStop(0, 'rgba(5,0,14,.92)');
+  g.addColorStop(0.4, 'rgba(5,0,14,.55)');
+  g.addColorStop(0.62, 'rgba(5,0,14,0)');
   h.fillStyle = g;
   h.fillRect(0, 0, W, H);
-  const low = h.createLinearGradient(0, 330, 0, 560);
+  const low = h.createLinearGradient(0, 560, 0, H);
   low.addColorStop(0, 'rgba(5,0,14,0)');
   low.addColorStop(1, 'rgba(5,0,14,.8)');
   h.fillStyle = low;
-  h.fillRect(0, 330, W, H - 330);
-  // the ladder itself, made out of what was lying around
-  h.lineCap = 'round';
-  for (const [col, w] of [
-    ['#07020f', 20],
-    ['#e8d6b0', 11],
-  ] as const) {
-    h.strokeStyle = col;
-    h.lineWidth = w;
-    h.beginPath();
-    for (const s of [-1, 1]) {
-      h.moveTo(X + s * 84, 700);
-      h.lineTo(X + s * 84, 60);
-    }
-    for (let i = 0; i <= top; i++) {
-      h.moveTo(X - 84, y(i) + 74);
-      h.lineTo(X + 84, y(i) + 74);
-    }
-    h.stroke();
-  }
+  h.fillRect(0, 560, W, H - 560);
+  // the ladder itself, made out of whoever was lying around
+  for (const s of [-1, 1])
+    for (let i = 0; i <= top; i++) bone(h, X + s * 84, y(i) + 84, X + s * 84, y(i) - 64, 9);
+  for (let i = 0; i <= top; i++) bone(h, X - 92, y(i) + 74, X + 92, y(i) + 74, 7);
   run.foes.forEach((ch, i) => {
     const here = i === run.at,
       hidden = i === top && !here,
@@ -366,10 +381,12 @@ export function ladder(game: Game, h: C2) {
     h.restore();
   });
   const boss = atTop(run);
-  text(h, boss ? 'FINAL FIGHT' : `FIGHT ${run.at + 1} OF ${top + 1}`, 330, 92, 44, '#ffec3d', { al: 'left' });
-  drip(h, C.name, 800, 466, boss ? 124 : 116, game.t);
-  line(h, C.title, 800, 552, 36, '#ffb3d0', { max: 820 });
-  line(h, `“${VOICES[next].lines[0].text.toUpperCase()}”`, 800, 598, 40, '#fff', { max: 860 });
+  text(h, boss ? 'FINAL FIGHT' : `FIGHT ${run.at + 1} OF ${top + 1}`, M, 196, 40, '#ffec3d', {
+    al: 'center',
+  });
+  drip(h, C.name, M, 312, 116, game.t, undefined, 470);
+  line(h, C.title, M, 432, 34, '#ffb3d0', { max: 520 });
+  line(h, `“${VOICES[next].lines[0].text.toUpperCase()}”`, M, 488, 38, '#fff', { max: 520 });
   line(
     h,
     [
@@ -377,11 +394,11 @@ export function ladder(game: Game, h: C2) {
       clock(run.ticks),
       ...(run.deaths ? [`YOU DIED ${run.deaths === 1 ? 'ONCE' : `${run.deaths} TIMES`}`] : []),
     ].join('     '),
-    800,
-    640,
-    26,
+    M,
+    540,
+    24,
     '#8ff4ff',
-    { max: 860 },
+    { max: 520 },
   );
   hints(h, [
     [k.ok, 'FIGHT'],
@@ -395,14 +412,19 @@ export function ending(game: Game, h: C2) {
     run = game.run!,
     said = endingOf(run.you).lines,
     k = menuKeys(game),
-    g = h.createLinearGradient(0, 0, 0, H);
-  g.addColorStop(0, 'rgba(5,0,14,.75)');
+    g = h.createLinearGradient(0, 0, 0, H),
+    // the heading makes way for the story, and is back once there is all of it to see
+    after = LINES_AT[2] + 100,
+    head = Math.max(0, Math.min(1, n > after - 20 ? (n - after) / 20 : (LINES_AT[1] - 60 - n) / 20));
+  g.addColorStop(0, `rgba(5,0,14,${0.75 * head})`);
   g.addColorStop(0.22, 'rgba(5,0,14,0)');
   g.addColorStop(0.66, 'rgba(5,0,14,0)');
   g.addColorStop(0.84, 'rgba(5,0,14,.9)');
   h.fillStyle = g;
   h.fillRect(0, 0, W, H);
-  drip(h, `${CHARS[run.you].name} WINS EVERYTHING`, 640, 66, 78, n);
+  h.globalAlpha = head;
+  if (head) drip(h, `${CHARS[run.you].name} WINS EVERYTHING`, 640, 66, 78, n);
+  h.globalAlpha = 1;
   if (lines) line(h, said[lines - 1], 640, 598, 42, '#fff', { max: 1180 });
   if (lines === said.length)
     line(
@@ -502,9 +524,11 @@ export function results(game: Game, h: C2) {
 }
 
 export function pauseMenu(game: Game, h: C2) {
-  shade(h, 0.74);
   const gone = game.missing(),
-    k = menuKeys(game);
+    k = menuKeys(game),
+    full = !!gone.length || game.page === 'moves' || game.page === 'binds';
+  // the fight stays in the picture, unless there is a lot to read
+  shade(h, full ? 0.74 : 0.25);
   if (gone.length) {
     const i = gone[0];
     drip(h, 'CONTROLLER LOST', 640, 190, 110, 70);
@@ -523,10 +547,11 @@ export function pauseMenu(game: Game, h: C2) {
     return;
   }
   if (game.page) return page(game, h);
-  drip(h, game.practicing ? 'TRAINING' : 'PAUSED', 640, 130, 120, game.pausedFor / 16);
+  column(h);
+  drip(h, game.practicing ? 'TRAINING' : 'PAUSED', LEFT, 130, 120, game.pausedFor / 16);
   // practice has more to choose from
-  if (game.practicing) list(game, h, 236, 52, 32);
-  else list(game, h, 280, 68);
+  if (game.practicing) list(game, h, 236, 52, 32, LEFT);
+  else list(game, h, 280, 68, 40, LEFT);
   hints(h, [
     [k.move, 'CHOOSE'],
     [k.ok, 'SELECT'],
@@ -538,14 +563,15 @@ export function pauseMenu(game: Game, h: C2) {
 function page(game: Game, h: C2) {
   const k = menuKeys(game);
   if (game.page === 'moves') return moves(game, h);
-  if (game.screen === 'title') shade(h, 0.74);
-  if (game.page === 'binds') return binds(game, h);
+  if (game.page === 'binds') {
+    if (game.screen === 'title') shade(h, 0.74);
+    return binds(game, h);
+  }
+  column(h);
   const name = game.page === 'sound' ? 'SOUND' : game.page === 'controls' ? 'CONTROLS' : 'SETTINGS';
-  drip(h, name, 640, 100, 100, 70);
-  if (game.page === 'settings') list(game, h, 215, 58, 36);
-  else list(game, h, 250, 68);
-  if (game.page === 'sound' && game.menu === 3)
-    line(h, 'NOTHING SPEAKS YET: THIS IS READY FOR THE ANNOUNCER', 640, 648, 26, '#8ff4ff');
+  drip(h, name, LEFT, 100, 100, 70);
+  if (game.page === 'settings') list(game, h, 215, 58, 36, LEFT);
+  else list(game, h, 250, 68, 40, LEFT);
   hints(h, [
     [k.move, 'CHOOSE'],
     ...(game.page === 'controls' ? [] : ([[k.side, 'ADJUST']] as [string, string][])),

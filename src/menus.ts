@@ -340,7 +340,7 @@ function choose(game: Game, mode: Mode, pad?: PadId, practice = false) {
 }
 function reselect(game: Game) {
   game.locked = [false, false];
-  game.screen = 'select';
+  game.lineUp();
 }
 /** Both fighters are chosen: on to the arena. */
 function toArena(game: Game) {
@@ -353,11 +353,14 @@ function toLadder(game: Game) {
   game.run = climb(p === 'random' ? any(ROSTER) : p, ROSTER, settings.cpu);
   game.toLadder();
 }
-function fight(game: Game) {
+function fight(game: Game, now = false) {
   const [p, q] = game.pick,
     a = p === 'random' ? any(ROSTER) : p,
     b = q === 'random' ? rival(a) : q;
-  game.begin(a, b, game.mode, game.arena === 'random' ? any(game.arenas) : game.arena);
+  const stage = game.arena === 'random' ? any(game.arenas) : game.arena;
+  // whoever is in a hurry, or only practising, skips the introductions
+  if (now || game.practicing) game.begin(a, b, game.mode, stage);
+  else game.present(a, b, game.mode, stage);
 }
 
 /** Fighter select, and the same for any roster: up to four tiles a row, with the dice last. */
@@ -470,7 +473,7 @@ export function padPress(game: Game, pad: Pad, n: number) {
     // Menu always resumes. Someone mashing A or B as the pause hits must not pick anything.
     if (n === PAD.menu) pause(game, false);
     else if (asKey && game.pausedFor >= 500) key(game, asKey, pad);
-  } else if (game.screen === 'arena' || game.sim.phase === 'end') {
+  } else if (game.screen === 'arena' || game.screen === 'versus' || game.sim.phase === 'end') {
     if (asKey) key(game, asKey, pad);
   } else if (n === PAD.view && game.practicing) game.resetPractice();
   else if (n === PAD.menu) key(game, 'KeyP', pad);
@@ -495,6 +498,11 @@ export function key(game: Game, k: string, pad?: PadId) {
   }
   if (game.screen === 'select') return game.mode === '2p' ? duoKey(game, k) : soloKey(game, k, pad);
   if (game.screen === 'arena') return arenaKey(game, k, pad);
+  if (game.screen === 'versus') {
+    // the press that got here may still be a mash
+    if (!STEP[k] && game.bill!.n > 12) game.met();
+    return;
+  }
   if (game.screen === 'ladder') return ladderKey(game, k, pad);
   if (game.screen === 'ending') return endingKey(game, k);
   if (game.screen === 'fight') {
@@ -560,7 +568,7 @@ function soloKey(game: Game, k: string, pad?: PadId) {
     if (game.climbing) {
       game.snd.ching();
       toLadder(game);
-    } else if (now) fight(game);
+    } else if (now) fight(game, true);
     else lock(game, i);
   } else if (k === 'Escape') {
     if (i) game.locked[0] = false;

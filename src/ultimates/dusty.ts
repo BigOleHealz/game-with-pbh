@@ -240,7 +240,6 @@ export const show = (A: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
           ]),
       ]),
       [86, (q) => q.snd.hush(0.25)],
-      [90, (q) => q.cry('foe', 'whimper')],
       [BRAND, (q) => (press(q, 0), q.cry('foe', 'scream'))],
       [BRAND + 10, (q) => press(q, 1)],
       build(BRAND + 11, 124),
@@ -419,8 +418,8 @@ export const show = (A: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
           i % 2 ? ['strip', 'meat'] : ['kidney', 'liver'],
         );
         q.fx.blood(top.x - q.dir * 40, -14, -q.dir, 12, 0.5);
-        if (i === 1) q.cry('foe', 'whimper');
-        if (i === 3) q.cry('foe', 'plea');
+        if (i === 0) q.cry('foe', 'whimper');
+        if (i === 2) q.cry('foe', 'plea');
       }),
       // it lands, and a hand goes out, and the rest follows
       ...times(

@@ -1139,7 +1139,7 @@ export const cuts: Cuts = (A) => ({
           },
         ],
         [40, (q) => (q.snd.play([['clang', 0.6]]), q.snd.hush(0.4))],
-        [50, (q) => q.cry('foe', 'plea')],
+        [45, (q) => q.cry('foe', 'plea')],
         snaps(STROKES[5], 'spine', { hold: 10 }),
         // skin, then what is under it, then what is under that
         ...times(STROKES, (q, i) => {

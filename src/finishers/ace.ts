@@ -949,7 +949,7 @@ export const cuts: Cuts = (A) => ({
           q.fx.gore.spill(q.gut.x, q.gut.y - 40 * i, q.dir, 2 + i, 1.1, ['tooth', 'meat', 'eye']);
         }),
         build(98, 128),
-        [114, (q) => q.cry('foe', 'whimper')],
+        [108, (q) => q.cry('foe', 'whimper')],
         [
           128,
           (q) => {

@@ -15,6 +15,52 @@ type Note = [number, number];
 /** A sound, how loud, and how many seconds after the hit. */
 export type Layer = [sound: Foley, volume: number, after?: number];
 
+/** What each kind of piece sounds like on the floor, by how hard it lands, from 0 to 1. */
+const soft = (hard: number): Layer[] => [[hard > 0.5 ? 'squish' : 'wet', 1]],
+  LANDS: Record<PieceKind, (hard: number) => Layer[]> = {
+    body: () => [
+      ['fall', 1.7],
+      ['squish', 1, 0.02],
+    ],
+    stone: () => [['crack', 0.8]],
+    tooth: () => [['teeth', 0.7]],
+    bone: () => [
+      ['crack', 0.8],
+      ['wet', 0.5, 0.01],
+    ],
+    jaw: () => [
+      ['crack', 0.7],
+      ['teeth', 0.6, 0.03],
+    ],
+    spine: () => [
+      ['spine', 0.7],
+      ['wet', 0.4, 0.01],
+    ],
+    ribs: () => [
+      ['crunch', 0.7],
+      ['wet', 0.4, 0.02],
+    ],
+    // some are full of something, some of air, and an eye just goes
+    heart: () => [
+      ['squish', 0.9],
+      ['pop', 0.4, 0.01],
+    ],
+    stomach: (hard) => [['slurp', 0.6], ...(hard > 0.5 ? ([['splat', 0.5]] as Layer[]) : [])],
+    lung: () => [
+      ['wet', 0.9],
+      ['stretch', 0.4, 0.02],
+    ],
+    liver: (hard) => [[hard > 0.5 ? 'splat' : 'wet', 0.8]],
+    kidney: soft,
+    brain: () => [
+      ['chew', 0.6],
+      ['wet', 0.6],
+    ],
+    eye: () => [['pop', 0.9]],
+    meat: soft,
+    strip: () => [['wet', 1]],
+  };
+
 const BLUNT: Record<Power, Layer[]> = {
   light: [
     ['smack', 0.8],
@@ -47,7 +93,7 @@ const BLADE: Record<Power, Layer[]> = {
     ['wet', 0.42, 0.015],
   ],
   heavy: [
-    ['cleave', 0.75],
+    ['cleave', 1],
     ['thud', 0.5],
     ['wet', 0.6, 0.03],
   ],
@@ -72,11 +118,23 @@ export const hitLayers = (slash: boolean, power: Power): Layer[] => (slash ? BLA
 export const blockLayers = (power: Power): Layer[] =>
   power === 'light'
     ? [['clink', 0.75]]
-    : [
-        ['clang', 0.6],
-        ['clink', 0.25],
-        ['thud', 0.4],
-      ];
+    : power === 'heavy'
+      ? [
+          ['clang', 0.6],
+          ['clink', 0.25],
+          ['thud', 0.4],
+        ]
+      : [
+          ['clang', 0.85],
+          ['clang', 0.4, 0.035],
+          ['clink', 0.3],
+          ['thud', 0.8],
+        ];
+/** How long into a swing it is at its loudest, in ticks: the moment it should meet something. */
+const PEAK = { whoosh: 5, heave: 11 };
+/** The swing of a blow, and how many ticks before it lands that starts. */
+export const swingOf = (heavy: boolean): { layer: Layer; lead: number } =>
+  heavy ? { layer: ['heave', 0.4], lead: PEAK.heave } : { layer: ['whoosh', 0.2], lead: PEAK.whoosh };
 
 export class Sound {
   ctx: AudioContext | null = null;
@@ -278,8 +336,9 @@ export class Sound {
     o.stop(t + d);
   }
   /** Play layers together. Each one is a different take from last time, at a slightly different pitch and
-   *  volume, so the same hit never sounds the same twice. `k` is how loud all of them are. */
-  play(layers: Layer[], k = 1) {
+   *  volume, so the same hit never sounds the same twice. `k` is how loud all of them are, and `skip` leaves out
+   *  the first seconds. */
+  play(layers: Layer[], k = 1, skip = 0) {
     const c = this.ctx;
     if (!c || !this.on) return;
     for (const [s, v, after = 0] of layers) {
@@ -296,9 +355,15 @@ export class Sound {
       this.last.set(s, { take, at, v: vol });
       src.buffer = this.take(s, take);
       src.playbackRate.value = 0.93 + Math.random() * 0.14;
-      g.gain.value = vol * (0.88 + Math.random() * 0.12);
+      const loud = vol * (0.88 + Math.random() * 0.12);
+      g.gain.value = loud;
+      if (skip) {
+        // straight into the middle would click
+        g.gain.setValueAtTime(0, at);
+        g.gain.linearRampToValueAtTime(loud, at + 0.012);
+      }
       src.connect(g).connect(this.sfx);
-      src.start(at);
+      src.start(at, skip);
     }
   }
   whoosh(h: boolean) {
@@ -375,9 +440,25 @@ export class Sound {
       ['smack', 0.35],
     ]);
   }
-  /** A body hits the floor. */
-  fall() {
-    this.play([['fall', 0.75]]);
+  /** A swing that is at its loudest when the blow lands, `ticks` from now. */
+  swing(heavy: boolean, ticks: number) {
+    const { layer, lead } = swingOf(heavy);
+    this.play([layer], 1, Math.max(0, lead - ticks) / 60);
+  }
+  /** A body hits the floor. `hard` is how fast, from 0 to 1: tripped up, thrown down, or driven into it. */
+  fall(hard = 0.5) {
+    this.play([
+      ['fall', 0.55 + 0.5 * hard],
+      ...(hard > 0.4 ? ([['thud', hard * 0.8]] as Layer[]) : []),
+      ...(hard > 0.75
+        ? ([
+            ['crack', 0.55, 0.012],
+            ['sub', 0.6],
+          ] as Layer[])
+        : []),
+      // and comes to rest
+      ['fall', 0.1 + 0.18 * hard, 0.19],
+    ]);
   }
   /** Thrown into the wall hard enough to stick to it. */
   splat() {
@@ -563,21 +644,15 @@ export class Sound {
       v = 0.12 + 0.3 * hard;
     if (t - this.landed < 0.045) return; // it rains sometimes
     this.landed = t;
-    this.play(
-      kind === 'tooth'
-        ? [['teeth', v * 0.7]]
-        : kind === 'bone' || kind === 'spine' || kind === 'jaw' || kind === 'ribs'
-          ? [
-              ['crack', v * 0.8],
-              ['wet', v * 0.5, 0.01],
-            ]
-          : kind === 'body'
-            ? [
-                ['fall', v * 1.7],
-                ['squish', v, 0.02],
-              ]
-            : [[hard > 0.5 ? 'squish' : 'wet', v]],
-    );
+    this.play(LANDS[kind](hard).map(([s, k, after = 0]): Layer => [s, v * k, after]));
+  }
+  /** Everything that was in somebody, coming out at once. */
+  spill() {
+    this.play([
+      ['gush', 0.9],
+      ['splat', 0.8, 0.03],
+      ['slurp', 0.6, 0.12],
+    ]);
   }
   /** The music holds its breath for this many seconds. */
   hush(seconds: number) {

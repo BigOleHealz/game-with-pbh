@@ -1,6 +1,7 @@
 // Decides who speaks up when, and plays it. voices.ts has the lines, and voice.ts turns them into sound.
 import type { Sound } from './audio.ts';
-import { BOSS, ROSTER, type CharId } from './moves.ts';
+import { BOSS, moveOf, ROSTER, type CharId } from './moves.ts';
+import { shareOf } from './recordings.ts';
 import { settings } from './settings.ts';
 import type { Ev, Sim } from './sim.ts';
 import { gape, lips, SLICE, speak, VOICE_RATE, type Line, type Lips, type Throat } from './voice.ts';
@@ -20,7 +21,17 @@ import {
 } from './voices.ts';
 
 /** Cries with little breath behind them, which would drown in the noise around them. */
-const FAINT = new Set<Cry>(['choke', 'gurgle', 'whimper', 'muffled', 'gasp', 'plea']);
+const FAINT = new Set<Cry>([
+  'choke',
+  'gurgle',
+  'whimper',
+  'muffled',
+  'gasp',
+  'plea',
+  'effort',
+  'burp',
+  'laugh',
+]);
 /** Cries that sound the same out of any throat, so a woman can borrow a man's. */
 const ANYONE = new Set<Cry>(['choke', 'gurgle', 'muffled', 'burp']);
 
@@ -129,16 +140,19 @@ export class Speaker {
   }
   /** A cry: recorded if there is one, at the pitch of the fighter's own throat, and otherwise generated. */
   private noise(who: 0 | 1, ch: CharId, c: Cry): Noise {
-    const { throat, cast = 'man' } = VOICES[ch],
-      his = cast === 'woman' && ANYONE.has(c),
-      all = this.snd.cries.get(`${his ? 'man' : cast} ${c}`);
+    const { throat, cast = 'man', share = 0 } = VOICES[ch],
+      own = this.snd.cries.get(`${cast} ${c}`),
+      man = this.snd.cries.get(`man ${c}`),
+      // the woman only borrows what sounds the same out of any throat
+      lent = man && (cast !== 'woman' || ANYONE.has(c)) ? shareOf(man, share) : undefined,
+      all = cast === 'man' ? lent : (own ?? lent);
     if (!all)
       return this.make(c === 'moo' ? STEER : throat, this.pick(`${who}${c}`, { ...CRIES, ...THROES }[c]));
-    const sound = this.pick(`${who}${c} ${cast}`, all);
+    const sound = this.pick(`${who}${c} ${cast}${share}`, all);
     let l = this.mouths.get(sound);
     if (!l) this.mouths.set(sound, (l = gape(sound.getChannelData(0), sound.sampleRate)));
-    // bigger people sound lower. The woman and the cows are fine as they are
-    const rate = c === 'moo' || (cast === 'woman' && !his) ? 1 : throat.size;
+    // bigger people sound lower. Recordings made for one fighter, and the cows, are fine as they are
+    const rate = c === 'moo' || (cast !== 'man' && own) ? 1 : throat.size;
     return { sound, lips: l, text: '', rate };
   }
   /** What a fighter's mouth is doing at this moment, if they are making any noise. */
@@ -228,8 +242,8 @@ export class Speaker {
   call(c: Call, rank = 1, after = 0) {
     return this.say(this.pick(c, CALLS[c]), rank, after);
   }
-  cry(who: 0 | 1, ch: CharId, c: Pain) {
-    this.play(who, () => this.noise(who, ch, c), PAIN.indexOf(c), 0.75);
+  cry(who: 0 | 1, ch: CharId, c: Pain, after = 0) {
+    this.play(who, () => this.noise(who, ch, c), PAIN.indexOf(c), 0.75, after);
   }
   /** A scene has them make a noise. It knows best, so this cuts off anything else they were saying, and the
    *  music makes way. */
@@ -277,9 +291,10 @@ export class Speaker {
       case 'fight':
         return this.call('fight');
       case 'whoosh': {
-        // the event says which fighter, not which player
-        const who = sim.f[0].ch === e.ch && sim.f[0].st === 'attack' && sim.f[0].t < 3 ? 0 : 1;
-        if (Math.random() < (e.heavy ? 0.35 : 0.1)) this.cry(who, e.ch, 'effort');
+        // with the blow, and not with the windup
+        const f = sim.f[e.who],
+          after = f.st === 'attack' && f.mv ? Math.max(0, moveOf(f.ch, f.mv, f.amp).s - 7) / 60 : 0;
+        if (Math.random() < (e.heavy ? 0.35 : 0.1)) this.cry(e.who, e.ch, 'effort', after);
         return false;
       }
       case 'hit': {

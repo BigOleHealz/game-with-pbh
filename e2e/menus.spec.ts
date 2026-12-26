@@ -30,9 +30,31 @@ test('a player picks the CPU fighter, and a mirror match gets the second colours
   await run(page, (w) => { w.key('Enter'); w.key('Enter'); });
   expect(await run(page, (w) => [w.g.screen, w.g.locked, w.g.pick])).toEqual(['select', [true, false], ['vesna', 'random']]);
   expect(await run(page, (w) => { w.key('Escape'); return [w.g.screen, w.g.locked]; })).toEqual(['select', [false, false]]);
-  await run(page, (w) => { w.key('Enter'); w.key('ArrowRight'); w.key('Enter'); w.key('Enter'); });
+  await run(page, (w) => { w.key('Enter'); w.key('ArrowRight'); w.key('Enter'); w.key('Enter'); w.skip(); });
   expect(await run(page, (w) => [w.g.screen, ...w.g.sim.f.map((f: any) => f.ch)])).toEqual(['fight', 'vesna', 'vesna']);
   expect(await run(page, (w) => w.g.views.map((v: any) => v.look.pal.indexOf(v.pal)))).toEqual([0, 1]);
+});
+
+test('fighter select shows off whoever each player is on, on their own side', async ({ page }) => {
+  await setup(page);
+  const see = () => run(page, (w) => {
+    w.step(20); w.g.draw();
+    const { sim, views, cam } = w.g;
+    return sim.f.map((f: any, i: number) => f.hidden ? null : [views[i].ch, views[i].alt, cam.toScreen(views[i].j.head.x, views[i].j.head.y)[0] < 0.5 ? 'left' : 'right', views[i].show.act]);
+  });
+  const names = await run(page, (w) => { w.key('ArrowDown'); w.key('ArrowDown'); w.key('Enter'); return w.g.pick; });
+  // nobody has joined yet
+  expect(await see()).toEqual([null, null]);
+  await run(page, (w) => { w.plug(0); w.plug(1); w.tap(0, 0); });
+  expect(await see()).toEqual([[names[0], false, 'left', 'taunt'], null]);
+  await run(page, (w) => w.tap(1, 0));
+  expect(await see()).toEqual([[names[0], false, 'left', 'taunt'], [names[1], false, 'right', 'taunt']]);
+  // the same fighter twice: player 2 gets the second colours
+  await run(page, (w) => { w.tap(0, 0); w.tap(1, 14); });
+  expect(await see()).toEqual([[names[0], false, 'left', 'gloat'], [names[0], true, 'right', 'taunt']]);
+  // the fight that follows starts from scratch
+  await run(page, (w) => { w.tap(1, 0); w.tap(0, 0); w.skip(); w.step(120); });
+  expect(await run(page, (w) => [w.g.screen, w.g.sim.phase, w.g.views.map((v: any) => [v.show, v.warp.turn])])).toEqual(['fight', 'fight', [[undefined, 0], [undefined, 0]]]);
 });
 
 test('hazards can be switched off on the arena screen, by keyboard or controller', async ({ page }) => {
@@ -46,12 +68,12 @@ test('hazards can be switched off on the arena screen, by keyboard or controller
   await run(page, (w) => w.key('ArrowRight'));
   expect(await run(page, (w) => [w.g.stageId, w.g.sim.arena.hazards.length])).toEqual(['abattoir', 0]);
   await run(page, (w) => w.key('ArrowLeft'));
-  await run(page, (w) => w.key('Enter'));
+  await run(page, (w) => { w.key('Enter'); w.skip(); });
   expect(await see()).toEqual(['fight', false, 0]);
   // and it stays off for the next fight, until someone switches it back on
   await run(page, (w) => { w.g.home(); w.plug(0); w.step(); w.tap(0, 0); w.tap(0, 0); w.tap(0, 0); });
   expect(await see()).toEqual(['arena', false, 0]);
-  await run(page, (w) => { w.tap(0, 12); w.tap(0, 0); });
+  await run(page, (w) => { w.tap(0, 12); w.tap(0, 0); w.skip(); });
   expect(await see()).toEqual(['fight', true, 2]);
 });
 
@@ -61,7 +83,57 @@ test('the arena screen comes after the fighters, and back returns to them', asyn
   expect(await run(page, (w) => [w.g.screen, w.g.mode, w.g.arena])).toEqual(['arena', '1p', 'lake']);
   expect(await run(page, (w) => { w.key('ArrowLeft'); w.g.draw(); return w.g.arena; })).toBe('random');
   expect(await run(page, (w) => { w.key('Escape'); return [w.g.screen, w.g.locked]; })).toEqual(['select', [false, false]]);
-  expect(await run(page, (w) => { w.key('Enter'); w.key('Enter'); w.key('Enter'); return [w.g.screen, w.g.mode]; })).toEqual(['fight', '1p']);
+  expect(await run(page, (w) => { w.key('Enter'); w.key('Enter'); w.key('Enter'); w.skip(); return [w.g.screen, w.g.mode]; })).toEqual(['fight', '1p']);
+});
+
+test('a random arena shows all of them in turn', async ({ page }) => {
+  await setup(page);
+  const seen = await run(page, (w) => {
+    w.key('Enter'); w.key('Enter'); w.key('Enter'); w.key('ArrowLeft');
+    const all = new Set();
+    for (let i = 0; i < 300; i++) { w.step(); all.add(w.g.stageId); }
+    w.g.draw();
+    return [w.g.arena, [...all].sort()];
+  });
+  expect(seen).toEqual(['random', ['abattoir', 'carnival', 'lake']]);
+});
+
+test('each line of an ending has its own shot, also when it is skipped to', async ({ page }) => {
+  await setup(page);
+  const cuts = await run(page, (w) => {
+    w.key('ArrowDown'); w.key('Enter'); w.key('Enter');
+    w.g.toEnding(); w.step(30);
+    const at = () => [w.g.tale.lines, w.g.tale.shot];
+    const seen = [at()];
+    for (let i = 0; i < 2; i++) { w.step(20); w.key('Enter'); w.step(5); w.g.draw(); seen.push(at()); }
+    return seen;
+  });
+  expect(cuts).toEqual([[1, 0], [2, 1], [3, 2]]);
+});
+
+test('each fighter is introduced alone before the first round, and any player can skip it', async ({ page }) => {
+  await setup(page);
+  const see = () => run(page, (w) => { w.g.draw(); return [w.g.screen, ...w.g.sim.f.map((f: any) => !f.hidden)]; });
+  await run(page, (w) => {
+    w.key('ArrowDown'); w.key('ArrowDown'); w.key('Enter');
+    w.plug(0); w.plug(1); w.tap(0, 0); w.tap(1, 0); w.tap(0, 0); w.tap(1, 0); w.tap(0, 0);
+  });
+  expect(await see()).toEqual(['versus', true, false]);
+  await run(page, (w) => w.step(90));
+  expect(await see()).toEqual(['versus', false, true]);
+  await run(page, (w) => w.step(90));
+  expect(await see()).toEqual(['versus', true, true]);
+  // left alone, it goes on to the fight, from its very start and with the camera where it left off
+  const x = await run(page, (w) => { while (w.g.bill.n < 231) w.step(); return w.g.cam.z; });
+  const [zoom, ...rest] = await run(page, (w) => { w.step(); return [w.g.cam.z, w.g.screen, w.g.mode, w.g.sim.phase, w.g.sim.round]; });
+  expect(rest).toEqual(['fight', '2p', 'intro', 1]);
+  expect(Math.abs(zoom - x)).toBeLessThan(0.05);
+  // the second time, player 2 is in a hurry
+  await run(page, (w) => { w.g.present('gozan', 'folly', '2p', 'lake'); w.tap(1, 0); });
+  expect(await see()).toEqual(['versus', true, false]);
+  await run(page, (w) => { w.step(20); w.tap(1, 0); });
+  expect(await see()).toEqual(['fight', true, true]);
+  expect(await run(page, (w) => [...w.g.sim.f.map((f: any) => f.ch), ...w.g.views.map((v: any) => v.show)])).toEqual(['gozan', 'folly', undefined, undefined]);
 });
 
 test('pause resumes, shows moves and settings, restarts and quits, by controller', async ({ page }) => {

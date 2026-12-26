@@ -12,7 +12,7 @@ import { endingOf } from './endings.ts';
 import { dozing, loop, palm, roped, type Prop, type Show } from './ultimates/show.ts';
 import { piglet } from './piglet.ts';
 import type { Placed } from './world/props.ts';
-import { arena, ending, ladder, pauseMenu, results, select, title } from './screens.ts';
+import { arena, ending, ladder, pauseMenu, results, select, title, versus } from './screens.ts';
 import { practice } from './trainingView.ts';
 
 export const $ = (id: string) => document.getElementById(id) as HTMLCanvasElement;
@@ -174,6 +174,8 @@ export function render(game: Game) {
   if (lit) world.glow(lit);
   world.shots.root.visible = !game.xray;
   world.bleed(fx, game.scale * cam.z, !game.xray);
+  game.p.lens = fx.lens;
+  game.p.curtain = game.screen === 'fight' ? curtain(s) : null;
   world.render(
     cam,
     game.p,
@@ -192,15 +194,14 @@ export function render(game: Game) {
     d = $('hud').width / W;
   h.setTransform(d, 0, 0, d, 0, 0);
   h.clearRect(0, 0, W, H);
-  game.fx.drawLens(h);
   if (game.screen === 'fight') {
-    curtain(h, s);
     game.hud.draw(h, s, game.t, game.practicing);
     if (game.practicing && !game.paused) practice(game, h);
     if (s.phase === 'end') results(game, h);
     if (game.paused) pauseMenu(game, h);
   } else if (game.screen === 'title') title(game, h);
   else if (game.screen === 'arena') arena(game, h);
+  else if (game.screen === 'versus') versus(game, h);
   else if (game.screen === 'ladder') ladder(game, h);
   else if (game.screen === 'ending') ending(game, h);
   else select(game, h);

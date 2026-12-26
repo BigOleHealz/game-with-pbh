@@ -23,6 +23,12 @@ export interface ModelLook {
   plate?: 'L' | 'R';
   /** Short hair of which single strands stand out, and not whole locks. Under a hat, none grows on the hat. */
   hair?: 'short' | 'under a hat';
+  /** No shoes, only socks, which reach up to this height, in model units. */
+  socks?: number;
+  /** Boxers, up to this height, where the clothes let the body show at the waist. */
+  boxers?: number;
+  /** The foot of a tuft that the scan left standing off the head like a horn, in model units. It is laid down. */
+  horn?: readonly [number, number, number];
   /** The second player's clothes, trimmings, seams and hair each get a colour of their own. */
   dyes?: readonly string[];
   /** A sword, in the near hand. Poses say where it points. */
@@ -183,7 +189,7 @@ export function modelLook(m: Puppet, d: ModelLook): Look {
         dyes: d.dyes,
         tones: d.tones,
         sleeve: d.sleeve,
-        rim: v.pal.rim,
+        rim: v.rim ?? v.pal.rim,
         tint: v.pal.a,
         ink: 0.45,
         mood: { ...FACES[v.expr], ...d.faces?.[v.expr] },
