@@ -593,7 +593,8 @@ export class FighterView {
         const by = Math.sin(this.lungs) * 0.8,
           p = beat[1].map((v, i) => v + breath.by[i] * by);
         // eased into so slowly, the rhythm of a winner would hardly show if it weren't a big one
-        return [f.st === 'dead' ? p : this.alive(p, f.st === 'win' ? 1.6 : 0.5), beat[2]];
+        if (f.st === 'dead' || Math.abs(p[10]) > 60) return [p, beat[2]];
+        return [this.alive(p, f.st === 'win' && !this.show?.turn ? 1.6 : 0.5), beat[2]];
       };
     if (this.show) {
       const { act, t, turn } = this.show;

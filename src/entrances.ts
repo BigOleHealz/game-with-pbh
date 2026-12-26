@@ -5,6 +5,7 @@ import type { CharId } from './moves.ts';
 import { clamp, flung, ramp, range, type Turn } from './onstage.ts';
 import { piglet } from './piglet.ts';
 import type { Pose } from './poses.ts';
+import type { Place } from './shown.ts';
 import { aimed, dozing, loop, palm } from './ultimates/show.ts';
 
 /** Weight on both feet, at ease. */
@@ -13,8 +14,8 @@ const EASE = [-10, -14, 14, 0],
 
 /** Dusty: the cattle come through, and he is behind them, with his hat down. */
 const BANG = 88,
-  brim: Pose = [6, 30, 66, 148, -30, 56, ...EASE, 0, 0],
-  lookUp: Pose = [-6, 2, 70, 152, -30, 56, ...EASE, 0, 0],
+  brim: Pose = [6, 30, -30, 56, 66, 148, ...EASE, 0, 0],
+  lookUp: Pose = [-6, 2, -30, 56, 70, 152, ...EASE, 0, 0],
   hip: Pose = [8, 4, -44, 30, -30, 56, -16, -30, 24, -6, 0, 0],
   aim: Pose = [2, -4, 86, 92, -30, 56, -16, -30, 24, -6, 0, 0],
   kick: Pose = [-6, -6, 100, 142, -30, 56, -16, -30, 24, -6, 0, 0],
@@ -23,12 +24,12 @@ const dusty: Turn = {
   ends: 128,
   says: 46,
   beats: [
-    [48, brim, 0.3, { face: 'cool', touch: [0, 30, 10, 26], hands: ['grip', 'open'] }],
-    [70, lookUp, 0.14, { face: 'smug', touch: [0, 30, 10, 26], hands: ['grip', 'open'] }],
+    [48, brim, 0.3, { face: 'cool', touch: [1, 30, 10, -26], hands: ['open', 'grip'] }],
+    [70, lookUp, 0.14, { face: 'smug', touch: [1, 30, 10, -26], hands: ['open', 'grip'] }],
     [78, hip, 0.3, { face: 'smug', hands: ['point', 'open'] }],
     [BANG, aim, 0.5, { face: 'smug', hands: ['point', 'open'] }],
     [BANG + 9, kick, 0.6, { face: 'smug', hands: ['point', 'open'] }],
-    [200, blow, 0.16, { face: 'cool', touch: [0, 46, -12, 22], hands: ['point', 'open'] }],
+    [200, blow, 0.16, { face: 'cool', touch: [0, 44, -34, 26], hands: ['point', 'open'] }],
   ],
   shots: [
     {
@@ -115,7 +116,7 @@ const CONTACT = 40,
   meet: Pose = [16, -12, 92, 92, 80, 86, -34, -48, 48, -4, 0, 92],
   swung: Pose = [4, -14, 150, 196, 140, 190, -40, -56, 40, 0, 0, 236],
   gaze: Pose = [-14, -34, -20, 4, 100, 196, -16, -14, 18, 0, 0, 14],
-  called: Pose = [-6, -10, 96, 96, -28, 56, -18, -16, 20, 2, 0, 92];
+  called: Pose = [-6, -10, 104, 112, -28, 56, -18, -16, 20, 2, 0, 126];
 const ace: Turn = {
   ends: 128,
   says: 70,
@@ -225,16 +226,16 @@ const BURST = 58,
   push = (k: number): Pose => [
     14 + k * 8,
     22 - k * 30,
-    14 + k * 8,
-    34 + k * 16,
-    -2 + k * 10,
-    24 + k * 16,
+    4 + k * 6,
+    16 + k * 10,
+    -6 + k * 8,
+    8 + k * 12,
     ...WIDE,
     0,
     0,
   ],
   free: Pose = [-16, -26, -104, -200, 110, 206, ...WIDE, 0, 0],
-  twirl = (k: number): Pose => [-2 - k * 3, 2 - k * 8, 60, 150, -34, 62, ...WIDE, 0, 0];
+  twirl = (k: number): Pose => [-2 - k * 3, 2 - k * 8, -34, 62, 60, 150, ...WIDE, 0, 0];
 const COILS = [-128, -146, -164, -182, -200, -218];
 const stache: Turn = {
   ends: 132,
@@ -245,22 +246,22 @@ const stache: Turn = {
     [40, tied, 0.2, { face: 'cool', fist: 1 }],
     [BURST, push(1), 0.14, { face: 'strain', fist: 1 }],
     [84, free, 0.6, { face: 'rage', fist: 1 }],
-    [96, twirl(0), 0.24, { face: 'smug', touch: [0, 27, -18, 32], hands: ['pinch', 'fist'] }],
-    [106, twirl(1), 0.3, { face: 'smug', touch: [0, 37, -7, 36], hands: ['pinch', 'fist'] }],
-    [116, twirl(0), 0.3, { face: 'smug', touch: [0, 27, -18, 32], hands: ['pinch', 'fist'] }],
-    [200, twirl(1), 0.3, { face: 'smug', touch: [0, 38, -6, 36], hands: ['pinch', 'fist'] }],
+    [96, twirl(0), 0.24, { face: 'smug', touch: [1, 26, -18, -24], hands: ['fist', 'pinch'] }],
+    [106, twirl(1), 0.3, { face: 'smug', touch: [1, 32, -13, -24], hands: ['fist', 'pinch'] }],
+    [116, twirl(0), 0.3, { face: 'smug', touch: [1, 26, -18, -24], hands: ['fist', 'pinch'] }],
+    [200, twirl(1), 0.3, { face: 'smug', touch: [1, 32, -13, -24], hands: ['fist', 'pinch'] }],
   ],
   shots: [
     {
       at: 0,
-      zoom: 2.3,
-      h: 190,
-      ahead: 70,
+      zoom: 2.05,
+      h: 215,
+      ahead: 80,
       orbit: 0.5,
       rise: -40,
       ease: 1,
       cut: true,
-      to: { zoom: 2.75, orbit: 0.36 },
+      to: { zoom: 2.4, orbit: 0.36 },
     },
     {
       at: BURST - 1,
@@ -474,7 +475,7 @@ const vesna: Turn = {
   ],
   set: (n, { on }) =>
     n < CUT
-      ? [on({ id: 'mum', x: 128, y: -200 - 300 * (1 - n / CUT), z: 20, rz: n * 0.05, ry: n * 0.07, s: 1.1 })]
+      ? [on({ id: 'mum', x: 128, y: -200 - 200 * (1 - n / CUT), z: 20, rz: n * 0.05, ry: n * 0.07, s: 1.1 })]
       : [],
   cues: [
     [CUT - 3, (q) => q.snd.play([['zip', 0.7]])],
@@ -549,7 +550,7 @@ const gozan: Turn = {
     },
   ],
   set: (n, { on }) => {
-    const open = ramp(n, 0, ERUPT) * 1.5 * (1 - ramp(n, 84, 100)) * (1 + 0.04 * Math.sin(n * 0.6));
+    const open = ramp(n, 0, ERUPT) * 2.4 * (1 - ramp(n, 84, 100)) * (1 + 0.04 * Math.sin(n * 0.6));
     return open > 0.02 ? [on({ id: 'crack', x: 0, y: -2, z: 0, s: [open, 1, open] })] : [];
   },
   cues: [
@@ -577,7 +578,8 @@ const gozan: Turn = {
 const TADA = 44,
   arms: Pose = [-8, -14, 118, 142, -100, -140, -18, -14, 22, 0, 0, 0],
   offer: Pose = [26, -20, 72, 92, -60, -110, -26, -40, 34, -8, 0, 0],
-  tease: Pose = [18, 16, 50, 140, -60, -110, -26, -40, 34, -8, 0, 0];
+  pinched = (p: Place, dir: number): Place => ({ ...p, x: p.x + dir * 8, y: p.y - 26 }),
+  tease: Pose = [18, 6, 44, 112, -60, -110, -26, -40, 34, -8, 0, 0];
 const folly: Turn = {
   ends: 132,
   says: 72,
@@ -635,7 +637,9 @@ const folly: Turn = {
               s: 1.9 * up,
             });
           })),
-      ...(n > 76 ? [{ id: 'card' as const, ...palm(v), ry: 0.5 * v.face, rz: 0.12, s: 1.5 }] : []),
+      ...(n > 76
+        ? [{ id: 'card' as const, ...pinched(palm(v), v.face), ry: 0.5 * v.face, rz: 0.12, s: 1.5 }]
+        : []),
     ];
   },
   cues: [
@@ -675,9 +679,9 @@ const nibbles: Turn = {
   ],
   shots: [
     { at: 0, zoom: 2.4, h: 300, ahead: 70, orbit: 0.45, rise: -20, ease: 1, cut: true },
-    { at: 30, zoom: 3.2, h: 78, ahead: 52, orbit: 0.45, rise: 20, ease: 0.13 },
+    { at: 30, zoom: 2.6, h: 90, ahead: 62, orbit: 0.45, rise: 20, ease: 0.13 },
     { at: LUNGE, zoom: 4.2, look: 'head', h: -8, ahead: 34, orbit: 0.8, rise: -10, ease: 0.4 },
-    { at: LUNGE + 14, zoom: 3.3, h: 84, ahead: 50, orbit: 0.55, rise: 0, ease: 0.12 },
+    { at: LUNGE + 14, zoom: 2.75, h: 94, ahead: 60, orbit: 0.55, rise: 0, ease: 0.12 },
   ],
   cues: [
     [22, (q) => q.snd.antic('squeak')],
@@ -754,7 +758,7 @@ const swine: Turn = {
       zoom: 2,
       look: 'head',
       h: -40,
-      ahead: 90,
+      ahead: 135,
       orbit: 0.6,
       rise: -90,
       ease: 1,

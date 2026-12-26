@@ -13,15 +13,15 @@ type Cues = NonNullable<Turn['cues']>;
 type Beat = Turn['beats'][0];
 
 /** Dusty: job done. He has cattle to see to. */
-const hatOff: Pose = [12, 30, 66, 150, -30, 60, ...EASE, 0, 0],
-  back: Pose = [-8, -20, 74, 152, -30, 56, ...EASE, 0, 0],
+const hatOff: Pose = [12, 30, -30, 60, 66, 150, ...EASE, 0, 0],
+  back: Pose = [-8, -20, -30, 56, 74, 152, ...EASE, 0, 0],
   belt: Pose = [-10, -10, -34, 52, -28, 56, -14, -10, 18, 4, 0, 0];
 const dusty: Turn = {
   ends: 158,
   beats: [
-    [44, hatOff, 0.13, { face: 'cool', touch: [0, 30, 10, 26], hands: ['grip', 'open'] }],
+    [44, hatOff, 0.13, { face: 'cool', touch: [1, 30, 10, -26], hands: ['open', 'grip'] }],
     [102, null, 0.3, { face: 'smug' }],
-    [140, back, 0.16, { face: 'smug', touch: [0, 30, 10, 26], hands: ['grip', 'open'] }],
+    [140, back, 0.16, { face: 'smug', touch: [1, 30, 10, -26], hands: ['open', 'grip'] }],
     [400, belt, 0.12, { face: 'smug', fist: 0.6 }],
   ],
   legs: [
@@ -223,14 +223,14 @@ const stache: Turn = {
   shots: [
     {
       at: 0,
-      zoom: 1.7,
-      h: 130,
+      zoom: 1.5,
+      h: 165,
       ahead: 20,
-      orbit: 0.8,
+      orbit: 1.2,
       rise: -50,
       ease: 1,
       cut: true,
-      to: { zoom: 1.85, orbit: 0.66 },
+      to: { zoom: 1.65, orbit: 1.05 },
     },
     {
       at: 58,
@@ -406,15 +406,15 @@ const vesna: Turn = {
     },
     {
       at: 46,
-      zoom: 3.2,
-      look: 'hand',
-      h: 10,
-      ahead: 0,
+      zoom: 2.4,
+      look: 'head',
+      h: -60,
+      ahead: 24,
       orbit: 0.5,
       rise: -10,
       ease: 0.5,
       cut: true,
-      to: { zoom: 3.6, orbit: 0.38 },
+      to: { zoom: 2.75, orbit: 0.38 },
     },
     {
       at: CLICK + 4,
@@ -510,7 +510,7 @@ const gozan: Turn = {
       cut: true,
       to: { zoom: 2, orbit: 0.35 },
     },
-    { at: UP, zoom: 0.95, h: 250, ahead: 0, orbit: 0.1, rise: -190, ease: 0.2, to: { orbit: 0.3 } },
+    { at: UP, zoom: 1.05, h: 235, ahead: 0, orbit: 0.1, rise: -190, ease: 0.2, to: { orbit: 0.3 } },
     {
       at: 100,
       zoom: 1.35,
@@ -663,19 +663,19 @@ const nibbles: Turn = {
   shots: [
     {
       at: 0,
-      zoom: 2.9,
-      h: 88,
+      zoom: 2.35,
+      h: 104,
       ahead: 20,
       orbit: 0.45,
       rise: -20,
       ease: 1,
       cut: true,
-      to: { zoom: 3.3, orbit: 0.35 },
+      to: { zoom: 2.65, orbit: 0.35 },
     },
     {
       at: 96,
-      zoom: 3,
-      h: 66,
+      zoom: 2.4,
+      h: 88,
       ahead: 14,
       orbit: 0.6,
       rise: 10,
@@ -686,17 +686,19 @@ const nibbles: Turn = {
   ],
   set: (n, { v, dir, on }) => {
     const h = palm(v),
-      eaten = crunchAt.filter((at) => n >= at).length;
+      eaten = crunchAt.filter((at) => n >= at).length,
+      long = 2.4 - eaten * 0.5;
     return [
       ...(eaten < 4
         ? [
             {
               id: 'bone' as const,
-              x: h.x + dir * 26,
+              // held by the end that is still there
+              x: h.x + dir * (36 * long - 22),
               y: h.y - 4,
               z: 4,
               rz: 1.35 + Math.sin(n * 0.3) * 0.08,
-              s: [1.5, 2.4 - eaten * 0.5, 1.5] as [number, number, number],
+              s: [1.5, long, 1.5] as [number, number, number],
             },
           ]
         : []),
@@ -787,11 +789,11 @@ const swine: Turn = {
       zoom: 0.95,
       h: 230,
       ahead: 0,
-      orbit: 0.3,
+      orbit: 0.55,
       rise: -190,
       ease: 1,
       cut: true,
-      to: { zoom: 1.08, orbit: 0.05, h: 290 },
+      to: { zoom: 1.12, orbit: 0.35, h: 290 },
     },
   ],
   set: (n, { v, home, dir }) => {
