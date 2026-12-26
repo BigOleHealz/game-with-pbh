@@ -12,7 +12,7 @@ import { endingOf } from './endings.ts';
 import { dozing, loop, palm, roped, type Prop, type Show } from './ultimates/show.ts';
 import { piglet } from './piglet.ts';
 import type { Placed } from './world/props.ts';
-import { arena, ending, ladder, pauseMenu, results, select, title } from './screens.ts';
+import { arena, ending, ladder, pauseMenu, results, select, title, versus } from './screens.ts';
 import { practice } from './trainingView.ts';
 
 export const $ = (id: string) => document.getElementById(id) as HTMLCanvasElement;
@@ -201,6 +201,7 @@ export function render(game: Game) {
     if (game.paused) pauseMenu(game, h);
   } else if (game.screen === 'title') title(game, h);
   else if (game.screen === 'arena') arena(game, h);
+  else if (game.screen === 'versus') versus(game, h);
   else if (game.screen === 'ladder') ladder(game, h);
   else if (game.screen === 'ending') ending(game, h);
   else select(game, h);
