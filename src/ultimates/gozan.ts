@@ -461,7 +461,6 @@ export const show = (A: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
       { at: THUMB + 38, zoom: 1.15, orbit: -0.15, on: 0.4, h: 200, cut: true, ease: 0.4, to: { zoom: 1.25 } },
     ],
     cues: [
-      [2, (q) => q.cry('foe', 'plea')],
       [
         10,
         (q) => {
@@ -480,9 +479,9 @@ export const show = (A: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
             ['pop', 1],
             ['squish', 1, 0.02],
           ]);
-          q.cry('foe', 'gurgle');
         },
       ],
+      [26, (q) => q.cry('foe', 'gurgle')],
       [28, (q) => q.snd.play([['heave', 1]])],
       build(30, 56),
       [

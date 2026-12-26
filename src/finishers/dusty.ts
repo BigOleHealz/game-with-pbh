@@ -311,6 +311,14 @@ const cattle = (A: Attacks): Cut => ({
       }),
       [130, (q) => q.snd.play([['herd', 0.8]])],
       [
+        139,
+        (q) =>
+          q.snd.play([
+            ['fall', 0.7],
+            ['wet', 0.6, 0.02],
+          ]),
+      ],
+      [
         GORE,
         (q) => {
           q.blow('flesh', 0.75, [
@@ -568,7 +576,7 @@ const pinata = (P: Poses): Cut => ({
       [MISS, (q) => q.snd.play([['heave', 0.8]])],
       [MISS + 8, (q) => q.cry('own', 'grunt')],
       // it is not that kind of party
-      [MISS + 14, (q) => q.cry('foe', 'laugh')],
+      [MISS + 6, (q) => q.cry('foe', 'laugh')],
       ...times(WHACKS, (q, i) => {
         q.blow('wood', 0.5 + i * 0.12, [
           ['wood', 1],
