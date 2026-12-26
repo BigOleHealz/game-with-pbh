@@ -151,17 +151,17 @@ export const show = (A: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
       { at: 43, zoom: 1.32, orbit: -0.32, on: 1, h: 230, cut: true, ease: 0.05 },
       { at: 70, zoom: 0.98, orbit: 0, on: 1, h: 260, rise: -150, ease: 0.3 },
       { at: 91, zoom: 1.34, orbit: 0.42, on: 0.4, h: 222, rise: -110, cut: true, ease: 0.025 },
-      // the last hand's breadth of steel
+      // the last hand's breadth of steel, and the face above it
       {
         at: 104,
-        zoom: 4.6,
+        zoom: 3.2,
         orbit: 0.3,
         on: 0,
         look: 'belly',
-        h: -14,
+        h: 32,
         cut: true,
         ease: 0.3,
-        to: { zoom: 5.4, orbit: 0.45 },
+        to: { zoom: 3.5, orbit: 0.45 },
       },
       { at: CLICK, zoom: 1.16, orbit: 0.2, on: 0.7, h: 225, cut: true, ease: 0.4 },
     ],
