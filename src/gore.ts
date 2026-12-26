@@ -128,6 +128,10 @@ export const MAX_ROPES = 12;
 /** The strip of floor that gore stays on, behind and in front of the fight line. */
 export const DEPTH = { back: -105, front: 235 };
 const SEG = 10;
+/** The longest that a piece can be pulled, and the most that a node can move in a step. Or a body that is thrown about
+ *  whips its guts right out of the picture. */
+const TAUT = SEG * 1.5,
+  FAST = 34;
 /** Ticks without movement after which a rope is left alone. */
 export const SLEEP = 24;
 
@@ -481,13 +485,14 @@ export class Gore {
         drag = down ? 0.6 : 0.97,
         vx = (q.x - q.ox) * drag,
         vy = (q.y - q.oy) * 0.97,
-        vz = (q.z - q.oz) * drag;
+        vz = (q.z - q.oz) * drag,
+        slow = Math.min(1, FAST / (Math.hypot(vx, vy, vz) || 1));
       q.ox = q.x;
       q.oy = q.y;
       q.oz = q.z;
-      q.x += vx;
-      q.y += vy + 0.6;
-      q.z += vz;
+      q.x += vx * slow;
+      q.y += vy * slow + 0.6;
+      q.z += vz * slow;
     }
     const tie = (q: Node, to: Spot) => {
       q.x = to.x;
@@ -512,6 +517,23 @@ export class Gore {
         v.x -= dx * e;
         v.y -= dy * e;
         v.z -= dz * e;
+      }
+    }
+    if (a || b) {
+      // from the end that is held on: whatever is still too far away comes along at once, without getting faster by it
+      const from = a ? 0 : n - 1,
+        way = a ? 1 : -1;
+      for (let i = 1; i < n; i++) {
+        const u = p[from + way * (i - 1)],
+          v = p[from + way * i],
+          d = Math.hypot(v.x - u.x, v.y - u.y, v.z - u.z);
+        if (d <= TAUT) continue;
+        const e = 1 - TAUT / d;
+        for (const k of ['x', 'y', 'z'] as const) {
+          const by = (v[k] - u[k]) * e;
+          v[k] -= by;
+          v[`o${k}`] -= by;
+        }
       }
     }
     // what hangs out of someone lies against the front of them
