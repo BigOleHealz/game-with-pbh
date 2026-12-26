@@ -245,6 +245,7 @@ export const show = (_: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
           q.cry('foe', null);
           land(q, 1.6, [
             ['shatter', 1],
+            ['skull', 0.9, 0.01],
             ['splat', 1],
             ['sub', 1],
             ['crunch', 1],
@@ -386,7 +387,6 @@ export const show = (_: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
       },
     ],
     cues: [
-      [2, (q) => q.cry('foe', 'plea')],
       [
         9,
         (q) => {
@@ -405,11 +405,12 @@ export const show = (_: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
             ['pop', 1],
             ['squish', 1, 0.02],
           ]);
-          q.cry('foe', 'gurgle');
         },
       ],
+      [26, (q) => q.cry('foe', 'gurgle')],
       [50, (q) => q.cry('foe', 'whimper')],
-      [KILL - 12, (q) => (q.cry('foe', 'shriek'), q.snd.play([['fall', 1]]))],
+      [KILL - 18, (q) => q.cry('foe', 'shriek')],
+      [KILL - 12, (q) => q.snd.play([['fall', 1]])],
       build(28, KILL),
       [
         KILL,

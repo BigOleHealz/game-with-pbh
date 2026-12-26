@@ -199,7 +199,7 @@ Nothing in `src/fighters` depends on this file, so the looks can change complete
 
 - `src/moves.ts`: import `nova` and add it to `roster`. This sets the order on fighter select, which makes room by itself.
 - `src/endings.ts`: what becomes of them after they win the arcade ladder, as three short lines and the props around them. A test fails without one. The ladder itself needs nothing.
-- `src/voices.ts`: add a voice to `VOICES`: how their throat sounds, their name, their three finishers and at least one line of their own. Lines are spelled in the sounds listed in `src/voice.ts`, with 1 or 2 after the vowels to stress. Don't imitate a real person. Their cries of pain are recordings of a man, played at the pitch of `throat.size`; `cast: 'woman'` picks a woman's instead. The build fails if you forget.
+- `src/voices.ts`: add a voice to `VOICES`: how their throat sounds, their name, their three finishers and at least one line of their own. Lines are spelled in the sounds listed in `src/voice.ts`, with 1 or 2 after the vowels to stress. Don't imitate a real person. Their cries of pain are recordings of a man, played at the pitch of `throat.size`; `cast` picks someone else's instead, such as `'woman'` or `'pig'`, and `share` says which part of the man's recordings are theirs. No two fighters may scream with the same ones: cut new ones with `scripts/cut-recordings.mjs`. The build fails if you forget.
 - `src/looks/models.ts`: add the entry to `MODELS`. The build fails if you forget.
 
 ## 4. Check it

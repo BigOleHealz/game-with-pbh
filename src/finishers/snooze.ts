@@ -283,9 +283,9 @@ const bedtime: Cut = {
     ],
     cues: [
       [10, (q) => q.cry('own', 'grunt')],
-      [48, (q) => q.snd.whistle()],
-      [52, (q) => (q.snd.drop(0.45), q.cry('foe', 'gasp'))],
-      [LANDS - 12, (q) => q.cry('foe', 'scream')],
+      [46, (q) => (q.snd.whistle(), q.cry('foe', 'gasp'))],
+      [52, (q) => q.snd.drop(0.45)],
+      [LANDS - 18, (q) => q.cry('foe', 'scream')],
       [
         LANDS,
         (q) => {
@@ -325,6 +325,14 @@ const bedtime: Cut = {
         },
       ],
       [96, (q) => q.snd.hush(0.6)],
+      [
+        HOPS[0] - 18,
+        (q) =>
+          q.snd.play([
+            ['whoosh', 0.6],
+            ['cloth', 0.5],
+          ]),
+      ],
       ...times(HOPS, (q, i) => {
         const x = q.foe.j.hip.x;
         q.blow(
@@ -526,7 +534,7 @@ const sleepingBag: Cut = {
           q.cry('foe', 'grunt');
         },
       ],
-      [ZIP[0] - 4, (q) => (q.snd.hush(0.7), q.cry('foe', 'gasp'))],
+      [ZIP[0] - 10, (q) => (q.snd.hush(0.7), q.cry('foe', 'gasp'))],
       ...times([54, 60, 66, 72, 78, 84, 90], (q, i) => {
         // one tooth at a time
         const at = between(q.foe.j.chest, q.foe.j.hip, i / 6);
@@ -782,7 +790,7 @@ export const cuts: Cuts = () => ({
             )[i],
             i === 1 ? q.gut : q.foe.j.head,
           );
-          q.cry('foe', (['grunt', 'yell', 'choke'] as const)[i]);
+          if (i !== 1) q.cry('foe', i ? 'choke' : 'yell');
           if (i === 1) q.hang();
         }),
         ...times([98, 103, 108, 113, 118], (q, i) =>
