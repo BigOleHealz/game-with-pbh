@@ -92,6 +92,7 @@ export class Sheet {
     );
     this.mesh.renderOrder = order;
     this.mesh.frustumCulled = false;
+    this.mesh.userData.still = true;
   }
   resize(w: number, h: number) {
     this.canvas.width = w;

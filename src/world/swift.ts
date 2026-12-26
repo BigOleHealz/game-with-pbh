@@ -24,6 +24,8 @@ import {
 const LONGEST = 0.13;
 /** World units, on screen, that something has to cross in a step before it is worth a streak. */
 const WORTH = 7;
+/** How much of a step this picture shows. The streak is as long as for all of it. */
+const part = { value: 1 };
 const ACROSS = 320,
   DOWN = 180;
 
@@ -32,7 +34,7 @@ const ACROSS = 320,
  *  bones as they were. */
 export const swiftMaterial = (wasBones: IUniform<Texture | null>, neck: number) =>
   new ShaderMaterial({
-    uniforms: { wasBones, neck: { value: neck } },
+    uniforms: { wasBones, part, neck: { value: neck } },
     vertexShader: /* glsl */ `
       #include <common>
       #include <skinning_pars_vertex>
@@ -57,10 +59,11 @@ export const swiftMaterial = (wasBones: IUniform<Texture | null>, neck: number) 
         vMuch = position.y > neck ? .4 : 1.; // a face should be seen
       }`,
     fragmentShader: /* glsl */ `
+      uniform float part;
       varying vec4 vNow, vWas;
       varying float vMuch;
       void main() {
-        vec2 v = (vNow.xy / vNow.w - vWas.xy / vWas.w) * .5;
+        vec2 v = (vNow.xy / vNow.w - vWas.xy / vWas.w) * .5 / part;
         float far = length(v * vec2(16. / 9., 1.));
         // a fist streaks, but the body behind it only softens
         float much = .85 * vMuch * smoothstep(.0, .09, far);
@@ -115,8 +118,15 @@ export class Swift {
   }
 
   /** Returns whether there is anything to blur. `cast` has each body, and how far its fastest part went in the last step.
-   *  `zoom` is how large a world unit is. */
-  draw(gl: WebGLRenderer, eye: PerspectiveCamera, zoom: number, cast: { body: Object3D; fast: number }[]) {
+   *  `zoom` is how large a world unit is, and `k` how much of the step this picture shows. */
+  draw(
+    gl: WebGLRenderer,
+    eye: PerspectiveCamera,
+    zoom: number,
+    cast: { body: Object3D; fast: number }[],
+    k = 1,
+  ) {
+    part.value = k;
     const some = cast.filter(({ fast }) => fast * zoom > WORTH);
     if (!some.length) return false;
     // the others are there to stand in the way

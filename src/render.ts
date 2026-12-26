@@ -156,8 +156,8 @@ function staged(game: Game, r: Reel | null): [cut: Pick<Show, 'draw' | 'set'>, p
     ]);
 }
 
-/** Draw one frame: world, characters, post effects, then the HUD or menu on top. */
-export function render(game: Game) {
+/** Get everything ready for the pictures of one tick: the world and the characters, and the HUD or menu on top. */
+export function arrange(game: Game) {
   const { cam, world, fx, sim: s } = game,
     felt = { full: 1, reduced: 0.4, off: 0 }[settings.shake],
     sh = cam.shake * felt;
@@ -197,7 +197,7 @@ export function render(game: Game) {
   world.bleed(fx, game.scale * cam.z, !game.xray);
   game.p.lens = fx.lens;
   game.p.curtain = game.screen === 'fight' ? curtain(s) : null;
-  world.render(
+  world.arrange(
     cam,
     game.p,
     seen.map((i) => ({ i, flat: s.f[i].flat && s.f[i].st === 'dead' })),

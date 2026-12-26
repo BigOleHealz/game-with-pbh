@@ -36,6 +36,7 @@ import type { CharId } from '../moves.ts';
 import { Post, type PostState } from '../post.ts';
 import { TRIPS } from '../trips.ts';
 import type { Stage } from '../stage.ts';
+import { Between } from './between.ts';
 import { insideSample } from './inside.ts';
 import { screen } from './screen.ts';
 import { Pools, Splashes } from './blood.ts';
@@ -101,6 +102,13 @@ export class World {
   private turn = 0;
   private drawnFrom = [0, 1].map(() => ({ at: new Vector3(1e9), way: new Quaternion() }));
   private cast: { view: FighterView; body: FighterBody }[] = [];
+  /** Where everything was a tick ago. */
+  private between = new Between();
+  /** The camera of this picture. */
+  private lens = new Camera().eye;
+  /** What `draw` needs from the last tick, and what this picture has been drawn with. */
+  private now = { x: 0, wasX: 0, time: 0, wasTime: 0, joined: false, fresh: false, zoom: 1 };
+  private running: { body: Object3D; fast: number }[] = [];
   private gore = new GoreView(this.shared);
   /** What the fighters have sent at each other. */
   readonly shots = new Shots(this.shared);
@@ -185,6 +193,9 @@ export class World {
     this.dome.renderOrder = 0.9; // last of all solid things, so that it is only worked out where it shows
     scene.add(this.dome, eye, eye.target, key, key.target, this.ambient);
     scene.add(this.hit, this.front.mesh, this.props.root, this.gore.object, this.shots.root);
+    // these go along with the camera
+    for (const o of [this.dome, eye, eye.target, key, key.target, this.hit]) o.userData.still = true;
+    scene.matrixWorldAutoUpdate = false; // see `prepare` and `Between`
   }
 
   /** Soft light and glints from all around, so that nothing looks like it is in a void. */
@@ -216,6 +227,7 @@ export class World {
     if (this.stage) this.scene.remove(this.stage.root);
     this.stage = stage;
     this.redraw();
+    this.now.joined = false;
     // after the blood and the fighters, so that what they cover is never worked out
     stage.root.traverse((o) => {
       const { material: m } = o as Mesh;
@@ -281,6 +293,7 @@ export class World {
     // and once for real, since the graphics card only finishes a shader when something is drawn with it
     swapped(() => {
       scene.add(root);
+      scene.updateMatrixWorld();
       this.shadows(eye);
       gl.setRenderTarget(this.pic);
       gl.render(scene, eye);
@@ -362,6 +375,7 @@ export class World {
       });
     // hands over all shaders at once, so that they are prepared side by side
     this.gl.compile(this.scene, eye);
+    this.scene.updateMatrixWorld();
     // shadows have shaders of their own, which depend on where they are drawn from
     this.shadows(eye);
     this.gl.setRenderTarget(this.pic);
@@ -399,8 +413,7 @@ export class World {
    *  has of it and fetch it again, which takes about 2 ms. three.js only draws shadows as part of a picture, so this
    *  asks for a picture of nothing. */
   private shadows(lens: PerspectiveCamera) {
-    const { gl, scene } = this;
-    scene.updateMatrixWorld();
+    const { gl } = this;
     for (const { body } of this.cast) body.casting(true);
     this.gore.detail(false);
     gl.shadowMap.needsUpdate = true;
@@ -436,12 +449,12 @@ export class World {
     for (const { body } of this.cast) body.soak(this.gl);
   }
 
-  /** `seen` lists the fighters who show. `flat` ones have been squashed onto the floor. */
-  render(cam: Camera, p: PostState, seen: { i: number; flat: boolean }[], px: number) {
-    const { gl, scene, shared, eye, key } = this,
-      { eye: lens } = cam,
+  /** Put everything where this tick has it. `seen` lists the fighters who show. `flat` ones have been squashed onto the
+   *  floor. */
+  arrange(cam: Camera, p: PostState, seen: { i: number; flat: boolean }[], px: number) {
+    const { scene, shared, eye, key, now } = this,
       stage = this.stage!;
-    shared.time.value = p.time;
+    this.between.settle();
     shared.spill.value = p.spill;
     // the haze belongs to the arena, and goes with it
     shared.gone.value = p.gone;
@@ -449,9 +462,6 @@ export class World {
     if (p.world) shared.edge.value.fromArray(TRIPS[p.world].edge);
     shared.fogDensity.value = stage.art.fog.density * (1 - p.gone);
     (scene.fog as FogExp2).density = shared.fogDensity.value;
-    shared.skyMid.value
-      .copy(lens.position)
-      .add(new Vector3(0, stage.art.skyHeight / 1.539, -1).multiplyScalar(6000));
     for (const { body } of this.cast) body.object.visible = false;
     shared.loom.value.z = 0;
     seen.forEach(({ i, flat }) => {
@@ -469,10 +479,6 @@ export class World {
         body.object.visible = body.served(px * cam.z);
         shared.feet.value[i].y = 0;
       }
-    eye.target.position.set(cam.x, 0, 0);
-    eye.position.copy(EYE).add(eye.target.position);
-    key.target.position.set(cam.x, 150, 0);
-    key.position.copy(KEY).add(key.target.position);
     // it is out once it can't be seen any more
     this.hit.intensity = this.hit.intensity > 1 ? this.hit.intensity * 0.8 : 0;
     const dim = 1 - p.cine * 1.1;
@@ -484,15 +490,50 @@ export class World {
     eye.color.set(stage.art.light.back[0]).lerp(own, p.wash * 0.85);
     scene.environmentIntensity = 0.42 * dim * (1 + p.show * 1.1);
     for (const m of shared.scenery) m.envMapIntensity = 0.75 * dim;
-    this.dome.position.copy(lens.position);
-
+    this.running = seen.flatMap(({ i }) => this.cast[i].body.swift);
     // the sky and the reflection take turns, since both know where they were seen from. A cut needs both.
     this.turn = 1 - this.turn;
+    scene.updateMatrixWorld();
+    Object.assign(now, { wasX: now.x, x: cam.x, wasTime: now.time, time: p.time, fresh: true });
+    now.zoom = px * cam.z;
+    now.joined = this.between.keep(scene, cam.eye);
+  }
+
+  /** The rules are about to go on, from where they left everything. */
+  settle() {
+    this.between.settle();
+  }
+
+  /** Draw a picture that is `k` of the way from the last tick to this one. Returns how far it is really, which is all
+   *  the way if there is nothing to join up. */
+  draw(p: PostState, k = 1): number {
+    const { gl, scene, shared, eye, key, lens, now, dome } = this,
+      { fresh } = now,
+      stage = this.stage!;
+    if (!now.joined) k = 1;
+    now.fresh = false;
+    this.between.put(k, lens);
+    const x = now.wasX + (now.x - now.wasX) * k;
+    shared.time.value = now.wasTime + (now.time - now.wasTime) * k;
+    shared.skyMid.value
+      .copy(lens.position)
+      .add(new Vector3(0, stage.art.skyHeight / 1.539, -1).multiplyScalar(6000));
+    eye.target.position.set(x, 0, 0);
+    eye.position.copy(EYE).add(eye.target.position);
+    key.target.position.set(x, 150, 0);
+    key.position.copy(KEY).add(key.target.position);
+    dome.position.copy(lens.position);
+    for (const o of [eye, eye.target, key, key.target, dome]) o.updateMatrixWorld();
+
     // the reflection costs more than the sky, so what is dark under things is redrawn along with the sky
-    this.contact.aim(cam.x, !this.turn);
+    this.contact.aim(x, fresh && !this.turn);
     this.shadows(lens);
     this.drawnFrom.forEach((was, i) => {
-      if (i !== this.turn && was.at.distanceTo(lens.position) < 60 && was.way.angleTo(lens.quaternion) < 0.05)
+      if (
+        !(fresh && i === this.turn) &&
+        was.at.distanceTo(lens.position) < 60 &&
+        was.way.angleTo(lens.quaternion) < 0.05
+      )
         return;
       was.at.copy(lens.position);
       was.way.copy(lens.quaternion);
@@ -501,13 +542,9 @@ export class World {
     });
     gl.setRenderTarget(this.pic);
     gl.render(scene, lens);
-    const blur = this.swift.draw(
-      gl,
-      lens,
-      px * cam.z,
-      seen.flatMap(({ i }) => this.cast[i].body.swift),
-    );
-    this.post.render(this.pic.texture as Texture, p, blur ? this.swift : null);
+    const blur = this.swift.draw(gl, lens, now.zoom, this.running, k);
+    this.post.render(this.pic.texture as Texture, p, blur ? this.swift : null, k === 1);
+    return k;
   }
 
   /** Draw the scene from below the floor, looking up, as the floor mirrors it. */

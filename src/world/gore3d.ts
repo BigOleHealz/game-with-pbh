@@ -30,6 +30,7 @@ import {
 import { MAX_DROPS, MAX_STRANDS, type Fx, type Strand } from '../fx.ts';
 import { KINDS, MAX_PIECES, MAX_ROPES, SLEEP, type Piece, type Rope } from '../gore.ts';
 import { shown, type Cord } from '../shown.ts';
+import { MOVES } from './between.ts';
 import { flesh, heldFlesh, TISSUE, type Tissue } from './flesh.ts';
 import { rand, see, type Shared } from './materials.ts';
 import { organs, type Organ } from './organs.ts';
@@ -82,6 +83,7 @@ class Tubes {
       colour = new Float32Array(n * 3),
       index: number[] = [];
     this.at = new BufferAttribute(new Float32Array(n * 3), 3).setUsage(DynamicDrawUsage);
+    this.at.name = MOVES;
     this.normal = new BufferAttribute(new Float32Array(n * 3), 3).setUsage(DynamicDrawUsage);
     for (let t = 0, v = 0; t < count; t++)
       for (let i = 0; i < rings; i++) {
@@ -328,6 +330,7 @@ export class GoreView {
       MAX_DROPS,
     );
     this.drops.instanceMatrix.setUsage(DynamicDrawUsage);
+    this.drops.userData.from = new Int32Array(MAX_DROPS);
 
     // an octagon around each puff, since many of them overlap and the corners of a square would be empty
     const puff = new CircleGeometry(1 / Math.cos(Math.PI / 8), 8),
@@ -660,7 +663,12 @@ export class GoreView {
     this.strands.trim();
   }
 
+  /** Which place in the list each drop had the last time. They move up as others land. */
+  private was = new Map<Fx['drops'][number], number>();
   private drawDrops({ drops }: Fx) {
+    const from = this.drops.userData.from as Int32Array;
+    drops.forEach((d, i) => (from[i] = this.was.get(d) ?? -1));
+    this.was = new Map(drops.map((d, i) => [d, i]));
     drops.forEach((d, i) => {
       const v = Math.hypot(d.vx, d.vy, d.vz) || 1,
         r = d.r * DROP,
