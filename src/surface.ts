@@ -147,6 +147,16 @@ export const rich = {
       skin = part >= LID ? 1.0 : 0.0; hair = weave = fuzz = 0.0; shut = part >= LID ? max(orm.r, .75) : part == EYE ? .3 : .0;
       orm = vec3(1.0, part >= LID ? clamp(orm.g, .45, .95) : .2, 0.0);
     }
+    #ifdef BOXERS
+    if ((part == UNDER || part == 0) && vRest.y < BOXERS && vRest.y > -.14 && abs(vRest.x) < .22
+      && max(skin - .5, grey(diffuseColor.rgb) - .1) > 0.0) {
+      // underwear, with an elastic band around the top. Where the trousers were cut from the skin, a pale line is left
+      float band = step(BOXERS - .024, vRest.y), ribs = 1.0 - smoothstep(.9, 2.4, fwidth(vRest.y * 2000.0));
+      skin = fuzz = 0.0; weave = 1.0;
+      orm = vec3(.8, .85, 0.0); shut = .8;
+      diffuseColor.rgb = mix(vec3(.012, .012, .014), vec3(.07, .068, .07) * (1.0 + .5 * cos(vRest.y * 2000.0) * ribs), band);
+    }
+    #endif
     bump = vec3(0);
     if (hair > .5) {
       if (part >= STRAND) {

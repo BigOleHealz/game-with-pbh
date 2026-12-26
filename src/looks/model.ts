@@ -25,6 +25,8 @@ export interface ModelLook {
   hair?: 'short' | 'under a hat';
   /** No shoes, only socks, which reach up to this height, in model units. */
   socks?: number;
+  /** Boxers, up to this height, where the clothes let the body show at the waist. */
+  boxers?: number;
   /** The foot of a tuft that the scan left standing off the head like a horn, in model units. It is laid down. */
   horn?: readonly [number, number, number];
   /** The second player's clothes, trimmings, seams and hair each get a colour of their own. */
