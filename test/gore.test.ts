@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Object3D, Vector3 } from 'three';
+import { Vector3 } from 'three';
 import { Fx, MAX_DROPS, type Drop } from '../src/fx.ts';
 import { DEPTH, Gore, INNARDS, KINDS, MAX_PIECES, MAX_ROPES } from '../src/gore.ts';
+import type { Part } from '../src/world/ragdoll.ts';
 
 const make = () => {
   const stains: { x: number; z: number }[] = [],
@@ -62,10 +63,10 @@ test('gore is capped, and what makes room leaves a stain', () => {
 test('a new round leaves the innards but clears the bodies, a new match clears it all', () => {
   const { gore, run } = make();
   gore.spill(0, -100, 1, 5, 1);
-  gore.add('body', 0, -100, 0, 0, { shape: new Object3D() });
   gore.rope(0, -100, 12, 1, 1);
   gore.hang(1, () => ({ x: 0, y: -140 }));
   run(300);
+  gore.add('body', 0, -100, 0, 0, { part: {} as Part });
   gore.clear(false);
   assert.equal(gore.pieces.length, 5);
   assert.equal(gore.ropes.length, 1);

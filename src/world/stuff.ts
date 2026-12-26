@@ -302,7 +302,7 @@ export const LAMPS = /* glsl */ `
       #pragma unroll_loop_start
       for (int i = 0; i < NUM_POINT_LIGHTS; i++) {
         to = pointLights[i].position - geometryPosition; dd = dot(to, to); k = dd / pow2(pointLights[i].distance);
-        if (k < 1.) {
+        if (k < 1. && dot(pointLights[i].color, vec3(1.)) > 0.) {
           to *= inversesqrt(dd); dd = saturate(dot(normal, to)) * pow(dd, -.5 * pointLights[i].decay) * pow2(1. - k * k);
           lit += pointLights[i].color * dd;
           #ifdef SOFT

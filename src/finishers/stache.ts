@@ -19,7 +19,7 @@ import {
   snaps,
 } from '../ultimates/show.ts';
 import type { Cuts } from './index.ts';
-import { erupt, give, guts, neck, organ, sinew, ramp, severed, stump, thump, times } from './kit.ts';
+import { erupt, give, guts, neck, organ, sinew, ramp, severed, thump, times } from './kit.ts';
 
 const FIST = 28,
   TUGS = [44, 54, 63, 71, 78],
@@ -738,7 +738,6 @@ const speedBag: Cut = {
   },
   draw(c, { own, foe, n, dir }) {
     if (n < PLUG || n >= BANG) return;
-    stump(c, foe);
     const at = zoomies(n, own, foe, dir),
       left = ramp(n, PLUG, LANDS),
       up = ramp(n, PICKS - 12, PICKS + 6),

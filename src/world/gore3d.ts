@@ -56,6 +56,8 @@ class Tubes {
   private sides: number;
   private at: BufferAttribute;
   private normal: BufferAttribute;
+  /** Which of them there is something to see of. */
+  private full: boolean[];
 
   constructor(
     count: number,
@@ -68,6 +70,7 @@ class Tubes {
   ) {
     this.rings = rings;
     this.sides = sides;
+    this.full = Array(count).fill(false);
     const row = sides + 1,
       n = count * rings * row,
       g = new BufferGeometry(),
@@ -98,6 +101,7 @@ class Tubes {
 
   /** Lay tube `t` through n places. `line` has x, y, z and thickness for each. */
   lay(t: number, line: Float32Array, n: number) {
+    this.full[t] = true;
     const { rings, sides } = this,
       row = sides + 1,
       P = this.at.array as Float32Array,
@@ -153,11 +157,19 @@ class Tubes {
     this.at.needsUpdate = this.normal.needsUpdate = true;
   }
   hide(t: number) {
+    if (!this.full[t]) return;
+    this.full[t] = false;
     const size = this.rings * (this.sides + 1) * 3,
       from = t * size;
     (this.at.array as Float32Array).fill(0, from, from + size);
     this.at.addUpdateRange(from, size);
     this.at.needsUpdate = true;
+  }
+  /** Leave out the empty ones after the last that shows. Call it once all are laid for this frame. */
+  trim() {
+    const last = this.full.lastIndexOf(true);
+    this.mesh.visible = last >= 0;
+    this.mesh.geometry.setDrawRange(0, (last + 1) * (this.rings - 1) * this.sides * 6);
   }
 }
 const COS: Record<number, number[]> = {},
@@ -193,7 +205,6 @@ export class GoreView {
   /** Which place in the batch each piece has, for as long as it exists. */
   private slots = new Map<Piece, number>();
   private free: number[] = [];
-  private shapes = new Set<NonNullable<Piece['shape']>>();
   /** Parts of 3D fighters, by the body that they came from. */
   private bodies = new Map<Remains, Set<Part>>();
   /** Whether those are drawn with all of their triangles. */
@@ -358,6 +369,7 @@ export class GoreView {
         else this.cords.hide(t);
       }
     }
+    this.cords.trim();
   }
   /** A smooth line through the places of a cord. */
   private thread({ p, r, meat }: Cord, seed: number) {
@@ -419,20 +431,8 @@ export class GoreView {
         this.free.push(slot);
         this.slots.delete(p);
       }
-    const kept = new Set<object>();
     for (const p of pieces) {
       if (p.part) continue;
-      if (p.shape) {
-        kept.add(p.shape);
-        if (!this.shapes.has(p.shape)) {
-          this.shapes.add(p.shape);
-          this.object.add(p.shape);
-        }
-        p.shape.position.set(p.x, -p.y, p.z);
-        p.shape.quaternion.copy(p.turn);
-        p.shape.scale.setScalar(p.s);
-        continue;
-      }
       let slot = this.slots.get(p),
         fresh = changed;
       if (slot === undefined) {
@@ -448,22 +448,6 @@ export class GoreView {
       M.premultiply(SQUASH.makeScale(wide, 1 - p.sq, wide));
       M.setPosition(p.x, -p.y - KINDS[p.kind].r * p.s * p.sq, p.z);
       this.pieces.setMatrixAt(slot, M);
-    }
-    const worn = new Set<unknown>();
-    for (const s of this.shapes) if (kept.has(s)) s.traverse((o) => worn.add((o as Mesh).material));
-    for (const s of this.shapes) {
-      if (kept.has(s)) continue;
-      this.shapes.delete(s);
-      this.object.remove(s);
-      s.traverse((o) => {
-        const m = o as Mesh<BufferGeometry, MeshStandardMaterial>;
-        if (!m.isMesh) return;
-        m.geometry.dispose();
-        // some are everyone's, or still worn by other parts of the same body
-        if (m.material === (flesh as Material) || worn.has(m.material)) return;
-        m.material.map?.dispose();
-        m.material.dispose();
-      });
     }
   }
 
@@ -481,6 +465,7 @@ export class GoreView {
       if (i < 0) laid[(i = laid.indexOf(null))] = r;
       this.ropes.lay(i, this.line, this.coil(r));
     }
+    this.ropes.trim();
   }
   /** The line of a rope with its loops added: they pull straight as it stretches. */
   private coil(r: Rope): number {
@@ -572,6 +557,7 @@ export class GoreView {
       line[3] = line[o - 1] = 0;
       this.strands.lay(i, line, o / 4);
     }
+    this.strands.trim();
   }
 
   private drawDrops({ drops }: Fx) {

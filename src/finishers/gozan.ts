@@ -7,7 +7,7 @@ import type { Encore, Fatality } from '../moves.ts';
 import { CROUCH, wrestle, type Pose } from '../poses.ts';
 import type { Expr } from '../acting.ts';
 import { between, build, FLOORED, LIMP, palm, type Cut, snaps } from '../ultimates/show.ts';
-import { backbone, erupt, give, neck, ramp, severed, stump, thump, times, type Cues } from './kit.ts';
+import { backbone, erupt, give, neck, ramp, severed, thump, times, type Cues } from './kit.ts';
 import type { Layer } from '../audio.ts';
 import type { Placed } from '../world/props.ts';
 import type { Cuts } from './index.ts';
@@ -367,37 +367,24 @@ const backboneCut = (P: Record<string, Pose>): Cut => {
     },
     draw(c, { own, foe, n, t }) {
       if (n < RIP) return;
-      stump(c, foe);
       const { h1, e1 } = own.j,
         whip = n > CRACK - 6 && n < CRACK + 18,
         out = Math.atan2(h1.x - e1.x, h1.y - e1.y),
         swing = Math.sin(t * 0.11) * (0.05 + 0.12 * (1 - ramp(n, RIP, 150))),
         hand = { x: h1.x, y: h1.y - 4 };
-      if (foe.look.actor) {
-        // held up by the hair, with all of it hanging from there
-        const itchy = n > 254 && n < 302;
-        if (itchy) {
-          // down his back, and up again
-          const back = { x: hand.x - own.face * 6, y: hand.y - 8, z: -34 };
-          backbone(c, back, -own.face * 0.12, 13, own.face * 0.02 * Math.sin(n * 0.45), 0.95);
-          severed(c, foe, { ...hand, y: hand.y - 34, z: 6 }, own.face * 0.3, 1.02, own.face);
-          return;
-        }
-        const a = whip ? out : swing * 1.5,
-          down = (d: number) => ({ x: hand.x + Math.sin(a) * d, y: hand.y + Math.cos(a) * d, z: 58 });
-        backbone(
-          c,
-          down(74),
-          a,
-          whip ? 19 : 14,
-          whip ? own.face * 0.05 * Math.sin((n - CRACK) * 0.5) : swing,
-        );
-        severed(c, foe, down(34), -a, 1.02, -own.face);
+      // held up by the hair, with all of it hanging from there
+      const itchy = n > 254 && n < 302;
+      if (itchy) {
+        // down his back, and up again
+        const back = { x: hand.x - own.face * 6, y: hand.y - 8, z: -34 };
+        backbone(c, back, -own.face * 0.12, 13, own.face * 0.02 * Math.sin(n * 0.45), 0.95);
+        severed(c, foe, { ...hand, y: hand.y - 34, z: 6 }, own.face * 0.3, 1.02, own.face);
         return;
       }
-      if (whip) backbone(c, hand, out, 21, own.face * 0.05 * Math.sin((n - CRACK) * 0.5), 1.05);
-      else backbone(c, { x: hand.x, y: hand.y + 34 }, swing * 2, 15, swing);
-      severed(c, foe, { x: hand.x, y: hand.y + (whip ? 0 : 12) }, whip ? 0.4 : swing * 1.5, 1.02, -own.face);
+      const a = whip ? out : swing * 1.5,
+        down = (d: number) => ({ x: hand.x + Math.sin(a) * d, y: hand.y + Math.cos(a) * d, z: 58 });
+      backbone(c, down(74), a, whip ? 19 : 14, whip ? own.face * 0.05 * Math.sin((n - CRACK) * 0.5) : swing);
+      severed(c, foe, down(34), -a, 1.02, -own.face);
     },
   };
   void P;
