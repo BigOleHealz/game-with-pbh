@@ -29,17 +29,18 @@ import { GROW, type Hazard, type StageObject, type Wall } from './arena.ts';
 import type { Backdrop, Feast, Prop, Scenery } from './backdrops.ts';
 import { halves, PRIZE as P } from './finishers/carnival.ts';
 import {
-  arms,
   brass,
   candy,
   glove,
   gutDog,
+  FACES,
   HEADS,
   mallet,
   range,
-  regular,
   spring,
+  sleeves,
   striped,
+  suit,
   talon,
   tub,
   winch,
@@ -155,14 +156,18 @@ function crowd(s: Shared) {
       ),
     ).flat(),
     N = seats.length,
-    m = remote(s),
-    bodies = flock(regular(8), m, N),
-    hands = flock(arms(8), m, N),
-    heads = range(N, (i) => ({ kind: Math.floor(r(i + 60) * 3), from: i, to: i })),
-    kinds = HEADS.map((make, k) => flock(make(8.4), m, heads.filter((h) => h.kind === k).length));
+    m = s.once('fans', () => {
+      const m = stuff(s, {}, { far: true, wear: -0.3 });
+      m.color.set('#c8b2c2'); // darker than the fighters
+      return m;
+    }),
+    bodies = flock(suit(), m, N),
+    hands = flock(sleeves(), m, N),
+    heads = range(N, (i) => ({ kind: Math.floor(r(i + 60) * FACES.length), from: i, to: i })),
+    kinds = FACES.map((make, k) => flock(make(), m, heads.filter((h) => h.kind === k).length));
   seats.forEach((_, i) => {
     const c = new Color(DYES[Math.floor(r(i * 3 + 7) * DYES.length)]);
-    c.multiplyScalar(0.62);
+    c.multiplyScalar(0.8);
     bodies.setColorAt(i, c);
     hands.setColorAt(i, c.clone().lerp(new Color('#ffffff'), 0.25));
   });
@@ -195,13 +200,15 @@ function crowd(s: Shared) {
         a.compose(pos.set(c.x, c.y + jump(i), c.z), q, size);
         bodies.setMatrixAt(i, a);
         // hands in the lap, or up
-        const up = smooth(joy * 1.7),
+        // a wave goes round the stands long after everybody has clapped
+        const wave = smooth(Math.sin(t * 0.045 - c.x * 0.0022) * 6 - 5) * smooth(joy * 5),
+          up = Math.max(smooth(joy * 1.7), wave),
           clap = Math.sin(t * 0.32 + c.beat) * (0.12 + joy * 0.25);
         q.setFromEuler(e.set((1 - up) * 2.2 + clap, turn(i), lean(i)));
         a.compose(pos.set(c.x, c.y + jump(i) + 42 * c.k, c.z + 4), q, size);
         hands.setMatrixAt(i, a);
       });
-      const used = [0, 0, 0];
+      const used = kinds.map(() => 0);
       heads.forEach((h, i) => {
         const from = seats[h.from],
           to = seats[h.to],
@@ -323,8 +330,8 @@ function carousel(s: Shared) {
   // riders have stopped complaining
   const horses = flock(farHorse(s), m, N),
     poles = flock(brass(-80, 190), m, N),
-    riders = flock(regular(9), m, N),
-    faces = flock(HEADS[1](9), m, N),
+    riders = flock(suit(), m, N),
+    faces = flock(FACES[1](), m, N),
     rim = bulbs(
       range(42, (i) => v3(Math.cos((i / 42) * TAU) * 372, 330, Math.sin((i / 42) * TAU) * 372)),
       8,
@@ -429,7 +436,7 @@ function wheel(s: Shared) {
       ),
       ...both((q) => of(box(5, 60, 5).translate(q * 50, -30, 0), 'iron', IRON)),
       // someone who has been up there a while
-      HEADS[1](7).translate(-14, -66, 0),
+      FACES[1]().translate(-14, -66, 0),
     ]),
     remote(s),
     N,
@@ -570,7 +577,7 @@ function coaster(s: Shared) {
   };
 }
 const copyRider = (q: number) =>
-  join([regular(8), arms(7).translate(0, 42, 0)])
+  join([suit(), sleeves().translate(0, 42, 0)])
     .scale(0.8, 0.8, 0.8)
     .rotateY(Math.PI / 2)
     .translate(q * 24, 48, 0);
