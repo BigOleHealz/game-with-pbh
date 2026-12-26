@@ -1,8 +1,23 @@
 // WHITE FUNERAL. She is everywhere at once, and nothing seems to happen. Then she puts the sword away.
+// If that is the end of them, they stay standing in slices, and she plays daruma otoshi: knock them out from under the
+// head one by one, and don't let it fall over.
 import type { MoveId, Ultra } from '../moves.ts';
 import type { Atk, Pose } from '../poses.ts';
 import type { Layer } from '../audio.ts';
+import type { Placed } from '../world/props.ts';
+import { ramp, severed, times } from '../finishers/kit.ts';
+import { settle, Stack } from '../finishers/stack.ts';
 import { between, build, flurry, LIMP, type Show } from './show.ts';
+
+/** Where the head is, once it is all there is, and how far over. */
+function lone(n: number, dir: number, mark: number) {
+  const k = ramp(n, TOPPLE, TOPPLE + 10),
+    // a wobble as it lands, and another when it is hit on the head
+    rock = (at: number, by: number) =>
+      n < at ? 0 : Math.sin((n - at) * 0.55) * by * Math.exp(-(n - at) * 0.1),
+    rot = (rock(LAST + 7, 0.3) + rock(FLOWER, 0.16)) * dir - dir * 1.45 * k * k;
+  return { at: { x: mark - dir * 34 * k * k, y: -46 - 22 * k }, rot };
+}
 
 /** Where she appears before each cut, and the frame. */
 const CUTS: [at: number, x: number, y: number][] = [
@@ -17,6 +32,21 @@ const CUTS: [at: number, x: number, y: number][] = [
 /** The angle each cut leaves behind, and how high on the body. */
 const LINES = [0.12, -0.5, 0.62, -0.95, 0.3, -0.18, 0.85, -0.7];
 const CLICK = 118;
+
+const KILL = 44,
+  /** The slices come down on the floor, in a neat pile. */
+  DOWN = 72,
+  /** She comes round to this side of it. */
+  COMES = 88,
+  /** When each slice is knocked out, faster and faster. */
+  KNOCKS = [112, 128, 141, 151, 159, 166, 172, 178],
+  LAST = KNOCKS[KNOCKS.length - 1],
+  FLOWER = 222,
+  HOME = 262,
+  TOPPLE = 268,
+  SIDE = 158;
+let stack: Stack | null = null;
+const since = (n: number) => (row: number) => n - (KNOCKS[row] ?? 1e9);
 
 export const ultra: Ultra = {
   name: 'WHITE FUNERAL',
@@ -53,20 +83,31 @@ export const ultra: Ultra = {
   ],
   end: { at: CLICK + 4, dmg: 16, y: -240, gore: 7, kind: 'slash', vx: 6, vy: -15 },
   fatal: {
-    own: [{ at: 0, x: 235, away: true }],
+    own: [
+      { at: 0, x: 235, away: true },
+      { at: COMES - 1, x: 235, away: true },
+      { at: COMES, x: SIDE, blink: true, behind: true },
+      { at: LAST + 8, x: SIDE, behind: true },
+      { at: LAST + 26, x: 104, behind: true },
+    ],
     foe: [
       { at: 0, x: 0, y: -112 },
       { at: 40, x: 0, y: -128 },
     ],
     hits: [],
-    kill: { at: 44, style: 'cubes', stop: 14 },
-    end: 190,
+    kill: { at: KILL, style: 'cubes', stop: 14 },
+    end: 306,
   },
 };
 
 const kneel: Pose = [40, -14, 20, -28, 44, -10, -44, -70, 70, -16, 0, 262];
 const sheathe: Pose = [6, 10, -30, 20, 70, 96, -14, -14, 14, 0, 0, 236];
 const vigil: Pose = [2, 16, -22, 14, 40, 74, -10, -8, 10, 0, 0, 236];
+
+const wind: Pose = [34, -20, -40, -10, -30, 30, -46, -74, 56, -34, 0, -60],
+  sweep: Pose = [48, -30, 44, 62, 40, 58, -56, -78, 64, -30, 0, 84],
+  stoop: Pose = [56, -20, -20, 10, 44, 62, -52, -84, 34, -40, 0, 240],
+  bow: Pose = [58, 20, -14, 14, 6, 16, -8, -6, 8, -2, 0, 236];
 
 export const show = (A: Record<MoveId, Atk>, P: Record<string, Pose>): Show => ({
   dye: [2.5, 2.7, 2.9],
@@ -198,20 +239,37 @@ export const show = (A: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
   },
   fatal: {
     poses: [
-      [100, vigil, 0.3],
-      [190, P.win, 0.06],
+      [COMES, vigil, 0.3],
+      ...KNOCKS.flatMap((at, i): [number, Pose, number][] => [
+        [at - 2, wind, i ? 0.55 : 0.2],
+        [at + 4, sweep, 1],
+      ]),
+      [LAST + 14, sweep, 0.5],
+      [FLOWER - 14, vigil, 0.15],
+      [FLOWER + 8, stoop, 0.2],
+      [HOME - 24, sheathe, 0.14],
+      [HOME - 2, sheathe, 0.1],
+      [HOME + 4, vigil, 0.5],
+      [400, bow, 0.1],
     ],
-    foe: [[60, [-10, -40, -60, -50, 64, 54, 6, -10, -8, -20, 0, 10], 0.1]],
+    // up straight, or it is no use as a pile
+    foe: [[90, [0, -6, -46, -40, 50, 44, 3, 0, -3, 0, 0, 0], 0.12]],
     foeFaces: [
       [12, null],
-      [44, 'terror'],
+      [LAST + 24, 'terror'],
+      [FLOWER, 'cool'],
+      [FLOWER + 18, 'terror'],
+      [400, 'cool'],
     ],
     faces: [
-      [116, 'cool'],
-      [190, 'smug'],
+      [COMES + 6, 'cool'],
+      [LAST + 6, 'strain'],
+      [400, 'smug'],
     ],
-    // still in its scabbard, until there is nobody left to put it away for
-    sheathe: [[-2, -1, 118]],
+    sheathe: [
+      [-2, -1, COMES + 6],
+      [FLOWER + 14, HOME],
+    ],
     shots: [
       { at: 0, zoom: 1.5, orbit: 0.3, on: 1, h: 270, rise: -60, ease: 0.06 },
       // their eyes go from one cut to the next
@@ -236,10 +294,10 @@ export const show = (A: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
         cut: true,
         to: { orbit: 0.1, zoom: 1.25 },
       },
-      { at: 43, zoom: 0.98, orbit: 0.1, on: 0.6, h: 215, cut: true, ease: 0.2 },
+      { at: 43, zoom: 1.2, orbit: 0.1, on: 0.7, h: 215, cut: true, ease: 0.2, to: { zoom: 1.35 } },
       // she doesn't look round
       {
-        at: 78,
+        at: 74,
         zoom: 3.3,
         orbit: 0.35,
         on: 0,
@@ -250,19 +308,53 @@ export const show = (A: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
         to: { orbit: 0.15 },
       },
       {
-        at: 116,
-        zoom: 1.4,
-        orbit: -0.3,
-        on: 0.2,
-        h: 200,
-        rise: -120,
+        at: COMES,
+        zoom: 1.35,
+        orbit: -0.2,
+        on: 0.7,
+        h: 190,
         cut: true,
-        to: { orbit: 0.2, zoom: 1.2 },
+        ease: 0.4,
+        to: { zoom: 1.5, orbit: -0.05 },
+      },
+      {
+        at: KNOCKS[1] - 6,
+        zoom: 1.7,
+        orbit: 0.35,
+        on: 0.85,
+        h: 110,
+        rise: -60,
+        cut: true,
+        ease: 0.4,
+        to: { orbit: 0.2 },
+      },
+      {
+        at: KNOCKS[3] - 4,
+        zoom: 1.4,
+        orbit: -0.25,
+        on: 0.7,
+        h: 150,
+        cut: true,
+        ease: 0.4,
+        to: { zoom: 1.75, h: 110 },
+      },
+      { at: LAST + 8, zoom: 3.2, orbit: 0.15, on: 1, h: 46, cut: true, ease: 0.5, to: { zoom: 3.5 } },
+      { at: FLOWER - 16, zoom: 1.9, orbit: -0.3, on: 0.6, h: 130, cut: true, ease: 0.4, to: { zoom: 2.1 } },
+      { at: FLOWER + 14, zoom: 3, orbit: 0.2, on: 1, h: 62, cut: true, ease: 0.5, to: { zoom: 3.2 } },
+      {
+        at: HOME - 12,
+        zoom: 1.6,
+        orbit: 0.1,
+        on: 0.6,
+        h: 150,
+        cut: true,
+        ease: 0.4,
+        to: { zoom: 1.45, orbit: -0.1 },
       },
     ],
     cues: [
       [6, (q) => q.cry('foe', 'gurgle')],
-      build(12, 44),
+      build(12, KILL),
       // the cuts that were already there come open, one after another
       ...[14, 20, 25, 29, 33, 36, 39, 42].map((at, i): Show['fatal']['cues'][0] => [
         at,
@@ -277,7 +369,7 @@ export const show = (A: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
         },
       ]),
       [
-        44,
+        KILL,
         (q) => {
           q.cry('foe', null);
           q.blow('blade', 1, [
@@ -289,11 +381,131 @@ export const show = (A: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
           ]);
         },
       ],
-      [120, (q) => q.snd.play([['drip', 0.6]])],
+      ...times(
+        Array.from({ length: LAST + 8 - KILL }, (_, i) => KILL + 1 + i),
+        (q, i) => {
+          const n = KILL + 1 + i;
+          if (!i) stack = Stack.of(q.fx.gore.pieces, q.foe.j.hip.x);
+          const hit = Math.max(...KNOCKS.filter((at) => at <= n), DOWN);
+          stack?.pose(
+            since(n),
+            stack.foot + settle(n, DOWN - 14, DOWN) * stack.up,
+            3 + 20 * settle(n, DOWN - 14, DOWN) * ramp(n, KILL, KILL + 8),
+            n < hit ? 0 : Math.exp(-(n - hit) * 0.16),
+          );
+        },
+      ),
+      [
+        DOWN,
+        (q) => {
+          q.blow('flesh', 0.5, [
+            ['knock', 1],
+            ['squish', 1, 0.01],
+            ['thud', 0.8],
+            ['knock', 0.6, 0.06],
+          ]);
+          q.fx.splash(q.gut.x, 30, 1.6);
+        },
+      ],
+      [COMES + 1, (q) => q.snd.play([['whoosh', 0.5]])],
+      ...times(KNOCKS, (q, i) => {
+        const at = { x: q.gut.x, y: -34 };
+        stack?.knock(i, -q.dir);
+        q.blow(
+          'bone',
+          0.4 + i * 0.05,
+          [
+            ['whoosh', 0.6],
+            ['knock', 1],
+            [i % 2 ? 'crunch' : 'crack', 0.9, 0.01],
+            [i % 2 ? 'splat' : 'squish', 0.9, 0.03],
+            ['knock', 0.7, 0.1],
+          ],
+          at,
+        );
+        q.fx.blood(at.x, at.y, -q.dir, 30, 1.2, 1.6);
+        q.fx.gore.spill(at.x, at.y, -q.dir, 3, 1.4, ['meat', 'bone', 'strip', 'kidney']);
+        if (i === 0) q.cry('foe', 'yell');
+        if (i === 3) q.cry('foe', 'whimper');
+        if (i === 5) q.cry('foe', 'shriek');
+      }),
+      [
+        LAST + 7,
+        (q) => {
+          stack?.behead(q.fx.gore.pieces);
+          q.cry('foe', null);
+          q.blow(
+            'flesh',
+            0.35,
+            [
+              ['splat', 1],
+              ['knock', 0.8],
+              ['squish', 0.8, 0.04],
+            ],
+            { x: q.gut.x, y: -20 },
+          );
+        },
+      ],
+      [LAST + 20, (q) => q.cry('foe', 'gasp')],
+      [
+        FLOWER,
+        (q) => (
+          q.snd.play([
+            ['stab', 0.6],
+            ['squish', 0.6, 0.02],
+          ]),
+          q.cry('foe', 'grunt'),
+          q.fx.petals(q.gut.x, -90, 24)
+        ),
+      ],
+      [FLOWER + 16, (q) => q.snd.play([['slide', 0.8]])],
+      [
+        HOME,
+        (q) => {
+          q.snd.play([['click', 1]]);
+          q.snd.ching();
+          q.fx.petals(q.gut.x, -240, 60);
+        },
+      ],
+      [
+        TOPPLE + 10,
+        (q) =>
+          q.blow(
+            'flesh',
+            0.15,
+            [
+              ['thud', 0.6],
+              ['squish', 0.7, 0.02],
+            ],
+            { x: q.gut.x, y: -20 },
+          ),
+      ],
     ],
   },
+  keeps: true,
+  set({ part, n, dir, mark }): Placed[] {
+    if (part !== 'fatal' || n < FLOWER || !stack) return [];
+    const { at, rot } = lone(n, dir, mark);
+    // it goes where the head goes
+    return [
+      {
+        id: 'mum',
+        x: at.x + Math.sin(rot) * 58,
+        y: at.y - Math.cos(rot) * 58,
+        z: 14,
+        rz: -rot,
+        s: 1.7 * Math.min(1, (n - FLOWER) / 3),
+      },
+    ];
+  },
   // every cut she has made hangs in the air as a line of light, until they open
-  draw(c, { foe, part, n }) {
+  draw(c, p) {
+    const { foe, part, n } = p;
+    if (part === 'fatal' && stack && n >= LAST + 7) {
+      const { at, rot } = lone(n, p.dir, p.mark);
+      severed(c, foe, { ...at, z: 12 }, rot, 1.05);
+      return;
+    }
     if (part !== 'scene' || n < 14 || n > CLICK + 4) return;
     const mid = between(foe.j.hip, foe.j.chest, 0.5),
       made = [14, ...CUTS.map(([at]) => at)].filter((at) => at <= n);
