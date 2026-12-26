@@ -87,7 +87,7 @@ test('a fight against the CPU starts from the title screen and plays to the end 
 test('the picture is as bright as before once the graphics card has been reset', async ({ page }) => {
   await setup(page);
   await run(page, (w) => {
-    w.g.begin('dusty', 'ace', '2p', 'theatre');
+    w.g.begin('vesna', 'gozan', '2p', 'theatre');
     w.g.inputs = () => [w.noInput(), w.noInput()];
     while (w.g.sim.phase !== 'fight') w.step();
   });
