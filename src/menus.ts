@@ -452,7 +452,7 @@ export function padPress(game: Game, pad: Pad, n: number) {
   }
   if (mode !== 'demo' && seats.player(mode, pad.index) < 0) {
     // no seat: it can take a lost one, or player 1's in a solo fight started on the keyboard
-    if (!button || game.screen !== 'fight') return;
+    if (!button || (game.screen !== 'fight' && game.screen !== 'versus')) return;
     const back = game.missing().length > 0;
     if (mode === '2p') {
       if (back) join(game, pad);
