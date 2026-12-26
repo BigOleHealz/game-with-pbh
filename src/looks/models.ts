@@ -10,9 +10,10 @@ import { show as folly } from '../ultimates/folly.ts';
 import { show as gozan } from '../ultimates/gozan.ts';
 import { show as snooze } from '../ultimates/snooze.ts';
 import { show as stache } from '../ultimates/stache.ts';
+import { show as swine } from '../ultimates/swine.ts';
+import { Regalia } from '../world/regalia.ts';
 import * as acts from './acts.ts';
 import * as basics from './basics.ts';
-import { gozan as drawn } from './gozan.ts';
 import { brawler, strikes, type ModelLook } from './model.ts';
 import { vesna } from './vesna.ts';
 
@@ -161,6 +162,12 @@ const SCARVES: Poses = [
   [312, [62, 16, 34, 88, -104, -70, ...EASY], 0.14],
   [500, [4, 26, 66, 150, -34, 60, ...EASY], 0.12],
 ];
+
+/** Where the halo and the nose ring of the boss are, on his model at rest. */
+const CROWNED = {
+  halo: { at: [0, 0.74, -0.34], r: 0.42, lean: -0.14 },
+  ring: { at: [0, 0.6, 0.5], r: 0.055 },
+} satisfies ConstructorParameters<typeof Regalia>[0];
 
 export const MODELS = {
   dusty: {
@@ -630,7 +637,34 @@ export const MODELS = {
     skin: '#7f9fb4',
     bust: { eyes: 0.84, half: 0.4 },
     tones: ['#c2465a', '#2ad6b4', '#2c2b45'],
-    pal: [drawn.pal[0], drawn.pal[1]],
+    pal: [
+      {
+        skin: '#7f9fb4',
+        skinS: '#33406e',
+        a: '#ece2cf',
+        aS: '#8d7698',
+        b: '#c22a1a',
+        bS: '#5a0a1c',
+        hair: '#ff7a1a',
+        hairS: '#c31c1c',
+        rim: '#ffc46b',
+        glow: '#ff8a1f',
+        glow2: '#ff2a2a',
+      },
+      {
+        skin: '#c2465a',
+        skinS: '#5b1140',
+        a: '#2c2b45',
+        aS: '#100e22',
+        b: '#22c7a9',
+        bS: '#08504f',
+        hair: '#c9ffe9',
+        hairS: '#4fb3a6',
+        rim: '#a9ffef',
+        glow: '#3dffc8',
+        glow2: '#9a4dff',
+      },
+    ],
     // on the shoulder without the iron, over the heart, and round the ribs
     crust: [
       { at: [0.27, 0.53], way: [0.8, 0.5, 0.4], r: 0.115 },
@@ -696,5 +730,102 @@ export const MODELS = {
     finisher: wishbone,
   },
   vesna,
-} satisfies Partial<Record<CharId, ModelLook>>;
-export type ModelId = keyof typeof MODELS;
+  swine: {
+    height: 425,
+    sleeve: 0.9,
+    basics: basics.swine,
+    acting: acts.swine.acting,
+    faces: acts.swine.faces,
+    poses: acts.stances(acts.swine),
+    skin: '#ff9ab8',
+    bust: { eyes: 0.72, half: 0.46 },
+    tones: ['#8cc47c', '#7a2ad9', '#e2d6f6'],
+    pal: [
+      {
+        skin: '#ff9ab8',
+        a: '#fff2f7',
+        b: '#d9264a',
+        hair: '#ffd54a',
+        rim: '#ffe9c0',
+        glow: '#ffd54a',
+        glow2: '#ff4f9a',
+      },
+      {
+        skin: '#9ad08a',
+        a: '#efe6ff',
+        b: '#7a2ad9',
+        hair: '#e8f0ff',
+        rim: '#e0ffd0',
+        glow: '#b8ff5a',
+        glow2: '#4affc0',
+      },
+    ],
+    wears: () => new Regalia(CROWNED),
+    attacks: {
+      // off he goes, whether he likes it or not
+      sp: {
+        wind: [-20, -10, 168, 214, 156, 206, -28, -44, 30, -14, 0, 0],
+        hit: [50, -6, 52, 34, 58, 42, -40, -60, 66, -8, 0, 0],
+      },
+      // belly first
+      fsp: {
+        wind: [10, -6, -40, 20, -60, 0, -34, -60, 50, -24, 0, 0],
+        hit: [-24, -14, -84, -54, -100, -70, -56, -76, 74, 14, 0, 0],
+      },
+      // straight down, legs out
+      dsp: {
+        wind: [-14, -16, 140, 170, -130, -160, 60, -50, 62, -46, 0, 0],
+        hit: [14, 8, 66, 44, -66, -44, 86, 72, 68, 58, 0, 0],
+        still: true,
+      },
+      // hands together, and down they come
+      bsp: {
+        wind: [-28, -20, 186, 214, 178, 208, -30, -46, 32, -16, 0, 0],
+        hit: [58, 0, 56, 40, 62, 46, -42, -64, 70, -12, 0, 0],
+      },
+      super: {
+        wind: [6, -6, -50, 10, -70, -10, -38, -66, 56, -20, 0, 0],
+        hit: [-26, -18, -80, -50, -96, -66, -56, -76, 76, 14, 0, 0],
+      },
+    },
+    throws: {
+      fwd: {
+        poses: [
+          [14, clinch, 0.35],
+          [31, hoist, 0.2],
+          [49, [4, -10, 60, 100, 60, 100, 40, -70, 60, -50, 0, 0], 0.3],
+          [64, [30, -6, 40, 80, 40, 80, ...CROUCH, 0, 0], 0.6],
+        ],
+        grips: [
+          [0, 15, 'neck', 'both'],
+          [17, 53, 'waist', 'both'],
+        ],
+      },
+      back: {
+        poses: [
+          [14, clinch, 0.35],
+          [27, onFloor, 0.4],
+          [33, hoist, 0.5],
+          [41, behindHim, 0.5],
+          [47, hoist, 0.5],
+          [55, onFloor, 0.5],
+          [61, hoist, 0.5],
+          [72, behindHim, 0.5],
+          [80, [-14, -24, 118, 150, -112, -146, -24, -20, 24, 0, 0, 0], 0.2],
+        ],
+        grips: [
+          [0, 14, 'neck', 'both'],
+          [16, 67, 'foot', 'both'],
+        ],
+      },
+    },
+    ultra: swine,
+    // hooves can't hold a wishbone
+    finisher: (t) =>
+      t < 172
+        ? wishbone(t)
+        : t < 226
+          ? [apart, 0.5]
+          : [[-12, -22, 124, 158, -118, -154, -24, -20, 24, 0, 0, 0], 0.1],
+  },
+} satisfies Record<CharId, ModelLook>;

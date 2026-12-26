@@ -9,6 +9,7 @@ import { TURNED, type C2, type Grapple, type Look, type Palette } from '../rig.t
 import type { Show } from '../ultimates/show.ts';
 import type { Slab } from '../world/crust.ts';
 import type { Carried } from '../world/katana.ts';
+import type { Worn } from '../world/regalia.ts';
 
 /** What sets one model apart from another. Anything left out comes from the shared brawler below. */
 export interface ModelLook {
@@ -24,6 +25,8 @@ export interface ModelLook {
   dyes?: readonly string[];
   /** A sword, in the near hand. Poses say where it points. */
   carries?: () => Carried;
+  /** What is worn on the head, but no part of it. */
+  wears?: () => Worn;
   sharp?: boolean;
   finisherTrail?: Look['finisherTrail'];
   /** How many degrees from straight ahead the face can still be seen, if a hood hides it from further round. */
@@ -50,7 +53,6 @@ export interface ModelLook {
   throws: Record<'fwd' | 'back', Grapple>;
   finisher: Look['finisher'];
   ultra(attacks: Record<MoveId, Atk>, poses: Record<string, Pose>): Show;
-  drawShot?: Look['drawShot'];
 }
 
 export const brawler: Record<string, Pose> = {
@@ -142,6 +144,7 @@ export function modelLook(m: Puppet, d: ModelLook): Look {
     plain = { ...strikes, ...d.attacks },
     attacks = { ...plain, ...d.basics };
   m.carries = d.carries;
+  m.wears = d.wears;
   /** Select screen portraits, kept because they are large and hold still. */
   const busts = new Map<string, HTMLCanvasElement>();
   const px = (v: number) => v * m.scale;
@@ -303,7 +306,6 @@ export function modelLook(m: Puppet, d: ModelLook): Look {
       c.drawImage(img, -r, -r, r * 2, r * 2);
       c.restore();
     },
-    drawShot: d.drawShot,
   };
   return look;
 }

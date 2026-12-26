@@ -12,13 +12,14 @@ smooth = lambda a, b, v: (lambda t: t * t * (3 - 2 * t))(np.clip((v - a) / (b - 
 class Eye:
     """An almond between two corners: the upper and lower lid are arcs through one point each."""
 
-    def __init__(self, e, ball, brow):
+    def __init__(self, e, ball, brow, fat=0.0):
         self.a, self.b, self.top, self.low = (np.array(e[k], float) for k in ("left", "right", "top", "low"))
         self.iris = np.array(e["iris"], float)
         self.crease = e.get("crease", 1)  # how deep the fold in the upper lid is
         self.R = ball
         # A face curves away to the side, so the ball sits a little closer to the nose than the iris on it.
         self.c = np.array([self.iris[0] * (1 - 0.002 / abs(self.iris[0])), self.iris[1]])
+        self.fat = fat  # how much thicker the lids are than most
         self.depth = None  # how far to the front the middle of the ball is
         self.mid, self.half = (self.a + self.b) / 2, (self.b[0] - self.a[0]) / 2
         # The skin round the eye that gets made anew: an ellipse, flattened below the eyebrow.
@@ -43,10 +44,10 @@ class Eye:
         z = z - self.mid[1]
         return np.hypot((x - self.mid[0]) / self.wide, z / np.where(z > 0, self.high, self.deep))
 
-    def ball(self, x, z):
+    def ball(self, x, z, fat=0.0):
         """How far to the front the ball is at a spot, and carried on smoothly past its edge."""
         r2 = (x - self.c[0]) ** 2 + (z - self.c[1]) ** 2
-        return self.depth + np.sqrt(np.maximum(self.R**2 - r2, (self.R * 0.35) ** 2))
+        return self.depth + np.sqrt(np.maximum((self.R + fat) ** 2 - r2, ((self.R + fat) * 0.35) ** 2))
 
     def socket(self, front):
         """The lids and the skin round them, as rings from the edge of the lids outwards. `front(x, z)` is how far to the
@@ -82,9 +83,9 @@ class Eye:
             raw = np.array([front(*v) for v in p])
             far = np.linalg.norm(p - edge, axis=1)
             f = plain(p) + (raw - plain(p)) * smooth(0.72, 0.95, s)
-            f += (self.ball(*p.T) + 0.0013 - f) * (1 - smooth(0.0, 0.62, s))
+            f += (self.ball(*p.T, self.fat) + 0.0013 - f) * (1 - smooth(0.0, 0.62, s))
             r = np.linalg.norm(p - self.c, axis=1)
-            f = np.maximum(f, np.where(r < self.R * 0.93, self.ball(*p.T) + 0.0008, f))
+            f = np.maximum(f, np.where(r < (self.R + self.fat) * 0.93, self.ball(*p.T, self.fat) + 0.0008, f))
             f -= self.crease * upper * side * 0.0012 * np.exp(-(((far - 0.0042) / 0.0011) ** 2)) * (s < 0.8)
             f -= ~upper * side * 0.0004 * np.exp(-(((far - 0.0045) / 0.0014) ** 2)) * (s < 0.8)
             f += 0.0003 * smooth(0.6, 0.9, s)
@@ -108,7 +109,7 @@ class Eye:
 
 class Face:
     def __init__(self, face, P):
-        self.eyes = [Eye(e, face.get("ball", 0.021), face["brow"]) for e in face["eyes"]]
+        self.eyes = [Eye(e, face.get("ball", 0.021), face["brow"], face.get("lids", 0)) for e in face["eyes"]]
         self.lip = np.array(face["mouth"], float)
         self.mid = (self.lip[0, 0] + self.lip[-1, 0]) / 2
         self.half = (self.lip[-1, 0] - self.lip[0, 0]) / 2

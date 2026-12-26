@@ -22,7 +22,7 @@ from mathutils.kdtree import KDTree
 
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 from rig_face import CAP, EYE, LID, LINING, SKIN, TONGUE, TOOTH, Face, smooth  # noqa: E402
-from rig_hands import FINGERS, Hand, pieces  # noqa: E402
+from rig_hands import FINGERS, Hand, Hoof, pieces  # noqa: E402
 
 args = sys.argv[sys.argv.index("--") + 1 :]
 SRC, OUT, FACE = args[:3]
@@ -30,6 +30,16 @@ TRIS = int(args[3]) if len(args) > 3 else 92000
 TEX = int(args[4]) if len(args) > 4 else 2048
 
 rules = json.load(open(FACE))
+# Everything below is measured for a person's head. For someone whose head is `big` times that, the whole figure is worked on
+# that much smaller, and made its own size again at the end.
+BIG = rules.get("big", 1)
+if BIG != 1:
+    less = lambda v: [less(x) for x in v] if isinstance(v, list) else v / BIG
+    for e in rules["eyes"]:
+        e.update({k: less(e[k]) for k in ("left", "right", "top", "low", "iris")})
+    rules["tusk"] = {k: less(v) for k, v in rules["tusk"].items()} if "tusk" in rules else None
+    rules.update({k: less(rules[k]) for k in ("brow", "chin", "mouth", "hooves") if k in rules})
+    rules["joints"] = {k: less(v) for k, v in rules["joints"].items()}
 # a fighter sculpted by a script may be the right size already, with every joint given, and say how big the hands are
 BUILT, HAND = rules["joints"] if rules.get("asis") else None, rules.get("hand", 1)
 # how far out a point has to be to belong to a forearm or an upper arm, how far out legs go, and where the head starts
@@ -77,6 +87,8 @@ def build(name, P, F, UV, material):
 
 # Stand on the ground, 1.9 units tall, whatever size it came in. A sculpted one with joints is the right size already.
 co = points(full.data)
+if BIG != 1:
+    full.data.vertices.foreach_set("co", (co / BIG).ravel().astype(np.float32))
 if not BUILT:
     lo, hi = co.min(0), co.max(0)
     k = 1.9 / (hi[2] - lo[2])
@@ -155,7 +167,7 @@ for n in "LR":
 P = co
 F, UV = triangles(full.data)
 face = Face(rules, P)
-hands = {n: Hand(P, F, s, np.array(J["wrist" + n]), HAND) for n, s in (("L", 1), ("R", -1))}
+hands = {n: Hoof(P, s, np.array(J["wrist" + n]), np.array(J["tip" + n]), rules["hooves"]) if "hooves" in rules else Hand(P, F, s, np.array(J["wrist" + n]), HAND) for n, s in (("L", 1), ("R", -1))}
 c = P[F].mean(1)
 # the lids are made anew on the shape of the face that was there
 some = np.flatnonzero((c[:, 2] > face.chin) & face.at_front(c, 0.08))
@@ -170,6 +182,17 @@ if "groups" in rules:
     known.balance()
     who = told["names"][told["who"][near_]]
     hair[some] = [who[known.find(p)[1]] != "face" for p in c[some]]
+    some = some[~hair[some]]
+elif "weights" in rules:
+    # brows hang in front of the eyes. The sculptor wrote down what is hair, which is kind 1
+    told = np.load(rules["weights"])
+    at = told["points"] / BIG
+    near_ = np.flatnonzero(at[:, 2] > face.chin)
+    known = KDTree(len(near_))
+    for i in near_:
+        known.insert(at[i], int(i))
+    known.balance()
+    hair[some] = [told["kind"][known.find(p)[1]] == 1 for p in c[some]]
     some = some[~hair[some]]
 skin = BVHTree.FromPolygons(P.tolist(), F[some].tolist())
 
@@ -432,7 +455,7 @@ at_hand = np.zeros(len(rim), bool)
 for h in hands.values():
     at_hand |= (mids[:, 0] * h.s > h.wrist[0] * h.s - 0.075 * HAND) & (mids[:, 2] < h.wrist[2] + 0.02) & (mids[:, 2] > h.wrist[2] - 0.26 * HAND)
 rounds = [r for line in loops(rim[at_hand & (owner != 1) & (owner != 2)]) if (finger[line] >= 0).any() for r in by_finger(line)]
-times = np.bincount(np.concatenate([line for line, _ in rounds]), minlength=len(P))
+times = np.bincount(np.concatenate([line for line, _ in rounds] or [[0]]).astype(int), minlength=len(P))
 for line, t in rounds:
     # the cut follows single triangles, so even it out, and leave a little air between two fingers
     if t < 0:
@@ -484,88 +507,103 @@ for line, t in rounds:
     faces = np.cross(both[tri[:, 1]] - both[tri[:, 0]], both[tri[:, 2]] - both[tri[:, 0]]) @ out
     tri = np.where((faces < 0)[:, None], tri[:, ::-1], tri)
     new.append((both, tri, CAP, None, None, np.r_[line, line]))
-print("CAPS", len(new), "longest", max(len(line) for line, _ in rounds))
+print("CAPS", len(new), "longest", max((len(line) for line, _ in rounds), default=0))
 
 body.vertex_groups.clear()
 body.data.vertices.foreach_set("co", P.ravel().astype(np.float32))
 body.data.update()
 
-# The skeleton for a first guess at which bone moves what. Fingers and faces get theirs by hand further down.
-rig = bpy.data.objects.new("rig", bpy.data.armatures.new("rig"))
-bpy.context.scene.collection.objects.link(rig)
-bpy.context.view_layer.objects.active = rig
-bpy.ops.object.mode_set(mode="EDIT")
-for name, a, b, parent in BONES:
-    e = rig.data.edit_bones.new(name)
-    e.head, e.tail = J[a], J[b]
-    if parent:
-        e.parent = rig.data.edit_bones[parent]
-bpy.ops.object.mode_set(mode="OBJECT")
-# Blender's bone heat gives up on a mesh with holes and cuts, so a whole and simpler copy gets it and passes it on.
-# Clothes in thin layers defeat it too, and then it gets a copy that has them all melted together.
-for melted in (True,) if "hangs" in rules else (False, True):
-    whole = full.copy()
-    whole.data = full.data.copy()
-    bpy.context.scene.collection.objects.link(whole)
-    bpy.context.view_layer.objects.active = whole
-    if melted:
-        m = whole.modifiers.new("m", "REMESH")
-        m.mode, m.voxel_size = "VOXEL", 0.011
-        bpy.ops.object.modifier_apply(modifier="m")
-        # the heat finds no answer at all if some loose piece has no bone in it, so only the body itself gets it
-        whole.data.calc_loop_triangles()
-        part_of = pieces(len(whole.data.vertices), np.array([t.vertices for t in whole.data.loop_triangles]))
-        most = np.bincount(part_of).argmax()
-        edit = bmesh.new()
-        edit.from_mesh(whole.data)
-        bmesh.ops.delete(edit, geom=[v for v in edit.verts if part_of[v.index] != most], context="VERTS")
-        edit.to_mesh(whole.data)
-        edit.free()
-    d = whole.modifiers.new("d", "DECIMATE")
-    d.ratio = min(1, 60000 / len(whole.data.polygons))
-    bpy.ops.object.modifier_apply(modifier="d")
-    bpy.ops.object.select_all(action="DESELECT")
-    whole.select_set(True)
-    rig.select_set(True)
-    bpy.context.view_layer.objects.active = rig
-    bpy.ops.object.parent_set(type="ARMATURE_AUTO")
-    if melted or any(g.weight > 0.01 for v in whole.data.vertices for g in v.groups):
-        break
-    bpy.data.objects.remove(whole)
-
 # Every vertex as a row of weights, one column per bone.
 names = [b[0] for b in BONES]
 col = {n: i for i, n in enumerate(names)}
 nv = len(P)
-heat = np.zeros((len(whole.data.vertices), len(names)))
-tree = KDTree(len(heat))
-for v in whole.data.vertices:
-    tree.insert(v.co, v.index)
-    for g in v.groups:
-        heat[v.index, col[whole.vertex_groups[g.group].name]] = g.weight
-tree.balance()
 W = np.zeros((nv, len(names)))
-for i, p in enumerate(P):
-    for _, j, far in tree.find_n(p, 3):
-        W[i] += heat[j] / (far + 1e-4)
+
+
+def nearest(at, much):
+    """Weights from those of the closest three places."""
+    tree = KDTree(len(at))
+    for i, p in enumerate(at):
+        tree.insert(p, i)
+    tree.balance()
+    for i, p in enumerate(P):
+        for _, j, far in tree.find_n(p, 3):
+            W[i] += much[j] / (far + 1e-4)
+
+
+if "weights" in rules:
+    # whoever sculpted the figure wrote down which bone moves what
+    told = np.load(rules["weights"])
+    much = np.zeros((len(told["points"]), len(names)))
+    much[:, [col[n] for n in told["bones"]]] = told["weights"]
+    nearest(told["points"] / BIG, much)
+else:
+    # The skeleton for a first guess at which bone moves what. Fingers and faces get theirs by hand further down.
+    rig = bpy.data.objects.new("rig", bpy.data.armatures.new("rig"))
+    bpy.context.scene.collection.objects.link(rig)
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.object.mode_set(mode="EDIT")
+    for name, a, b, parent in BONES:
+        e = rig.data.edit_bones.new(name)
+        e.head, e.tail = J[a], J[b]
+        if parent:
+            e.parent = rig.data.edit_bones[parent]
+    bpy.ops.object.mode_set(mode="OBJECT")
+    # Blender's bone heat gives up on a mesh with holes and cuts, so a whole and simpler copy gets it and passes it on.
+    # Clothes in thin layers defeat it too, and then it gets a copy that has them all melted together.
+    for melted in (True,) if "hangs" in rules else (False, True):
+        whole = full.copy()
+        whole.data = full.data.copy()
+        bpy.context.scene.collection.objects.link(whole)
+        bpy.context.view_layer.objects.active = whole
+        if melted:
+            m = whole.modifiers.new("m", "REMESH")
+            m.mode, m.voxel_size = "VOXEL", 0.011
+            bpy.ops.object.modifier_apply(modifier="m")
+            # the heat finds no answer at all if some loose piece has no bone in it, so only the body itself gets it
+            whole.data.calc_loop_triangles()
+            part_of = pieces(len(whole.data.vertices), np.array([t.vertices for t in whole.data.loop_triangles]))
+            most = np.bincount(part_of).argmax()
+            edit = bmesh.new()
+            edit.from_mesh(whole.data)
+            bmesh.ops.delete(edit, geom=[v for v in edit.verts if part_of[v.index] != most], context="VERTS")
+            edit.to_mesh(whole.data)
+            edit.free()
+        d = whole.modifiers.new("d", "DECIMATE")
+        d.ratio = min(1, 60000 / len(whole.data.polygons))
+        bpy.ops.object.modifier_apply(modifier="d")
+        bpy.ops.object.select_all(action="DESELECT")
+        whole.select_set(True)
+        rig.select_set(True)
+        bpy.context.view_layer.objects.active = rig
+        bpy.ops.object.parent_set(type="ARMATURE_AUTO")
+        if melted or any(g.weight > 0.01 for v in whole.data.vertices for g in v.groups):
+            break
+        bpy.data.objects.remove(whole)
+    heat = np.zeros((len(whole.data.vertices), len(names)))
+    for v in whole.data.vertices:
+        for g in v.groups:
+            heat[v.index, col[whole.vertex_groups[g.group].name]] = g.weight
+    nearest([v.co for v in whole.data.vertices], heat)
+    bpy.data.objects.remove(whole)
 W /= np.maximum(W.sum(1, keepdims=True), 1e-9)
-bpy.data.objects.remove(whole)
 print("WEIGHTS missing", int((W.sum(1) < 1e-4).sum()), "of", nv)
 edges = np.array([e.vertices for e in body.data.edges])
 
-# A sleeve or hem can catch weight from a limb it only hangs next to.
-side = P[:, 0]
-for n, s in (("L", 1), ("R", -1)):
-    for b in ("uarm", "farm", "hand", "thigh", "shin", "foot"):
-        W[(side * s) < -0.02, col[b + n]] = 0
-    for b in ("thigh", "shin", "foot"):
-        W[(P[:, 2] > 0.14) | (abs(P[:, 0]) > OUT_LEG), col[b + n]] = 0
-    for b in ("farm", "hand"):
-        W[side * s < OUT_ARM, col[b + n]] = 0
-    W[side * s < OUT_UPPER, col["uarm" + n]] = 0
-skull = (P[:, 2] > HEAD_UP) & (abs(P[:, 0]) < HEAD_OUT)
-W[skull, :] = 0
-W[skull, col["head"]] = 1
+if "weights" not in rules:
+    # A sleeve or hem can catch weight from a limb it only hangs next to.
+    side = P[:, 0]
+    for n, s in (("L", 1), ("R", -1)):
+        for b in ("uarm", "farm", "hand", "thigh", "shin", "foot"):
+            W[(side * s) < -0.02, col[b + n]] = 0
+        for b in ("thigh", "shin", "foot"):
+            W[(P[:, 2] > 0.14) | (abs(P[:, 0]) > OUT_LEG), col[b + n]] = 0
+        for b in ("farm", "hand"):
+            W[side * s < OUT_ARM, col[b + n]] = 0
+        W[side * s < OUT_UPPER, col["uarm" + n]] = 0
+    skull = (P[:, 2] > HEAD_UP) & (abs(P[:, 0]) < HEAD_OUT)
+    W[skull, :] = 0
+    W[skull, col["head"]] = 1
 
 # Things that hang next to one bone and belong to another. tools/sculpt.py wrote down what each spot of the figure is.
 if "hangs" in rules:
@@ -675,6 +713,9 @@ for n, h in hands.items():
     V[:, at_["foot" + n]] = W[:, col["foot" + n]]
 
     # Fingers
+    if "hooves" in rules:
+        V[:, at_["hand" + n]] = W[:, col["hand" + n]]
+        continue
     hand = W[:, col["hand" + n]] + W[:, col["fing" + n]] + W[:, col["fend" + n]]
     mine = np.flatnonzero(hand > 0.004)
     q = P[mine] * [h.s, 1, 1]
@@ -837,7 +878,8 @@ if img.size[0] > TEX:
 scene = bpy.context.scene
 scene.render.engine = "CYCLES"
 scene.cycles.samples = 1
-bpy.data.objects.remove(rig)
+if "weights" not in rules:
+    bpy.data.objects.remove(rig)
 body.modifiers.clear()
 detail = bpy.data.images.new("detail", TEX, TEX, is_data=True)
 nodes = body.data.materials[0].node_tree.nodes
@@ -863,6 +905,8 @@ links.new(tangent.outputs["Normal"], next(n for n in nodes if n.type == "BSDF_PR
 bpy.data.objects.remove(full)
 bpy.data.objects.remove(body)
 P, F, UV, info, V = (np.concatenate(x) for x in (allP, allF, allUV, info, allV))
+P = P * BIG
+SKELETON = [(n, np.multiply(p, BIG), parent) for n, p, parent in SKELETON]
 sides = np.sort(F, axis=1)
 good = np.zeros(len(F), bool)
 good[np.unique(sides, axis=0, return_index=True)[1]] = True  # none twice
@@ -890,15 +934,16 @@ body.parent = rig
 body.modifiers.new("rig", "ARMATURE").object = rig
 
 # What the game has to know about this face and these hands, in its own axes: y up and z to the front.
-turn = lambda p: [round(float(x), 5) for x in (p[0], p[2], -p[1])]
+turn = lambda p: [round(float(x) * BIG, 5) for x in (p[0], p[2], -p[1])]
 body["fighter"] = json.dumps({
     "eyes": [{"colour": e["colour"], "size": e.get("size", 0.0056) / (2 * face.eyes[0].R)} for e in rules["eyes"]],
     # how far each lid turns to meet the other
     "shut": [round(float(np.arcsin((e.top[1] - e.c[1]) / e.R) - np.arcsin((e.low[1] - e.c[1]) / e.R)), 4) for e in face.eyes],
-    "brow": face.brow,
+    "brow": face.brow * BIG,
+    **({"big": BIG} if BIG != 1 else {}),
     **({"sleek": rules["sleek"]} if "sleek" in rules else {}),
-    "chin": face.chin,
-    "mouth": [round(float(x), 5) for x in (face.mid, face.line(face.mid), face.half, (face.line(face.mid) - face.lip[[0, -1], 1].mean()) / face.half**2)],
+    "chin": face.chin * BIG,
+    "mouth": [round(float(x), 5) for x in (face.mid * BIG, face.line(face.mid) * BIG, face.half * BIG, (face.line(face.mid) - face.lip[[0, -1], 1].mean()) / face.half**2 / BIG)],
     "tips": {n: [turn(h.J[i][3] * [h.s, 1, 1]) for i in range(5)] for n, h in hands.items()},
 })
 

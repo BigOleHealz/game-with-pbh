@@ -19,6 +19,7 @@ import {
   type BufferGeometry,
 } from 'three';
 import { ball, BONE, disc, pill, slab, tube, v } from './clay.ts';
+import { part } from './ahead.ts';
 import { CRITTERS } from './critters.ts';
 import { NOISE, withNoise } from '../noise.ts';
 import { at, dye, horn, merge } from './shapes.ts';
@@ -669,6 +670,9 @@ const SHAPES = {
   steerA: () => steer(1),
   steerB: () => steer(-1),
   ...CRITTERS,
+  pig: () => [part('pig')],
+  pigLeg: () => [part('pigLeg')],
+  pigWing: () => [part('pigWing')],
 } satisfies Record<string, () => BufferGeometry[]>;
 export type PropId = keyof typeof SHAPES;
 

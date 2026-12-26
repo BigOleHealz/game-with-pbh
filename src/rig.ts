@@ -5,7 +5,6 @@ import type { MoveId } from './moves.ts';
 import type { Atk, Pose } from './poses.ts';
 import type { Actor } from './puppet.ts';
 import type { Butcher } from './world/remains.ts';
-import type { Proj } from './sim.ts';
 import type { Show } from './ultimates/show.ts';
 
 export interface Pt {
@@ -250,8 +249,6 @@ export interface Look {
   drawFront?(v: FighterView, c: C2): void;
   /** Over everything: shoulder armour. */
   drawTop?(v: FighterView, c: C2): void;
-  /** The projectile, flying towards +x. */
-  drawShot?(c: C2, p: Palette, t: number, shot: Pick<Proj, 'mv' | 't'>): void;
 }
 
 /** Quick strokes and fills from SVG path strings, for faces. */

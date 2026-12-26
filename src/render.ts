@@ -6,10 +6,11 @@ import type { Game } from './main.ts';
 import { settings } from './settings.ts';
 import type { State } from './sim.ts';
 import { shown } from './shown.ts';
-import { shotOf, solidShot } from './world/shots.ts';
+import { running, shotOf } from './world/shots.ts';
 import { reel, type Reel } from './cinema.ts';
 import { endingOf } from './endings.ts';
 import { dozing, loop, palm, roped, type Prop, type Show } from './ultimates/show.ts';
+import { piglet } from './piglet.ts';
 import type { Placed } from './world/props.ts';
 import { arena, ending, ladder, pauseMenu, results, select, title } from './screens.ts';
 import { practice } from './trainingView.ts';
@@ -17,19 +18,13 @@ import { practice } from './trainingView.ts';
 export const $ = (id: string) => document.getElementById(id) as HTMLCanvasElement;
 export const mk = () => document.createElement('canvas');
 
-function projectiles(game: Game, c: CanvasRenderingContext2D) {
-  for (const q of game.sim.proj) {
-    if (solidShot(q)) continue;
-    const { look, pal } = game.views[q.owner],
-      big = q.amp ? 1.45 : 1;
-    c.save();
-    c.translate(q.x, q.y);
-    c.scale(q.dir * big, big);
-    if (q.vy) c.rotate(Math.atan2(q.vy, Math.abs(q.vx)));
-    look.drawShot?.(c, pal, game.t, q);
-    c.restore();
-  }
-}
+/** Whatever has been sent off on its own feet. */
+const runners = (game: Game): Placed[] =>
+  game.sim.proj
+    .filter(running)
+    .flatMap((q) =>
+      piglet({ x: q.x, y: q.y, z: 20, size: q.amp ? 1.6 : 1.1, dir: q.dir, t: q.t * (q.amp ? 1.25 : 1) }),
+    );
 
 /** A rope from the hand of whoever is pulling someone in: spun overhead, thrown, then tight around them. */
 function lasso(game: Game): Placed[] {
@@ -150,7 +145,6 @@ export function render(game: Game) {
     shown.begin(c);
     if (game.xray) return;
     for (const i of seen) game.views[i].drawTrail(c);
-    projectiles(game, c);
     for (const [cut, p] of on) {
       c.save();
       cut.draw?.(c, p);
@@ -161,6 +155,7 @@ export function render(game: Game) {
   world.set([
     ...lasso(game),
     ...snores(game),
+    ...runners(game),
     ...on.flatMap(([cut, p]) => cut.set?.(p) ?? []),
     ...(game.screen === 'ending' ? endingOf(s.f[0].ch).set(game.tale.n) : []),
     ...game.antics.placed,
