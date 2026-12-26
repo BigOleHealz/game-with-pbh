@@ -171,7 +171,7 @@ for (const n of [6, 10]) {
 const FINE = 4,
   LONG = 34;
 /** Cords that a scene can hold up at once: intestines, and as many muscles after them. Rings in each. */
-const CORDS = 6,
+const CORDS = 12,
   RINGS = 150;
 /** Drawn after the sheet in front of the fighters. */
 const HELD = 32;
