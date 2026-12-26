@@ -81,6 +81,8 @@ export interface Hand extends Pt {
 }
 
 /** The end of an arm or a leg that hits someone. */
+/** How close to the middle of a head somebody else's forearm may come. In world units. */
+const HEADROOM = 60;
 type Striker = 'h1' | 'h2' | 'f1' | 'f2';
 /** Ticks after the pause in which a fist or foot is kept out of the body that it hit. */
 export const PARTING = 8;
@@ -1085,6 +1087,34 @@ export class FighterView {
     this.reach(limb, { x: at.x - dir * reach, y: at.y }, 1 - (t / PARTING) ** 2);
     this.solve(f);
     return at;
+  }
+  /** How far each hand has been moved out of the way of the other one's head. */
+  private shy: [number, number] = [0, 0];
+  /** Arms that a blow has flung about don't go through the head of whoever threw it. Call once both are where they
+   *  will be, and before their cloth. */
+  yield(f: Fighter, foe: FighterView) {
+    const free = !!this.footing && !f.lock && !f.rot && (f.st === 'hurt' || f.st === 'launched'),
+      { head } = foe.j,
+      room = HEADROOM * (CHARS[foe.ch].height / 300);
+    let any = false;
+    (['h1', 'h2'] as const).forEach((key, n) => {
+      const h = this.j[key],
+        e = this.j[n ? 'e2' : 'e1'],
+        long = (h.x - e.x) ** 2 + (h.y - e.y) ** 2 || 1,
+        // the part of the forearm that is nearest to it
+        k = clamp(((head.x - e.x) * (h.x - e.x) + (head.y - e.y) * (h.y - e.y)) / long, 0.25),
+        dx = e.x + (h.x - e.x) * k - head.x,
+        dy = e.y + (h.y - e.y) * k - head.y,
+        near = free && Math.hypot(dx, dy) < room,
+        // below the chin, unless it is well above already
+        side = dy < -room * 0.6 ? -1 : 1,
+        to = near ? (side * Math.sqrt(room ** 2 - dx ** 2) - dy) / k : 0;
+      this.shy[n] += (to - this.shy[n]) * (this.sting < 2 ? 1 : 0.35);
+      if (!free || Math.abs(this.shy[n]) < 1) return;
+      any = true;
+      this.reach(key, { x: h.x, y: h.y + this.shy[n] }, 1);
+    });
+    if (any) this.solve(f);
   }
   /** Bend an arm or a leg so that its end is somewhere, or points there if that is too far away. */
   private reach(limb: Striker, to: Pt, k: number) {
