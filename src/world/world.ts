@@ -35,6 +35,7 @@ import type { Stage } from '../stage.ts';
 import { insideSample } from './inside.ts';
 import { screen } from './screen.ts';
 import { Pools, Splashes } from './blood.ts';
+import { Contact } from './contact.ts';
 import { FighterBody, Sheet } from './cards.ts';
 import { Shots, type Lit } from './shots.ts';
 import { GoreView } from './gore3d.ts';
@@ -86,6 +87,7 @@ export class World {
   /** What the fighters have sent at each other. */
   readonly shots = new Shots(this.shared);
   private swift = new Swift();
+  private contact = new Contact(this.shared);
   private pools = new Pools(this.shared);
   /** Blood on walls and objects. */
   readonly splashes = new Splashes(this.shared);
@@ -111,7 +113,13 @@ export class World {
       cast = shadowMap.render;
     // see `shadows`
     shadowMap.render = (lights, of, from) => {
-      if (of === this.nothing) cast.call(shadowMap, [this.eye, this.key], this.scene, from);
+      if (of === this.nothing)
+        cast.call(
+          shadowMap,
+          [this.eye, this.key, ...(this.contact.due ? [this.contact.light] : [])],
+          this.scene,
+          from,
+        );
       else cast.call(shadowMap, lights, of, from);
     };
     this.post = new Post(this.gl);
@@ -326,6 +334,7 @@ export class World {
     gl.render(this.nothing, lens);
     for (const { body } of this.cast) body.casting(false);
     this.gore.detail(true);
+    this.contact.darken(gl);
   }
 
   /** The sky and the reflection are out of date. */
@@ -375,12 +384,6 @@ export class World {
       body.object.visible = true;
       body.update(px * cam.z, n + (front ? 9 : behind ? -8 : 4), flat);
       shared.feet.value[i].set(view.j.hip.x, view.shadow);
-      [view.j.f1, view.j.f2].forEach((f, k) =>
-        shared.soles.value[i * 2 + k].set(
-          f.x + view.face * 9,
-          flat ? 0 : Math.min(1, Math.max(0, 1.4 + f.y / 45)),
-        ),
-      );
     });
     for (const i of [0, 1])
       if (!order.some((o) => o.i === i)) {
@@ -388,7 +391,6 @@ export class World {
         const { body } = this.cast[i];
         body.object.visible = body.served(px * cam.z);
         shared.feet.value[i].y = 0;
-        shared.soles.value[i * 2].y = shared.soles.value[i * 2 + 1].y = 0;
       }
     eye.target.position.set(cam.x, 0, 0);
     eye.position.copy(EYE).add(eye.target.position);
@@ -407,6 +409,8 @@ export class World {
 
     // the sky and the reflection take turns, since both know where they were seen from. A cut needs both.
     this.turn = 1 - this.turn;
+    // the reflection costs more than the sky, so what is dark under things is redrawn along with the sky
+    this.contact.aim(cam.x, !this.turn);
     this.shadows(lens);
     this.drawnFrom.forEach((was, i) => {
       if (i !== this.turn && was.at.distanceTo(lens.position) < 60 && was.way.angleTo(lens.quaternion) < 0.05)

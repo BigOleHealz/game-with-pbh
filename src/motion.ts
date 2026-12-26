@@ -139,6 +139,9 @@ export function struck(rest: Pose, how: Struck, by: number): Pose {
   return rest.map((v, i) => (i in STRUCK[how] ? v + (STRUCK[how][i] - v) * by : v));
 }
 
+/** What goes on moving in the air, when it is rising: the trunk opens and folds, the arms float up as the body drops
+ *  away from under them, and the legs pass each other. */
+const DRIFT = [-9, -8, -26, -34, -20, -30, 20, 6, -18, 14];
 /**
  * A jump from its middle, tucked pose. The legs push off long, fold on the way up and reach for the floor on the way
  * down, and the arms are thrown up and then held out for balance. `vy` is up when negative, `ahead` is 1 when jumping
@@ -147,11 +150,13 @@ export function struck(rest: Pose, how: Struck, by: number): Pose {
 export function leap(tuck: Pose, t: number, vy: number, ahead: number): Pose {
   const off = clamp(1 - t / 6),
     fall = clamp((vy - 3) / 10),
-    lean = ahead * (7 + 5 * off);
+    lean = ahead * (7 + 5 * off),
+    // from 1 on the way up to -1 on the way down. It never waits, so neither do they
+    rise = clamp(-vy / 16, -1, 1);
   return tuck.map((v, i) => {
     const push = [2, -8, 118, 150, 96, 138, -14 - ahead * 8, -30 - ahead * 6, 10 - ahead * 8, -16][i] ?? v,
       reach = [14, 14, 62, 104, -34, 22, 2, -34, 40, -12][i] ?? v;
-    return v + (push - v) * off * 0.85 + (reach - v) * fall * 0.8 + (i ? 0 : lean);
+    return v + (push - v) * off * 0.85 + (reach - v) * fall * 0.8 + (i ? 0 : lean) + (DRIFT[i] ?? 0) * rise;
   });
 }
 
