@@ -432,11 +432,11 @@ test('Line Drive sends a thrown boulder back too, into whoever threw it', () => 
 });
 test('a good CPU sometimes bats a boulder back', () => {
   let n = 0;
-  for (let seed = 1; seed <= 20; seed++) {
+  for (let seed = 1; seed <= 60; seed++) {
     const ai = new AI(1, 0.9);
     n += pitch((s) => (s.arena.objects[0].hot === 0 ? ai.think(s) : {}), seed).bats;
   }
-  assert.ok(n > 3 && n < 20, String(n));
+  assert.ok(n > 3 && n < 40, String(n));
 });
 
 test('Sleepwalk goes through a shot, and stops at the first person he bumps into', () => {
