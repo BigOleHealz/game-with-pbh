@@ -244,6 +244,23 @@ function prepare(scale: number) {
     second: cutscene({ press: 'lk' }),
     secret: cutscene({ press: 'lk', d: true }),
     arena: cutscene({ press: 'th' }),
+    // both of them coming on, and what the winner does before the results
+    entrance: () => {
+      g.present(...g.sim.f.map((q: any) => q.ch), '2p', g.stageId);
+      return (n) => n < 600 && g.screen === 'versus';
+    },
+    victory: () => {
+      const { sim } = g,
+        [won, lost] = sim.f;
+      litter();
+      lost.hp = 0;
+      sim.set(lost, 'dead');
+      sim.winner = 0;
+      won.wins = 2;
+      sim.phase = 'ko';
+      sim.pt = 0;
+      return (n) => n < 380;
+    },
     aftermath: () => {
       litter();
       ticks(200);
