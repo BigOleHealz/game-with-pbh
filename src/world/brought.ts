@@ -1,5 +1,6 @@
 // The better part of what a finisher brings along (see props.ts): bones, tools and furniture that the camera gets
 // close to, made of the same worn and bloody materials as the arenas.
+import { handOf } from './pit.ts';
 import { Color, Quaternion, Shape, SphereGeometry, TorusGeometry, Vector3, type BufferGeometry } from 'three';
 import { front, grit, join, plate, rod, skull, slab, turned } from './relics.ts';
 import { at } from './shapes.ts';
@@ -697,6 +698,10 @@ export const BROUGHT = {
   crank,
   mince,
   banger,
+  pitReach: () => handOf('reach'),
+  pitGrab: () => handOf('grab'),
+  pitFist: () => handOf('fist'),
+  pitThumb: () => handOf('thumb'),
   wishbone,
   wishLong,
   wishShort,

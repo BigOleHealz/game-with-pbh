@@ -14,6 +14,7 @@ import { BROUGHT } from './brought.ts';
 import { tube, v } from './clay.ts';
 import { CRITTERS } from './critters.ts';
 import { NOISE, withNoise } from '../noise.ts';
+import { heatOf } from './pit.ts';
 import type { Shared } from './materials.ts';
 import { at, dye, merge } from './shapes.ts';
 import { stuff } from './stuff.ts';
@@ -76,6 +77,11 @@ const SHAPES = {
     }
     return [dye(new ShapeGeometry(s).rotateX(-Math.PI / 2).scale(1, 1, 0.6), '#ff5a14')];
   },
+  /** The fire in the arm that comes out of there, see pit.ts. */
+  heatReach: () => heatOf('reach'),
+  heatGrab: () => heatOf('grab'),
+  heatFist: () => heatOf('fist'),
+  heatThumb: () => heatOf('thumb'),
   ...CRITTERS,
   pig: () => [part('pig')],
   pigLeg: () => [part('pigLeg')],
@@ -149,7 +155,7 @@ export class Props {
           ? this.real
           : id === 'zed'
             ? this.soft
-            : id === 'shoe' || id === 'crack'
+            : id === 'shoe' || id === 'crack' || id.startsWith('heat')
               ? this.hot
               : this.skin,
       );
