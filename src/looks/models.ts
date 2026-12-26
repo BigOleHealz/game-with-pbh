@@ -538,7 +538,7 @@ export const MODELS = {
           ]),
           [58, [-46, 34, -30, 0, -40, -10, 96, 90, 88, 84, 0, 0], 0.75],
         ],
-        grips: [[0, 43, 'neck', 'both']],
+        grips: [[16, 43, 'neck', 'both']],
       },
       back: {
         poses: [

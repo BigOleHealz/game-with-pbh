@@ -931,7 +931,13 @@ export class FighterView {
       hit = m && look.attacks[f.mv!],
       hop = hit?.hop ? hit.hop * Math.sin(clamp((f.t - m!.s + 3) / (m!.a + 5)) * Math.PI) : 0,
       on =
-        upright && f.y >= 0 && !m?.leap && !m?.roll && !hop && !['launched', 'splat', 'roll'].includes(f.st),
+        upright &&
+        f.y >= 0 &&
+        !m?.leap &&
+        !m?.roll &&
+        !hop &&
+        !(f.st === 'throw' && f.lift < -6) &&
+        !['launched', 'splat', 'roll'].includes(f.st),
       runs = !!hit?.run && f.t >= m!.s - 1 && f.t < m!.s + m!.a,
       walk = (f.st === 'walk' || runs) && f.vx ? (f.vx * f.face > 0 ? 1 : -1) : 0,
       // the hips move over the feet, not with them
@@ -1008,7 +1014,7 @@ export class FighterView {
     if (f.y >= 0) {
       const sink = this.low - top;
       this.sunk += (sink - this.sunk) * (sink > this.sunk ? 0.7 : 0.4);
-      this.hips = this.low - this.sunk - (m?.leap ? f.lift : 0) + hop;
+      this.hips = this.low - this.sunk - (m?.leap || f.st === 'throw' ? f.lift : 0) + hop;
     } else this.hips = this.low - f.y - f.lift - (this.sunk *= 0.6);
     this.stand(p, f);
   }
@@ -1303,7 +1309,8 @@ export class FighterView {
         on.reduce((sum, h) => sum + (this.j[h === this.hands[0] ? 'h1' : 'h2'][of] - h[of]) * h.k, 0) /
         on.length,
       dx = short('x'),
-      dy = short('y');
+      // hands that can't reach as high as that hold on lower down, instead of pulling them into the floor
+      dy = Math.min(short('y'), Math.max(0, -ANKLE - Math.max(foe.j.f1.y, foe.j.f2.y)));
     for (const q of new Set(Object.values(foe.j) as Pt[])) {
       q.x += dx;
       q.y += dy;
