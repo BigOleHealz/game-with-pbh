@@ -5,7 +5,19 @@ import { wrestle, type Atk, type Pose } from '../poses.ts';
 import type { Layer } from '../audio.ts';
 import { thump, times } from '../finishers/kit.ts';
 import { severed, type Piece } from '../gore.ts';
-import { between, build, FLOORED, loop, palm, roped, STANCE, type Cue, type Show, snaps } from './show.ts';
+import {
+  bound,
+  between,
+  build,
+  FLOORED,
+  loop,
+  palm,
+  roped,
+  STANCE,
+  type Cue,
+  type Show,
+  snaps,
+} from './show.ts';
 
 /** Where he stands, and the frames on which the victim meets the floor: behind him, in front, and again. */
 const POST = -265,
@@ -495,8 +507,7 @@ export const show = (A: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
       at = { ...waist(foe.j), z: 0 },
       turn = Math.atan2(chest.y - hip.y, chest.x - hip.x) + Math.PI / 2;
     // render.ts throws the rope, as for any move that pulls
-    if (part === 'scene' && n < 92)
-      return [...roped(hand, at, n < 9 ? 30 - n * 3 : 0), loop(at, 38, 32, turn)];
+    if (part === 'scene' && n < 92) return [...roped(hand, at, n < 9 ? 30 - n * 3 : 0), bound(foe, at, turn)];
     if (part === 'fatal') {
       const cut = n >= 52,
         out = Math.min(1, Math.max(0, (n - 8) / 6)),

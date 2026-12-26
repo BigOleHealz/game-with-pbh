@@ -46,6 +46,7 @@ export const dusty: Character = {
       nod: 2,
     },
     breath: { speed: 0.065, by: [1.5, 1, 5, 3, 2, 5, 1.5, -1.5, -1.5, -1.5, 0, 0] },
+    stance: { beat: 0.111, sink: 6.6, shift: 5.6, lean: 3, hands: 12 },
     fidget: [
       [24, tip, 0.18, { face: 'smug', touch: [0, 30, 10, 26], hands: ['grip', 'open'] }],
       [48, nod, 0.2, { face: 'smug', touch: [0, 30, 10, 26], hands: ['grip', 'open'] }],
@@ -124,6 +125,7 @@ export const ace: Character = {
       nod: 2,
     },
     breath: { speed: 0.17, by: [1.2, 1, 5, 6, 3, 6, 6, -7, -6, -7, 0, 0] },
+    stance: { beat: 0.2, sink: 7, shift: 3.2, lean: 2.25, hands: 9 },
     fidget: [
       [
         22,
@@ -218,6 +220,7 @@ export const stache: Character = {
       nod: 3,
     },
     breath: { speed: 0.055, by: [3, 1, 6, 4, 4, 5, 1, -1, -1, -1, 0, 0] },
+    stance: { beat: 0.098, sink: 6.6, shift: 4.8, lean: 4.5, hands: 12 },
     // twirls it
     fidget: [
       [
@@ -310,6 +313,7 @@ export const nibbles: Character = {
       nod: 4,
     },
     breath: { speed: 0.13, by: [1.5, 2, 5, 6, 4, 6, 2, -3, -2, -3, 0, 0] },
+    stance: { beat: 0.16, sink: 5.6, shift: 3.2, lean: 3, hands: 12 },
     // washes a paw, then remembers who is watching
     fidget: [
       [14, lick, 0.25, { face: 'smug', touch: [0, 40, -22, 30], hands: ['open', 'open'] }],
@@ -372,6 +376,7 @@ export const snooze: Character = {
       nod: 6,
     },
     breath: { speed: 0.042, by: [3, 4, 4, 5, 3, 5, 1, -1, -1, -1, 0, 0] },
+    stance: { beat: 0.072, sink: 8.8, shift: 9.6, lean: 6, hands: 16 },
     fidget: [
       [12, [16, 18, 6, 60, 20, 60, -12, -30, 20, -8, 0, 0], 0.12],
       [54, stretch, 0.1, { face: 'yawn', fist: 0.7 }],
@@ -450,6 +455,7 @@ export const folly: Character = {
       nod: 6,
     },
     breath: { speed: 0.12, by: [3, 5, 6, 10, -5, -9, 4, -5, -4, -6, 0, 0] },
+    stance: { beat: 0.143, sink: 8.8, shift: 8, lean: 4.5, hands: 20 },
     fidget: [
       [12, creep(1), 0.3, { face: 'smug', hands: 'splay' }],
       [24, creep(-1), 0.3, { face: 'smug', hands: 'splay' }],
@@ -545,6 +551,7 @@ export const gozan: Character = {
       nod: 5,
     },
     breath: { speed: 0.05, by: [4, 2, 5, 7, 4, 7, 2, -2, -2, -2, 0, 0] },
+    stance: { beat: 0.085, sink: 8.8, shift: 4.8, lean: 6, hands: 16 },
     // sniffs the air, knocks his gauntlets together, twice, and bellows
     fidget: [
       [22, [4, -34, 10, 50, 26, 60, -30, -46, 38, -10, 0, 0], 0.16],
@@ -647,6 +654,7 @@ export const swine: Character = {
       nod: 4,
     },
     breath: { speed: 0.045, by: [4, 2, 4, 5, 3, 5, 2, -2, -2, -2, 0, 0] },
+    stance: { beat: 0.078, sink: 8.8, shift: 6.4, lean: 4.5, hands: 16 },
     // a good scratch, and a laugh about it
     fidget: [
       [14, chuckle(0), 0.3],

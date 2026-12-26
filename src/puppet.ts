@@ -44,10 +44,10 @@ import type { PlanId } from './world/plans.ts';
 import { Butcher, Remains } from './world/remains.ts';
 import { Bore, boreIn, borePars } from './world/bore.ts';
 import { Crust, type Slab } from './world/crust.ts';
-import { Inside, peekIn, peekPars } from './world/inside.ts';
+import { gnawIn, gnawPars, Inside, peekIn, peekPars, sunkIn, sunkPars } from './world/inside.ts';
 import { screen } from './world/screen.ts';
 import { GUARD, POINT, type Carried } from './world/katana.ts';
-import type { Worn } from './world/regalia.ts';
+import type { Flown, Worn } from './world/regalia.ts';
 import { dress as cover } from './world/covered.ts';
 import { comb } from './world/comb.ts';
 import { chart, fingers, fingersPars, type Digit } from './world/fingers.ts';
@@ -198,6 +198,7 @@ const organs = /* glsl */ `
 const crater = /* glsl */ `
     uniform vec4 woundAt[${COUNT}], woundCut[${COUNT}], woundIn[${COUNT}];
     uniform int wounds;
+    varying float vNear; // above 0 near a wound and where blood runs down from it. Looking for wounds in every pixel is slow
     // from the middle of a wound (0) to its edge (1) and on
     float woundDist(int i, vec3 p, out vec3 k) {
       vec3 l = woundCut[i].xyz; float ll = dot(l, l), t = ll > 0. ? clamp(dot(p, l) / ll, -1., 1.) : 0.;
@@ -206,8 +207,11 @@ const crater = /* glsl */ `
     }
     float woundOpen(int i) { return smoothstep(.2, .8, woundCut[i].w); }`;
 const sink = /* glsl */ `
+    vNear = -1.;
     if (_part.x < .5 || _part.x > 4.5) for (int i = 0; i < wounds; i++) {
-      vec3 k, q = position - woundAt[i].xyz; float s = woundDist(i, q, k);
+      vec3 k, q = position - woundAt[i].xyz; float s = woundDist(i, q, k), r = woundAt[i].w;
+      vNear = max(vNear, 3.2 - s);
+      if (q.y < 0. && length(k.xz) < r * 1.4 && -q.y < r * (1.6 + woundCut[i].w * 4.)) vNear = max(vNear, 1.);
       if (s > 1.) continue;
       float hard = abs(woundIn[i].w - 2.5) < 1. ? .16 : .42;
       // Where flesh is missing, so is the hair: it goes in under the flesh. Only a part of a hair can be in there, so it
@@ -297,7 +301,7 @@ const dress = {
     }
     // blood that landed on them, from anyone. Cloth drinks it, and its pattern and folds still show. On skin it is a
     // film with a dry edge, and only the thick middle is wet. A face stays easier to read
-    float worn = (1.0 - smoothstep(.6, .64, vRest.y)) * (1.0 - arm) * (1.0 - BARE);
+    float worn = FABRIC((1.0 - smoothstep(.6, .64, vRest.y)) * (1.0 - arm) * (1.0 - BARE));
     float spatter = part == 0 || (part > TONGUE && part != UNDER) ? texture2D(spat, vMapUv).r * (1.0 - .25 * smoothstep(.62, .68, vRest.y)) : 0.0;
     // clots and thin spots, too fine for the picture it is painted in
     float clot = 0.0;
@@ -305,52 +309,65 @@ const dress = {
       spatter = max(0.0, spatter + (noise(vRest * vec3(150.0, 90.0, 150.0)) - .5) * .16 * smoothstep(.02, .25, spatter));
       clot = noise(vRest * vec3(64.0, 26.0, 64.0) + 3.0) - .5; // it runs, so it is drawn out downwards
     }
-    float spattered = smoothstep(.05, .09, spatter), thick = smoothstep(.1, .75, spatter + clot * 1.1 * smoothstep(.1, .35, spatter));
+    // it creeps on along the threads of cloth, and gets paler on its way
+    float spattered = mix(smoothstep(.05, .09, spatter), smoothstep(.02, .42, spatter + clot * .3 * smoothstep(.02, .2, spatter)), worn), thick = smoothstep(.1, .75, spatter + clot * 1.1 * smoothstep(.1, .35, spatter));
     vec3 drunk = diffuseColor.rgb * mix(vec3(.5, .07, .07), vec3(.36, .02, .025), thick) + vec3(.03, .0, .001);
     // the deeper it is, the less of the skin under it comes through, blue and green first
     vec3 film = diffuseColor.rgb * exp(-vec3(.55, 2.9, 2.6) * (.3 + thick * 3.4)) + vec3(.03, .0, .001) * thick;
-    film *= 1.0 - .35 * smoothstep(.16, .08, spatter); // it dries from the edge
+    film *= 1.0 - .18 * smoothstep(.16, .08, spatter); // it dries from the edge
     diffuseColor.rgb = mix(diffuseColor.rgb, mix(film, drunk, worn), spattered * .95);
     wet = max(wet * mix(1.0, .5, worn), spattered * mix(.3 + .7 * thick, .12 + .4 * thick, worn));
     ${mask}
     // a drop on skin stands up from it
     relief = dent + spattered * (.0006 + .0016 * thick) * (1.0 - worn);
-    float raw = -1.0, hole = 0.0, hem = 0.0, sore = 0.0, run = 0.0;
+    float raw = -1.0, hole = 0.0, rip = -1.0, sore = 0.0, run = 0.0;
     int which = -1;
     vec3 rawK = vec3(0);
     // a single hair is too thin to show any of this, and there are thousands
-    if (wounds > 0 && (part == 0 || part > TONGUE) && part < STRAND) {
+    if (wounds > 0 && vNear > 0.0 && (part == 0 || part > TONGUE) && part < STRAND) {
       float n1 = noise(vRest * 42.0), n2 = noise(vRest * 115.0 + 5.0),
         line = noise(vec3(vRest.x * 95.0, vRest.y * 5.0, vRest.z * 95.0));
       for (int i = 0; i < wounds; i++) {
         vec3 k, q = vRest - woundAt[i].xyz; float r = woundAt[i].w, depth = woundCut[i].w;
         if (dot(q, q) > .09) continue;
         float s = woundDist(i, q, k) + (n1 - .5) * .7 + (n2 - .5) * .3, open = woundOpen(i);
-        sore = max(sore, (1.0 - smoothstep(.7, 2.1, s)) * min(1.0, depth * 2.2));
-        if (depth > .2) { hole = max(hole, 1.0 - smoothstep(1.1, 1.14, s)); hem = max(hem, 1.0 - smoothstep(1.22, 1.27, s)); }
+        sore = max(sore, (1.0 - smoothstep(.7, 1.8, s)) * min(1.0, depth * 2.2));
+        if (depth > .2) rip = max(rip, 1.2 - s);
         // blood runs down from it in threads
         float side = length(k.xz) / r, fall = -q.y / (r * (1.0 + depth * 4.0));
-        if (fall > 0.0) run = max(run, step(side, .95) * smoothstep(.52, .56, line - fall * .4) * step(fall, 1.0) * step(.15, depth));
+        if (fall > 0.0) run = max(run, smoothstep(1.0, .8, side) * smoothstep(.5, .64, line + (n2 - .5) * .22 - fall * .4) * smoothstep(.0, .12, fall) * step(fall, 1.0) * step(.15, depth));
         float deep = open - s;
         if (open > 0.0 && deep > raw) { raw = deep; which = i; rawK = q; }
       }
       // clothes tear and show the skin. Skin bruises
-      worn = (1.0 - smoothstep(.6, .64, vRest.y)) * (1.0 - arm);
-      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.03, .012, .02), hem * worn * .9);
-      diffuseColor.rgb = mix(diffuseColor.rgb, flesh * (.8 + n1 * .3), hole * worn);
+      worn = min(FABRIC(1.0), (1.0 - smoothstep(.6, .64, vRest.y)) * (1.0 - arm));
+      if (rip > -.6) {
+        // the threads of the cloth, down and across
+        vec3 bent = vRest + vec3(n1 - .5, n2 - .5, .5 - n1) * vec3(.03, .012, .03);
+        float thread = max(noise(bent * vec3(330.0, 30.0, 330.0)), noise(bent * vec3(34.0, 380.0, 34.0)) * .9);
+        rip -= (thread - .55) * .9;
+        // some threads still hold
+        hole = smoothstep(.0, .05, rip) * (1.0 - smoothstep(.74, .78, thread) * smoothstep(.75, .55, rip));
+        // the edge is worn thin and full of blood
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(.5, .13, .12) + vec3(.02, .0, .0), smoothstep(-.45, .0, rip + (n1 - .5) * .5) * worn * .85);
+        // skin with blood smeared over it, in the shadow of the cloth near the edge
+        vec3 bared = flesh * (.62 + n1 * .3 + n2 * .22) * exp(-vec3(.35, 2.3, 2.1) * smoothstep(.4, .75, line * .5 + n1 * .5));
+        diffuseColor.rgb = mix(diffuseColor.rgb, bared * mix(.22, 1.0, smoothstep(.0, .5, rip)), hole * worn);
+        relief -= .005 * smoothstep(-.05, .12, rip) * worn;
+      }
       float bare = max(1.0 - worn, hole);
       vec3 bruise = mix(vec3(.5, .3, .16), vec3(.3, .03, .1), smoothstep(.25, .6, sore));
-      diffuseColor.rgb = mix(diffuseColor.rgb, bruise * (.35 + grey(diffuseColor.rgb) * 1.1), smoothstep(.12, .7, sore) * bare * .6);
-      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.3, .0, .01), run * .92);
+      diffuseColor.rgb = mix(diffuseColor.rgb, bruise * (.35 + grey(diffuseColor.rgb) * 1.1), smoothstep(.12, .7, sore) * bare * mix(.2, .72, smoothstep(.3, .62, n1 * .55 + n2 * .45)));
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.3, .0, .01) * (.45 + n2 * .8), run * .92);
       wet = max(wet, run);
       if (raw > 0.0) {
         float fibre = noise(vec3(vRest.x * 210.0, vRest.y * 34.0, vRest.z * 210.0));
         vec3 meat = mix(vec3(.2, .004, .012), vec3(.62, .022, .035), smoothstep(.3, .62, fibre));
         meat = mix(meat, vec3(.8, .32, .26), smoothstep(.68, .76, fibre) * .7);
         meat *= mix(1.0, .5, smoothstep(.3, .9, raw));
-        vec3 c = mix(vec3(.09, .0, .006), vec3(.82, .5, .3), smoothstep(.04, .055, raw)); // a dark crust, a line of fat
+        vec3 c = mix(vec3(.09, .0, .006), vec3(.62, .3, .18), smoothstep(.03, .065, raw) * (.4 + n2 * .6)); // a dark crust, a line of fat
         c = mix(c, meat, smoothstep(.075, .095, raw));
-        relief = -.012 * smoothstep(.0, .2, raw) + (fibre - .5) * .004 * smoothstep(.1, .2, raw);
+        relief = -.005 * hole * worn - .012 * smoothstep(.0, .2, raw) + (fibre - .5) * .004 * smoothstep(.1, .2, raw);
         float depth = woundCut[which].w, r = woundAt[which].w, kind = woundIn[which].w, in2 = raw - .13;
         if (depth > .62 && in2 > 0.0 && kind < 4.5) {
           vec3 g = woundIn[which].xyz;
@@ -409,6 +426,23 @@ ${torn}`,
     float back = smoothstep(.62, .85, 1.0 - abs(smoothN.z)) * smoothstep(.1, .5, dot(smoothN.xy, normalize(vec2(-side, .5))));
     reflectedLight.directDiffuse += rim * (.12 + diffuseColor.rgb) * back * .45 * vShade;`,
 };
+
+/** Where something is that nobody has held for so many ticks. It ends up flat on the floor, along the fight line. */
+function dropped(m: Matrix4, fell: number) {
+  if (!fell) return m;
+  const at = new Vector3(),
+    turn = new Quaternion(),
+    size = new Vector3();
+  m.decompose(at, turn, size);
+  const high = Math.max(1, at.y - 5),
+    k = Math.min(1, fell / Math.sqrt(high / 0.42)),
+    way = new Vector3(0, 1, 0).applyQuaternion(turn),
+    flat = new Quaternion()
+      .setFromUnitVectors(way, new Vector3(Math.sign(way.x) || 1, 0, 0.3).normalize())
+      .multiply(turn);
+  at.y -= high * k * k;
+  return m.compose(at, turn.slerp(flat, k * k), size);
+}
 
 export interface Shot3 {
   pose: Pose;
@@ -497,8 +531,10 @@ export interface Actor {
   inside: Inside;
   /** Open a hole right through their middle. */
   bore(on: boolean): void;
+  /** Draw nothing of them below this height. 0 is all of them. */
+  sink(to: number): void;
   /** Bring what they carry to where the bones are now. pose() does so too, so this is for bones moved after that. */
-  carry(): void;
+  carry(loose?: Flown | null, fell?: number): void;
   /** Blood on the skin. Whoever draws the scene has to update it. */
   blood: SkinBlood;
   /** Free what this figure alone holds on the graphics card. */
@@ -909,6 +945,8 @@ export class Puppet {
       aura: { value: 0 },
       peek: { value: new Vector4() },
       bore: { value: new Vector3() },
+      gnaw: { value: 0 },
+      sunk: { value: 0 },
     };
     const { brow, chin, mouth } = this.face;
     const small = 1 / u.big.value;
@@ -965,12 +1003,12 @@ export class Puppet {
           'begin_vertex',
           `${sink}${pull}\nvFelt = transformed; ${move}`,
         );
-        const holes = holed ? peekIn + boreIn : '';
+        const holes = holed ? sunkIn + peekIn + boreIn + gnawIn : '';
         const bare = this.surface ? 'float(part == UNDER && skin > .5)' : '0.0';
         let f = after(
           s.fragmentShader,
           'common',
-          `${this.short ? '#define SHORT_HAIR\n' : ''}#define BARE ${bare}\n#define DYED_SKIN ${this.surface ? '(skin > .5)' : 'false'}\n#define DYED_CLOTH ${this.surface ? '(floor(kinds.b * 3.0 + .5) > 1.5)' : 'false'}\n${dress.fragmentPars}${fingersPars}${holed ? peekPars + borePars : ''}`,
+          `${this.short ? '#define SHORT_HAIR\n' : ''}#define BARE ${bare}\n#define DYED_SKIN ${this.surface ? '(skin > .5)' : 'false'}\n#define FABRIC(old) ${this.surface ? '(hair > .5 || part != 0 ? (old) : (1.0 - step(.5, skin)) * (1.0 - step(.5, orm.b)))' : '(old)'}\n#define DYED_CLOTH ${this.surface ? '(floor(kinds.b * 3.0 + .5) > 1.5)' : 'false'}\n${dress.fragmentPars}${fingersPars}${holed ? peekPars + borePars + gnawPars + sunkPars : ''}`,
         );
         if (this.surface) {
           s.uniforms.ormMap = { value: this.surface.orm };
@@ -1002,7 +1040,8 @@ export class Puppet {
     };
     const skin = dressed(false),
       holed = dressed(true),
-      worn = () => (u.peek.value.w > 0 || u.bore.value.z > 0 ? holed : skin);
+      worn = () =>
+        u.peek.value.w > 0 || u.bore.value.z > 0 || u.gnaw.value > 0 || u.sunk.value > 0 ? holed : skin;
     const line = new MeshBasicMaterial({ color: '#0b0412', side: BackSide });
     line.customProgramCacheKey = () => key;
     line.onBeforeCompile = (s) => {
@@ -1099,6 +1138,7 @@ export class Puppet {
       },
       skeleton,
       u.peek.value,
+      u.gnaw,
     );
     object.add(inside.object);
     const through = { x: 0, y: this.rest.pelvis.y * 0.42 + this.rest.chest.y * 0.58 },
@@ -1113,12 +1153,12 @@ export class Puppet {
     if (carried) object.add(carried.object);
     const regalia = this.wears?.();
     if (regalia) object.add(regalia.object);
-    const carry = () => {
-      regalia?.place(bones[this.index.head].matrixWorld, tick);
+    const carry = (loose?: Flown | null, fell = 0) => {
+      regalia?.place(bones[this.index.head].matrixWorld, tick, loose);
       if (!own.hand) return;
       carried?.place(
-        new Matrix4().multiplyMatrices(bones[this.index[own.hand]].matrixWorld, own.inHand),
-        new Matrix4().multiplyMatrices(bones[this.index.pelvis].matrixWorld, own.onHip),
+        dropped(new Matrix4().multiplyMatrices(bones[this.index[own.hand]].matrixWorld, own.inHand), fell),
+        dropped(new Matrix4().multiplyMatrices(bones[this.index.pelvis].matrixWorld, own.onHip), fell),
       );
     };
     return {
@@ -1127,6 +1167,12 @@ export class Puppet {
       detail: (near, hair = 1) => {
         object.geometry = outline.geometry = near ? this.geometry : this.far;
         object.material = worn();
+        // bones have none, and neither do they have hide
+        object.castShadow = u.gnaw.value < 0.8 && !u.sunk.value;
+        if (u.gnaw.value || u.sunk.value) {
+          outline.visible = false;
+          if (crust) crust.object.visible = false;
+        }
         if (hairs) {
           hairs.visible = near;
           if (near) thin(hairs.geometry, hair);
@@ -1170,6 +1216,9 @@ export class Puppet {
       carve: (plan) => new Remains(this.butcher, plan, worn(), bones, () => cloth?.settle()),
       blood,
       inside,
+      sink: (to) => {
+        u.sunk.value = to;
+      },
       bore: (on) => {
         u.bore.value.set(through.x, through.y, hollow.open(on));
       },

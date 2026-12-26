@@ -6,6 +6,7 @@ import {
   Matrix4,
   Mesh,
   MeshStandardMaterial,
+  Quaternion,
   Shape,
   ExtrudeGeometry,
   TorusGeometry,
@@ -15,11 +16,24 @@ import {
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { NOISE, withNoise } from '../noise.ts';
 
+/** What is worn on the head, while a scene has it elsewhere. */
+export interface Flown {
+  /** World units, with y down. */
+  x: number;
+  y: number;
+  z: number;
+  turn: Quaternion;
+  /** How far it has got from the head to there, from 0 to 1. */
+  k: number;
+  /** How hot it is, 1 as a rule, and how bloody, from 0 to 1. */
+  heat: number;
+  blood: number;
+}
 /** Something worn on the head. */
 export interface Worn {
   object: Group;
   /** `head` takes a place on the model at rest to where that is now, and `t` counts frames. */
-  place(head: Matrix4, t: number): void;
+  place(head: Matrix4, t: number, loose?: Flown | null): void;
   dress(glow: string): void;
   dispose(): void;
 }
@@ -50,11 +64,17 @@ function halo(): BufferGeometry {
 }
 let shapes: { halo: BufferGeometry; ring: BufferGeometry } | undefined;
 
+const AT = new Vector3(),
+  TURN = new Quaternion(),
+  SIZE = new Vector3();
+
 export class Regalia implements Worn {
   readonly object = new Group();
   private halo: Mesh;
   private ring: Mesh;
   private heat = { value: new Color() };
+  private power = { value: 1 };
+  private blood = { value: 0 };
   private gold = new MeshStandardMaterial({ color: '#e3a63a', metalness: 0.85, roughness: 0.3 });
   private lit = new MeshStandardMaterial({ color: '#e3a63a', metalness: 0.7, roughness: 0.34 });
   private fit;
@@ -65,21 +85,28 @@ export class Regalia implements Worn {
     this.lit.onBeforeCompile = (s) => {
       withNoise(s);
       s.uniforms.heat = this.heat;
+      s.uniforms.power = this.power;
+      s.uniforms.blood = this.blood;
       s.vertexShader = s.vertexShader
         .replace('#include <common>', '#include <common>\nvarying vec3 vOwn;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvOwn = position;');
       s.fragmentShader = s.fragmentShader
-        .replace('#include <common>', `#include <common>\nvarying vec3 vOwn; uniform vec3 heat;\n${NOISE}`)
+        .replace(
+          '#include <common>',
+          `#include <common>\nvarying vec3 vOwn; uniform vec3 heat; uniform float power, blood;\n${NOISE}`,
+        )
         .replace(
           '#include <color_fragment>',
           `#include <color_fragment>
           float age = noise(vOwn * 9.) * .6 + noise(vOwn * 31.) * .4;
-          diffuseColor.rgb *= .55 + .7 * age;`,
+          diffuseColor.rgb *= .55 + .7 * age;
+          float wet = step(.001, blood) * smoothstep(1. - blood, 1.15 - blood, noise(vOwn * 5. + 7.) * .7 + age * .3);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.3, .008, .012), wet);`,
         )
         .replace(
           '#include <emissivemap_fragment>',
           // white-hot at the band, and cooler towards the tips
-          'totalEmissiveRadiance += heat * (.05 + .22 * smoothstep(1.3, .98, length(vOwn.xy))) * (.4 + .9 * age);',
+          'totalEmissiveRadiance += heat * (.05 + .22 * smoothstep(1.3, .98, length(vOwn.xy))) * (.4 + .9 * age) * power * (1. - .8 * wet);',
         );
     };
     this.lit.customProgramCacheKey = () => 'halo';
@@ -93,7 +120,7 @@ export class Regalia implements Worn {
       this.object.add(m);
     }
   }
-  place(head: Matrix4, t: number) {
+  place(head: Matrix4, t: number, loose?: Flown | null) {
     const { halo, ring } = this.fit;
     this.halo.matrix
       .copy(head)
@@ -101,6 +128,14 @@ export class Regalia implements Worn {
       .multiply(new Matrix4().makeRotationX(halo.lean))
       .multiply(new Matrix4().makeRotationZ(t * 0.006))
       .scale(new Vector3(halo.r, halo.r, halo.r));
+    this.power.value = loose?.heat ?? 1;
+    this.blood.value = loose?.blood ?? 0;
+    if (loose) {
+      const { matrix } = this.halo;
+      matrix.decompose(AT, TURN, SIZE);
+      AT.lerp(new Vector3(loose.x, -loose.y, loose.z), loose.k);
+      matrix.compose(AT, TURN.slerp(loose.turn, loose.k), SIZE);
+    }
     // it hangs from the snout, and lags a little
     this.ring.matrix
       .copy(head)

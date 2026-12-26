@@ -9,6 +9,7 @@ import type { Atk, Pose } from '../poses.ts';
 import type { C2, Grapple, Pt } from '../rig.ts';
 import type { Place } from '../shown.ts';
 import type { Fighter } from '../sim.ts';
+import type { CharId } from '../moves.ts';
 import type { Cry } from '../voices.ts';
 import type { Peek, Spot } from '../world/inside.ts';
 import type { Placed } from '../world/props.ts';
@@ -124,6 +125,8 @@ export interface Prop {
   /** Frames since the game began, for things that wobble. */
   t: number;
   dir: number;
+  /** Where the victim was caught, which is where every place in a scene is counted from. */
+  mark: number;
 }
 
 /** Dread, from one frame until just before the blow on another. */
@@ -221,6 +224,20 @@ export const loop = (at: Place, wide: number, deep = wide * 0.8, turn = 0): Plac
   s: [wide / 40, 1, deep / 40],
   rz: -turn,
 });
+/** Half of how far a loop reaches in front of and behind each body, and to its sides, arms and all. */
+const GIRTH: Record<CharId, [wide: number, deep: number]> = {
+  vesna: [23, 27],
+  gozan: [40, 40],
+  dusty: [31, 34],
+  ace: [31, 34],
+  stache: [33, 36],
+  snooze: [33, 36],
+  folly: [28, 32],
+  nibbles: [24, 24],
+  swine: [52, 52],
+};
+/** A loop pulled tight round somebody's arms and chest. */
+export const bound = (v: FighterView, at: Place, turn = 0) => loop(at, ...GIRTH[v.ch], turn);
 /** Zs drifting off a sleeper's head. */
 export const dozing = (head: Pt, t: number, z = 0): Placed[] =>
   [0, 1, 2].map((i): Placed => {

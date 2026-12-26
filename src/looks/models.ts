@@ -1,6 +1,7 @@
 // The fighters who are 3D models. Each needs models/<id>.glb, made by tools/rig-model.py.
 import type { CharId } from '../moves.ts';
 import { WISHED } from '../finishers/gozan.ts';
+import { goodbye } from '../finishers/swine.ts';
 import { CROUCH, mix, wrestle, type Atk, type Pose } from '../poses.ts';
 import type { Poses } from '../ultimates/show.ts';
 import { show as ace } from '../ultimates/ace.ts';
@@ -173,6 +174,7 @@ export const MODELS = {
   dusty: {
     height: 374,
     basics: basics.dusty,
+    own: basics.specials.dusty,
     acting: acts.dusty.acting,
     faces: acts.dusty.faces,
     sleeve: 0.25,
@@ -247,6 +249,7 @@ export const MODELS = {
     hands: 'bare',
     hair: 'under a hat',
     basics: basics.ace,
+    own: basics.specials.ace,
     acting: acts.ace.acting,
     faces: acts.ace.faces,
     poses: acts.stances(acts.ace),
@@ -322,6 +325,7 @@ export const MODELS = {
     hands: 'bare',
     hair: 'short',
     basics: basics.stache,
+    own: basics.specials.stache,
     acting: acts.stache.acting,
     faces: acts.stache.faces,
     poses: acts.stances(acts.stache),
@@ -399,6 +403,7 @@ export const MODELS = {
   snooze: {
     height: 360,
     basics: basics.snooze,
+    own: basics.specials.snooze,
     acting: acts.snooze.acting,
     faces: acts.snooze.faces,
     sleeve: 0.03,
@@ -418,6 +423,10 @@ export const MODELS = {
         wind: [36, 20, 20, 40, 10, 30, ...CROUCH, 0, 0],
         hit: [-4, 16, 172, 250, 14, 24, 12, -10, 46, -40, -88, 0],
         still: true,
+        back: [
+          [5, [40, 34, -118, -112, 40, 10, 60, -50, 30, -30, -70, 0], 0.42],
+          [10, [46, 40, 34, 20, -2, 6, 84, -16, 24, -74, 0, 0], 0.46],
+        ],
       },
       bsp: {
         wind: [-16, -30, 150, 226, 146, 222, -14, -20, 16, 0, 0, 0],
@@ -823,12 +832,6 @@ export const MODELS = {
       },
     },
     ultra: swine,
-    // hooves can't hold a wishbone
-    finisher: (t) =>
-      t < 172
-        ? wishbone(t)
-        : t < 226
-          ? [apart, 0.5]
-          : [[-12, -22, 124, 158, -118, -154, -24, -20, 24, 0, 0, 0], 0.1],
+    finisher: goodbye,
   },
 } satisfies Record<CharId, ModelLook>;

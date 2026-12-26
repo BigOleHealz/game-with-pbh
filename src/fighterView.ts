@@ -3,6 +3,7 @@
 import {
   beatOf,
   blend,
+  crossing,
   FACES,
   feeling,
   LEAD,
@@ -10,6 +11,8 @@ import {
   spring,
   spread,
   strike,
+  sway,
+  swing,
   swung,
   working,
   wring,
@@ -66,7 +69,8 @@ import type { Lips } from './voice.ts';
 import { within, Wounds, type Blow } from './wounds.ts';
 import { Vector3, type Matrix4 } from 'three';
 import type { Drop } from './fx.ts';
-import type { Peek } from './world/inside.ts';
+import type { Gnawed, Peek } from './world/inside.ts';
+import type { Flown } from './world/regalia.ts';
 import type { PlanId } from './world/plans.ts';
 import type { Remains } from './world/remains.ts';
 
@@ -215,10 +219,16 @@ export class FighterView {
   /** Where a scene has put the head of a 3D fighter, for this frame, and which way that looks. See shown.ts. */
   headAt: Matrix4 | null = null;
   headFace = 1;
+  /** Where a scene has the halo of the boss, for this frame, instead of behind his head. */
+  halo: Flown | null = null;
   /** A look at the bones in a 3D fighter, while a scene shows them. */
   peek: Peek | null = null;
   /** Something has gone right through them, and left a hole. */
   hollow = false;
+  /** Something has been eating them. */
+  gnawed: Gnawed | null = null;
+  /** In something up to this height, in world units, so that no more of them shows than what sticks out. */
+  within = 0;
   /** Swollen up to this many times their size. Someone tiny does it like a cat, for as long as a scene has hold of them. */
   puff = 1;
   /** Slabs of hide that are still whole. See world/crust.ts. */
@@ -298,11 +308,26 @@ export class FighterView {
       // caught someone's blow, or still waiting for one
       if (m.parry && f.t >= m.s + m.a && f.t < m.s + m.a + m.r * (f.landed ? 0.7 : 0.45))
         return f.landed ? [a.follow ?? a.hit, 0.8] : [a.hit, 0.35];
+      if (f.t < m.s + m.a) {
+        const now = this.swinging;
+        if (now?.mv !== f.mv || f.t <= now.t) {
+          const from = [...this.body];
+          from[10] -= 360 * Math.round((from[10] - a.wind[10]) / 360);
+          this.swinging = { mv: f.mv, t: f.t, since: f.t, from };
+        } else now.t = f.t;
+        const { from, since } = this.swinging!,
+          p = swing(f.t, m, a, from, this.big(f), since);
+        // waiting is not the same as standing still, not even for someone asleep
+        return [m.parry || m.rest ? this.alive(p, clamp((f.t - m.s) / 8) * (m.parry ? 0.8 : 0.45)) : p, 1];
+      }
+      const back = a.back?.find(([until]) => f.t < m.s + m.a + until);
+      if (back) return [back[1], back[2]];
       return strike(f.t, m, a, P.idle, this.big(f)) ?? [f.y < 0 ? P.jump : P.idle, 0.18];
     }
     if (f.st === 'throw') {
       const beat = this.look.throws[f.toss].poses.find(([until]) => f.t < until);
-      return beat ? [beat[1], beat[2]] : [P.idle, 0.2];
+      // nobody holds on to someone who fights back without a struggle
+      return beat ? [this.alive(beat[1], 0.7), beat[2]] : [P.idle, 0.2];
     }
     if (f.st === 'grab') return [wrestle(P.idle.slice(6, 10), P.idle[11]).reach, f.t < GRAB.to ? 0.4 : 0.15];
     if (f.st === 'part') return [P.hurt, 0.4];
@@ -311,7 +336,9 @@ export class FighterView {
       // off the floor, they are lying already as the roll begins
       return this.footing && f.t < 2 && Math.abs(this.body[10]) > 60 ? [this.shown, 1] : [P.crouch, 0.28];
     }
-    if (f.st === 'land') return [P.crouch, f.stun > 3 ? 0.4 : 0.25];
+    if (f.st === 'land')
+      // the feet are down at once. The rest of them follows, gently at first
+      return [P.crouch, (f.stun > 3 ? 0.4 : 0.25) * (f.stun > 3 ? ([0.4, 0.7][f.t] ?? 1) : 1)];
     if (this.footing) {
       const ahead = Math.sign(Math.round(f.vx * f.face));
       if (f.st === 'jump') return [leap(P.jump, f.t, f.vy, ahead), f.t < 5 ? 0.42 : 0.2];
@@ -375,6 +402,8 @@ export class FighterView {
       breath.by.forEach((by, i) => (q[i] += breathe * by * (1 + worn * 1.4)));
       sag(q);
     }
+    if (f.st === 'idle' || f.st === 'crouch' || f.st === 'block')
+      q.splice(0, 12, ...this.alive(q, f.st === 'idle' ? 1 : f.st === 'block' ? 0.4 : 0.65));
     if (f.st === 'dizzy') {
       if (s.phase === 'dizzy') q.splice(0, 12, ...this.look.acting.beg);
       const w = Math.sin(t * 0.05);
@@ -435,6 +464,17 @@ export class FighterView {
     return [q, rate];
   }
 
+  /** Where they are in their rhythm. */
+  private beat = Math.random() * 9;
+  /** The pose as someone holds it who is ready to go, or just breathing. */
+  private alive(p: Pose, much: number): Pose {
+    const { stance } = this.look.acting,
+      by = sway((this.beat += stance.beat), stance);
+    return p.map((v, i) => (i === 11 && !this.look.armed ? v : v + by[i] * much));
+  }
+
+  /** The blow they are throwing, its last frame, and the pose and frame that it began with. */
+  private swinging: { mv: MoveId; t: number; since: number; from: Pose } | null = null;
   /** What the last blow did to them. In the air it is decided once, since which way they fly may change. */
   private how(f: Fighter): Struck {
     const { at, up } = this.blow,
@@ -524,8 +564,10 @@ export class FighterView {
         if (!beat) return null;
         this.extra = beat[3];
         this.lungs += breath.speed;
-        const by = Math.sin(this.lungs) * 0.8;
-        return [beat[1].map((v, i) => v + breath.by[i] * by), beat[2]];
+        const by = Math.sin(this.lungs) * 0.8,
+          p = beat[1].map((v, i) => v + breath.by[i] * by);
+        // eased into so slowly, the rhythm of a winner would hardly show if it weren't a big one
+        return [f.st === 'dead' ? p : this.alive(p, f.st === 'win' ? 1.6 : 0.5), beat[2]];
       };
     if (f.st === 'dead') return go(beatOf(loss, f.t) ?? loss[loss.length - 1]);
     if (f.st === 'win') return go(looped(win, f.t, again));
@@ -660,11 +702,12 @@ export class FighterView {
     this.arrive(f, s);
     this.shown = this.pose;
     this.pose = this.body;
+    if (f.st !== 'attack') this.swinging = null;
     const [to, rate] = this.target(f, s),
       // nothing gets ready to be hit: the pause shows them struck already, not on their way to it
       hit = !!this.footing && this.sting === 1 && !f.rot && (f.st === 'hurt' || f.st === 'launched'),
       t = this.look.armed
-        ? this.sheer(hit && f.st === 'launched' ? this.struck(f, 0) : to, f, foe)
+        ? this.sheer(hit && f.st === 'launched' ? this.struck(f, 0) : to, f, foe, s)
         : hit && f.st === 'launched'
           ? this.struck(f, 0)
           : to;
@@ -751,7 +794,10 @@ export class FighterView {
   }
 
   /** Turn a blade that nobody is cutting with away from whoever stands too close, or it goes right through them. */
-  private sheer(p: Pose, f: Fighter, foe: Fighter): Pose {
+  private sheer(p: Pose, f: Fighter, foe: Fighter, s: Sim): Pose {
+    // held up by the wrists or the neck for the camera, it would hang down in front of the face
+    if ((f.st === 'held' || this.filmedAsVictim(f, s)) && p[3] > 130 && Math.abs(p[11]) < 60)
+      return p.map((v, i) => (i === 11 ? 232 : v)) as unknown as Pose;
     if (!['idle', 'walk', 'crouch', 'land', 'hurt', 'held', 'dizzy'].includes(f.st)) return p;
     const near = clamp((300 - (foe.x - f.x) * f.face) / 90);
     // turned away, or past them already
@@ -872,8 +918,11 @@ export class FighterView {
     const upright = !f.rot && Math.abs(p[10]) < 22 && Math.abs(to[10]) < 22 && !scene && !lying,
       m = f.st === 'attack' && f.mv ? moveOf(this.ch, f.mv, f.amp) : null,
       hit = m && look.attacks[f.mv!],
-      on = upright && f.y >= 0 && !m?.leap && !m?.roll && !['launched', 'splat', 'roll'].includes(f.st),
-      walk = f.st === 'walk' && f.vx ? (f.vx * f.face > 0 ? 1 : -1) : 0,
+      hop = hit?.hop ? hit.hop * Math.sin(clamp((f.t - m!.s + 3) / (m!.a + 5)) * Math.PI) : 0,
+      on =
+        upright && f.y >= 0 && !m?.leap && !m?.roll && !hop && !['launched', 'splat', 'roll'].includes(f.st),
+      runs = !!hit?.run && f.t >= m!.s - 1 && f.t < m!.s + m!.a,
+      walk = (f.st === 'walk' || runs) && f.vx ? (f.vx * f.face > 0 ? 1 : -1) : 0,
       // the hips move over the feet, not with them
       hipX = f.x + (this.lunge + recoil.give.x) * f.face,
       stance = (q: Pose) => {
@@ -948,7 +997,7 @@ export class FighterView {
     if (f.y >= 0) {
       const sink = this.low - top;
       this.sunk += (sink - this.sunk) * (sink > this.sunk ? 0.7 : 0.4);
-      this.hips = this.low - this.sunk - (m?.leap ? f.lift : 0);
+      this.hips = this.low - this.sunk - (m?.leap ? f.lift : 0) + hop;
     } else this.hips = this.low - f.y - f.lift - (this.sunk *= 0.6);
     this.stand(p, f);
   }
@@ -1095,9 +1144,14 @@ export class FighterView {
   }
   /** The turn of the body runs from the hips up, like a whip. */
   private wind(f: Fighter, t: Pose, k: number) {
-    const to = wring(t, this.look.poses.idle),
+    const { gait } = this.look.acting,
+      m = f.st === 'attack' && f.mv ? moveOf(this.ch, f.mv, f.amp) : null,
+      // a blow has its own clock. The body is wound up for as long as that takes, and lets go all at once
+      blow = m && this.swinging && f.t < m.s + m.a ? this.look.attacks[f.mv!] : null,
+      gone = !!blow && f.t >= m!.s - crossing(m!, this.big(f)),
+      to = wring(blow ? (gone ? blow.hit : blow.wind) : t, this.look.poses.idle),
       { hips, chest, head, roll } = this.sway,
-      quick = k >= 0.6;
+      quick = blow ? gone : k >= 0.6;
     if (f.st === 'idle') {
       // the weight goes from one foot to the other
       const w = Math.sin(this.lungs * 0.5);
@@ -1105,8 +1159,6 @@ export class FighterView {
       to.chest -= w * 3;
       to.roll += w * 1.2;
     }
-    const { gait } = this.look.acting,
-      m = f.st === 'attack' && f.mv ? moveOf(this.ch, f.mv, f.amp) : null;
     if (gait && f.st === 'walk') {
       const p = this.footing!.beat * Math.PI * 2;
       to.hips += Math.cos(p) * gait.turn;
@@ -1137,8 +1189,8 @@ export class FighterView {
         big = this.big(f),
         out = f.t >= m.s - 1 && f.t < m.s + m.a + 2;
       if (big && f.y >= 0 && !m.rest && !m.parry) {
-        if (f.t < m.s - 1) [to, rate] = [-20, 0.2];
-        else if (f.t < m.s + m.a + m.r * 0.45) [to, rate] = [(m.adv ?? 0) > 9 ? 6 : 15, 0.7];
+        if (f.t < m.s - crossing(m, big)) [to, rate] = [-20, 0.2];
+        else if (f.t < m.s + m.a + m.r * 0.45) [to, rate] = [(m.adv ?? 0) > 9 ? 6 : 15, 0.45];
       }
       if (m.leap && f.t < m.s + m.a + m.r * 0.4)
         [to, rate] = f.t < m.s - 3 ? [-m.leap * 0.3, 0.3] : [m.leap, f.t < m.s + m.a + 2 ? 0.55 : 0.1];
