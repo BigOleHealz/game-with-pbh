@@ -1,6 +1,40 @@
 import { endings, first } from '../finishers/swine.ts';
 import { ultra } from '../ultimates/swine.ts';
-import type { CharDef } from '../moves.ts';
+import type { CharDef, Clutch } from '../moves.ts';
+import { harder } from './brawler.ts';
+
+/** Under him, and then out from under him. */
+const flattened: Clutch = {
+  path: [
+    { at: 0, x: 40, y: 0, rot: -40 },
+    { at: 3, x: 34, y: 0, rot: -90, slam: true, up: -44 },
+    { at: 21, x: 34, y: 0, rot: -90, up: -44 },
+  ],
+  hits: [{ at: 12, dmg: 2, y: -20, gore: 4, kind: 'blunt' }],
+  end: { at: 21, dmg: 3, y: -30, gore: 5, kind: 'blunt', vx: 13, vy: -6 },
+  done: 42,
+};
+/** Picked up, eaten like corn on the cob, and spat out. */
+const supper: Clutch = {
+  path: [
+    { at: 0, x: 112, y: 0, rot: 0 },
+    { at: 8, x: 140, y: -50, rot: 10 },
+    { at: 20, x: 150, y: -255, rot: 90 },
+    { at: 25, x: 135, y: -262, rot: 90 },
+    { at: 31, x: 200, y: -262, rot: 90 },
+    { at: 35, x: 200, y: -262, rot: 90 },
+    { at: 41, x: 85, y: -262, rot: 90 },
+    { at: 45, x: 85, y: -262, rot: 90 },
+    { at: 54, x: 150, y: -262, rot: 80 },
+  ],
+  hits: [
+    { at: 24, dmg: 3.5, y: -290, gore: 5, kind: 'slash' },
+    { at: 34, dmg: 3.5, y: -290, gore: 5, kind: 'slash' },
+    { at: 44, dmg: 3.5, y: -290, gore: 6, kind: 'slash' },
+  ],
+  end: { at: 54, dmg: 5, y: -290, gore: 7, kind: 'blunt', vx: 14, vy: -5 },
+  done: 78,
+};
 
 /** The boss at the top of the ladder. Nobody can pick them, so they don't have to be fair. */
 export const swine: CharDef = {
@@ -150,47 +184,56 @@ export const swine: CharDef = {
     fsp: {
       name: 'ROAD HOG',
       armor: true,
-      s: 16,
-      a: 14,
-      r: 24,
-      dmg: 14,
-      box: [0, -320, 140, 270],
-      kb: 17,
+      // on his belly, and the floor is wet
+      s: 17,
+      a: 17,
+      r: 26,
+      dmg: 13,
+      box: [40, -120, 170, 120],
+      kb: 13,
       hs: 28,
       gore: 4,
       kind: 'blunt',
-      adv: 17,
-      kd: true,
-    },
-    dsp: {
-      name: 'PORK DROP',
-      s: 20,
-      a: 4,
-      r: 26,
-      dmg: 9,
-      box: [-270, -50, 540, 50],
-      kb: 7,
-      hs: 26,
-      gore: 2,
-      kind: 'blunt',
+      adv: 18,
       kd: true,
       lvl: 'low',
+      duck: 0.42,
     },
+    // up out of the picture, and down on wherever they are by then
+    dsp: {
+      name: 'PORK DROP',
+      s: 46,
+      a: 5,
+      r: 30,
+      dmg: 9,
+      box: [-150, -260, 300, 260],
+      kb: 9,
+      hs: 28,
+      gore: 5,
+      kind: 'blunt',
+      kd: true,
+      lvl: 'over',
+      ghost: [11, 44],
+      drop: true,
+      hold: flattened,
+    },
+    // hands together, eyes shut, and then he eats
     bsp: {
       name: 'SAY GRACE',
-      s: 34,
-      a: 4,
-      r: 28,
-      dmg: 16,
-      box: [10, -400, 200, 370],
+      s: 32,
+      a: 5,
+      r: 30,
+      dmg: 3,
+      box: [10, -400, 185, 370],
       kb: 8,
       hs: 34,
-      gore: 6,
+      gore: 4,
       kind: 'blunt',
       kd: true,
       lvl: 'crush',
       armor: true,
-      adv: 5,
+      adv: 7,
+      hold: supper,
     },
     super: {
       s: 15,
@@ -208,9 +251,9 @@ export const swine: CharDef = {
   },
   amped: {
     sp: { dmg: 14, up: 17, proj: { y: 0, speed: 16, box: [-56, -110, 112, 110], hitY: -80 } },
-    fsp: { dmg: 19, adv: 22, gore: 6 },
-    dsp: { dmg: 12, box: [-400, -60, 800, 60], up: 15, gore: 4 },
-    bsp: { dmg: 23, adv: 11, gore: 7 },
+    fsp: { dmg: 18, adv: 23, gore: 6 },
+    dsp: { dmg: 13, box: [-260, -260, 520, 260], gore: 7, hold: harder(flattened, 1.4) },
+    bsp: { dmg: 5, adv: 12, gore: 5, hold: harder(supper, 1.4) },
   },
   trait: {
     kind: 'plates',

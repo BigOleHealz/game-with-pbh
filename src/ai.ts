@@ -87,6 +87,8 @@ type Seen = Pick<Fighter, 'st' | 'mv' | 'amp' | 't' | 'stun' | 'y' | 'hidden' | 
 type Habit = MoveId | 'shot' | 'answer';
 /** What it can answer with. */
 type Blow = 'lp' | 'lk' | 'hp' | 'chp' | 'fsp';
+/** Shots thrown from further away than this are not worth batting back. */
+const BAT_BACK = 420;
 /** Free to start something. */
 const FREE = ['idle', 'walk', 'crouch', 'dash'];
 
@@ -126,6 +128,8 @@ export class AI {
   /** Going for the opening that attack leaves. */
   private eager = false;
   private noticed = new WeakSet<Proj>();
+  /** Shots it has thought about getting past. */
+  private weighed = new WeakSet<Proj>();
   /** The last few attacks it has seen, and the one they keep repeating, if there is one. */
   private seen: Habit[] = [];
   private habit: Habit | null = null;
@@ -245,6 +249,14 @@ export class AI {
         return i;
       }
     } else if (!flee) this.fled = null;
+    const dodge = this.dodge(s, f, o);
+    if (dodge) {
+      const i = noInput();
+      this.aim(i, dodge, fwd, back);
+      this.t = 10;
+      this.plan = noInput();
+      return i;
+    }
     if (this.level) {
       const answer = this.reflex(s, f, o, d, fwd, back);
       if (answer) return answer;
@@ -445,6 +457,7 @@ export class AI {
     const reach = this.reach(f, o, mv);
     if (m.blink) return d > 200 ? 0.8 : 0.2;
     if (d > reach) return 0;
+    if (m.drop) return d > 200 ? 0.8 : 0.3;
     if (m.lvl === 'crush') return 0.35 + this.wall * 3;
     if (trait.spend === mv) return f.pips;
     if (m.pull) return d > 210 ? 1.4 : 0;
@@ -462,6 +475,8 @@ export class AI {
   private threat(f: Fighter, o: Fighter, m: Move): number {
     if (!this.level) return 290;
     if (o.mv === 'super') return this.reach(o, f, 'super') + 60;
+    // from up there they come down wherever they like
+    if (m.drop) return Infinity;
     return m.proj?.speed ? 560 : 290;
   }
 
@@ -549,6 +564,48 @@ export class AI {
     if (g) return null;
     if (top + box[3] <= -height * CROUCH) return 'duck';
     return -top < (jump * jump) / 1.9 + TUCK - 25 ? 'jump' : null;
+  }
+
+  /** A special that gets past the next shot or sends it back, if this is the moment for one. It thinks about each shot
+   *  once. */
+  private dodge(s: Sim, f: Fighter, o: Fighter): SpecialId | undefined {
+    if (s.phase !== 'fight' || !FREE.includes(f.st)) return;
+    for (const p of s.proj) {
+      if (
+        p.owner === this.id ||
+        (f.x - p.x) * p.vx <= 0 ||
+        p.t < (this.level?.see ?? 0) ||
+        this.weighed.has(p)
+      )
+        continue;
+      const mv = SPECIALS.find(
+        (q) => Math.abs(o.x - f.x) < this.gets(f, o, q) && this.beats(f, moveOf(f.ch, q), p),
+      );
+      if (!mv) continue;
+      this.weighed.add(p);
+      if (s.rnd() < (this.level?.trick ?? this.skill) * 0.6) return mv;
+    }
+  }
+  /** How near the one who threw it has to be. From further away, their next shot would arrive before this move is over. */
+  private gets(f: Fighter, o: Fighter, mv: SpecialId): number {
+    return moveOf(f.ch, mv).bats ? BAT_BACK : this.reach(f, o, mv);
+  }
+  /** Whether move m, begun now, gets the better of shot p. */
+  private beats(f: Fighter, m: Move, p: Proj): boolean {
+    const { box, g } = moveOf(p.ch, p.mv, p.amp).proj!,
+      off = Math.abs(p.x - f.x),
+      v = Math.abs(p.vx),
+      edge = this.edge(f, moveOf(p.ch, p.mv, p.amp));
+    if (m.bats) {
+      const met = (off - m.box[0] - m.box[2] * 0.7) / v;
+      return met >= m.s && met < m.s + m.a - 1;
+    }
+    // they have to be under way when it arrives, and still be when it has gone by
+    if (m.proj || !m.adv || (off - edge) / v < 5) return false;
+    if (m.s + (off + edge - m.s * v) / (v + m.adv) > m.s + m.a - 1) return false;
+    if (m.through) return true;
+    const low = -(p.y + box[1] + box[3]);
+    return !g && ((!!m.over && low + box[3] < m.over) || (!!m.duck && low > CHARS[f.ch].height * m.duck));
   }
 
   /** What a CPU with a level does the moment it notices something, without waiting for its next decision. */
@@ -884,6 +941,7 @@ export class AI {
   /** How far away this move still connects. */
   private reach(f: Fighter, o: Fighter, mv: MoveId): number {
     const m = moveOf(f.ch, mv);
+    if (m.drop) return 700;
     return m.box[0] + m.box[2] + (m.adv ?? 0) * m.a + CHARS[o.ch].half;
   }
 

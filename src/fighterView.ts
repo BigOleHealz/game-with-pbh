@@ -338,7 +338,7 @@ export class FighterView {
       return strike(f.t, m, a, P.idle, this.big(f)) ?? [f.y < 0 ? P.jump : P.idle, 0.18];
     }
     if (f.st === 'throw') {
-      const beat = this.look.throws[f.toss].poses.find(([until]) => f.t < until);
+      const beat = this.look.throws[f.toss]!.poses.find(([until]) => f.t < until);
       // nobody holds on to someone who fights back without a struggle
       return beat ? [this.alive(beat[1], 0.7), beat[2]] : [P.idle, 0.2];
     }
@@ -972,6 +972,7 @@ export class FighterView {
         !m?.leap &&
         !m?.roll &&
         !hop &&
+        !(m?.drop && f.lift < -6) &&
         !(f.st === 'throw' && f.lift < -6) &&
         !['launched', 'splat', 'roll'].includes(f.st),
       runs = !!hit?.run && f.t >= m!.s - 1 && f.t < m!.s + m!.a,
@@ -1018,6 +1019,7 @@ export class FighterView {
     const held = footing.feet.some((q) => q.k > 0.02);
     if (!held) {
       this.sunk = 0;
+      if (hop) this.hips = this.low - f.lift + hop;
       // thrown on the floor hard enough, they come off it once more
       const { by, t } = this.thud;
       if (lying && t < 16)
@@ -1050,7 +1052,7 @@ export class FighterView {
     if (f.y >= 0) {
       const sink = this.low - top;
       this.sunk += (sink - this.sunk) * (sink > this.sunk ? 0.7 : 0.4);
-      this.hips = this.low - this.sunk - (m?.leap || f.st === 'throw' ? f.lift : 0) + hop;
+      this.hips = this.low - this.sunk - (m?.leap || m?.drop || f.st === 'throw' ? f.lift : 0) + hop;
     } else this.hips = this.low - f.y - f.lift - (this.sunk *= 0.6);
     this.stand(p, f);
   }
@@ -1298,7 +1300,7 @@ export class FighterView {
       grabs = f.st === 'grab' && v.y === 0 && !v.flat && (v.x - f.x) * f.face < ua + fa + 40,
       grips: Grapple['grips'] = grabs
         ? [[0, 99, 'neck', 'both']]
-        : (f.st === 'throw' ? this.look.throws[f.toss].grips : ult?.mine && ult.act.grips) || [],
+        : (f.st === 'throw' ? this.look.throws[f.toss]!.grips : ult?.mine && ult.act.grips) || [],
       p = this.pose,
       cos = Math.cos(p[10] * rad),
       sin = Math.sin(p[10] * rad);

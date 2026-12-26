@@ -1,7 +1,8 @@
 // The punches and kicks of the 3D fighters. Each has a set that nobody else uses, to match the numbers in
 // src/fighters. The poses are explained in src/poses.ts, and boxes in src/moves.ts.
-import type { Basic } from '../moves.ts';
+import type { Basic, SpecialId } from '../moves.ts';
 import { CROUCH, type Atk, type Pose } from '../poses.ts';
+import type { Grapple } from '../rig.ts';
 
 type Basics = Record<Basic, Atk>;
 /** Feet planted, weight going forward. */
@@ -406,8 +407,10 @@ export const gozan: Basics = {
     still: true,
   },
   ahp: {
-    wind: [-30, -16, 196, 230, 186, 220, 30, -76, 60, -60, 0, 0],
-    hit: [62, -10, 52, 30, 58, 38, -10, -84, 40, -72, 0, 0],
+    // horns first, with his arms swept back out of their way
+    wind: [-34, -30, 60, 100, 50, 90, 40, -76, 66, -60, -14, 0],
+    hit: [30, 16, -96, -124, -108, -138, -40, -70, -24, -86, 30, 0],
+    still: true,
   },
 };
 
@@ -456,15 +459,16 @@ export const swine: Basics = {
     hit: [-20, 6, 116, 150, -118, -150, 84, 60, 72, 44, 0, 0],
     still: true,
   },
-  // the sky, falling
+  // takes a seat
   ahp: {
-    wind: [-22, -14, 178, 206, 168, 196, 30, -70, 60, -56, 0, 0],
-    hit: [52, -14, 62, 46, 68, 54, 16, -76, 44, -66, 0, 0],
+    wind: [34, 10, 60, 100, 50, 96, 124, -20, 116, -30, 0, 0],
+    hit: [-10, 14, 140, 172, -130, -164, 100, 40, 90, 24, 0, 0],
+    still: true,
   },
 };
 
 /** What tells apart the specials of those four who otherwise started from the same ones. */
-export const specials: Record<'dusty' | 'ace' | 'stache' | 'snooze', Partial<Record<'sp' | 'fsp', Atk>>> = {
+export const specials: Record<'dusty' | 'ace' | 'stache' | 'snooze', Partial<Record<SpecialId, Atk>>> = {
   dusty: {
     // a ringer: from down behind his boots, and let go at eye level
     sp: {
@@ -483,21 +487,28 @@ export const specials: Record<'dusty' | 'ace' | 'stache' | 'snooze', Partial<Rec
     },
   },
   ace: {
-    // off the mound: everything goes after his far fist, and the back leg comes off the floor
+    // the front foot comes up, and then all of him goes round after the bat
     fsp: {
-      wind: [-14, -4, 70, 120, -84, -20, -20, -40, 62, -34, 0, 0],
-      hit: [56, -42, -62, -30, 98, 94, -84, -112, 52, -16, 0, 0],
-      follow: [66, -40, -84, -60, 74, 40, -92, -124, 48, -18, 0, 0],
-      still: true,
+      wind: [-20, 2, 24, 168, 44, 160, -8, -30, 92, -26, 0, 226],
+      hit: [22, -18, 96, 94, 88, 90, -50, -74, 58, -2, 0, 92],
+      follow: [2, -22, 150, 196, 140, 188, -40, -84, 46, -2, 0, 262],
+      hands: 'grip',
     },
   },
   stache: {
+    // head down, both arms out for the legs, and the back foot drives
+    sp: {
+      wind: [44, -30, -20, 50, 10, 70, 82, -40, 10, -86, 0, 0],
+      hit: [80, -58, 92, 84, 84, 78, 88, -34, -34, -96, 0, 0],
+      hands: 'open',
+      still: true,
+    },
     // off one foot, knee up, and then the leg kicks back as the fist goes out
     fsp: {
       wind: [12, -8, -66, 30, 74, 120, 74, -30, -8, -40, 0, 0],
       hit: [42, -34, 98, 94, -40, 40, -58, -112, 4, -54, 0, 0],
       follow: [50, -30, 80, 60, -56, 10, -40, -70, 56, -10, 0, 0],
-      hop: 46,
+      hop: 108,
     },
   },
   snooze: {
@@ -511,11 +522,97 @@ export const specials: Record<'dusty' | 'ace' | 'stache' | 'snooze', Partial<Rec
     },
     // fast asleep, arms out, into whoever is there
     fsp: {
-      wind: [-12, 30, 40, 60, 30, 48, -18, -44, 26, -10, 0, 0],
-      hit: [24, 32, 88, 80, 98, 90, -24, -44, 34, -10, 0, 0],
-      follow: [34, 30, 66, 50, 78, 60, -34, -54, 48, -6, 0, 0],
+      wind: [-10, 34, 40, 60, 30, 48, -18, -44, 26, -10, 0, 0],
+      hit: [10, 40, 92, 82, 100, 88, -24, -44, 34, -10, 0, 0],
+      // onto their shoulder
+      follow: [38, 44, 70, 40, 84, 50, -34, -54, 48, -6, 0, 0],
       hands: 'open',
       run: true,
+    },
+  },
+};
+
+/** A knee up high, and a boot coming down. */
+const up: Pose = [100, -16],
+  down: Pose = [-14, -56],
+  /** Knees either side of someone on the floor. */
+  ASTRIDE: Pose = [66, -78, 58, -86],
+  /** A punch from up there, with the near fist or the far one, that lands at `at`. */
+  punch = (at: number, near: boolean): Grapple['poses'] => {
+    const fists = (out: Pose, back: Pose): Pose => [...(near ? out : back), ...(near ? back : out)];
+    return [
+      [at - 2, [18, 6, ...fists([-84, 20], [58, 30]), ...ASTRIDE, 0, 0], 0.5],
+      [at + 3, [60, 8, ...fists([58, 30], [-84, 20]), ...ASTRIDE, 0, 0], 0.85],
+    ];
+  };
+/** What some of them go on to do to whoever a special has caught. */
+export const holds: Record<'dusty' | 'stache' | 'swine', Partial<Record<SpecialId, Grapple>>> = {
+  dusty: {
+    // a boot on every part of them, and a hand on his hat
+    fsp: {
+      poses: [
+        [5, [48, -36, 60, 120, ...HAT, -30, -50, 40, -10, 0, 0], 0.6],
+        ...[9, 13, 17, 21, 25].map((until, i): Grapple['poses'][number] => [
+          until,
+          [
+            22,
+            8,
+            i % 2 ? 70 : -40,
+            i % 2 ? 128 : 30,
+            ...HAT,
+            ...(i % 2 ? down : up),
+            ...(i % 2 ? up : down),
+            0,
+            0,
+          ],
+          0.62,
+        ]),
+        // pulls up on his heels
+        [46, [-16, -4, 26, 84, ...HAT, 20, -4, 52, 30, 0, 0], 0.32],
+      ],
+      grips: [],
+    },
+  },
+  stache: {
+    sp: {
+      poses: [
+        [5, [66, -40, 80, 70, 72, 64, 74, -40, -30, -80, 0, 0], 0.7],
+        [12, [58, -20, 74, 60, 70, 60, 84, -50, 20, -88, 0, 0], 0.5],
+        ...punch(21, true),
+        ...punch(28, false),
+        ...punch(34, true),
+        // and one with everything
+        [42, [-20, -14, 176, 204, 166, 198, ...ASTRIDE, 0, 0], 0.45],
+        [50, [66, 6, 50, 24, 56, 34, ...ASTRIDE, 0, 0], 0.9],
+        [66, [16, -10, 10, 60, 30, 90, 40, -60, 10, -50, 0, 0], 0.2],
+      ],
+      grips: [[0, 9, 'foot', 'both']],
+    },
+  },
+  swine: {
+    // stays where he fell for a moment. It is comfortable down there
+    dsp: {
+      poses: [
+        [7, [-10, -40, 128, 146, -120, -140, -34, -46, -22, -58, 82, 0], 0.8],
+        [13, [-16, -46, 150, 168, -96, -110, -30, -70, -18, -30, 78, 0], 0.4],
+        [19, [-4, -30, 118, 130, -112, -130, -30, -30, -20, -76, 84, 0], 0.4],
+        [38, [44, -20, 34, 16, 26, 8, 60, -60, 20, -86, 30, 0], 0.24],
+      ],
+      grips: [],
+    },
+    bsp: {
+      poses: [
+        [21, [-10, -14, 110, 150, 100, 140, -30, -44, 40, -10, 0, 0], 0.35],
+        // left to right, and back again
+        ...[24, 34, 44].flatMap((at): Grapple['poses'] => [
+          [at - 2, [-14, -26, 100, 150, 92, 142, -30, -44, 40, -10, 0, 0], 0.4],
+          [at + 3, [10, 16, 100, 150, 92, 142, -32, -46, 44, -8, 0, 0], 0.75],
+        ]),
+        [52, [-22, -34, 100, 150, 92, 142, -28, -42, 38, -12, 0, 0], 0.35],
+        [62, [34, 10, 40, 30, 20, 20, -44, -58, 62, -6, 0, 0], 0.8],
+        [78, [-10, -20, 30, 150, -20, 20, -24, -36, 30, -6, 0, 0], 0.2],
+      ],
+      grips: [[0, 53, 'waist', 'both']],
     },
   },
 };

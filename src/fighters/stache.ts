@@ -1,9 +1,28 @@
 import { endings } from '../finishers/stache.ts';
 import { ultra } from '../ultimates/stache.ts';
-import type { CharDef } from '../moves.ts';
-import { brawler } from './brawler.ts';
+import type { CharDef, Clutch } from '../moves.ts';
+import { brawler, harder } from './brawler.ts';
 
-/** Heavy hands. Slow to start, and the ground wave makes people come to him. */
+/** Takes them down, sits on them, and hits them until he has had enough. */
+const mount: Clutch = {
+  path: [
+    { at: 0, x: 84, y: 0, rot: 0 },
+    { at: 4, x: 88, y: -46, rot: -30 },
+    { at: 10, x: 74, y: 0, rot: -90, slam: true },
+    { at: 16, x: 62, y: 0, rot: -90, up: -34 },
+    { at: 48, x: 62, y: 0, rot: -90, up: -34 },
+  ],
+  hits: [
+    { at: 10, dmg: 2, y: -30, gore: 2, kind: 'blunt' },
+    { at: 21, dmg: 2.5, y: -50, gore: 3, kind: 'blunt' },
+    { at: 28, dmg: 2.5, y: -50, gore: 4, kind: 'blunt' },
+    { at: 34, dmg: 2.5, y: -50, gore: 5, kind: 'blunt' },
+  ],
+  end: { at: 44, dmg: 5, y: -50, gore: 7, kind: 'blunt', vx: 9, vy: -8 },
+  done: 66,
+};
+
+/** Heavy hands, and nothing to throw. He gets in instead: under what comes high, and over what stays low. */
 export const stache: CharDef = {
   name: 'STACHE',
   title: 'BARON OF THE CAGE',
@@ -12,7 +31,7 @@ export const stache: CharDef = {
   jump: 18,
   half: 42,
   height: 320,
-  dmgTaken: 0.762,
+  dmgTaken: 0.697,
   moves: {
     ...brawler,
     // an elbow: short, but it counts
@@ -48,7 +67,7 @@ export const stache: CharDef = {
       s: 10,
       a: 4,
       r: 15,
-      dmg: 8.5,
+      dmg: 7.6,
       box: [20, -135, 145, 95],
       kb: 5,
       hs: 22,
@@ -63,7 +82,7 @@ export const stache: CharDef = {
       s: 6,
       a: 3,
       r: 12,
-      dmg: 5.5,
+      dmg: 4,
       box: [20, -190, 125, 75],
       kb: 3,
       hs: 20,
@@ -75,7 +94,7 @@ export const stache: CharDef = {
       s: 9,
       a: 5,
       r: 27,
-      dmg: 12.5,
+      dmg: 11.2,
       box: [0, -400, 120, 365],
       kb: 4,
       hs: 31,
@@ -89,7 +108,7 @@ export const stache: CharDef = {
       s: 12,
       a: 4,
       r: 19,
-      dmg: 8.5,
+      dmg: 7.5,
       box: [20, -65, 148, 65],
       kb: 5,
       hs: 21,
@@ -141,26 +160,47 @@ export const stache: CharDef = {
       spike: 19,
       land: 14,
     },
+    // shoots in for the legs, under anything aimed at his head
     sp: {
-      ...brawler.sp,
       name: 'GROUND AND POUND',
-      s: 20,
-      dmg: 10,
-      kb: 5,
-      hs: 28,
-      gore: 3,
-      up: 13,
-      lvl: 'low',
-      proj: { y: 0, speed: 11, box: [-36, -80, 72, 80], hitY: -80 },
+      s: 13,
+      a: 11,
+      r: 26,
+      dmg: 8.5,
+      box: [0, -170, 118, 130],
+      kb: 6,
+      hs: 24,
+      gore: 2,
+      kind: 'blunt',
+      adv: 16,
+      duck: 0.55,
+      kd: true,
+      hold: mount,
     },
-    fsp: { ...brawler.fsp, name: 'SUPERMAN PUNCH', s: 13, dmg: 14, adv: 18 },
+    // off the floor, over whatever is down there, and down on the head of anyone crouching
+    fsp: {
+      name: 'SUPERMAN PUNCH',
+      s: 16,
+      a: 12,
+      r: 21,
+      dmg: 16,
+      box: [0, -330, 164, 230],
+      kb: 14,
+      hs: 27,
+      gore: 5,
+      kind: 'blunt',
+      adv: 20,
+      kd: true,
+      lvl: 'over',
+      over: 95,
+    },
     // goes through anything on the way up, and leaves him wide open after
     dsp: {
       name: 'FLYING KNEE',
       s: 8,
       a: 8,
       r: 36,
-      dmg: 11,
+      dmg: 12,
       box: [10, -350, 105, 195],
       kb: 7,
       hs: 30,
@@ -188,8 +228,8 @@ export const stache: CharDef = {
     },
   },
   amped: {
-    sp: { dmg: 14, up: 17, proj: { y: 0, speed: 16, box: [-46, -130, 92, 130], hitY: -100 } },
-    fsp: { dmg: 20, adv: 23, gore: 6 },
+    sp: { dmg: 9, adv: 21, gore: 3, hold: harder(mount, 1.45) },
+    fsp: { dmg: 21.5, adv: 23, gore: 6 },
     dsp: { dmg: 16, ghost: [1, 16], gore: 6 },
     bsp: { dmg: 22, a: 34, gore: 7 },
   },

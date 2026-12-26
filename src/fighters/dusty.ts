@@ -1,7 +1,28 @@
 import { endings } from '../finishers/dusty.ts';
 import { ultra } from '../ultimates/dusty.ts';
-import type { CharDef } from '../moves.ts';
-import { brawler } from './brawler.ts';
+import type { CharDef, Clutch } from '../moves.ts';
+import { brawler, harder } from './brawler.ts';
+
+/** Off their feet, and then he runs along them from one end to the other. */
+const trample: Clutch = {
+  path: [
+    { at: 0, x: 95, y: 0, rot: 0 },
+    { at: 6, x: 150, y: 0, rot: -90, slam: true },
+    { at: 8, x: 116, y: 0, rot: -90, run: 17 },
+    { at: 11, x: 65, y: 0, rot: -90, up: -44, run: 17 },
+    { at: 24, x: -156, y: 0, rot: -90, up: -44, run: 17 },
+    { at: 30, x: -156, y: 0, rot: -90 },
+  ],
+  hits: [
+    { at: 11, dmg: 2.5, y: -30, gore: 3, kind: 'blunt' },
+    { at: 15, dmg: 2.5, y: -30, gore: 4, kind: 'blunt' },
+    { at: 19, dmg: 2.5, y: -30, gore: 4, kind: 'blunt' },
+  ],
+  // the last boot goes in the face
+  end: { at: 23, dmg: 4, y: -30, gore: 6, kind: 'blunt', vx: 5, vy: -9 },
+  turn: 32,
+  done: 46,
+};
 
 /** Fights from far away: a quick, flat shot, and a boot to keep people there. */
 export const dusty: CharDef = {
@@ -12,7 +33,7 @@ export const dusty: CharDef = {
   jump: 18,
   half: 38,
   height: 320,
-  dmgTaken: 0.672,
+  dmgTaken: 0.685,
   moves: {
     ...brawler,
     // a stiff arm, with the other hand on his hat
@@ -34,7 +55,7 @@ export const dusty: CharDef = {
       s: 16,
       a: 4,
       r: 24,
-      dmg: 12.5,
+      dmg: 11.5,
       box: [20, -290, 185, 125],
       kb: 10,
       hs: 27,
@@ -48,8 +69,8 @@ export const dusty: CharDef = {
       name: 'BOOT LEATHER',
       s: 9,
       a: 4,
-      r: 16,
-      dmg: 8,
+      r: 14,
+      dmg: 9.2,
       box: [20, -225, 157, 85],
       kb: 12,
       hs: 23,
@@ -75,7 +96,7 @@ export const dusty: CharDef = {
       s: 11,
       a: 5,
       r: 27,
-      dmg: 11.5,
+      dmg: 12.5,
       box: [10, -390, 145, 355],
       kb: 5,
       hs: 31,
@@ -143,12 +164,26 @@ export const dusty: CharDef = {
     sp: {
       ...brawler.sp,
       name: 'HOT HORSESHOE',
-      s: 15,
-      dmg: 6,
+      s: 16,
+      dmg: 5.2,
       hs: 20,
       proj: { y: -262, speed: 17, box: [-28, -26, 56, 74] },
     },
-    fsp: { ...brawler.fsp, name: 'STAMPEDE' },
+    fsp: {
+      name: 'STAMPEDE',
+      s: 12,
+      a: 13,
+      r: 21,
+      dmg: 4,
+      box: [0, -260, 135, 200],
+      kb: 14,
+      hs: 27,
+      gore: 3,
+      kind: 'blunt',
+      adv: 19,
+      kd: true,
+      hold: trample,
+    },
     // the only ultimate with reach, and the slowest to arrive
     super: {
       ...brawler.super,
@@ -192,7 +227,7 @@ export const dusty: CharDef = {
   },
   amped: {
     sp: { dmg: 11, kd: true, kb: 16, proj: { y: -262, speed: 25, box: [-34, -34, 68, 118] } },
-    fsp: { dmg: 18, adv: 24, gore: 6 },
+    fsp: { dmg: 6, adv: 24, gore: 5, hold: harder(trample, 1.45) },
     dsp: {
       dmg: 11,
       hs: 60,

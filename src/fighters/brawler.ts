@@ -1,7 +1,7 @@
-import type { Move } from '../moves.ts';
+import type { Clutch, Move } from '../moves.ts';
 
 /** Where the fighters who carry no weapon start from. Their punches and kicks are their own. */
-export const brawler: Record<'sp' | 'fsp' | 'super', Move> = {
+export const brawler: Record<'sp' | 'super', Move> = {
   sp: {
     s: 17,
     a: 2,
@@ -13,19 +13,6 @@ export const brawler: Record<'sp' | 'fsp' | 'super', Move> = {
     gore: 2,
     kind: 'blunt',
     proj: { y: -190, speed: 13, box: [-28, -40, 56, 90] },
-  },
-  fsp: {
-    s: 12,
-    a: 13,
-    r: 21,
-    dmg: 13,
-    box: [0, -260, 135, 200],
-    kb: 14,
-    hs: 27,
-    gore: 4,
-    kind: 'blunt',
-    adv: 19,
-    kd: true,
   },
   super: {
     s: 13,
@@ -42,3 +29,10 @@ export const brawler: Record<'sp' | 'fsp' | 'super', Move> = {
     adv: 23,
   },
 };
+
+/** What a powered-up special does to whoever it catches: the same, and every blow of it does this much more. */
+export const harder = (hold: Clutch, by: number): Clutch => ({
+  ...hold,
+  hits: hold.hits.map((h) => ({ ...h, dmg: h.dmg * by, gore: h.gore + 1 })),
+  end: { ...hold.end, dmg: hold.end.dmg * by, gore: hold.end.gore + 1 },
+});

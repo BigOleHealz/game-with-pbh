@@ -1,5 +1,5 @@
-// Specials that run along the floor, and what they leave behind: Gozan's fire, which comes out of cracks, and Stache's
-// broken ground. The wave itself is only a place that moves. Everything that shows is left standing where it passed.
+// Specials that break the floor, and what they leave behind: Gozan's fire, which runs along it and comes out of cracks,
+// and the broken ground wherever the boss of the ladder lands. The wave itself is only a place that moves. Everything that shows is left standing where it passed.
 import {
   Color,
   DynamicDrawUsage,

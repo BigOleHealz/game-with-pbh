@@ -1,7 +1,7 @@
 // A look made from a rigged 3D model instead of drawing code.
 import { FACES, type Acting, type Expr, type Face } from '../acting.ts';
 import type { FighterView } from '../fighterView.ts';
-import type { Basic, MoveId } from '../moves.ts';
+import type { Basic, MoveId, SpecialId } from '../moves.ts';
 import { CROUCH, type Atk, type Pose } from '../poses.ts';
 import { HANDS } from '../hands.ts';
 import type { Puppet, Shot3 } from '../puppet.ts';
@@ -63,8 +63,10 @@ export interface ModelLook {
   /** The down and back specials are each fighter's own. */
   attacks: Partial<Record<MoveId, Atk>> & Record<'dsp' | 'bsp', Atk>;
   /** Specials that share their numbers with someone else's, but not their looks. Scenes keep to the plain ones. */
-  own?: Partial<Record<'sp' | 'fsp', Atk>>;
+  own?: Partial<Record<SpecialId, Atk>>;
   throws: Record<'fwd' | 'back', Grapple>;
+  /** What a special goes on to do once it has caught someone. */
+  holds?: Partial<Record<SpecialId, Grapple>>;
   finisher: Look['finisher'];
   ultra(attacks: Record<MoveId, Atk>, poses: Record<string, Pose>): Show;
 }
@@ -266,7 +268,7 @@ export function modelLook(m: Puppet, d: ModelLook): Look {
     poses,
     attacks,
     staged: plain,
-    throws: d.throws,
+    throws: { ...d.throws, ...d.holds },
     acting: d.acting,
     faces: d.faces,
     finisher: d.finisher,

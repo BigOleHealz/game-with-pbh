@@ -1,7 +1,7 @@
 // What fighters are built from: joints, colours, and the shape of a Look.
 import type { Acting, Expr, Face } from './acting.ts';
 import type { FighterView } from './fighterView.ts';
-import type { MoveId } from './moves.ts';
+import type { MoveId, SpecialId } from './moves.ts';
 import type { Atk, Pose } from './poses.ts';
 import type { Actor } from './puppet.ts';
 import type { Butcher } from './world/remains.ts';
@@ -82,7 +82,8 @@ export interface Look {
   attacks: Record<MoveId, Atk>;
   /** What scenes are staged with instead, for a fighter whose own attacks came later. */
   staged?: Record<MoveId, Atk>;
-  throws: Record<'fwd' | 'back', Grapple>;
+  /** And of the specials that hold on to whoever they catch. */
+  throws: Record<'fwd' | 'back', Grapple> & Partial<Record<SpecialId, Grapple>>;
   /** How they breathe, fidget, gloat and lose. */
   acting: Acting;
   /** What sets this fighter's expressions apart from the shared ones in acting.ts. */

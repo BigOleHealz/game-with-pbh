@@ -38,10 +38,9 @@ test('a yawn has a near and a far side, and thins out when it is over', () => {
   assert.equal(at([], 60).length, 0);
 });
 
-test('every shot of the eight fighters is solid', () => {
+test('every shot that is more than a thing in the air is solid', () => {
   for (const [ch, mv] of [
     ['gozan', 'sp'],
-    ['stache', 'sp'],
     ['vesna', 'sp'],
     ['snooze', 'bsp'],
   ] as const)
