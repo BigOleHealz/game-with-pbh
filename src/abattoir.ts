@@ -49,7 +49,7 @@ import { chain, hook } from './world/butchery.ts';
 import { both, copy, join, plate, rod, slab, turned } from './world/relics.ts';
 import { of, stuff } from './world/stuff.ts';
 import { floorMaterial, shadeSheet } from './world/floor.ts';
-import { at, box, merge, put, shade, smears, spread } from './world/shapes.ts';
+import { at, box, merge, put, shade, shaken, spread } from './world/shapes.ts';
 
 type P2 = [number, number];
 
@@ -1578,7 +1578,7 @@ function wall(s: Shared): Prop<Wall> {
         lamp,
       ),
     );
-  const show = smears(s, body, X - 14);
+  const show = shaken();
   object.add(body);
   return {
     object,

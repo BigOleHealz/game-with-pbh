@@ -100,7 +100,8 @@ const spread = (i: number) => i * 2.39996;
 export const show = (A: Record<MoveId, Atk>, P: Record<string, Pose>): Show => ({
   dye: [0.35, 1.05, 0.72],
   wash: 0.66,
-  kal: 0.5,
+  kal: 0,
+  world: { id: 'cards', fatal: true },
   omen: { pose: flourish, zoom: 1.8, h: 240, orbit: 0.32 },
   scene: {
     poses: [

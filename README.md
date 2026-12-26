@@ -21,13 +21,13 @@ Your browser opens on the title screen. Chrome is the best bet for frame rate.
 
 ## Controls
 
-| | Player 1 | Player 2 (or Player 1 when solo) |
-|---|---|---|
-| Move, jump, crouch | `W A S D` | arrow keys |
-| Light / heavy / kick | `F` / `G` / `H` | `J` / `K` / `L` |
-| Special: four of them, with no direction or while holding forward, down or back | `R` | `I` |
-| Powered-up special, for a third of the meter | `G` + `R` | `K` + `I` |
-| Ultra, when the meter is full | `T` | `O` |
+|                                                                                 | Player 1        | Player 2 (or Player 1 when solo) |
+| ------------------------------------------------------------------------------- | --------------- | -------------------------------- |
+| Move, jump, crouch                                                              | `W A S D`       | arrow keys                       |
+| Light / heavy / kick                                                            | `F` / `G` / `H` | `J` / `K` / `L`                  |
+| Special: four of them, with no direction or while holding forward, down or back | `R`             | `I`                              |
+| Powered-up special, for a third of the meter                                    | `G` + `R`       | `K` + `I`                        |
+| Ultra, when the meter is full                                                   | `T`             | `O`                              |
 
 - Hold back to block. Crouch-block sweeps, stand to block jump attacks. Between the blows of a string you can change from one to the other.
 - **Shots:** duck the fastball and the horseshoe, and jump the crescent, the slipper and the waves along the ground.
@@ -43,6 +43,7 @@ Your browser opens on the title screen. Chrome is the best bet for frame rate.
   - An **angry fish** (slaughterhouse and carnival) bites and hangs on. If it misses, it hops after them.
 
   Something stuck in you? Press light + heavy to pull it out, and throw it back. What a pole, a fish or a fire does over time never takes the last of anyone's health.
+
 - **Throws:** light + kick up close, and hold back to throw them behind you. A throw goes straight through a block, but loses to jumps and light attacks. Grabbed? Press light + kick at once to break free.
 - **Wall smashes:** throw someone hard into either end of the arena (a rush, a sweep or a boulder will do it) and they stick to the wall, open to one more hit. After a throw the wall hurts, but there is no extra hit.
 - **Hazards:** the blood lake has a mouth in the middle of the floor. When it opens and glows, get out before it bites. It hurts both players the same, can't be blocked, and can be switched off on the arena screen with up or down. Between bites, the giant eye picks the spot halfway between the fighters, stares at it, and burns it. In the slaughterhouse, a saw comes out of each end and runs the whole floor, so jump them. In between, a cleaver the size of a door drops halfway between the fighters. At the carnival, two trapdoors play a little tune before a clown comes out on a spring, and a mallet the size of a barrel swings down halfway between the fighters.
@@ -70,23 +71,23 @@ Your browser opens on the title screen. Chrome is the best bet for frame rate.
 
 ↓ is down, ↑ is up, → is towards the opponent.
 
-| | |
-|---|---|
-| Everyone | light, kick, heavy |
+|          |                                             |
+| -------- | ------------------------------------------- |
+| Everyone | light, kick, heavy                          |
 | Everyone | light, kick, ↓ heavy, ↑, light, kick, heavy |
 
 Those two are all you need to know to pick up anyone. Each fighter also has three of their own:
 
-| | Easy | Medium | Hard |
-|---|---|---|---|
-| Vesna | light, kick, heavy | ↓ heavy, ↑, light, kick, heavy | light, kick, ↓ heavy, ↑, light, kick, heavy, land, ↓ heavy, ← special |
-| Gozan | light, kick, heavy | ↓ heavy, ↑, light, kick, heavy | kick, ↓ heavy, ↑, kick, heavy, land, ↓ heavy, ↑, heavy |
-| Dusty | light, kick, special | ↓ heavy, ↑, kick, heavy | light, kick, ↓ heavy, ↑, light, kick, heavy, land, ↓ heavy, ← special |
-| Ace | ↓ light, kick, ↓ special | ↓ heavy, ↑, light, kick, heavy | ↓ light, kick, ↓ heavy, ↑, light, kick, heavy, land, ↓ heavy, special |
-| Stache | ↓ light, heavy, ↓ special | ↓ heavy, ↑, kick, heavy, land, ↓ special | ↓ light, kick, ↓ heavy, ↑, kick, heavy, land, ↓ heavy, ↑, heavy |
-| Snooze | light, heavy, ← special | ↓ heavy, ↑, light, kick, heavy | light, kick, ↓ heavy, ↑, kick, heavy, land, ↓ heavy, ← special |
-| Nibbles | light, kick, heavy | ↓ heavy, ↑, light, kick, heavy | light, kick, ↓ heavy, ↑, light, kick, heavy, land, ↓ heavy, ← special |
-| Folly | light, kick, heavy | ↓ heavy, ↑, light, kick, heavy | light, kick, ↓ heavy, ↑, light, kick, heavy, land, ↓ heavy, special |
+|         | Easy                      | Medium                                   | Hard                                                                  |
+| ------- | ------------------------- | ---------------------------------------- | --------------------------------------------------------------------- |
+| Vesna   | light, kick, heavy        | ↓ heavy, ↑, light, kick, heavy           | light, kick, ↓ heavy, ↑, light, kick, heavy, land, ↓ heavy, ← special |
+| Gozan   | light, kick, heavy        | ↓ heavy, ↑, light, kick, heavy           | kick, ↓ heavy, ↑, kick, heavy, land, ↓ heavy, ↑, heavy                |
+| Dusty   | light, kick, special      | ↓ heavy, ↑, kick, heavy                  | light, kick, ↓ heavy, ↑, light, kick, heavy, land, ↓ heavy, ← special |
+| Ace     | ↓ light, kick, ↓ special  | ↓ heavy, ↑, light, kick, heavy           | ↓ light, kick, ↓ heavy, ↑, light, kick, heavy, land, ↓ heavy, special |
+| Stache  | ↓ light, heavy, ↓ special | ↓ heavy, ↑, kick, heavy, land, ↓ special | ↓ light, kick, ↓ heavy, ↑, kick, heavy, land, ↓ heavy, ↑, heavy       |
+| Snooze  | light, heavy, ← special   | ↓ heavy, ↑, light, kick, heavy           | light, kick, ↓ heavy, ↑, kick, heavy, land, ↓ heavy, ← special        |
+| Nibbles | light, kick, heavy        | ↓ heavy, ↑, light, kick, heavy           | light, kick, ↓ heavy, ↑, light, kick, heavy, land, ↓ heavy, ← special |
+| Folly   | light, kick, heavy        | ↓ heavy, ↑, light, kick, heavy           | light, kick, ↓ heavy, ↑, light, kick, heavy, land, ↓ heavy, special   |
 
 Each hit does less than the one before. A combo ends after 12 hits or 40% of a health bar, not counting an ultra.
 
@@ -117,34 +118,34 @@ The pause menu sets:
 
 ## Fighters
 
-- **Vesna Kuroi**, the Pale Guillotine. Fast, long reach. Finishers: *Thousand Petals* and *Unravelled*. A 3D fighter [sculpted by a script](tools/sculpt-vesna.py), like Folly.
-- **Gozan**, Ash Oni of the Ninth Pit. Slow, hits like a truck. Finishers: *Wishbone* and *Backbone*. Also a 3D fighter [sculpted by a script](tools/sculpt-gozan.py).
-- **Nibbles**, Please Do Not Pet. Knee-high, furry, and older than the pit. Quick and hard to hit. Finishers: *Bite Sized* and *Inside Job*.
+- **Vesna Kuroi**, the Pale Guillotine. Fast, long reach. Finishers: _Thousand Petals_ and _Unravelled_. A 3D fighter [sculpted by a script](tools/sculpt-vesna.py), like Folly.
+- **Gozan**, Ash Oni of the Ninth Pit. Slow, hits like a truck. Finishers: _Wishbone_ and _Backbone_. Also a 3D fighter [sculpted by a script](tools/sculpt-gozan.py).
+- **Nibbles**, Please Do Not Pet. Knee-high, furry, and older than the pit. Quick and hard to hit. Finishers: _Bite Sized_ and _Inside Job_.
 - **Dusty**, **Ace**, **Stache** and **Snooze** are 3D fighters whose models are not on GitHub.
 - **Swine Divine**, Holy Hog of Hog Heaven, waits at the top of the arcade ladder. Nobody can pick them. Also [sculpted by a script](tools/sculpt-swine.py).
-- **Folly**, the Last Laugh. A jester who is never where they were, and never plays fair. Finishers: *Sawn in Half* and *Hand Puppet*. Also a 3D fighter, but made up and [sculpted by a script](tools/sculpt-folly.py), so the model is here.
+- **Folly**, the Last Laugh. A jester who is never where they were, and never plays fair. Finishers: _Sawn in Half_ and _Hand Puppet_. Also a 3D fighter, but made up and [sculpted by a script](tools/sculpt-folly.py), so the model is here.
 
 Everyone uses the same buttons, but no two fighters share a punch or a kick. Vesna cuts with a sword, Gozan hits with his claws, Nibbles bites, and the rest are bare-knuckle:
 
-| | How they fight up close | Only they have |
-|---|---|---|
-| Dusty | A stiff arm, a boot and both spurs, to keep people away | A haymaker that puts them on the floor |
-| Ace | The quickest hands, always stepping in, and a level two-handed swing | A light tag on the ground that has to be blocked low |
-| Stache | Short elbows, knees and hooks that hurt | A standing kick to the thigh that has to be blocked low |
-| Snooze | Long, lazy slaps and kicks, and a belly flop | Nods off and falls on them head first, under high attacks. His stretch also hits behind him |
-| Nibbles | Throws the whole body at people: a hug with teeth, a dropkick, a headbutt from below | A heavy that bites and holds on, pulling them closer |
-| Folly | Two fingers to the eyes, a pointed toe and a very open hand | A cartwheel that lands heels first |
+|         | How they fight up close                                                              | Only they have                                                                              |
+| ------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------- |
+| Dusty   | A stiff arm, a boot and both spurs, to keep people away                              | A haymaker that puts them on the floor                                                      |
+| Ace     | The quickest hands, always stepping in, and a level two-handed swing                 | A light tag on the ground that has to be blocked low                                        |
+| Stache  | Short elbows, knees and hooks that hurt                                              | A standing kick to the thigh that has to be blocked low                                     |
+| Snooze  | Long, lazy slaps and kicks, and a belly flop                                         | Nods off and falls on them head first, under high attacks. His stretch also hits behind him |
+| Nibbles | Throws the whole body at people: a hug with teeth, a dropkick, a headbutt from below | A heavy that bites and holds on, pulling them closer                                        |
+| Folly   | Two fingers to the eyes, a pointed toe and a very open hand                          | A cartwheel that lands heels first                                                          |
 
-| | Special | → Special | ↓ Special | ← Special |
-|---|---|---|---|---|
-| Vesna | Crescent Moon: a flying blade | Guillotine Rush: a lunge | Petal Step: vanish and cut from behind | Exsanguinate: opens every wound at once |
-| Gozan | Pit Wave: fire along the ground | Bull Charge: runs through a hit | Grave Stomp: a low quake on both sides | Skull Splitter: slow, and can't be blocked |
-| Dusty | Hot Horseshoe: quick to throw | Stampede: a charge | Bear Trap: waits on the floor | Lasso: drags them in |
-| Ace | Fastball: the fastest shot | Line Drive: a bat swing on the run | Steal Home: a slide under high attacks | Curveball: drops in from above |
-| Stache | Ground and Pound: a wave of broken floor | Superman Punch: a leaping punch | Flying Knee: beats attacks as it starts | Come On Then: catches a strike and hits back |
-| Snooze | Lost Slipper: a thrown slipper | Sleepwalk: a stumbling lunge | Power Nap: rest to fill the meter, or to heal when powered up | Big Yawn: a cloud that makes them drowsy |
-| Nibbles | Hairball: a slow, wide one | Cannonball: rolls in under high attacks, and has to be blocked low | Peekaboo: under the floor and up behind them | Feeding Time: latches on, and can't be blocked |
-| Folly | Cut the Deck: a fast card | Vanishing Act: gone, and right in their face, or behind them when powered up | Pop Goes: a jack-in-the-box that waits for company | Low Blow: slow, short, and can't be blocked |
+|         | Special                                  | → Special                                                                    | ↓ Special                                                     | ← Special                                      |
+| ------- | ---------------------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------- | ---------------------------------------------- |
+| Vesna   | Crescent Moon: a flying blade            | Guillotine Rush: a lunge                                                     | Petal Step: vanish and cut from behind                        | Exsanguinate: opens every wound at once        |
+| Gozan   | Pit Wave: fire along the ground          | Bull Charge: runs through a hit                                              | Grave Stomp: a low quake on both sides                        | Skull Splitter: slow, and can't be blocked     |
+| Dusty   | Hot Horseshoe: quick to throw            | Stampede: a charge                                                           | Bear Trap: waits on the floor                                 | Lasso: drags them in                           |
+| Ace     | Fastball: the fastest shot               | Line Drive: a bat swing on the run                                           | Steal Home: a slide under high attacks                        | Curveball: drops in from above                 |
+| Stache  | Ground and Pound: a wave of broken floor | Superman Punch: a leaping punch                                              | Flying Knee: beats attacks as it starts                       | Come On Then: catches a strike and hits back   |
+| Snooze  | Lost Slipper: a thrown slipper           | Sleepwalk: a stumbling lunge                                                 | Power Nap: rest to fill the meter, or to heal when powered up | Big Yawn: a cloud that makes them drowsy       |
+| Nibbles | Hairball: a slow, wide one               | Cannonball: rolls in under high attacks, and has to be blocked low           | Peekaboo: under the floor and up behind them                  | Feeding Time: latches on, and can't be blocked |
+| Folly   | Cut the Deck: a fast card                | Vanishing Act: gone, and right in their face, or behind them when powered up | Pop Goes: a jack-in-the-box that waits for company            | Low Blow: slow, short, and can't be blocked    |
 
 Each fighter also has one thing nobody else has, shown as marks under their health bar:
 
@@ -163,49 +164,50 @@ Each fighter also has one thing nobody else has, shown as marks under their heal
 
 TypeScript, Vite and three.js, and nearly everything is generated in code: art, animation, speech, music and most sounds. The exceptions are the bones, the flesh, the crowd and the cries of pain, which are cut from public domain (CC0) recordings. [src/recorded/SOURCES.md](src/recorded/SOURCES.md) lists each clip, who made it and its licence. To change or add one, see `src/recordings.ts`. `npm run format` formats `src` and `scripts` with Prettier.
 
-| File | What it does |
-|---|---|
-| `src/main.ts` | The game itself: rounds, reactions to hits, the main loop |
-| `src/input.ts`, `src/seats.ts` | Keyboard and controllers, and which player holds which |
-| `src/overlay.ts` | The input overlay |
-| `src/settings.ts` | What the player has chosen, saved in the browser |
-| `src/menus.ts`, `src/screens.ts` | What each button does on the title, fighter, arena, pause and results screens, and how those look |
-| `src/glyphs.ts` | Controller button and key icons in menu text |
-| `src/camera.ts`, `src/render.ts` | Camera movement, and drawing each frame |
-| `src/world/` | The 3D scene: lights, shadows, the mirror in the floor, materials, and how 2D drawings stand in it |
-| `src/sim.ts`, `src/moves.ts`, `src/ai.ts` | Fight rules, frame data and CPU player. No rendering, so it can be tested in Node |
-| `src/combos.ts` | Plays a fighter's combos, for the CPU and the tests |
-| `src/stages.ts`, `src/arena.ts` | Each arena as data, and the rules for its objects and hazards. No rendering here either |
-| `src/things.ts`, `src/world/things.ts`, `src/mess.ts` | Things to throw that any arena can use: their rules, their looks, and what they sound like and spill |
-| `src/fighters/` | Each fighter's moves, projectile and finisher, as data |
-| `src/ultimates/` | Each fighter's ultimate from start to finish: what it does, and its poses, camera, sound, gore and props |
-| `src/finishers/` | Each fighter's finishers, written the same way as the ultimates. `kit.ts` has the parts they share, and `lake.ts` is the blood lake's own |
-| `src/antics.ts`, `src/world/critters.ts` | Rare surprises behind a fight, such as a crow that steals an eye: what they do and how often they come, and their shapes. They never change the fight |
-| `src/awards.ts` | The silly prizes on the results screen: what is counted, and what it takes to win one |
-| `src/cinema.ts` | The camera during a killing: which shot is on, how it moves, and what is left on show afterwards |
-| `src/looks/` | Each fighter's colours, poses, and the way they carry themselves |
-| `src/fighterView.ts`, `src/rig.ts`, `src/poses.ts` | What all fighters share: skeleton, stance, and how blows bend them |
-| `src/impact.ts` | How hard each kind of hit lands: pause, shake, gore, sparks and rumble, in one table |
-| `src/fx.ts` | Blood, dismemberment, sparks |
-| `src/gore.ts`, `src/shown.ts` | Loose organs, bones, severed parts and intestines, and how they move (no drawing). `shown.ts` lists what a finisher holds up |
-| `src/world/gore3d.ts`, `src/world/organs.ts`, `src/world/flesh.ts`, `src/world/blood.ts` | How all of that looks in 3D: the shapes, the wet flesh, and blood in the air, in pools and on whatever it hits |
-| `src/world/cutting.ts`, `src/world/plans.ts`, `src/world/remains.ts` | Cuts a 3D fighter into solid pieces: where each kind of kill cuts, and clean, torn or crushed faces with flesh and bone. `src/world/carver.ts` does it on another thread before it is needed, `src/world/raw.ts` is what the inside looks like, and `src/world/undone.ts` is a body without a head, or crushed |
-| `src/limp.ts`, `src/world/ragdoll.ts` | How those pieces fall, bend at their joints and come to rest |
-| `src/world/skeleton.ts`, `src/world/inside.ts` | The bones of a 3D fighter, already in splinters, and the hole in the skin that shows them break |
-| `src/wounds.ts` | Wounds on the fighters themselves: where they were hit and how the match wears them down (no drawing). `src/puppet.ts` shows it |
-| `src/post.ts` | Full-screen shaders: the sky, feedback trails, kaleidoscope, bloom, impact frames |
-| `src/stage.ts`, `src/backdrops.ts`, `src/lake.ts`, `src/maw.ts`, `src/abattoir.ts`, `src/carnival.ts` | Builds the current arena, the list of arena scenery, and the scenery of the blood lake, the mouth in its floor, the slaughterhouse, and the haunted carnival (its shapes are in `src/world/fairground.ts`). `src/world/shapes.ts` has the shapes they share |
-| `src/world/sculpt.ts`, `src/world/relics.ts`, `src/world/butchery.ts` | Shapes for the scenery, sculpted in code when an arena is first shown: skulls, stones, ropes and tusks, and hogs, hooks and offal |
-| `src/world/stuff.ts`, `src/world/floor.ts` | What all of that and the floors are made of up close: stone, wood, bone, steel, paint, hide and meat, with wear, rust, wetness and blood |
-| `src/hud.ts` | What shows during a fight: slim bars, round marks, the clock, and one callout of a second at most. Keep words off the gore: how-tos go in the pause menu's move list |
-| `src/foley.ts` | The raw sounds: bones, wet meat, steel, stone. Each is built from noise and sine waves, in several takes |
-| `src/blow.ts` | What bone, flesh, blade, stone and so on do in a cutscene: spray, shake, rumble, and how far the music drops |
-| `src/recordings.ts` | Which sounds and cries are recordings. `scripts/cut-recordings.mjs` cuts them from the clips they came from |
-| `src/audio.ts` | Which of those sounds each hit is made of, plus the volumes, and how the music gives way to big hits and voices |
-| `src/music.ts` | The music as written notes, one track for the menus and one for each arena, and how the fight sets its intensity |
-| `src/band.ts` | The instruments that play it |
-| `src/voice.ts` | The speech generator: a buzz for the throat and filters for the mouth |
-| `src/voices.ts`, `src/speaker.ts` | How the announcer and each fighter sound and all their lines, and who says what when |
+| File                                                                                                  | What it does                                                                                                                                                                                                                                                                                                   |
+| ----------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/main.ts`                                                                                         | The game itself: rounds, reactions to hits, the main loop                                                                                                                                                                                                                                                      |
+| `src/input.ts`, `src/seats.ts`                                                                        | Keyboard and controllers, and which player holds which                                                                                                                                                                                                                                                         |
+| `src/overlay.ts`                                                                                      | The input overlay                                                                                                                                                                                                                                                                                              |
+| `src/settings.ts`                                                                                     | What the player has chosen, saved in the browser                                                                                                                                                                                                                                                               |
+| `src/menus.ts`, `src/screens.ts`                                                                      | What each button does on the title, fighter, arena, pause and results screens, and how those look                                                                                                                                                                                                              |
+| `src/glyphs.ts`                                                                                       | Controller button and key icons in menu text                                                                                                                                                                                                                                                                   |
+| `src/camera.ts`, `src/render.ts`                                                                      | Camera movement, and drawing each frame                                                                                                                                                                                                                                                                        |
+| `src/world/`                                                                                          | The 3D scene: lights, shadows, the mirror in the floor, materials, and how 2D drawings stand in it                                                                                                                                                                                                             |
+| `src/sim.ts`, `src/moves.ts`, `src/ai.ts`                                                             | Fight rules, frame data and CPU player. No rendering, so it can be tested in Node                                                                                                                                                                                                                              |
+| `src/combos.ts`                                                                                       | Plays a fighter's combos, for the CPU and the tests                                                                                                                                                                                                                                                            |
+| `src/stages.ts`, `src/arena.ts`                                                                       | Each arena as data, and the rules for its objects and hazards. No rendering here either                                                                                                                                                                                                                        |
+| `src/things.ts`, `src/world/things.ts`, `src/mess.ts`                                                 | Things to throw that any arena can use: their rules, their looks, and what they sound like and spill                                                                                                                                                                                                           |
+| `src/fighters/`                                                                                       | Each fighter's moves, projectile and finisher, as data                                                                                                                                                                                                                                                         |
+| `src/ultimates/`                                                                                      | Each fighter's ultimate from start to finish: what it does, and its poses, camera, sound, gore and props                                                                                                                                                                                                       |
+| `src/finishers/`                                                                                      | Each fighter's finishers, written the same way as the ultimates. `kit.ts` has the parts they share, and `lake.ts` is the blood lake's own                                                                                                                                                                      |
+| `src/antics.ts`, `src/world/critters.ts`                                                              | Rare surprises behind a fight, such as a crow that steals an eye: what they do and how often they come, and their shapes. They never change the fight                                                                                                                                                          |
+| `src/awards.ts`                                                                                       | The silly prizes on the results screen: what is counted, and what it takes to win one                                                                                                                                                                                                                          |
+| `src/cinema.ts`                                                                                       | The camera during a killing: which shot is on, how it moves, and what is left on show afterwards                                                                                                                                                                                                               |
+| `src/looks/`                                                                                          | Each fighter's colours, poses, and the way they carry themselves                                                                                                                                                                                                                                               |
+| `src/fighterView.ts`, `src/rig.ts`, `src/poses.ts`                                                    | What all fighters share: skeleton, stance, and how blows bend them                                                                                                                                                                                                                                             |
+| `src/impact.ts`                                                                                       | How hard each kind of hit lands: pause, shake, gore, sparks and rumble, in one table                                                                                                                                                                                                                           |
+| `src/fx.ts`                                                                                           | Blood, dismemberment, sparks                                                                                                                                                                                                                                                                                   |
+| `src/gore.ts`, `src/shown.ts`                                                                         | Loose organs, bones, severed parts and intestines, and how they move (no drawing). `shown.ts` lists what a finisher holds up                                                                                                                                                                                   |
+| `src/world/gore3d.ts`, `src/world/organs.ts`, `src/world/flesh.ts`, `src/world/blood.ts`              | How all of that looks in 3D: the shapes, the wet flesh, and blood in the air, in pools and on whatever it hits                                                                                                                                                                                                 |
+| `src/world/cutting.ts`, `src/world/plans.ts`, `src/world/remains.ts`                                  | Cuts a 3D fighter into solid pieces: where each kind of kill cuts, and clean, torn or crushed faces with flesh and bone. `src/world/carver.ts` does it on another thread before it is needed, `src/world/raw.ts` is what the inside looks like, and `src/world/undone.ts` is a body without a head, or crushed |
+| `src/limp.ts`, `src/world/ragdoll.ts`                                                                 | How those pieces fall, bend at their joints and come to rest                                                                                                                                                                                                                                                   |
+| `src/world/skeleton.ts`, `src/world/inside.ts`                                                        | The bones of a 3D fighter, already in splinters, and the hole in the skin that shows them break                                                                                                                                                                                                                |
+| `src/wounds.ts`                                                                                       | Wounds on the fighters themselves: where they were hit and how the match wears them down (no drawing). `src/puppet.ts` shows it                                                                                                                                                                                |
+| `src/trips.ts`                                                                                        | The worlds that ultimates open in place of the arena                                                                                                                                                                                                                                                           |
+| `src/post.ts`                                                                                         | Full-screen shaders: the sky, feedback trails, kaleidoscope, bloom, impact frames                                                                                                                                                                                                                              |
+| `src/stage.ts`, `src/backdrops.ts`, `src/lake.ts`, `src/maw.ts`, `src/abattoir.ts`, `src/carnival.ts` | Builds the current arena, the list of arena scenery, and the scenery of the blood lake, the mouth in its floor, the slaughterhouse, and the haunted carnival (its shapes are in `src/world/fairground.ts`). `src/world/shapes.ts` has the shapes they share                                                    |
+| `src/world/sculpt.ts`, `src/world/relics.ts`, `src/world/butchery.ts`                                 | Shapes for the scenery, sculpted in code when an arena is first shown: skulls, stones, ropes and tusks, and hogs, hooks and offal                                                                                                                                                                              |
+| `src/world/stuff.ts`, `src/world/floor.ts`                                                            | What all of that and the floors are made of up close: stone, wood, bone, steel, paint, hide and meat, with wear, rust, wetness and blood                                                                                                                                                                       |
+| `src/hud.ts`                                                                                          | What shows during a fight: slim bars, round marks, the clock, and one callout of a second at most. Keep words off the gore: how-tos go in the pause menu's move list                                                                                                                                           |
+| `src/foley.ts`                                                                                        | The raw sounds: bones, wet meat, steel, stone. Each is built from noise and sine waves, in several takes                                                                                                                                                                                                       |
+| `src/blow.ts`                                                                                         | What bone, flesh, blade, stone and so on do in a cutscene: spray, shake, rumble, and how far the music drops                                                                                                                                                                                                   |
+| `src/recordings.ts`                                                                                   | Which sounds and cries are recordings. `scripts/cut-recordings.mjs` cuts them from the clips they came from                                                                                                                                                                                                    |
+| `src/audio.ts`                                                                                        | Which of those sounds each hit is made of, plus the volumes, and how the music gives way to big hits and voices                                                                                                                                                                                                |
+| `src/music.ts`                                                                                        | The music as written notes, one track for the menus and one for each arena, and how the fight sets its intensity                                                                                                                                                                                               |
+| `src/band.ts`                                                                                         | The instruments that play it                                                                                                                                                                                                                                                                                   |
+| `src/voice.ts`                                                                                        | The speech generator: a buzz for the throat and filters for the mouth                                                                                                                                                                                                                                          |
+| `src/voices.ts`, `src/speaker.ts`                                                                     | How the announcer and each fighter sound and all their lines, and who says what when                                                                                                                                                                                                                           |
 
 ### Adding an arena
 

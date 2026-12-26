@@ -89,7 +89,8 @@ const ring = (q: Cue) => {
 export const show = (_: Record<MoveId, Atk>, P: Record<string, Pose>): Show => ({
   dye: [0.62, 0.36, 1.25],
   wash: 0.7,
-  kal: 0.5,
+  kal: 0,
+  world: { id: 'slumber', turns: ALARM, fatal: true },
   omen: { pose: P.win, zoom: 1.65, h: 226, orbit: 0.3 },
   scene: {
     poses: [

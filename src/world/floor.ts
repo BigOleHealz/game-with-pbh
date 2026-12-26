@@ -1,6 +1,7 @@
 // The floor of an arena: wet stone that mirrors the scene, takes blood, and is worn and pitted up close.
 import { Color, Mesh, MeshStandardMaterial, PlaneGeometry, ShaderMaterial } from 'three';
-import { keep, NOISE, see, type Rock, type Shared } from './materials.ts';
+import { FLOOR } from '../post.ts';
+import { keep, MELT, melting, NOISE, see, type Rock, type Shared } from './materials.ts';
 import { detailMap, HAZE, LAMPS } from './stuff.ts';
 
 /** The strip of floor that keeps blood, from the back of the arena to the front. */
@@ -42,6 +43,7 @@ export function floorMaterial(
   boards = false,
 ) {
   const m = new MeshStandardMaterial({ ...tex, color, metalness: 0, roughness: 0.8 });
+  m.userData.floor = true;
   m.normalScale.set(1.1, 1.1);
   m.onBeforeCompile = (q) => {
     Object.assign(q.uniforms, {
@@ -58,6 +60,8 @@ export function floorMaterial(
       ripple: { value: new Color(ripple) },
       detail: detailMap(),
       rain: { value: rain },
+      ground: s.ground,
+      ...melting(s),
     });
     q.vertexShader = q.vertexShader
       .replace(
@@ -79,6 +83,8 @@ export function floorMaterial(
         varying vec4 vMirror; varying vec3 vAt; float wet, rings, gash, flood, shade, touch; vec2 grain, drops;
         ${NOISE}
         ${UNDER}
+        ${MELT}
+        uniform sampler2D ground; vec2 off; float shines;
         vec2 pool(vec2 p) { return vec2(p.x / reach * .5 + .5, (p.y - (${FIELD.back}.)) / ${FIELD.front - FIELD.back}.); }
         float deep(vec2 u) { return texture2D(stains, u).r; }
         // rings where raindrops land, one at a time in each cell
@@ -97,6 +103,13 @@ export function floorMaterial(
         diffuseColor.rgb *= mix(.55, 1.42, high) * mix(.8, 1.15, d1.w);
         diffuseColor.a = clamp(diffuseColor.a + (.42 - high) * .9, 0., 1.);
         drops = rain > 0. ? (patter(vAt.xz * .021) + patter(vAt.xz * .034 + 5.3)) * rain : vec2(0.);
+        // an ultimate turns it into something else. Whatever has bled on it is still there
+        off = melted(vAt); shines = 0.;
+        if (off.x > 0.) {
+          vec4 other = texture2D(ground, vec2(vAt.x / reach * .5 + .5, (vAt.z - (${FLOOR.back}.)) / ${FLOOR.front - FLOOR.back}.));
+          diffuseColor.rgb = mix(diffuseColor.rgb, other.rgb * mix(.8, 1.15, high), off.x); shines = other.a * off.x;
+          diffuseColor.a = mix(diffuseColor.a, .45 + (.42 - high) * .5, off.x);
+        }
         // spilled blood fills the low places first, and laps in over the back edge
         float low = diffuseColor.a * .5 + n2(vAt.xz * .006) * .35 + n2(vAt.xz * .021) * .15 + .3 * smoothstep(-120., -430., vAt.z);
         flood = smoothstep(.0, .05, low - 1.04 + spill * .66);
@@ -126,7 +139,7 @@ export function floorMaterial(
         '#include <normal_fragment_maps>',
         `#include <normal_fragment_maps>
         normal = normalize(normal + (viewMatrix * vec4(grain.x, 0., grain.y, 0.)).xyz * .8);
-        normal = normalize(mix(normal, nonPerturbedNormal, wet * .82));
+        normal = normalize(mix(normal, nonPerturbedNormal, max(wet * .82, off.x * .7)));
         if (gash > .01) {
           // its surface curves down to the edge, like that of any drop
           vec2 e = vec2(1.6, 0.);
@@ -150,10 +163,15 @@ export function floorMaterial(
         vec3 blood = min(gleam, .6) * mix(vec3(.95, .012, .02), vec3(.3, .0, .008), sunk) + max(outgoingLight - .6, 0.) * .7;
         blood += (seen * .55 + dot(seen, vec3(.3, .5, .2)) * vec3(.5, .06, .07)) * (.02 + .3 * pow(slant, 4.)) * mix(.5, 1., sunk);
         outgoingLight = mix(stone, blood, thick) * shade;
+        outgoingLight += diffuseColor.rgb * shines * 2. * (1. - thick) + edge * off.y;
         outgoingLight += ripple * smoothstep(.6, 1., rings) * .07 * wet * (1. - thick);
         #include <opaque_fragment>`,
       )
-      .replace('#include <fog_fragment>', HAZE.replaceAll('vW', 'vAt'));
+      .replace(
+        '#include <fog_fragment>',
+        `${HAZE.replaceAll('vW', 'vAt')}
+        if (off.x > 0.) gl_FragColor.rgb = mix(gl_FragColor.rgb, beyond(vAt), off.x * smoothstep(-150., -400., vAt.z));`,
+      );
   };
   return m;
 }

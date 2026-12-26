@@ -11,6 +11,7 @@ import type { Place } from '../shown.ts';
 import type { Fighter } from '../sim.ts';
 import type { CharId } from '../moves.ts';
 import type { Cry } from '../voices.ts';
+import type { TripId } from '../trips.ts';
 import type { Peek, Spot } from '../world/inside.ts';
 import type { Placed } from '../world/props.ts';
 
@@ -98,6 +99,9 @@ export interface Show {
   dye: [number, number, number];
   wash: number;
   kal: number;
+  /** The world that takes the arena's place, from the announcement until the last blow, or until it is blocked.
+   *  `fatal` keeps it for the killing. See trips.ts. */
+  world?: { id: TripId; turns?: number; fatal?: true };
   /** Held while the ultimate is announced, and how close the camera comes to it. */
   omen: { pose: Pose; zoom: number; h: number; orbit?: number };
   scene: Act;
@@ -111,7 +115,7 @@ export interface Show {
   draw?(c: C2, p: Prop): void;
 }
 /** How a finisher looks and sounds. The first of each fighter leaves the poses to their Look. */
-export interface Cut extends Pick<Show, 'dye' | 'wash' | 'kal' | 'draw' | 'set'> {
+export interface Cut extends Pick<Show, 'dye' | 'wash' | 'kal' | 'draw' | 'set' | 'world'> {
   act: Act;
   /** Props stay on the results screen, also after a first finisher. `n` goes on counting there. */
   keeps?: true;
@@ -126,6 +130,8 @@ export interface Prop {
   n: number;
   /** Frames since the game began, for things that wobble. */
   t: number;
+  /** How much of the attacker's own world has opened, 0 to 1. */
+  open: number;
   dir: number;
   /** Where the victim was caught, which is where every place in a scene is counted from. */
   mark: number;

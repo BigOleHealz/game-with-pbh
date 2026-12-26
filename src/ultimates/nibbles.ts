@@ -170,7 +170,8 @@ const teeth = (q: Cue, k: number, layers: Layer[]) => {
 export const show = (_: Record<MoveId, Atk>, P: Record<string, Pose>): Show => ({
   dye: [1.25, 0.5, 0.85],
   wash: 0.65,
-  kal: 0.5,
+  kal: 0,
+  world: { id: 'jaws', fatal: true },
   omen: { pose: P.win, zoom: 2.3, h: 150, orbit: 0.3 },
   scene: {
     poses: [

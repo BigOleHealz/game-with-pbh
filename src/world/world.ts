@@ -3,6 +3,7 @@ import {
   Color,
   DirectionalLight,
   FogExp2,
+  HalfFloatType,
   HemisphereLight,
   LinearMipmapLinearFilter,
   Mesh,
@@ -32,6 +33,7 @@ import type { Fx } from '../fx.ts';
 import { LOOKS } from '../looks/index.ts';
 import type { CharId } from '../moves.ts';
 import { Post, type PostState } from '../post.ts';
+import { TRIPS } from '../trips.ts';
 import type { Stage } from '../stage.ts';
 import { insideSample } from './inside.ts';
 import { screen } from './screen.ts';
@@ -137,6 +139,7 @@ export class World {
     shared.mirror.value = this.mirror.texture;
     shared.sky.value = this.post.skyPic.texture;
     shared.skyAt.value = this.post.skyAt;
+    shared.ground.value = this.post.groundPic.texture;
     eye.castShadow = true;
     eye.shadow.mapSize.set(2048, 2048);
     Object.assign(eye.shadow.camera, {
@@ -219,6 +222,58 @@ export class World {
     for (const m of shared.scenery) m.envMap = this.within.get(stage)!;
   }
 
+  /** Have an arena drawn before anyone sees it, a piece at a time: whoever is on the menu now shouldn't notice either.
+   *  `rest` waits for a good moment. */
+  async prepare(stage: Stage, rest: () => Promise<void>) {
+    const { gl, scene } = this,
+      { eye } = new Camera(),
+      { art, root } = stage,
+      // the way it is drawn for reflections, which are kept brighter than a screen can show
+      bright = new WebGLRenderTarget(1, 1, { type: HalfFloatType }),
+      inside = new Scene();
+    /** With this arena in place of the one that is up. */
+    const swapped = <T>(go: () => T) => {
+      const now = this.stage!.root,
+        { fog } = scene;
+      scene.remove(now);
+      scene.fog = new FogExp2(art.fog.color, art.fog.density);
+      const done = go();
+      scene.remove(root);
+      scene.add(now);
+      scene.fog = fog;
+      return done;
+    };
+    if (!this.around.has(art)) this.around.set(art, this.environment(art.light.around));
+    await rest();
+    // shaders, side by side with the game
+    inside.fog = new FogExp2(art.fog.color, art.fog.density);
+    gl.setRenderTarget(bright);
+    await gl.compileAsync(root, eye, inside);
+    bright.dispose();
+    await rest();
+    if (this.stage === stage) return;
+    if (!this.within.has(stage))
+      this.within.set(
+        stage,
+        swapped(() => this.look(stage)),
+      );
+    await rest();
+    if (this.stage === stage) return;
+    for (const m of this.shared.scenery) m.envMap ??= this.within.get(stage)!;
+    gl.setRenderTarget(this.pic);
+    await swapped(() => gl.compileAsync(root, eye, scene));
+    await rest();
+    if (this.stage === stage) return;
+    // and once for real, since the graphics card only finishes a shader when something is drawn with it
+    swapped(() => {
+      scene.add(root);
+      this.shadows(eye);
+      gl.setRenderTarget(this.pic);
+      gl.render(scene, eye);
+    });
+    this.redraw();
+  }
+
   /** The arena as seen from the middle of it, for its own metal and wet stone to reflect. */
   private look(stage: Stage) {
     const s = new Scene(),
@@ -271,6 +326,7 @@ export class World {
 
   /** Load every fighter onto the graphics card now, so that the first fight doesn't stutter. */
   warm(ids: CharId[]) {
+    this.post.warm();
     const actors = ids.flatMap((id) => LOOKS[id].actor()),
       all = actors.map((a) => a.object);
     this.gore.show({ organs: [{ kind: 'tooth', at: new Matrix4() }], cords: [] });
@@ -373,6 +429,12 @@ export class World {
       stage = this.stage!;
     shared.time.value = p.time;
     shared.spill.value = p.spill;
+    // the haze belongs to the arena, and goes with it
+    shared.gone.value = p.gone;
+    shared.goneAt.value = cam.x;
+    if (p.world) shared.edge.value.fromArray(TRIPS[p.world].edge);
+    shared.fogDensity.value = stage.art.fog.density * (1 - p.gone);
+    (scene.fog as FogExp2).density = shared.fogDensity.value;
     shared.skyMid.value
       .copy(lens.position)
       .add(new Vector3(0, stage.art.skyHeight / 1.539, -1).multiplyScalar(6000));
@@ -417,7 +479,7 @@ export class World {
       was.at.copy(lens.position);
       was.way.copy(lens.quaternion);
       if (i) this.reflect(lens, stage);
-      else this.post.paintSky(p, lens);
+      else this.post.paintSky(p, lens, shared.reach.value);
     });
     gl.setRenderTarget(this.pic);
     gl.render(scene, lens);

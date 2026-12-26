@@ -31,8 +31,6 @@ import { halves, PRIZE as P } from './finishers/carnival.ts';
 import {
   brass,
   candy,
-  glove,
-  gutDog,
   FACES,
   HEADS,
   mallet,
@@ -49,7 +47,7 @@ import { floorMaterial } from './world/floor.ts';
 import { part } from './world/ahead.ts';
 import { mistMaterial, rand as r, see, shaftMaterial, v3, type Shared } from './world/materials.ts';
 import { both, join, rod, slab } from './world/relics.ts';
-import { at, box, merge, put, shade, smears, spread } from './world/shapes.ts';
+import { at, box, merge, put, shade, shaken, spread } from './world/shapes.ts';
 import { of, stuff } from './world/stuff.ts';
 
 const TAU = Math.PI * 2,
@@ -817,7 +815,7 @@ function build(s: Shared): Scenery {
   small.push(
     add(
       spread(
-        gutDog(4),
+        part('dog'),
         made,
         [-1130, -690, -270, 170, 640, 1090].map((x, i) =>
           put(x, 34, BACK, 0.95, (i % 2 ? Math.PI : 0) - 0.4),
@@ -1080,7 +1078,7 @@ function whack(s: Shared): Prop<Hazard> {
       m,
     ),
     fist = new Mesh(
-      s.once('glove', () => glove(7)),
+      s.once('glove', () => part('bigGlove')),
       m,
     ),
     aim = { value: 0 },
@@ -1211,7 +1209,7 @@ function wall(s: Shared): Prop<Wall> {
       coil = add(s.once('stalk', () => spring(100, 11, 7, 3.4).rotateZ(Math.PI / 2)));
     return { eye, coil, z: MID + q * 66, q };
   });
-  const show = smears(s, body, X - 30);
+  const show = shaken();
   object.add(body);
   let seen = 0,
     out = 0,

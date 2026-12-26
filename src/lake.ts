@@ -60,7 +60,7 @@ import {
   tusk,
 } from './world/relics.ts';
 import { floorMaterial } from './world/floor.ts';
-import { at, box, merge, put, shade, smears, spread } from './world/shapes.ts';
+import { at, box, merge, put, shade, shaken, spread } from './world/shapes.ts';
 import { of, stuff, type Kind } from './world/stuff.ts';
 
 const FOG = '#33091f';
@@ -1122,7 +1122,7 @@ function wall(s: Shared): Prop<Wall> {
   const all = new Mesh(shape, made);
   all.receiveShadow = true;
   body.add(all, shade(box(92, 440, 380).translate(FACE + 54, 220, -150)));
-  const show = smears(s, body, FACE - 1);
+  const show = shaken();
   object.add(body);
   return {
     object,
