@@ -31,29 +31,30 @@ function shade(h: C2, a: number) {
   h.fillRect(0, 0, W, H);
 }
 
+/** Middle of the menu on the title screen and its pages. The rest is for whoever is on show. */
+const LEFT = 356;
+/** Darkness for that menu. */
+function column(h: C2) {
+  const g = h.createLinearGradient(0, 0, 860, 0),
+    low = h.createLinearGradient(0, 560, 0, H);
+  g.addColorStop(0, 'rgba(5,0,14,.86)');
+  g.addColorStop(0.6, 'rgba(5,0,14,.6)');
+  g.addColorStop(1, 'rgba(5,0,14,0)');
+  h.fillStyle = g;
+  h.fillRect(0, 0, 860, H);
+  low.addColorStop(0, 'rgba(5,0,14,0)');
+  low.addColorStop(1, 'rgba(5,0,14,.9)');
+  h.fillStyle = low;
+  h.fillRect(0, 560, W, H - 560);
+}
+
 export function title(game: Game, h: C2) {
   if (game.page) return page(game, h);
-  const k = menuKeys(game),
-    g = h.createLinearGradient(0, 0, 0, H);
-  g.addColorStop(0, 'rgba(5,0,14,.55)');
-  g.addColorStop(0.5, 'rgba(5,0,14,.12)');
-  g.addColorStop(1, 'rgba(5,0,14,.85)');
-  h.fillStyle = g;
-  h.fillRect(0, 0, W, H);
-  for (const [s, x] of [
-    ['血', 250],
-    ['幻', 1030],
-  ] as const)
-    text(h, s, x, 210, 330, 'rgba(255,255,255,.95)', {
-      jp: true,
-      al: 'center',
-      skew: 0,
-      ink: '#c4002a',
-      w: 20,
-    });
-  drip(h, 'HEMOTRIP', 640, 235, 178, game.t);
-  list(game, h, 366, 46, 35);
-  text(h, 'EXTREME CARTOON GORE, FLASHING LIGHTS', 640, 640, 24, '#e9c9ff', { al: 'center', skew: 0 });
+  const k = menuKeys(game);
+  column(h);
+  drip(h, 'HEMOTRIP', LEFT, 190, 150, game.t);
+  list(game, h, 348, 50, 34, LEFT);
+  text(h, 'EXTREME CARTOON GORE, FLASHING LIGHTS', LEFT, 642, 22, '#e9c9ff', { al: 'center', skew: 0 });
   hints(h, [
     [k.move, 'CHOOSE'],
     ...(game.menu < 2 ? ([[k.side, 'DIFFICULTY']] as [string, string][]) : []),
@@ -537,14 +538,17 @@ export function pauseMenu(game: Game, h: C2) {
 function page(game: Game, h: C2) {
   const k = menuKeys(game);
   if (game.page === 'moves') return moves(game, h);
-  if (game.screen === 'title') shade(h, 0.74);
-  if (game.page === 'binds') return binds(game, h);
+  const home = game.screen === 'title',
+    x = home ? LEFT : 640;
+  if (game.page === 'binds') {
+    if (home) shade(h, 0.74);
+    return binds(game, h);
+  }
+  if (home) column(h);
   const name = game.page === 'sound' ? 'SOUND' : game.page === 'controls' ? 'CONTROLS' : 'SETTINGS';
-  drip(h, name, 640, 100, 100, 70);
-  if (game.page === 'settings') list(game, h, 215, 58, 36);
-  else list(game, h, 250, 68);
-  if (game.page === 'sound' && game.menu === 3)
-    line(h, 'NOTHING SPEAKS YET: THIS IS READY FOR THE ANNOUNCER', 640, 648, 26, '#8ff4ff');
+  drip(h, name, x, 100, 100, 70);
+  if (game.page === 'settings') list(game, h, 215, 58, 36, x);
+  else list(game, h, 250, 68, 40, x);
   hints(h, [
     [k.move, 'CHOOSE'],
     ...(game.page === 'controls' ? [] : ([[k.side, 'ADJUST']] as [string, string][])),
