@@ -3,17 +3,20 @@
 import type { AnticSound } from './antics.ts';
 import { Band } from './band.ts';
 import { FOLEY, RATE, render, takesOf, type Foley } from './foley.ts';
+import { FLOORS, HEARD, KICKS, lands, swung } from './heard.ts';
 import type { PieceKind } from './gore.ts';
 import type { Power } from './impact.ts';
+import type { CharId, MoveId } from './moves.ts';
 import type { TrackId } from './music.ts';
 import { CRY_RECORDINGS, RECORDINGS } from './recordings.ts';
 import { MAX_VOLUME, save, settings, type Channel } from './settings.ts';
+import type { By } from './sim.ts';
 
 /** Above everything there is to hear in the music, in Hz. */
 const OPEN = 18000;
 type Note = [number, number];
-/** A sound, how loud, and how many seconds after the hit. */
-export type Layer = [sound: Foley, volume: number, after?: number];
+/** A sound, how loud, how many seconds after the hit, and how fast it is played: slower is lower, and bigger. */
+export type Layer = [sound: Foley, volume: number, after?: number, rate?: number];
 
 /** What each kind of piece sounds like on the floor, by how hard it lands, from 0 to 1. */
 const soft = (hard: number): Layer[] => [[hard > 0.5 ? 'squish' : 'wet', 1]],
@@ -94,7 +97,7 @@ const BLADE: Record<Power, Layer[]> = {
   ],
   heavy: [
     ['cleave', 1],
-    ['thud', 0.5],
+    ['thud', 0.7],
     ['wet', 0.6, 0.03],
   ],
   special: [
@@ -115,6 +118,18 @@ const BLADE: Record<Power, Layer[]> = {
 /** Each step up keeps what the one below has and adds something of its own, so that you can hear which it
  *  was: a slap, then a thump with a crack in it, then a deep drop, then a skull caving in. */
 export const hitLayers = (slash: boolean, power: Power): Layer[] => (slash ? BLADE : BLUNT)[power];
+/** The same from somebody in particular: what they hit with in place of the fist or blade, and their weight behind it. */
+export function blowLayers(slash: boolean, power: Power, { ch, mv }: By): Layer[] {
+  const [[first, v], ...rest] = hitLayers(slash, power),
+    own = lands(ch, mv) ?? [[first, 1]],
+    // twice the size is not twice as slow
+    deep = HEARD[ch].size ** -0.5;
+  return [
+    ...own.map(([s, k, after = 0, rate]): Layer => [s, v * k, after, rate]),
+    ...rest.map(([s, k, after, rate = 1]): Layer => [s, k, after, HEAVY.has(s) ? rate * deep : rate]),
+  ];
+}
+const HEAVY = new Set<Foley>(['thud', 'sub']);
 export const blockLayers = (power: Power): Layer[] =>
   power === 'light'
     ? [['clink', 0.75]]
@@ -130,6 +145,8 @@ export const blockLayers = (power: Power): Layer[] =>
           ['clink', 0.3],
           ['thud', 0.8],
         ];
+/** Nothing on a guard bleeds or bites. */
+const WET = new Set<Foley>(['claw', 'teeth', 'chew', 'splat', 'squish', 'crunch', 'slurp', 'fall', 'slice']);
 /** How long into a swing it is at its loudest, in ticks: the moment it should meet something. */
 const PEAK = { whoosh: 5, heave: 11 };
 /** The swing of a blow, and how many ticks before it lands that starts. */
@@ -341,7 +358,7 @@ export class Sound {
   play(layers: Layer[], k = 1, skip = 0) {
     const c = this.ctx;
     if (!c || !this.on) return;
-    for (const [s, v, after = 0] of layers) {
+    for (const [s, v, after = 0, rate = 1] of layers) {
       const vol = v * k,
         // layers of one hit belong together, but what comes later waits for slow motion
         at = c.currentTime + after * (after > 0.15 ? this.pace() : 1),
@@ -354,7 +371,7 @@ export class Sound {
         g = c.createGain();
       this.last.set(s, { take, at, v: vol });
       src.buffer = this.take(s, take);
-      src.playbackRate.value = 0.93 + Math.random() * 0.14;
+      src.playbackRate.value = rate * (0.93 + Math.random() * 0.14);
       const loud = vol * (0.88 + Math.random() * 0.12);
       g.gain.value = loud;
       if (skip) {
@@ -390,8 +407,8 @@ export class Sound {
     gain.setValueAtTime(Math.min(now, to), held);
     gain.linearRampToValueAtTime(1, this.ducked.end);
   }
-  hit(slash: boolean, power: Power, counter = false) {
-    this.play(hitLayers(slash, power));
+  hit(slash: boolean, power: Power, counter = false, by?: By) {
+    this.play(by ? blowLayers(slash, power, by) : hitLayers(slash, power));
     if (power === 'heavy') this.dip(0.7, 0.25);
     if (power === 'special') this.dip(0.4, 0.6);
     if (power === 'kill') this.dip(0.08, 1.6);
@@ -404,8 +421,16 @@ export class Sound {
     }
   }
   /** Metal, and nothing wet. Heavier hits ring lower, with a thud behind them. */
-  block(power: Power) {
-    this.play(blockLayers(power));
+  block(power: Power, by?: By) {
+    const own = (by && lands(by.ch, by.mv)) ?? [];
+    this.play([
+      ...blockLayers(power),
+      ...own.filter(([s]) => !WET.has(s)).map(([s, k, after, rate]): Layer => [s, k * 0.3, after, rate]),
+    ]);
+  }
+  /** A foot put down, `hard` from 0 to 1. */
+  step(ch: CharId, wall: keyof typeof FLOORS, hard: number) {
+    this.play([...HEARD[ch].step, ...FLOORS[wall]], hard);
   }
   /** A body thrown into something solid that holds. */
   knock() {
@@ -440,25 +465,48 @@ export class Sound {
       ['smack', 0.35],
     ]);
   }
+  /** Off the floor, or across it. */
+  leap(ch?: CharId) {
+    const h = ch && HEARD[ch];
+    this.play([
+      ['whoosh', 0.16, 0, h ? h.size ** -0.5 : 1],
+      ...(h ? (h.leg ?? h.arm ?? []).map(([s, v, after, rate]): Layer => [s, v * 0.8, after, rate]) : []),
+    ]);
+  }
   /** A swing that is at its loudest when the blow lands, `ticks` from now. */
-  swing(heavy: boolean, ticks: number) {
-    const { layer, lead } = swingOf(heavy);
-    this.play([layer], 1, Math.max(0, lead - ticks) / 60);
+  swing(heavy: boolean, ticks: number, ch: CharId, mv: MoveId) {
+    const { layer, lead } = swingOf(heavy),
+      [s, v] = layer;
+    // a leg is slower and heavier than an arm
+    const leg = !heavy && KICKS.includes(mv);
+    this.play(
+      [[s, leg ? v * 1.4 : v, 0, HEARD[ch].size ** -0.5 * (leg ? 0.85 : 1)]],
+      1,
+      Math.max(0, lead - ticks) / 60,
+    );
+    // what they wear or hold is quicker than the air
+    const wait = Math.max(0, ticks - PEAK.whoosh) / 60;
+    this.play((swung(ch, mv) ?? []).map(([s, k, , rate]) => [s, heavy ? k : k * 0.6, wait, rate]));
   }
   /** A body hits the floor. `hard` is how fast, from 0 to 1: tripped up, thrown down, or driven into it. */
-  fall(hard = 0.5) {
-    this.play([
-      ['fall', 0.55 + 0.5 * hard],
-      ...(hard > 0.4 ? ([['thud', hard * 0.8]] as Layer[]) : []),
-      ...(hard > 0.75
-        ? ([
-            ['crack', 0.55, 0.012],
-            ['sub', 0.6],
-          ] as Layer[])
-        : []),
-      // and comes to rest
-      ['fall', 0.1 + 0.18 * hard, 0.19],
-    ]);
+  fall(hard = 0.5, size = 1) {
+    const deep = size ** -0.5;
+    this.play(
+      (
+        [
+          ['fall', 0.55 + 0.5 * hard],
+          ...(hard > 0.4 ? ([['thud', hard * 0.8]] as Layer[]) : []),
+          ...(hard > 0.75
+            ? ([
+                ['crack', 0.55, 0.012],
+                ['sub', 0.6],
+              ] as Layer[])
+            : []),
+          // and comes to rest
+          ['fall', 0.1 + 0.18 * hard, 0.19],
+        ] as Layer[]
+      ).map(([s, v, after, rate = 1]) => [s, v * Math.min(1.2, size ** 0.4), after, rate * deep]),
+    );
   }
   /** Thrown into the wall hard enough to stick to it. */
   splat() {
@@ -810,8 +858,8 @@ export class Sound {
       this.tone('sine', [95, 38], v, 0.16, t + after);
   }
   ching() {
-    for (const f of [3100, 4200, 6300]) this.tone('sine', [f, f * 0.98], 0.13, 1.1);
-    this.hiss('highpass', 7000, 5000, 1, 0.2, 0.1);
+    for (const f of [3100, 4200, 6300]) this.tone('sine', [f, f * 0.98], 0.06, 1.1);
+    this.hiss('highpass', 7000, 5000, 1, 0.1, 0.1);
   }
   gong() {
     for (const f of [82, 123, 197, 311]) this.tone('triangle', [f, f * 0.97], 0.35, 2.2);

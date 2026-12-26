@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { blockLayers, hitLayers, swingOf, type Layer } from '../src/audio.ts';
+import { blockLayers, blowLayers, hitLayers, swingOf, type Layer } from '../src/audio.ts';
 import { FOLEY, RATE, render, takesOf, type Foley } from '../src/foley.ts';
+import { HEARD } from '../src/heard.ts';
 import { POWERS } from '../src/impact.ts';
+import { BOSS, CHARS, ROSTER, type MoveId } from '../src/moves.ts';
 
 const all = new Map(FOLEY.map((s) => [s, Array.from({ length: takesOf(s) }, (_, n) => render(s, n))]));
 const rms = (d: Float32Array) => Math.sqrt(d.reduce((a, x) => a + x * x, 0) / d.length);
@@ -17,7 +19,10 @@ function bright(d: Float32Array, hz = 2000) {
 }
 const mix = (layers: Layer[]) => {
   const out = new Float32Array(RATE * 2);
-  for (const [s, v, after = 0] of layers) all.get(s)![0].forEach((x, i) => { out[i + Math.round(after * RATE)] += x * v; });
+  for (const [s, v, after = 0, rate = 1] of layers) {
+    const d = all.get(s)![0], from = Math.round(after * RATE);
+    for (let i = 0; i * rate < d.length; i++) out[i + from] += d[Math.floor(i * rate)] * v;
+  }
   return out;
 };
 const energy = (layers: Layer[]) => rms(mix(layers));
@@ -90,4 +95,38 @@ test('a swing is at its loudest as the blow lands', () => {
 test('the harder the block, the louder the guard rings', () => {
   const [light, heavy, special] = (['light', 'heavy', 'special'] as const).map((p) => energy(blockLayers(p)));
   assert.ok(heavy > light * 1.2 && special > heavy * 1.2, `${light} ${heavy} ${special}`);
+});
+
+const FIGHTERS = [...ROSTER, BOSS], MOVES: MoveId[] = ['lp', 'hp', 'lk', 'cl', 'chp', 'clk', 'alp', 'alk', 'ahp', 'sp', 'fsp', 'dsp', 'bsp'];
+
+test('no two fighters walk, punch or kick with the same sound', () => {
+  for (const part of ['step', 'hand', 'foot'] as const) {
+    const each = FIGHTERS.filter((ch) => HEARD[ch][part] || part !== 'hand').map((ch) => JSON.stringify(HEARD[ch][part]));
+    assert.equal(new Set(each).size, each.length, part);
+  }
+});
+
+test('everything that is thrown leaves the hand with a sound of its own', () => {
+  const heard = new Map<string, string>();
+  for (const ch of FIGHTERS)
+    for (const mv of MOVES) {
+      const out = HEARD[ch].thrown?.[mv]?.out;
+      assert.equal(!!out, !!CHARS[ch].moves[mv]?.proj, `${ch} ${mv}`);
+      if (!out) continue;
+      const same = heard.get(JSON.stringify(out));
+      assert.ok(!same, `${ch} ${mv} is ${same}`);
+      heard.set(JSON.stringify(out), `${ch} ${mv}`);
+    }
+});
+
+test('whoever hits, heavy blows are louder than light ones', () => {
+  for (const ch of FIGHTERS)
+    for (const slash of [false, true]) {
+      const [light, heavy, special] = ([['lp', 'light'], ['hp', 'heavy'], ['fsp', 'special']] as const).map(([mv, p]) => energy(blowLayers(slash, p, { ch, mv })));
+      assert.ok(heavy > light * 1.5 && special > heavy, `${ch} ${light} ${heavy} ${special}`);
+    }
+});
+
+test('steps are far quieter than blows', () => {
+  for (const ch of FIGHTERS) assert.ok(energy(HEARD[ch].step.map(([s, v]) => [s, v * 0.18])) < energy(blowLayers(false, 'light', { ch, mv: 'lp' })) / 3, ch);
 });
