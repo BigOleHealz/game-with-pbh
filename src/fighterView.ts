@@ -1,6 +1,7 @@
 // Turns sim state into a posed, inked, cel-shaded character with cloth and hair physics.
 // What is particular to each fighter comes from their Look, in src/looks.
 import {
+  goad,
   beatOf,
   blend,
   crossing,
@@ -318,7 +319,7 @@ export class FighterView {
         a = A[f.mv];
       // caught someone's blow, or still waiting for one
       if (m.parry && f.t >= m.s + m.a && f.t < m.s + m.a + m.r * (f.landed ? 0.7 : 0.45))
-        return f.landed ? [a.follow ?? a.hit, 0.8] : [a.hit, 0.35];
+        return f.landed ? [a.follow ?? a.hit, 0.8] : [goad(f.t - m.s, a), 0.5];
       if (f.t < m.s + m.a) {
         const now = this.swinging;
         if (now?.mv !== f.mv || f.t <= now.t) {
