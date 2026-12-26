@@ -764,6 +764,30 @@ export class Game {
         snd.ching();
         this.land(e.who, blockFeel('heavy'));
         break;
+      case 'quake':
+        this.world.shots.crater(e.x, this.t, e.big, this.views[e.who].pal);
+        fx.splash(e.x, 60, 2.2);
+        fx.rubble(e.x, -20, 10);
+        fx.gore.jolt(e.x, 420, 14);
+        this.wave(e.x, -30, 1.2);
+        this.cam.shake = Math.max(this.cam.shake, 24);
+        snd.boom();
+        snd.crash(0.6);
+        break;
+      case 'bat':
+        // the crack of the bat
+        fx.ring(e.x, e.y, 150, '#ffffff');
+        fx.sparks(e.x, e.y, e.dir, 26, ['#fff', '#ffe14a', this.views[e.who].pal.glow]);
+        fx.slash(e.x, e.y, 0, 190, '#ffffff', 12);
+        this.cam.shake = Math.max(this.cam.shake, 7);
+        this.cam.kick(e.dir, 8);
+        snd.play([
+          ['knock', 1.1, 0, 0.95],
+          ['wood', 0.7],
+          ['swish', 0.8, 0.02, 1.2],
+        ]);
+        this.land(e.who, blockFeel('heavy'));
+        break;
       case 'trait':
         this.payoff(e.who, e.x, e.y);
         break;

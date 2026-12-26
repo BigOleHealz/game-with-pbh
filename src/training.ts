@@ -2,7 +2,7 @@
 // combo challenges. No DOM and no drawing. The fight rules in sim.ts are untouched: this only tops
 // fighters up between steps and reads what happened.
 import type { AI } from './ai.ts';
-import { CHARS, moveOf, type Box, type ComboLevel, type MoveId } from './moves.ts';
+import { CHARS, isSpecial, moveOf, type Box, type ComboLevel, type MoveId } from './moves.ts';
 import { airborne, noInput, PARRY, ROUND_TIME, type Fighter, type Input, type Sim } from './sim.ts';
 
 export const DUMMIES = ['stand', 'crouch', 'jump', 'block', 'fight back'] as const;
@@ -116,6 +116,8 @@ export class Training {
     if (you.st === 'attack' && you.mv) {
       this.mv = you.mv;
       this.amp = you.amp;
+    } else if (you.st === 'throw' && isSpecial(you.toss)) {
+      // still the same move
     } else if (['grab', 'throw', 'lift', 'carry', 'hurl', 'smash'].includes(you.st)) this.mv = null;
     const hit = them.reel && you.combo > this.hits,
       blocked = them.st === 'block' && !this.blocking;

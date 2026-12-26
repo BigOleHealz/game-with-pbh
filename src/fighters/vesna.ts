@@ -10,7 +10,7 @@ export const vesna: CharDef = {
   jump: 19,
   half: 32,
   height: 300,
-  dmgTaken: 0.752,
+  dmgTaken: 0.765,
   moves: {
     lp: {
       name: 'QUICK CUT',

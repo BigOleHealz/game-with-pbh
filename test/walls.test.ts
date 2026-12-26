@@ -26,11 +26,17 @@ function setup(dir: 1 | -1, off = 60, gap = 150, a: CharId = 'vesna', b: CharId 
 }
 const splats = (ev: Ev[]) => ev.filter((e) => e.e === 'splat').length;
 
+/** Their forward specials put people under their boots, or to sleep, and not into walls. */
+const GENTLE: CharId[] = ['dusty', 'snooze'];
+
 test('everyone can launch someone into either wall and land exactly one more hit', () => {
   for (const id of ALL)
     for (const dir of [1, -1] as const) {
-      const { f, v, seen, step, until, toward } = setup(dir, 200, 150, id);
-      step({ ...toward, press: 'sp' }); // the rush
+      const { s, f, v, seen, step, until, toward } = setup(dir, 200, 150, id);
+      if (GENTLE.includes(id)) {
+        s.set(v, 'launched');
+        Object.assign(v, { y: -120, vx: dir * 14, vy: -3 });
+      } else step({ ...toward, press: 'sp' }); // the rush
       until(() => v.st === 'splat');
       assert.equal(v.face, -dir, 'back to the wall');
       const hp = v.hp;

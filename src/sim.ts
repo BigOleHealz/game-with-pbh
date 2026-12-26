@@ -17,6 +17,7 @@ import {
   SHOT_AT,
   type Beat,
   type Blow,
+  type Box,
   type CharId,
   type Encore,
   type Ending,
@@ -27,6 +28,7 @@ import {
   type Move,
   type MoveId,
   type Scene,
+  type SpecialId,
   type Spot,
 } from './moves.ts';
 import { STAGES, type StageDef } from './stages.ts';
@@ -125,8 +127,8 @@ export interface Fighter {
   dashT: number;
   /** Lights in a row. */
   lights: number;
-  /** The throw being tried or done. */
-  toss: 'fwd' | 'back';
+  /** The throw being tried or done, or the special that has caught someone. */
+  toss: 'fwd' | 'back' | SpecialId;
   /** Ticks left in which they can't be thrown, after blocking, being hit or getting up. */
   safe: number;
   /** Hit, and not free to act since. Hits on a reeling fighter are one combo. */
@@ -204,7 +206,13 @@ export type Ev =
   | { e: 'shoot'; ch: CharId; mv: MoveId; x: number; y: number; dir: number }
   | { e: 'superStart'; who: 0 | 1 }
   | { e: 'superEnd'; who: 0 | 1; x: number; y: number }
-  | { e: 'land' | 'jump' | 'slam' | 'dash'; x: number; dir: number; /** How fast, on the way down. */ hard?: number; /** Who came down, or with a move, what they threw. */ by?: By }
+  | {
+      e: 'land' | 'jump' | 'slam' | 'dash';
+      x: number;
+      dir: number;
+      /** How fast, on the way down. */ hard?: number;
+      /** Who came down, or with a move, what they threw. */ by?: By;
+    }
   | { e: 'round'; n: number }
   | { e: 'fight' | 'ko' | 'finishThem' }
   /** Nobody won the round: a double knockout, or time ran out on equal health. Sudden death follows. */
@@ -230,6 +238,10 @@ export type Ev =
   | { e: 'amp'; who: 0 | 1; x: number; y: number }
   /** An armored move took a hit without flinching, or a strike was caught and is about to be answered. */
   | { e: 'armor' | 'parry'; who: 0 | 1; x: number; y: number; dir: number }
+  /** Someone very heavy has come down out of the sky. */
+  | { e: 'quake'; who: 0 | 1; x: number; big: number }
+  /** `who` has knocked a shot back where it came from, which is where dir points. */
+  | { e: 'bat'; who: 0 | 1; x: number; y: number; dir: number }
   /** `who`'s trait paid off. x and y are where. */
   | { e: 'trait'; who: 0 | 1; x: number; y: number }
   /** Someone slept without being disturbed. */
@@ -324,6 +336,9 @@ const FINISH_RANGE = 230;
 const CHORD = 5;
 /** Feet stay this far off the floor while stuck to a wall. */
 const SPLAT_LOW = 34;
+/** Jumping out of the picture: when they leave the floor, how long they take to come down, how high they go, and how fast
+ *  they follow the opponent meanwhile. */
+const DROP = { up: 9, down: 9, high: 900, speed: 40 };
 const HOLDING: State[] = ['lift', 'carry', 'hurl', 'smash'];
 /** Where a scene has someone on frame n. */
 function glide(path: Spot[], n: number) {
@@ -1143,6 +1158,7 @@ export class Sim {
 
   /** The parts of a special that aren't a hit: vanishing, leaving the ground, and resting. */
   private flourish(f: Fighter, m: Move, v: Fighter) {
+    if (m.drop) this.drop(f, m, v);
     if (m.hop) f.lift = -m.hop * Math.sin(Math.PI * Math.min(1, Math.max(0, f.t - 3) / (m.s + m.a + 8)));
     if (m.blink) {
       const out = m.s - 3;
@@ -1160,6 +1176,18 @@ export class Sim {
       f.meter = Math.min(100, f.meter + m.rest.meter);
       f.hp = Math.min(HP, f.hp + (m.rest.hp ?? 0));
       this.ev.push({ e: 'rest', who: f.id, x: f.x });
+    }
+  }
+
+  /** Up out of the picture, over to where the opponent is, and down. Whoever keeps moving is missed. */
+  private drop(f: Fighter, m: Move, v: Fighter) {
+    const up = Math.min(1, Math.max(0, (f.t - DROP.up) / 12)),
+      down = Math.min(1, Math.max(0, (f.t - m.s + DROP.down) / DROP.down));
+    f.lift = -DROP.high * Math.min(1 - (1 - up) ** 2, 1 - down ** 1.6);
+    if (f.t === m.s) this.ev.push({ e: 'quake', who: f.id, x: f.x, big: f.amp ? 1.4 : 1 });
+    if (f.t > DROP.up + 5 && f.t < m.s - DROP.down - 6) {
+      const gap = v.x - f.x;
+      f.x = this.arena.clamp(f.x + Math.sign(gap) * Math.min(DROP.speed, Math.abs(gap)));
     }
   }
 
@@ -1387,10 +1415,13 @@ export class Sim {
 
   /** One tick of a throw. The victim goes where the throw's path says. */
   private toss(f: Fighter, v: Fighter) {
-    const { path, hits, end, turn, done } = CHARS[f.ch].throws[f.toss];
-    f.vx = 0;
+    const own = isSpecial(f.toss),
+      { path, hits, end, turn, done } = isSpecial(f.toss)
+        ? moveOf(f.ch, f.toss, f.amp).hold!
+        : CHARS[f.ch].throws[f.toss];
+    f.vx = v.st === 'held' ? 0 : f.vx * 0.7;
     if (v.st === 'held') {
-      if (f.t <= ESCAPE && v.buf.some((p) => p.b === 'th')) {
+      if (!own && f.t <= ESCAPE && v.buf.some((p) => p.b === 'th')) {
         this.part(f, v);
         return;
       }
@@ -1398,17 +1429,20 @@ export class Sim {
         b = path.at(n)!,
         a = n > 0 ? path[n - 1] : b,
         q = b === a ? 1 : (f.t - a.at) / (b.at - a.at),
-        k = b.slam ? q * q : q * q * (3 - 2 * q),
+        k = b.run ? q : b.slam ? q * q : q * q * (3 - 2 * q),
         go = (from = 0, to = 0) => from + (to - from) * k,
+        wide = 1 + (CHARS[v.ch].half - 32) / 90,
         // paths face the way the throw began, and leave room for wide fighters
         dir = turn && f.t > turn ? -f.face : f.face,
-        x = f.x + dir * go(a.x, b.x) * (1 + (CHARS[v.ch].half - 32) / 90),
+        x = f.x + dir * go(a.x, b.x) * wide,
         inside = this.arena.clamp(x);
       f.x += inside - x; // against a wall, the thrower gives way
-      v.x += (inside - v.x) * (f.t < ESCAPE ? 0.3 : 1);
+      v.x += (inside - v.x) * (f.t < (own ? 5 : ESCAPE) ? 0.3 : 1);
+      f.vx = dir * (b.run ?? 0) * wide;
       v.y = go(a.y, b.y);
       v.rot = go(a.rot, b.rot);
-      f.lift = go(a.up, b.up);
+      // someone enormous is a lot to climb onto
+      f.lift = go(a.up, b.up) * (own ? 1 + Math.max(0, CHARS[v.ch].half - 46) / 16 : 1);
       for (const h of hits) if (h.at === f.t) this.pummel(f, v, h);
       if (f.t === end.at) {
         const away = v.x >= f.x ? 1 : -1;
@@ -1430,8 +1464,22 @@ export class Sim {
     this.damage(f, v, dmg, false);
     const dir = v.x >= f.x ? 1 : -1,
       power: Power = v.hp <= 0 ? 'kill' : v.st === 'launched' ? 'special' : dmg >= 5 ? 'heavy' : 'light';
-    this.ev.push({ e: 'hit', x: v.x, y, dir, gore, kind, vic: v.id, dmg, power, by: { ch: f.ch } });
+    const by = { ch: f.ch, mv: isSpecial(f.toss) ? f.toss : undefined };
+    this.ev.push({ e: 'hit', x: v.x, y, dir, gore, kind, vic: v.id, dmg, power, by });
     this.hitstop = hitFeel(power).stop;
+  }
+
+  /** A special has caught v, and does the rest of what it does to them. */
+  private clutch(f: Fighter, v: Fighter, mv: SpecialId) {
+    const { amp } = f;
+    this.set(f, 'throw');
+    this.set(v, 'held');
+    f.toss = mv;
+    f.amp = amp;
+    f.vx = v.vx = v.vy = v.y = 0;
+    f.buf = [];
+    v.low = false;
+    v.face = f.face === 1 ? -1 : 1;
   }
 
   /** An escaped throw: both are pushed apart, unhurt. */
@@ -1560,8 +1608,14 @@ export class Sim {
       const h = c.height * m.duck;
       return [v.x - c.half, v.y - h, c.half * 2, h];
     }
+    if (m?.over && v.t > 3 && v.t < m.s + m.a)
+      return [v.x - c.half, v.y - m.over - c.height, c.half * 2, c.height];
     const h =
-      v.st === 'launched' ? 130 : v.low || v.st === 'crouch' || v.st === 'roll' ? c.height * CROUCH : c.height;
+      v.st === 'launched'
+        ? 130
+        : v.low || v.st === 'crouch' || v.st === 'roll'
+          ? c.height * CROUCH
+          : c.height;
     return [v.x - c.half, v.y - h, c.half * 2, h];
   }
 
@@ -1764,7 +1818,11 @@ export class Sim {
       counter,
       by: { ch: f.ch, mv },
     });
-    if (this.phase === 'fight' && v.hp > 0 && (f.combo >= COMBO.hits || f.comboDmg >= COMBO.dmg)) {
+    if (m.stops && f.mv === mv) f.t = m.s + m.a;
+    const over = f.combo >= COMBO.hits || f.comboDmg >= COMBO.dmg;
+    if (m.hold && isSpecial(mv) && f.st === 'attack' && this.phase === 'fight' && v.hp > 0 && !air && !over)
+      this.clutch(f, v, mv);
+    if (this.phase === 'fight' && v.hp > 0 && over) {
       this.set(v, 'launched');
       v.reel = true;
       v.juggle = JUGGLE;
@@ -1805,8 +1863,12 @@ export class Sim {
       const f = this.f[p.owner],
         v = this.f[other(p.owner)],
         [bx, by, bw, bh] = shot.box,
-        tuck = v.st === 'jump' || airborne(v.mv) ? TUCK : 0;
-      if (this.overlap(p.dir > 0 ? p.x + bx : p.x - bx - bw, p.y + by, bw, bh, v, tuck)) {
+        tuck = v.st === 'jump' || airborne(v.mv) ? TUCK : 0,
+        x = p.dir > 0 ? p.x + bx : p.x - bx - bw,
+        now = v.st === 'attack' ? this.move(v) : null;
+      if (shot.speed && now?.through && v.t > 3 && v.t < now.s + now.a) continue;
+      if (shot.speed && now?.bats && this.bat(v, now, p, [x, p.y + by, bw, bh])) continue;
+      if (this.overlap(x, p.y + by, bw, bh, v, tuck)) {
         // a trap doesn't catch someone who is still reeling from one: it waits, and they have a moment to get off it
         if (!shot.speed && v.snared) {
           p.t = Math.max(0, (shot.arm ?? 0) - 10);
@@ -1824,6 +1886,26 @@ export class Sim {
         this.ev.push({ e: 'block', x: a.x, y: -150, dir: 1, power: 'special' });
       }
     this.proj = this.proj.filter((p) => !p.dead);
+  }
+
+  /** Knocks p back if v is in the middle of a swing that meets it. From then on it is v's own. */
+  private bat(v: Fighter, m: Move, p: Proj, [x, y, w, h]: Box) {
+    const [bx, by, bw, bh] = m.box,
+      left = v.face === 1 ? v.x + bx : v.x - bx - bw;
+    if (v.t < m.s || v.t >= m.s + m.a) return false;
+    if (x > left + bw || x + w < left || y > v.y + by + bh || y + h < v.y + by) return false;
+    const { speed, vy = 0 } = moveOf(p.ch, p.mv, p.amp).proj!;
+    p.owner = v.id;
+    p.dir = v.face;
+    p.vx = v.face * Math.max(speed * 1.3, 14);
+    p.vy = vy;
+    // off the middle of the bat, unless it runs along the floor
+    if (p.y < -60) p.y = (p.y - 215) / 2;
+    p.t = 0;
+    v.meter = Math.min(100, v.meter + 5);
+    this.hitstop = Math.max(this.hitstop, 9);
+    this.ev.push({ e: 'bat', who: v.id, x: p.x, y: y + h / 2, dir: v.face });
+    return true;
   }
 
   /** Keep held objects in their holder's hands, throw them, or drop them if the holder was hit. */
@@ -2101,6 +2183,7 @@ export class Sim {
       f.st !== 'down' &&
       f.st !== 'dead' &&
       f.st !== 'held' &&
+      f.lift > -170 &&
       !(f.st === 'roll' && f.t < ROLL.free) &&
       f.y > -170;
     if (!solid(a) || !solid(b)) return;

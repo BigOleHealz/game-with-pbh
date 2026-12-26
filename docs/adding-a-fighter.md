@@ -32,17 +32,22 @@ It works on any move except the air attacks and `super`. When `sp` fires, a figh
 
 **Specials.** Give all four a different use, so that no one of them is always the best choice. `test/specials.test.ts` checks that none beats another at everything. These fields make them special, and work for any fighter:
 
-| Field           | What it does                                                       |
-| --------------- | ------------------------------------------------------------------ |
-| `lvl: 'crush'`  | can't be blocked, but any jump gets away from it                   |
-| `pull`          | drags them in instead of pushing them away                         |
-| `blink`         | vanishes, and comes back behind them                               |
-| `ghost`, `duck` | can't be touched, or slides under high attacks                     |
-| `armor`         | takes a hit and keeps going, for a fighter with the `plates` trait |
-| `parry`         | waits to be struck, then hits back                                 |
-| `rest`          | hits nobody, and gives back meter or health                        |
-| `hop`, `leap`   | how far the body leaves the floor and lunges. Only for show        |
-| `roll`          | goes over head first while it lasts. Only for show                 |
+| Field             | What it does                                                                                      |
+| ----------------- | ------------------------------------------------------------------------------------------------- |
+| `lvl: 'crush'`    | can't be blocked, but any jump gets away from it                                                  |
+| `pull`            | drags them in instead of pushing them away                                                        |
+| `blink`           | vanishes, and comes back behind them                                                              |
+| `ghost`, `duck`   | can't be touched, or slides under high attacks                                                    |
+| `armor`           | takes a hit and keeps going, for a fighter with the `plates` trait                                |
+| `parry`           | waits to be struck, then hits back                                                                |
+| `rest`            | hits nobody, and gives back meter or health                                                       |
+| `hold`            | keeps hold of anyone it hits and goes on like a throw: the same data, without a name or an escape |
+| `bats`            | knocks shots back at whoever threw them, for as long as it can hit                                |
+| `over`, `through` | how far off the floor nothing can hit it, and going through shots                                 |
+| `stops`           | ends the walk or slide at the first person it hits                                                |
+| `drop`            | jumps out of the picture and comes down on them. `s` is how long that takes                       |
+| `hop`, `leap`     | how far the body leaves the floor and lunges. Only for show                                       |
+| `roll`            | goes over head first while it lasts. Only for show                                                |
 
 The CPU picks one by its fields and the distance (`suits` in `src/ai.ts`), so it can use a new fighter's specials without being told about them.
 
@@ -264,7 +269,7 @@ Every model gets the same 70 bones, so a pose, a hand shape or an expression mad
 
 Hands have shapes, listed in `src/hands.ts`: `fist`, `open`, `splay`, `grip`, `point`, `pinch` and `palm`. A pose or an attack names one for both hands (`hands: 'splay'`) or one for each (`hands: ['point', 'fist']`). Without one, the hands are fists that come undone when a fighter is hurt, and they grip whoever is being held. Mouths follow the sounds in `src/voice.ts` by themselves.
 
-Then add `nova` to `src/fighters` and the roster as above, and to `MODELS` in `src/looks/models.ts`. Their punches and kicks are in `src/looks/basics.ts`, where `hands` gives the hands another shape than a fist. The poses they share cover the other specials, but give it `dsp` and `bsp` in `attacks`.
+Then add `nova` to `src/fighters` and the roster as above, and to `MODELS` in `src/looks/models.ts`. Their punches and kicks are in `src/looks/basics.ts`, where `hands` gives the hands another shape than a fist. The poses they share cover the other specials, but give it `dsp` and `bsp` in `attacks`. A special with a `hold` also needs an entry in `holds`, which is posed like a throw.
 
 ### Real skin, cloth, leather and metal
 

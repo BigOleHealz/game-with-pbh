@@ -12,7 +12,7 @@ export const snooze: CharDef = {
   jump: 18.5,
   half: 38,
   height: 318,
-  dmgTaken: 0.677,
+  dmgTaken: 0.68,
   moves: {
     ...brawler,
     // a slap, without looking
@@ -149,7 +149,22 @@ export const snooze: CharDef = {
       hs: 25,
       proj: { y: -155, speed: 9, box: [-32, -45, 64, 100] },
     },
-    fsp: { ...brawler.fsp, name: 'SLEEPWALK' },
+    // fast asleep, and in no hurry. Nothing thrown at him is part of the dream, so it goes right through
+    fsp: {
+      name: 'SLEEPWALK',
+      s: 14,
+      a: 28,
+      r: 19,
+      dmg: 9,
+      box: [0, -290, 122, 230],
+      kb: 3,
+      hs: 27,
+      gore: 2,
+      kind: 'blunt',
+      adv: 11,
+      through: true,
+      stops: true,
+    },
     // flat on the floor, with everything going over his head
     dsp: {
       name: 'POWER NAP',
@@ -182,16 +197,16 @@ export const snooze: CharDef = {
   },
   amped: {
     sp: { dmg: 14, kd: true, proj: { y: -155, speed: 13, box: [-54, -75, 108, 160] } },
-    fsp: { dmg: 18, adv: 24, gore: 6 },
+    fsp: { dmg: 14, adv: 17, hs: 32, gore: 4 },
     dsp: { rest: { meter: 0, hp: 12 }, duck: 0.26 },
     bsp: { dmg: 8, gore: 2, proj: { y: -210, speed: 6, life: 80, box: [-85, -90, 170, 210] } },
   },
   trait: {
     kind: 'drowsy',
     name: 'CONTAGIOUS',
-    tip: 'HIS HEAVIES, SLIPPER AND YAWN MAKE YOU SLEEPY. AT THREE MARKS YOU NOD OFF, WIDE OPEN',
+    tip: 'HIS HEAVIES, SLIPPER, SLEEPWALK AND YAWN MAKE YOU SLEEPY. AT THREE MARKS YOU NOD OFF, WIDE OPEN',
     max: 3,
-    from: { hp: 1, sp: 1, bsp: 2 },
+    from: { hp: 1, sp: 1, fsp: 1, bsp: 2 },
     every: 300,
     worth: 66,
   },

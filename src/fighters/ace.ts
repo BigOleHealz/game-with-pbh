@@ -12,7 +12,7 @@ export const ace: CharDef = {
   jump: 19.5,
   half: 34,
   height: 315,
-  dmgTaken: 0.756,
+  dmgTaken: 0.763,
   moves: {
     ...brawler,
     // a quick tag with the glove hand
@@ -34,7 +34,7 @@ export const ace: CharDef = {
       s: 12,
       a: 5,
       r: 20,
-      dmg: 11,
+      dmg: 9.8,
       box: [20, -275, 165, 100],
       kb: 17,
       hs: 25,
@@ -48,7 +48,7 @@ export const ace: CharDef = {
       s: 7,
       a: 4,
       r: 13,
-      dmg: 6.5,
+      dmg: 7.3,
       box: [20, -215, 135, 95],
       kb: 7,
       hs: 19,
@@ -146,11 +146,26 @@ export const ace: CharDef = {
       ...brawler.sp,
       name: 'FASTBALL',
       s: 19,
-      dmg: 9,
+      dmg: 8.3,
       kb: 10,
       proj: { y: -262, speed: 21, box: [-22, -18, 44, 66] },
     },
-    fsp: { ...brawler.fsp, name: 'LINE DRIVE', s: 11, dmg: 12, adv: 21 },
+    // a step, and a swing for the fence. It sends whatever they threw at him back to them
+    fsp: {
+      name: 'LINE DRIVE',
+      s: 12,
+      a: 5,
+      r: 31,
+      dmg: 12,
+      box: [10, -300, 205, 240],
+      kb: 21,
+      hs: 27,
+      gore: 5,
+      kind: 'blunt',
+      adv: 17,
+      kd: true,
+      bats: true,
+    },
     // feet first, under anything thrown at his head
     dsp: {
       name: 'STEAL HOME',
@@ -186,7 +201,7 @@ export const ace: CharDef = {
   },
   amped: {
     sp: { dmg: 13, kd: true, kb: 18, proj: { y: -262, speed: 32, box: [-34, -30, 68, 112] } },
-    fsp: { dmg: 17, adv: 26, gore: 6 },
+    fsp: { dmg: 17, a: 8, adv: 22, gore: 7 },
     dsp: { dmg: 11, adv: 21, up: 15, gore: 4 },
     bsp: {
       dmg: 13,

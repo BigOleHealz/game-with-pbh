@@ -9,7 +9,7 @@ import { shown } from './shown.ts';
 import { running, shotOf } from './world/shots.ts';
 import { reel, type Reel } from './cinema.ts';
 import { endingOf } from './endings.ts';
-import { dozing, loop, palm, roped, type Prop, type Show } from './ultimates/show.ts';
+import { aimed, dozing, loop, palm, roped, type Prop, type Show } from './ultimates/show.ts';
 import { piglet } from './piglet.ts';
 import { solids } from './trips.ts';
 import type { Placed } from './world/props.ts';
@@ -66,6 +66,16 @@ function lasso(game: Game): Placed[] {
   });
 }
 
+/** A bat, in the hands of whoever is about to swing one. It is there as soon as they need it, and gone after. */
+const bats = (game: Game): Placed[] =>
+  game.sim.f.flatMap((f) => {
+    const m = f.st === 'attack' && f.mv ? moveOf(f.ch, f.mv, f.amp) : null;
+    if (!m?.bats) return [];
+    const s = Math.min(1, f.t / 6, Math.max(0, (m.s + m.a + m.r - f.t) / 7)) * (f.amp ? 1.3 : 1),
+      v = game.views[f.id];
+    return s > 0.05 ? [{ id: 'bat', ...palm(v), rz: aimed(v), s }] : [];
+  });
+
 /** Zs drifting off someone who has nodded off, on purpose or not, and about in a yawn on its way to someone. */
 function snores(game: Game): Placed[] {
   return [
@@ -73,7 +83,9 @@ function snores(game: Game): Placed[] {
       const m = f.st === 'attack' && f.mv ? moveOf(f.ch, f.mv, f.amp) : null,
         v = game.views[f.id],
         napping = v.expr === 'asleep' && (f.st === 'win' || (f.st === 'dead' && !f.hidden));
-      return f.st === 'asleep' || napping || (m?.rest && f.t > m.s) ? dozing(v.j.head, game.t) : [];
+      return f.st === 'asleep' || napping || ((m?.rest || m?.through) && f.t > m.s / 2)
+        ? dozing(v.j.head, game.t)
+        : [];
     }),
     ...game.sim.proj
       .filter((q) => shotOf(q) === 'cloud')
@@ -157,6 +169,7 @@ export function render(game: Game) {
   });
   world.set([
     ...lasso(game),
+    ...bats(game),
     ...(game.p.gone && game.p.world ? solids(game.p.world, game.p.gone, game.t, game.p.turn) : []),
     ...snores(game),
     ...runners(game),

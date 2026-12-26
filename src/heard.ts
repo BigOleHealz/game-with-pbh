@@ -129,6 +129,11 @@ export const HEARD: Record<CharId, Heard> = {
         ['boot', 1.1, 0, 0.9],
         ['jingle', 0.35, 0.015, 1.25],
       ],
+      fsp: [
+        ['boot', 1.2, 0, 0.85],
+        ['crunch', 0.6, 0.01],
+        ['jingle', 0.35, 0.015, 1.25],
+      ],
       bsp: [
         ['lash', 0.9],
         ['stretch', 0.6, 0.02],
@@ -177,6 +182,10 @@ export const HEARD: Record<CharId, Heard> = {
       ['smack', 0.6, 0, 1.1],
     ],
     with: {
+      fsp: [
+        ['knock', 1.2, 0, 0.8],
+        ['skull', 0.8, 0.01],
+      ],
       dsp: [
         ['sock', 1],
         ['drag', 0.4],
@@ -226,18 +235,11 @@ export const HEARD: Record<CharId, Heard> = {
         ['skull', 0.6],
         ['smack', 0.8, 0, 0.85],
       ],
-    },
-    thrown: {
-      sp: {
-        out: [
-          ['knock', 0.8, 0, 0.8],
-          ['shatter', 0.3],
-        ],
-        hit: [
-          ['smack', 0.9, 0, 0.9],
-          ['shatter', 0.5, 0.01, 1.2],
-        ],
-      },
+      sp: [
+        ['smack', 1, 0, 0.88],
+        ['squish', 0.5, 0.01],
+        ['wood', 0.35, 0, 0.7],
+      ],
     },
   },
   // slippers, and nothing done with any effort
@@ -268,6 +270,10 @@ export const HEARD: Record<CharId, Heard> = {
       clk: [
         ['fall', 0.35],
         ['cloth', 0.5],
+      ],
+      fsp: [
+        ['cloth', 0.9, 0, 0.7],
+        ['skull', 0.5, 0, 0.9],
       ],
     },
     floor: {
@@ -407,11 +413,16 @@ export const HEARD: Record<CharId, Heard> = {
         ['slap', 0.9, 0, 0.55],
         ['fall', 0.9, 0, 0.8],
       ],
+      bsp: BITE,
     },
     floor: {
       dsp: [
         ['fall', 0.6, 0, 0.75],
         ['shatter', 0.35, 0, 0.8],
+      ],
+      fsp: [
+        ['slap', 0.5, 0, 0.6],
+        ['drag', 0.8, 0.02, 0.7],
       ],
     },
     thrown: {

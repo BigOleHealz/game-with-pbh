@@ -175,6 +175,7 @@ export const MODELS = {
     height: 374,
     basics: basics.dusty,
     own: basics.specials.dusty,
+    holds: basics.holds.dusty,
     acting: acts.dusty.acting,
     faces: acts.dusty.faces,
     sleeve: 0.25,
@@ -331,6 +332,7 @@ export const MODELS = {
     boxers: 0.032,
     basics: basics.stache,
     own: basics.specials.stache,
+    holds: basics.holds.stache,
     acting: acts.stache.acting,
     faces: acts.stache.faces,
     poses: acts.stances(acts.stache),
@@ -792,16 +794,22 @@ export const MODELS = {
         wind: [10, -6, -40, 20, -60, 0, -34, -60, 50, -24, 0, 0],
         hit: [-24, -14, -84, -54, -100, -70, -56, -76, 74, 14, 0, 0],
       },
-      // straight down, legs out
+      // arms out like an aeroplane, and down on everything at once
       dsp: {
-        wind: [-14, -16, 140, 170, -130, -160, 60, -50, 62, -46, 0, 0],
-        hit: [14, 8, 66, 44, -66, -44, 86, 72, 68, 58, 0, 0],
+        wind: [30, 6, -60, -20, -70, -30, 84, -40, 60, -70, 0, 0],
+        hit: [-10, -40, 128, 146, -120, -140, -34, -46, -22, -58, 82, 0],
         still: true,
+        hands: 'splay',
+        back: [
+          [6, [-4, -30, 118, 130, -112, -130, -30, -44, -20, -56, 84, 0], 0.5],
+          [16, [44, -20, 34, 16, 26, 8, 60, -60, 20, -86, 30, 0], 0.22],
+        ],
       },
-      // hands together, and down they come
+      // trotters together, head bowed, and then he reaches for his plate
       bsp: {
-        wind: [-28, -20, 186, 214, 178, 208, -30, -46, 32, -16, 0, 0],
-        hit: [58, 0, 56, 40, 62, 46, -42, -64, 70, -12, 0, 0],
+        wind: [6, 34, 52, 134, 46, 128, -20, -34, 26, -8, 0, 0],
+        hit: [34, -18, 92, 88, 84, 82, -42, -58, 60, -6, 0, 0],
+        hands: 'open',
       },
       super: {
         wind: [6, -6, -50, 10, -70, -10, -38, -66, 56, -20, 0, 0],
@@ -842,6 +850,19 @@ export const MODELS = {
         ],
       },
     },
+    // on his belly, chin up, steering with his trotters
+    own: {
+      fsp: {
+        wind: [40, -20, -70, -30, -80, -40, 80, -50, 20, -84, 10, 0],
+        hit: [6, -58, 116, 104, -96, -120, -10, -24, 10, -40, 84, 0],
+        still: true,
+        back: [
+          [8, [6, -50, 100, 80, -80, -100, -6, -30, 14, -50, 80, 0], 0.4],
+          [18, [48, -10, 34, 14, 24, 6, 70, -56, 24, -84, 24, 0], 0.24],
+        ],
+      },
+    },
+    holds: basics.holds.swine,
     ultra: swine,
     finisher: goodbye,
   },

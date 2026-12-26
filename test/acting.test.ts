@@ -144,7 +144,7 @@ test('nobody who waits stands still, and their feet are asked for no more than a
   assert.equal(still, 0);
 });
 
-test('the four who share the numbers of a special each have their own way of doing it', () => {
+test('no two forward or plain specials look alike', () => {
   const all = Object.values(specials),
     apart = (a: number[], b: number[]) => a.reduce((sum, v, i) => sum + Math.abs(v - b[i]), 0);
   for (const mv of ['sp', 'fsp'] as const) {
