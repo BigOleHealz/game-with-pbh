@@ -123,6 +123,13 @@ const LEAPT = 150;
 const SPLASHED = 9,
   RUNS_OFF = 0.02;
 
+/** Somebody as flat as a sheet. `at` is where their hips are, with their head towards y and their side towards z, and
+ *  `bend` how far each part of them hangs forward or back from there. */
+export interface Pressed {
+  at: Matrix4;
+  bend(x: number, y: number): number;
+}
+
 export class FighterView {
   ch: CharId;
   look: Look;
@@ -218,6 +225,8 @@ export class FighterView {
   warp: Warp = { ...STRAIGHT };
   /** Where a scene has put the head of a 3D fighter, for this frame, and which way that looks. See shown.ts. */
   headAt: Matrix4 | null = null;
+  /** Once they are flat: where that is, if not on the floor. For one frame, by the scene that has them. */
+  pressed: Pressed | null = null;
   headFace = 1;
   /** Where a scene has the halo of the boss, for this frame, instead of behind his head. */
   halo: Flown | null = null;
