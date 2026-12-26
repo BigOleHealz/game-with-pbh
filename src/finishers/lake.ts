@@ -274,7 +274,8 @@ export const cut: Cut = {
           ['drip', 0.5],
         ]),
       ),
-      [E.drop, (q) => (q.snd.whoosh(true), q.cry('foe', 'yell'))],
+      [E.drop - 6, (q) => q.cry('foe', 'yell')],
+      [E.drop, (q) => q.snd.whoosh(true)],
       ...times([...E.bites], (q, i) => {
         const at = { x: q.foe.j.hip.x, y: -40 };
         q.blow(
