@@ -4,6 +4,7 @@ import { ANTIC_IDS, Antics, type AnticId } from './antics.ts';
 import { Sound, swingOf } from './audio.ts';
 import { BULKS, HEARD } from './heard.ts';
 import { Awards, type Award } from './awards.ts';
+import { BACKDROPS, type Scenery } from './backdrops.ts';
 import { Camera, H, W, type Aim } from './camera.ts';
 import { FighterView, PARTING } from './fighterView.ts';
 import { STUFF, duckFor } from './blow.ts';
@@ -219,7 +220,7 @@ export class Game {
     this.screen = 'title';
     this.setQuality();
     this.world.warm(ROSTER);
-    ahead(sculptPart);
+    void ahead(sculptPart).then(() => this.furnish());
   }
 
   /** Apply the chosen graphics quality: a fixed resolution, or one that follows the frame rate. */
@@ -338,10 +339,32 @@ export class Game {
     for (const i of [0, 1] as const) if (this.views[i].wounds.belly) this.gut(i);
     this.snap();
   }
+  private build(def: StageDef, scenery?: Scenery) {
+    if (!this.stages.has(def)) this.stages.set(def, new Stage(def, this.world.shared, scenery));
+    return this.stages.get(def)!;
+  }
+  /** Get the other arenas ready on the title and while fighters are chosen. Otherwise the picture would stand still
+   *  for a third of a second when each is first shown. */
+  private async furnish() {
+    const rest = async () => {
+      do await new Promise((ok) => setTimeout(ok, 250));
+      while (this.screen !== 'title' && this.screen !== 'select');
+    };
+    for (const def of Object.values(STAGES)) {
+      await rest();
+      // whoever was quicker has made it already
+      if (this.stages.has(def)) continue;
+      const scenery = BACKDROPS[def.backdrop].build(this.world.shared);
+      await rest();
+      if (this.stages.has(def)) continue;
+      const stage = this.build(def, scenery);
+      await rest();
+      await this.world.prepare(stage, rest);
+    }
+  }
   private setStage(def: StageDef) {
     if (this.stage?.def === def) return;
-    this.stage = this.stages.get(def) ?? new Stage(def, this.world.shared);
-    this.stages.set(def, this.stage);
+    this.stage = this.build(def);
     this.fx.fit(def);
     this.world.setStage(this.stage);
   }

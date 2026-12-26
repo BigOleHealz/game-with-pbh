@@ -31,8 +31,6 @@ import { halves, PRIZE as P } from './finishers/carnival.ts';
 import {
   brass,
   candy,
-  glove,
-  gutDog,
   FACES,
   HEADS,
   mallet,
@@ -817,7 +815,7 @@ function build(s: Shared): Scenery {
   small.push(
     add(
       spread(
-        gutDog(4),
+        part('dog'),
         made,
         [-1130, -690, -270, 170, 640, 1090].map((x, i) =>
           put(x, 34, BACK, 0.95, (i % 2 ? Math.PI : 0) - 0.4),
@@ -1080,7 +1078,7 @@ function whack(s: Shared): Prop<Hazard> {
       m,
     ),
     fist = new Mesh(
-      s.once('glove', () => glove(7)),
+      s.once('glove', () => part('bigGlove')),
       m,
     ),
     aim = { value: 0 },

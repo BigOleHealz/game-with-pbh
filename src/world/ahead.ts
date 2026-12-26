@@ -3,7 +3,7 @@
 import { BufferAttribute, BufferGeometry } from 'three';
 import { BROUGHT } from './brought.ts';
 import { entrails, hog, offal, severed } from './butchery.ts';
-import { bigFace, horse, jackHead, popcorn } from './fairground.ts';
+import { bigFace, glove, gutDog, horse, jackHead, popcorn } from './fairground.ts';
 import { pigLegShape, pigShape, pigWingShape } from './piglets.ts';
 import { boards, texture, tiles, type Rock } from './materials.ts';
 import { fishShape, headShape, lanternShape, poleShape } from './oddments.ts';
@@ -22,6 +22,8 @@ export const PARTS = {
   popcorn,
   jack: () => jackHead(3.4),
   clown: () => bigFace(6.5),
+  dog: () => gutDog(4),
+  bigGlove: () => glove(7),
   boards,
   /** Things to throw. */
   pole: poleShape,
@@ -69,12 +71,20 @@ export function whole(p: Plain): BufferGeometry | Rock {
 
 const ready = new Map<PartId, Plain>(),
   taken = new Set<PartId>();
-/** Have every part made. `ask` passes the name of one to the other thread, and its answer to `take`. */
+/** Have every part made. `ask` passes the name of one to the other thread, and its answer to `take`.
+ *  Settles once all are there, which is never if there is no other thread. */
 export function ahead(ask: (part: PartId, take: (made: Plain) => void) => void) {
-  for (const id of Object.keys(PARTS) as PartId[])
-    ask(id, (made) => {
-      if (!taken.has(id)) ready.set(id, made);
-    });
+  return Promise.all(
+    (Object.keys(PARTS) as PartId[]).map(
+      (id) =>
+        new Promise<void>((done) =>
+          ask(id, (made) => {
+            if (!taken.has(id)) ready.set(id, made);
+            done();
+          }),
+        ),
+    ),
+  );
 }
 /** One of the parts. Each is only asked for once, by its arena. */
 export function part<K extends PartId>(id: K): Part<K> {
