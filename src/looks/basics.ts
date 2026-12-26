@@ -225,7 +225,7 @@ export const snooze: Basics = {
 };
 
 /** A hand held out behind, palm up, as if none of this were their doing. */
-const FLAIR: Pose = [-84, -128];
+const FLAIR: Pose = [-96, -62];
 /** Never square on, always with a flourish, and never where you would put your guard. */
 export const folly: Basics = {
   // two fingers
@@ -260,7 +260,8 @@ export const folly: Basics = {
     // all the way over: the feet land first, and the hips and the shoulders come up over them
     back: [
       [7, [-10, 10, 172, 176, 168, 172, 110, 120, 30, 40, 215, 0], 0.4],
-      [13, [-26, -20, 160, 170, 150, 160, -34, -76, -12, -66, 290, 0], 0.42],
+      [10, [-18, -6, 166, 174, 158, 166, 46, 16, 4, -24, 258, 0], 0.42],
+      [14, [-26, -20, 160, 170, 150, 160, -34, -76, -12, -66, 296, 0], 0.4],
       [18, [-24, -26, 140, 160, 110, 140, 16, -44, 40, -30, 336, 0], 0.4],
     ],
     still: true,
