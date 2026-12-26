@@ -188,7 +188,7 @@ function slipper() {
 }
 
 /** Stiff, with edges of steel. */
-function card() {
+export function card() {
   const q = new Shape(),
     [w, h, c] = [15, 22, 4];
   q.moveTo(-w + c, -h);
