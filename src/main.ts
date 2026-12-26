@@ -1,7 +1,7 @@
 import { Vector3 } from 'three';
 import { AI, CPU } from './ai.ts';
 import { ANTIC_IDS, Antics, type AnticId } from './antics.ts';
-import { Sound } from './audio.ts';
+import { Sound, swingOf } from './audio.ts';
 import { Awards, type Award } from './awards.ts';
 import { Camera, H, W, type Aim } from './camera.ts';
 import { FighterView, PARTING } from './fighterView.ts';
@@ -69,6 +69,10 @@ const SPLINTERS = ['#d9a35a', '#fff1d0', '#8a4a20', '#b81a24'],
 /** Ticks for which each arena is up while nobody knows which it will be. */
 const TOUR = 90;
 
+interface Swing {
+  mv: MoveId;
+  heavy: boolean;
+}
 export class Game {
   world = new World($('gl'));
   hudC = $('hud').getContext('2d')!;
@@ -103,6 +107,8 @@ export class Game {
   arena: ArenaPick = this.arenas[0];
   /** Whether arenas use their hazards. Switched on the arena screen. */
   hazards = true;
+  /** Blows on their way, which have not been heard yet. */
+  private swings: [Swing | null, Swing | null] = [null, null];
   locked = [false, false];
   seats = new Seats();
   /** A solo fight against a dummy, for practice. */
@@ -409,9 +415,13 @@ export class Game {
         snd.boom();
         this.wave(this.cam.x, -150, 0.9);
         break;
-      case 'whoosh':
-        snd.whoosh(e.heavy);
+      case 'whoosh': {
+        // hands that reach for somebody are there at once, and a blow is heard when it comes: see swing()
+        const { st, mv } = sim.f[e.who];
+        if (st === 'attack' && mv) this.swings[e.who] = { mv, heavy: e.heavy };
+        else snd.whoosh(e.heavy);
         break;
+      }
       case 'jump':
       case 'dash':
         fx.splash(e.x, 8);
@@ -427,11 +437,11 @@ export class Game {
         this.stage.jolt(sim, e.x, 1);
         this.cam.shake = Math.max(this.cam.shake, 9);
         this.cam.kick(0, 12, -1);
-        snd.fall();
+        // 7 is a trip, and 24 is off somebody's shoulders
+        snd.fall(e.hard ? Math.min(1, Math.max(0, (e.hard - 7) / 17)) : 0.7);
         fx.blood(e.x, -10, 1, 14, 0.6, 3);
         break;
       case 'shoot':
-        snd.whoosh(true);
         snd.squelch(0.4);
         fx.ring(e.x, e.y, 90, LOOKS[e.ch].pal[0].glow);
         break;
@@ -912,6 +922,23 @@ export class Game {
     if (this.screen === 'fight' && this.speaker.on(e, sim, this.staged)) hud.call = null;
   }
 
+  /** Blows are heard when the arm comes round, however long it was drawn back for. */
+  private swing(who: 0 | 1) {
+    const due = this.swings[who],
+      f = this.sim.f[who];
+    if (!due) return;
+    if (f.st !== 'attack' || f.mv !== due.mv) {
+      this.swings[who] = null;
+      return;
+    }
+    const m = moveOf(f.ch, due.mv, f.amp),
+      left = m.s - f.t;
+    // lying down or sticking a chin out moves no air
+    if (m.rest || m.parry) due.heavy = false;
+    if (left > swingOf(due.heavy).lead) return;
+    this.swings[who] = null;
+    this.snd.swing(due.heavy, left);
+  }
   /** What a fighter's own trick looks like when it comes off. */
   private payoff(who: 0 | 1, x: number, y: number) {
     const { fx, snd } = this,
@@ -1304,6 +1331,8 @@ export class Game {
     v.talk = this.speaker.mouth(0);
     w.talk = this.speaker.mouth(1);
     if (!frozen) {
+      this.swing(0);
+      this.swing(1);
       s.f.forEach((f, i) => this.views[i].update(f, s));
       this.meet();
       for (const go of this.marks.splice(0)) go();
