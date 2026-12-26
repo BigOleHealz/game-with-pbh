@@ -1,6 +1,6 @@
 # Where the recordings come from
 
-Every sound in this folder was cut from the 141 clips below. Each one was put in the public domain by whoever
+Every sound in this folder was cut from the 152 clips below. Each one was put in the public domain by whoever
 uploaded it to Freesound, under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/): anybody may
 copy, change and pass them on, without asking or giving credit. They are credited here anyway.
 
@@ -15,7 +15,14 @@ Not used, whatever their licence: recordings of people who were really hurt, of 
 
 | Clip | By | Licence |
 | --- | --- | --- |
+| [Slap.wav](https://freesound.org/s/33941/) | scarbelly25 | CC0 1.0 |
 | [throatslashadd.wav](https://freesound.org/s/35214/) | Abyssmal | CC0 1.0 |
+| [Footsteps Walking on Wooden Floor Bare Feet 2.wav](https://freesound.org/s/51145/) | RutgerMuller | CC0 1.0 |
+| [swosh-03.flac](https://freesound.org/s/59990/) | qubodup | CC0 1.0 |
+| [Swosh Sword Swing](https://freesound.org/s/59992/) | qubodup | CC0 1.0 |
+| [Fast Sword Swing Sound](https://freesound.org/s/60004/) | qubodup | CC0 1.0 |
+| [Sharp Swosh 18](https://freesound.org/s/60005/) | qubodup | CC0 1.0 |
+| [Clean Whoosh Sound](https://freesound.org/s/60013/) | qubodup | CC0 1.0 |
 | [Inhale_10115a.wav](https://freesound.org/s/65620/) | otherthings | CC0 1.0 |
 | [ahh 2.wav](https://freesound.org/s/68136/) | jrssandoval | CC0 1.0 |
 | [chopping_meat.wav](https://freesound.org/s/101733/) | helenacm | CC0 1.0 |
@@ -27,6 +34,7 @@ Not used, whatever their licence: recordings of people who were really hurt, of 
 | [Scream_aaa-1.aif](https://freesound.org/s/104033/) | RutgerMuller | CC0 1.0 |
 | [Scream_aaa_shorter-1.aif](https://freesound.org/s/104035/) | RutgerMuller | CC0 1.0 |
 | [Male Laughter.wav](https://freesound.org/s/119459/) | Eneasz | CC0 1.0 |
+| [Jingle-Bell3.wav](https://freesound.org/s/127551/) | romulofs | CC0 1.0 |
 | [Scream 3.wav](https://freesound.org/s/134021/) | ecfike | CC0 1.0 |
 | [Necksnap_build.wav](https://freesound.org/s/134025/) | danielrutterfilms | CC0 1.0 |
 | [ratSqueak.wav](https://freesound.org/s/143125/) | Zabuhailo | CC0 1.0 |
@@ -35,6 +43,7 @@ Not used, whatever their licence: recordings of people who were really hurt, of 
 | [Crack_of_branch_2.wav](https://freesound.org/s/144945/) | Adam_N | CC0 1.0 |
 | [KleAudio_CrackingBone2_msST.wav](https://freesound.org/s/145363/) | kleanthism | CC0 1.0 |
 | [paprika_crush.wav](https://freesound.org/s/147341/) | fuzzpapi | CC0 1.0 |
+| [Footsteps, Solid Wood, Female Socks, Jumping.wav](https://freesound.org/s/148796/) | SpliceSound | CC0 1.0 |
 | [Crazy old man laugh.wav](https://freesound.org/s/148915/) | Cavernstones | CC0 1.0 |
 | [Squelch_4.wav](https://freesound.org/s/148972/) | Adam_N | CC0 1.0 |
 | [Desperate shout](https://freesound.org/s/149825/) | Gheorghelaza | CC0 1.0 |
@@ -95,6 +104,8 @@ Not used, whatever their licence: recordings of people who were really hurt, of 
 | [knife stabs.wav](https://freesound.org/s/259559/) | nicktermer | CC0 1.0 |
 | [Chop Hard and Withdraw](https://freesound.org/s/269483/) | editor_adp | CC0 1.0 |
 | [Chopping](https://freesound.org/s/269484/) | editor_adp | CC0 1.0 |
+| [lino_17c_boots_run.wav](https://freesound.org/s/272556/) | sturmankin | CC0 1.0 |
+| [wood_17c_boots_run.wav](https://freesound.org/s/273399/) | sturmankin | CC0 1.0 |
 | [Breathless Coughing_2](https://freesound.org/s/317439/) | Drkvixn91 | CC0 1.0 |
 | [Male Choking_2](https://freesound.org/s/317440/) | Drkvixn91 | CC0 1.0 |
 | [Echoing Laughter](https://freesound.org/s/317479/) | Drkvixn91 | CC0 1.0 |

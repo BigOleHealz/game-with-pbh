@@ -173,6 +173,13 @@ export interface Proj {
 }
 export type Phase = 'intro' | 'fight' | 'ko' | 'dizzy' | 'finisher' | 'end';
 
+/** Moves with little behind them. */
+const LIGHT: MoveId[] = ['lp', 'cl', 'lk', 'clk'];
+/** Whose it was, and with which move. A throw is no move, and the arena is nobody. */
+export interface By {
+  ch: CharId;
+  mv?: MoveId;
+}
 export type Ev =
   | StageEv
   | {
@@ -187,16 +194,17 @@ export type Ev =
       power: Power;
       /** It caught the victim in the middle of an attack of their own. */
       counter?: boolean;
+      by?: By;
     }
   /** `vic` is missing when two projectiles or objects meet. */
-  | { e: 'block'; x: number; y: number; dir: number; power: Power; vic?: 0 | 1 }
+  | { e: 'block'; x: number; y: number; dir: number; power: Power; vic?: 0 | 1; by?: By }
   /** Thrown into the wall at x. dir points out of the arena. */
   | { e: 'splat'; vic: 0 | 1; x: number; y: number; dir: number }
   | { e: 'whoosh'; ch: CharId; who: 0 | 1; heavy: boolean }
-  | { e: 'shoot'; ch: CharId; x: number; y: number; dir: number }
+  | { e: 'shoot'; ch: CharId; mv: MoveId; x: number; y: number; dir: number }
   | { e: 'superStart'; who: 0 | 1 }
   | { e: 'superEnd'; who: 0 | 1; x: number; y: number }
-  | { e: 'land' | 'jump' | 'slam' | 'dash'; x: number; dir: number; /** How fast, on the way down. */ hard?: number }
+  | { e: 'land' | 'jump' | 'slam' | 'dash'; x: number; dir: number; /** How fast, on the way down. */ hard?: number; /** Who came down, or with a move, what they threw. */ by?: By }
   | { e: 'round'; n: number }
   | { e: 'fight' | 'ko' | 'finishThem' }
   /** Nobody won the round: a double knockout, or time ran out on equal health. Sudden death follows. */
@@ -735,7 +743,7 @@ export class Sim {
           this.set(f, 'dash');
           f.vx = f.dashDir * c.speed * 2.9 * this.pace(f);
           f.dashT = 0;
-          this.ev.push({ e: 'dash', x: f.x, dir: f.dashDir });
+          this.ev.push({ e: 'dash', x: f.x, dir: f.dashDir, by: { ch: f.ch } });
           break;
         }
         if (f.upT > 0) {
@@ -879,17 +887,17 @@ export class Sim {
           f.y = -2;
           f.vy = -14.5;
           f.vx *= 0.4;
-          this.ev.push({ e: 'slam', x: f.x, dir: 1, hard });
+          this.ev.push({ e: 'slam', x: f.x, dir: 1, hard, by: { ch: f.ch } });
         } else if (f.st === 'launched') {
           this.set(f, this.phase === 'ko' && f.hp <= 0 ? 'dead' : 'down');
           f.juggle = 0;
-          this.ev.push({ e: 'slam', x: f.x, dir: 1, hard });
+          this.ev.push({ e: 'slam', x: f.x, dir: 1, hard, by: { ch: f.ch } });
         } else if (f.st === 'jump' || airborne(f.mv)) {
           const m = this.move(f);
           f.stun = m && !f.landed ? (m.land ?? 0) : 2;
           this.set(f, 'land');
           f.vx = 0;
-          this.ev.push({ e: 'land', x: f.x, dir: 1, hard });
+          this.ev.push({ e: 'land', x: f.x, dir: 1, hard, by: { ch: f.ch } });
         }
       }
     } else if (f.st === 'launched' && f.y >= 0) this.set(f, f.hp <= 0 ? 'dead' : 'down');
@@ -956,7 +964,7 @@ export class Sim {
     f.vy = -CHARS[f.ch].jump;
     f.y = Math.min(f.y, -1);
     f.vx = vx;
-    this.ev.push({ e: 'jump', x: f.x, dir: f.face });
+    this.ev.push({ e: 'jump', x: f.x, dir: f.face, by: { ch: f.ch } });
   }
 
   /** Bend a jump. Enough to stop short or reach a little further, not to turn around. */
@@ -1065,7 +1073,7 @@ export class Sim {
       f.meter = 0;
       this.freeze = OMEN;
       this.ev.push({ e: 'superStart', who: f.id });
-    } else this.ev.push({ e: 'whoosh', ch: f.ch, who: f.id, heavy: m !== 'lp' && m !== 'cl' });
+    } else this.ev.push({ e: 'whoosh', ch: f.ch, who: f.id, heavy: !LIGHT.includes(m) });
     return true;
   }
 
@@ -1232,6 +1240,7 @@ export class Sim {
       this.ev.push({
         e: 'shoot',
         ch: f.ch,
+        mv: f.mv!,
         x,
         y: m.proj.y,
         dir: f.face,
@@ -1421,7 +1430,7 @@ export class Sim {
     this.damage(f, v, dmg, false);
     const dir = v.x >= f.x ? 1 : -1,
       power: Power = v.hp <= 0 ? 'kill' : v.st === 'launched' ? 'special' : dmg >= 5 ? 'heavy' : 'light';
-    this.ev.push({ e: 'hit', x: v.x, y, dir, gore, kind, vic: v.id, dmg, power });
+    this.ev.push({ e: 'hit', x: v.x, y, dir, gore, kind, vic: v.id, dmg, power, by: { ch: f.ch } });
     this.hitstop = hitFeel(power).stop;
   }
 
@@ -1635,7 +1644,7 @@ export class Sim {
       v.hp = Math.max(1, v.hp - m.dmg * 0.08);
       f.meter = Math.min(100, f.meter + 3);
       this.hitstop = blockFeel(power).stop;
-      this.ev.push({ e: 'block', x, y, dir, power, vic: v.id });
+      this.ev.push({ e: 'block', x, y, dir, power, vic: v.id, by: { ch: f.ch, mv } });
       return true;
     }
     if (now && this.phase === 'fight' && mv !== 'super') {
@@ -1663,6 +1672,7 @@ export class Sim {
         vic: v.id,
         dmg: m.dmg,
         power: 'kill',
+        by: { ch: f.ch, mv },
       });
       this.hitstop = hitFeel('kill').stop;
       this.collapse(v);
@@ -1752,6 +1762,7 @@ export class Sim {
       dmg,
       power: v.hp <= 0 ? 'kill' : power,
       counter,
+      by: { ch: f.ch, mv },
     });
     if (this.phase === 'fight' && v.hp > 0 && (f.combo >= COMBO.hits || f.comboDmg >= COMBO.dmg)) {
       this.set(v, 'launched');
@@ -1786,7 +1797,7 @@ export class Sim {
         p.y += p.vy;
         if (p.y >= 0) {
           p.dead = true;
-          this.ev.push({ e: 'land', x: p.x, dir: p.dir });
+          this.ev.push({ e: 'land', x: p.x, dir: p.dir, by: { ch: p.ch, mv: p.mv } });
         }
       }
       if (Math.abs(p.x) > this.arena.def.half || p.t > (shot.life ?? 110)) p.dead = true;

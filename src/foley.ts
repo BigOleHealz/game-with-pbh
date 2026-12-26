@@ -561,6 +561,76 @@ const RECIPES = {
     });
     t.many(18, 0.05, 1.15, (at, v) => t.noise(at, 0.012, 'band', 1500, 1100, 1.4, v));
   }),
+  // feet, hands and what they wear
+  /** An open hand on bare skin. */
+  slap: recipe(0.14, 5, 2.4, (t) => {
+    t.noise(0, 0.01, 'high', 2600, 2600, 0.7, 1.5);
+    t.noise(0, 0.08, 'band', t.in(2000, 2800), 1100, 0.8, 1.4);
+    t.drum(0, 0.06, 420, 220, 0.4);
+  }),
+  /** The heel of a boot. */
+  boot: recipe(0.16, 5, 2.2, (t) => {
+    t.noise(0, 0.008, 'high', 1800, 1800, 0.7, 0.9);
+    t.drum(0, 0.13, t.in(120, 230), t.in(55, 85), t.in(0.8, 1.2));
+    t.noise(0, t.in(0.04, 0.08), 'low', t.in(1200, 2200), 300, 0.8, 1.2);
+  }),
+  /** A bare foot. */
+  pad: recipe(0.14, 5, 1.8, (t) => {
+    t.drum(0, 0.12, t.in(100, 200), t.in(50, 75), t.in(0.7, 1));
+    t.noise(0, t.in(0.04, 0.07), 'band', t.in(700, 1400), 500, 0.8, 1.2);
+  }),
+  /** One in a sock. */
+  sock: recipe(0.16, 4, 1.6, (t) => {
+    t.drum(0, 0.14, t.in(80, 150), t.in(45, 65), t.in(0.7, 1));
+    t.noise(0, 0.1, 'band', t.in(1200, 2000), 700, 0.7, 0.5);
+  }),
+  /** And what it stands in. */
+  splash: recipe(0.36, 4, 1.8, (t) => {
+    t.noise(0, 0.3, 'band', t.in(1500, 2000), 3200, 0.8, 1, fall(4));
+    t.many(9, 0.02, 0.3, (at, v) => t.blob(at, v * 0.7));
+  }),
+  /** Small bells, or a pair of spurs. */
+  jingle: recipe(0.34, 4, 1.4, (t) => {
+    t.many(5, 0, 0.1, (at, v) => {
+      const f = t.in(3300, 5200);
+      t.ring(at, 0.2, [f, f * 1.41, f * 2.1], v * 0.5);
+    });
+  }),
+  /** The edge of a sword through nothing but air. */
+  swish: recipe(0.2, 5, 1.3, (t) => {
+    t.noise(0, 0.19, 'band', t.in(1500, 1900), t.in(4200, 5400), 2.4, 1, swell(0.42));
+    t.noise(0, 0.19, 'high', 5200, 7600, 1, 0.25, swell(0.42));
+  }),
+  /** A pack of cards, all of them at once. */
+  cards: recipe(0.4, 3, 1.7, (t) => {
+    for (let at = 0; at < 0.33; at += t.in(0.007, 0.013))
+      t.noise(at, 0.009, 'band', t.in(3200, 5200), 2600, 1.2, t.in(0.6, 1));
+  }),
+  /** Four nails at a time. */
+  claw: recipe(0.24, 5, 2.2, (t) => {
+    for (let n = 0; n < 4; n++) {
+      const at = n * t.in(0.006, 0.014);
+      t.noise(at, 0.13, 'band', t.in(2400, 3400), 1000, 2, 0.9, fall(4));
+      t.noise(at, 0.01, 'high', 3000, 3000, 0.8, 0.8);
+    }
+    t.many(5, 0.02, 0.18, (at, v) => t.blob(at, v * 0.4));
+  }),
+  /** A piglet that has had enough. */
+  squeal: recipe(0.5, 3, 2, (t) => {
+    const f = t.in(900, 1100);
+    for (let at = 0; at < 0.44; at += 1 / 190) {
+      const k = at / 0.44;
+      t.noise(
+        at,
+        0.012,
+        'band',
+        f * (1 + Math.sin(k * Math.PI) * 0.9),
+        f * 1.5,
+        9,
+        1.4 * Math.sin(Math.PI * Math.min(1, k * 1.6 + 0.12)),
+      );
+    }
+  }),
 } satisfies Record<string, Recipe>;
 export type Foley = keyof typeof RECIPES;
 export const FOLEY = Object.keys(RECIPES) as Foley[];
