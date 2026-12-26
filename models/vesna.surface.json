@@ -5,5 +5,6 @@
  ],
  "chin": 0.66,
  "kinds": "models/vesna/skin.npz",
- "parts": []
+ "parts": [],
+ "powder": 0.85
 }

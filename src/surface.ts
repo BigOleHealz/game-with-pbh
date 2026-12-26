@@ -122,6 +122,7 @@ export const rich = {
     uniform float now;
     float skin, hair, fuzz, shut, fire; // shut: how closed in by other surfaces, 1 is open
     float streak; // lighter and darker along the hair. Worked out once, not again for every light
+    float crown; // 1 on top of a head with short hair
     vec3 soft, strand, restN, bump;`,
 
   /** After the colour texture. */
@@ -144,7 +145,7 @@ export const rich = {
       // made by hand, so its own shape is all there is to it
       restN = normalize(vSmooth);
       skin = part >= LID ? 1.0 : 0.0; hair = weave = fuzz = 0.0; shut = part >= LID ? max(orm.r, .75) : part == EYE ? .3 : .0;
-      orm = vec3(1.0, part >= LID ? clamp(orm.g, .45, .7) : .2, 0.0);
+      orm = vec3(1.0, part >= LID ? clamp(orm.g, .45, .95) : .2, 0.0);
     }
     bump = vec3(0);
     if (hair > .5) {
@@ -160,8 +161,8 @@ export const rich = {
         // the texture has painted hairs, which are blotches from close by
         diffuseColor.rgb = mix(diffuseColor.rgb, texture2D(map, vMapUv, 3.5).rgb, .75);
         // combed forwards on top and down everywhere else
-        vec3 lies = vRest + (noise(vRest * 38.0) - .5) * .012;
-        streak = mix(noise(lies * vec3(460.0, 36.0, 460.0)), noise(lies * vec3(460.0, 460.0, 36.0)), smoothstep(.45, .8, round.y));
+        crown = step(.62, round.y);
+        streak = noise(vRest * mix(vec3(460.0, 36.0, 460.0), vec3(460.0, 460.0, 36.0), crown));
         diffuseColor.rgb *= .62 + .5 * streak;
       #else
         streak = noise(vRest * vec3(460.0, 36.0, 460.0));
@@ -181,8 +182,9 @@ export const rich = {
       float h = dot(vec3(gx.z, gy.z, gz.z), w);
       diffuseColor.rgb *= 1.0 + (h - .55) * (skin > .5 ? .16 : .34);
     }
-    // white cloth that sends back nearly all light burns out, and loses its folds
-    if (fuzz > .0) {
+    // white cloth that sends back nearly all light burns out, and loses its folds. So does pale skin, and all of it has
+    // to follow the same rule: the picture says "nearly skin" where eyelids say "skin", and that showed as a pale ring
+    if (fuzz > .0 || (skin > .5 && part < STRAND)) {
       diffuseColor.rgb *= 1.0 - .22 * smoothstep(.3, .75, grey(diffuseColor.rgb));
       shut *= mix(1.0, shut, .6);
     }`,
@@ -207,7 +209,11 @@ export const rich = {
     // hair hangs down, more or less
     if (hair > .5) {
       if (part < STRAND) {
+      #ifdef SHORT_HAIR
+        vec3 lay = vec3((streak - .5) * .7, crown - 1.0, crown);
+      #else
         vec3 lay = vec3(noise(vRest * 60.0) - .5, -1.0, noise(vRest * 60.0 + 7.0) - .5);
+      #endif
         strand = normalize(normalMatrix * (vBone * (lay - restN * dot(lay, restN))));
       } else {
         // the way from its root to its tip, as it lies on the screen

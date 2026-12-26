@@ -28,13 +28,13 @@ f = Figure()
 
 # ---- the face
 mouth = lambda x: 0.7225 + 1.6 * x * x  # the line between the lips
-LIPS = 0.0215
-UPPER = lambda x: 0.7996 - 0.0018 * smooth(0.034, 0.02, x) - 38 * (x - 0.036) ** 2 * np.where(x < 0.036, 1, 0.8)  # the edge of the open eye
+LIPS = 0.0170
+UPPER = lambda x: 0.7982 - 24 * (x - 0.039) ** 2 * np.where(x < 0.039, 1, 1.17)  # the edge of the open eye
 
 
 def lip(up, out):
     bow = lambda x: -0.0010 * np.exp(-((x / 0.0032) ** 2)) if up > 0 else 0
-    return [[x, 0.0893 - 26 * x * x + out, mouth(x) + (up + bow(x)) * (1 - (x / 0.023) ** 2)] for x in np.linspace(0, 0.0205, 8)]
+    return [[x, 0.0893 - 26 * x * x + out, mouth(x) + (up + bow(x)) * (1 - (x / 0.0182) ** 2)] for x in np.linspace(0, 0.0160, 8)]
 
 
 def hole(p):
@@ -72,13 +72,13 @@ def skin(p):
     # smooth, but for the fold over the eye and the groove under the nose
     x = abs(p[:, 0])
     front = smooth(0.03, 0.06, p[:, 1])
-    lid = np.exp(-(((p[:, 2] - 0.8075 + 14 * (x - 0.034) ** 2) / 0.0014) ** 2)) * smooth(0.016, 0.024, x) * smooth(0.054, 0.046, x)
+    lid = 0.7 * np.exp(-(((p[:, 2] - UPPER(x) - 0.0100) / 0.0018) ** 2)) * smooth(0.016, 0.024, x) * smooth(0.054, 0.046, x)
     inside = 0.05 * smooth(0.0, 0.012, hole(p)) * (p[:, 2] > 0.68)
     return front * (0.0009 * lid - 0.00022 * noise(p, 0.004, 9)) + inside
 
 
 flesh = [ball([0, -0.004, 0.815], [0.068, 0.0885, 0.077]), ball([0, 0.028, 0.770], [0.0555, 0.0605, 0.072]), ball([0.034, 0.045, 0.764], [0.0250, 0.0275, 0.023]), ball([-0.034, 0.045, 0.764], [0.0250, 0.0275, 0.023]),
-         ball([0, 0.034, 0.728], [0.0345, 0.0515, 0.036]), ball([0, 0.0690, 0.6940], [0.0105, 0.0140, 0.0110]), rod([0.024, 0.030, 0.7055], [0.0475, -0.004, 0.748], 0.0100, 0.012), rod([-0.024, 0.030, 0.7055], [-0.0475, -0.004, 0.748], 0.0100, 0.012)]
+         ball([0, 0.032, 0.728], [0.0355, 0.0530, 0.039]), ball([0, 0.0640, 0.6945], [0.0150, 0.0175, 0.0132]), rod([0.024, 0.030, 0.7055], [0.0475, -0.004, 0.748], 0.0100, 0.012), rod([-0.024, 0.030, 0.7055], [-0.0475, -0.004, 0.748], 0.0100, 0.012)]
 
 
 def base(p):
@@ -91,10 +91,10 @@ def base(p):
 f.add("face", [
     (lambda p: cap(p) + 0.0095, A([0, 0, 0.79]), 0.13), (base, A([0, 0.01, 0.77]), 0.12),
     rod([0.013, 0.0795, 0.8165], [0.046, 0.0635, 0.8225], 0.0080, 0.0062), ball([0.0335, 0.0705, 0.792], 0.0205),
-    rod([0, 0.0835, 0.804], [0, 0.0965, 0.774], 0.0052, 0.0054), rod([0, 0.0965, 0.774], [0, 0.1042, 0.7585], 0.0056, 0.0066),
+    rod([0, 0.0835, 0.804], [0, 0.0965, 0.774], 0.0052, 0.0054), rod([0, 0.0965, 0.774], [0, 0.1030, 0.7590], 0.0050, 0.0053),
     ball([0.0070, 0.0935, 0.7552], [0.0050, 0.0082, 0.0050]), rod([0, -0.006, 0.55], [0, -0.006, 0.71], 0.0355, 0.0335),
-    *[rod(a, b, 0.0046, 0.0030) for a, b in zip(lip(0.0036, 0), lip(0.0036, 0)[1:])],
-    *[rod(a, b, 0.0056, 0.0034) for a, b in zip(lip(-0.0046, -0.0008), lip(-0.0046, -0.0008)[1:])],
+    *[rod(a, b, 0.0036, 0.0025) for a, b in zip(lip(0.0029, 0), lip(0.0029, 0)[1:])],
+    *[rod(a, b, 0.0045, 0.0028) for a, b in zip(lip(-0.0038, -0.0008), lip(-0.0038, -0.0008)[1:])],
 ], 0.0085, [
     (ball([0.0150, 0.1000, 0.7965], 0.0085), 0.009), (ball([0.0040, 0.0995, 0.7502], [0.0024, 0.0050, 0.0026]), 0.003),
     *[(rod(a, b, 0.0006), 0.0028) for a, b in zip(lip(0, 0.0044), lip(0, 0.0044)[1:])], (rod([0, 0.0965, 0.7315], [0, 0.0985, 0.7435], 0.0014), 0.0035),
@@ -291,7 +291,7 @@ f.add("sole", path(sole, [0.0285, 0.0345, 0.028, 0.017]), 0.01, [((lambda p: -0.
 
 # ---- colours
 SKIN_, BLUSH, LIP, INDIGO, NIGHT, RED, WINE, CYAN, PALE, LILAC, GOLD, BLACK = map(hexed, (
-    "#f1d3c6", "#df9187", "#b8495a", "#2f2763", "#130f2c", "#d3142f", "#7a0826", "#5fe9ff", "#f1edfb", "#a79ad4", "#e2b04a", "#0d0a14"))
+    "#f7e0d7", "#df9187", "#b8495a", "#2f2763", "#130f2c", "#d3142f", "#7a0826", "#5fe9ff", "#f1edfb", "#a79ad4", "#e2b04a", "#0d0a14"))
 
 
 def paint(p):
@@ -311,22 +311,27 @@ def paint(p):
             v = v * (1 - 0.025 * grime - 0.02 * fine)[:, None]
             v = mix(v, one * BLUSH, 0.30 * gauss(0.043, 0.757, 0.015, 0.011) + 0.22 * gauss(0, 0.757, 0.009, 0.007) * (F > 0.09) + 0.15 * gauss(0, 0.684, 0.016, 0.010))
             v = mix(v, one * hexed("#c98f86"), 0.5 * smooth(0.695, 0.665, Z))
+            # blood close to the surface, and cooler where the skin is thin or in shade
+            v = mix(v, one * hexed("#d9897f"), 0.09 * smooth(0.0, 0.7, noise(P, 0.013, 31)) + 0.07 * smooth(0.1, 0.8, noise(P, 0.0045, 32)))
+            v = mix(v, one * hexed("#a99ac4"), 0.24 * gauss(0.034, 0.7765, 0.017, 0.0065) + 0.20 * gauss(0.062, 0.795, 0.012, 0.022) + 0.05 * smooth(0.1, 0.8, noise(P, 0.02, 33)))
+            v = mix(v, one * hexed("#b3786f"), 0.34 * gauss(0.050, 0.738, 0.014, 0.013) + 0.30 * gauss(0.0105, 0.7535, 0.0035, 0.0045) + 0.28 * gauss(0, 0.7095, 0.013, 0.0030) + 0.22 * gauss(0.0135, 0.790, 0.006, 0.013))
+            v = mix(v, one * hexed("#ffffff"), 0.18 * gauss(0, 0.785, 0.0045, 0.018) * (F > 0.08) + 0.14 * gauss(0.040, 0.7665, 0.010, 0.004))
             # painted red over the lids, then a black line that ends in a point
             e = np.hypot((X - 0.0375) / 0.0200, (Z - 0.8010 - 0.12 * (X - 0.034)) / 0.0082)
             v = mix(v, one * hexed("#a83a4e"), 0.60 * smooth(1.1, 0.3, e) * (Z > 0.787))
-            v = mix(v, one * BLACK, smooth(0.0022, 0.0011, abs(Z - UPPER(X) - 0.0010)) * smooth(0.018, 0.022, X) * smooth(0.0505, 0.0490, X))
-            v = mix(v, one * BLACK, smooth(0.0017, 0.0007, abs(Z - 0.7935 - 0.42 * (X - 0.0480))) * smooth(0.0460, 0.048, X) * smooth(0.0600, 0.0550, X))
+            v = mix(v, one * BLACK, smooth(1.0, 0.6, abs(Z - UPPER(X) - 0.0012) / (0.0016 + 0.0020 * smooth(0.020, 0.046, X))) * smooth(0.017, 0.021, X) * smooth(0.0530, 0.0505, X))
+            v = mix(v, one * BLACK, smooth(1.0, 0.5, abs(Z - 0.7962 - 0.42 * (X - 0.0480)) / (0.0030 * smooth(0.062, 0.046, X) + 0.0004)) * smooth(0.0460, 0.048, X) * smooth(0.0600, 0.0550, X))
             up = Z - mouth(X)
             wide = np.sqrt(np.clip(1 - (X / LIPS) ** 2, 0, 1))
-            high = np.where(up > 0, 0.0064 - 0.0012 * np.exp(-((X / 0.0032) ** 2)), 0.0082)
-            v = mix(v, one * LIP, 0.88 * smooth(1.08, 0.84, abs(up) / (high * wide + 0.0004)) * (X < LIPS) * (F > 0.05))
-            v = mix(v, one * hexed("#5d1626"), 0.8 * np.exp(-((up / 0.0009) ** 2)) * (X < LIPS - 0.001) * (F > 0.05))
+            high = np.where(up > 0, 0.0050 - 0.0011 * np.exp(-((X / 0.0032) ** 2)), 0.0064)
+            v = mix(v, one * LIP, 0.78 * smooth(1.25, 0.45, abs(up) / (high * wide + 0.0004)) * (X < LIPS) * (F > 0.05))
+            v = mix(v, one * hexed("#5d1626"), 0.6 * np.exp(-((up / 0.0013) ** 2)) * (X < LIPS - 0.001) * (F > 0.05))
             brow = np.exp(-(((Z - 0.8245 - 0.20 * (X - 0.028) + 5.5 * (X - 0.036) ** 2) / 0.0023) ** 2)) * smooth(0.012, 0.018, X) * smooth(0.057, 0.047, X)
-            v = mix(v, one * hexed("#83729f"), 0.85 * brow * (0.8 + 0.2 * noise(P * [1, 1, 3], 0.002, 14)))
+            v = mix(v, one * hexed("#665590"), 0.9 * brow * (0.8 + 0.2 * noise(P * [1, 1, 3], 0.002, 14)))
             # two cuts under each eye that she had made herself
             for x0 in (0.0315, 0.0385):
-                mark = abs(X - x0 - 0.13 * (0.768 - Z)) / 0.0013 + np.maximum(abs(Z - 0.7655) - 0.0065, 0) / 0.0016
-                v = mix(v, one * hexed("#c81f3c"), 0.92 * smooth(1.15, 0.7, mark))
+                mark = abs(X - x0 - 0.13 * (0.768 - Z)) / 0.0016 + np.maximum(abs(Z - 0.7655) - 0.0065, 0) / 0.0016
+                v = mix(v, one * hexed("#c81f3c"), 0.92 * smooth(1.5, 0.45, mark))
         elif n in ("hair", "fringe", "locks", "ahoge", "ponytail"):
             v, kk = one * PALE, HAIR
             deep = {"hair": strands(P) * 180, "ahoge": 0 * X}.get(n, tress(P) * 230)
