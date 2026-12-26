@@ -20,6 +20,7 @@ import {
   type WebGLRenderer,
 } from 'three';
 import type { Backdrop } from './backdrops.ts';
+import { Film, THROUGH, type Curtain, type Lens } from './film.ts';
 import type { Swift } from './world/swift.ts';
 
 const VS = `in vec3 position; out vec2 uv; void main(){ uv=position.xy*.5+.5; gl_Position=vec4(position.xy,0.,1.); }`;
@@ -88,21 +89,23 @@ void main(){
  *  drawings, at 1, get print dots. */
 export const REAL = 0.98;
 
-const FINAL = `precision highp float; const float REAL=${REAL.toFixed(2)}; in vec2 uv; out vec4 o; uniform sampler2D t; uniform float time, ca, impact, flash, trip, dark, lines; uniform vec2 focus; uniform vec3 fcol;
+const FINAL = `precision highp float; const float REAL=${REAL.toFixed(2)}; in vec2 uv; out vec4 o; uniform sampler2D t, film; uniform float filmed, time, ca, impact, flash, trip, dark, lines; uniform vec2 focus; uniform vec3 fcol;
 float h(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
 void main(){
+  ${THROUGH.bend}
   vec2 d=uv-.5; float r2=dot(d,d); vec2 s=d*(ca*.03+trip*.006)*(0.3+r2*3.);
-  vec3 c=vec3(texture(t,uv+s).r,texture(t,uv).g,texture(t,uv-s).b);
-  vec3 bl=textureLod(t,uv,2.5).rgb*.4+textureLod(t,uv,4.).rgb*.35+textureLod(t,uv,5.5).rgb*.25;
+  vec3 c=vec3(texture(t,u+s).r,texture(t,u).g,texture(t,u-s).b);
+  vec3 bl=textureLod(t,u,2.5).rgb*.4+textureLod(t,u,4.).rgb*.35+textureLod(t,u,5.5).rgb*.25;
   c+=max(bl-.36,0.)*1.05; 
   vec2 px=gl_FragCoord.xy; float l=dot(c,vec3(.3,.55,.15));
   mat2 m=mat2(.7071,-.7071,.7071,.7071); vec2 g=fract(m*px/7.)-.5; float dot_=smoothstep(.02,-.08,length(g)-.46*sqrt(clamp(.42-l,0.,1.)));
-  float al=texture(t,uv).a, who=1.-smoothstep(.004,.012,abs(al-REAL)), drawn=smoothstep(.985,.998,al); c*=1.-.2*dot_*drawn; who=max(who,(1.-drawn)*.8);
+  float al=texture(t,u).a, who=1.-smoothstep(.004,.012,abs(al-REAL)), drawn=smoothstep(.985,.998,al); c*=1.-.2*dot_*drawn; who=max(who,(1.-drawn)*.8);
   vec2 fd=(uv-focus)*vec2(16./9.,1.); float fa=atan(fd.y,fd.x), fr=length(fd); float ln=step(.62,h(vec2(floor(fa*46.),floor(time*18.))))*smoothstep(.28,.75,fr+.12*h(vec2(floor(fa*46.),3.)));
   c=mix(c,vec3(1.,.95,.98),ln*lines*.75);
   if(impact>.5){ float q=smoothstep(.26,.34,l+ln*.8); if(impact<1.5) c=mix(vec3(.02,0.,.03),vec3(1.),q); else if(impact<2.5) c=mix(vec3(1.,.02,.12),vec3(.03,0.,.02),q); else c=mix(vec3(.02,0.,.04),vec3(1.,.05,.16),q); }
   c=mix(c,fcol,flash);
   c=clamp(1.-exp(-c*1.55)*1.02,0.,1.)*1.06; c=clamp(c,0.,1.); c=mix(c,c*c*(3.-2.*c),mix(.8,.45,who)); c*=1.-r2*(1.05+dark*1.6); c+=(h(px+time)-.5)*.045;
+  ${THROUGH.shine}
   o=vec4(c,1.);
 }`;
 
@@ -134,6 +137,9 @@ export interface PostState {
   focus: [number, number];
   dark: number;
   waves: [number, number, number, number][];
+  /** What has hit the glass, and what runs down it between two rounds. */
+  lens: readonly Lens[];
+  curtain: Curtain | null;
 }
 
 /** How much wider than the screen the sky picture is, for what the floor mirrors. */
@@ -151,6 +157,7 @@ export class Post {
   /** Turns a world position into a place in the sky picture. */
   readonly skyAt = new Matrix4();
   private i = 0;
+  private film = new Film();
   private quad: Mesh;
   private scene = new Scene();
   private cam = new Camera();
@@ -183,7 +190,7 @@ export class Post {
       dye: new Vector3(),
       lime: new Vector2(),
     });
-    this.fin = this.make(FINAL, { t: null, focus: new Vector2(), fcol: new Vector3() });
+    this.fin = this.make(FINAL, { t: null, film: null, focus: new Vector2(), fcol: new Vector3() });
   }
   private make(fragmentShader: string, values: Record<string, unknown>) {
     const uniforms: Record<string, IUniform> = {};
@@ -262,7 +269,10 @@ export class Post {
     const w = s.waves.slice(-4);
     (C.wave.value as Vector4[]).forEach((v, i) => (w[i] ? v.fromArray(w[i]) : v.set(0, 0, 0, 0)));
     this.pass(this.comp, cur);
+    const film = this.film.paint(this.gl, s.lens, s.curtain);
     this.set(this.fin, s);
+    F.filmed.value = film ? 1 : 0;
+    F.film.value = film;
     F.t.value = cur.texture;
     this.pass(this.fin, null);
   }

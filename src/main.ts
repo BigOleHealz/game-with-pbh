@@ -147,6 +147,8 @@ export class Game {
     cine: 0,
     show: 0,
     lime: [0, 0],
+    lens: [],
+    curtain: null,
     dye: [1, 1, 1],
     wash: 0,
     blink: 0,

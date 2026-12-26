@@ -1,4 +1,4 @@
-import { H, W } from './camera.ts';
+import type { Curtain } from './film.ts';
 import { CHARS, type Trait } from './moves.ts';
 import { AMP, BREAKER, type Fighter, type Sim } from './sim.ts';
 type C2 = CanvasRenderingContext2D;
@@ -86,37 +86,15 @@ export function drip(
 /** Ticks into a knockout that blood starts to run down the picture, until it covers all of it, and into the next
  *  round until it has run off again. The fighters go back to their places behind it. */
 export const CURTAIN = { from: 144, shut: 166, open: 3, gone: 27 };
-/** Blood running down over everything between two rounds. */
-export function curtain(c: C2, s: Sim) {
+/** Blood running down over everything between two rounds. See film.ts. */
+export function curtain(s: Sim): Curtain | null {
   const { from, shut, open, gone } = CURTAIN,
     next = s.drawn || s.f[s.winner].wins < 2;
   let [top, low] = [0, 0];
   if (s.phase === 'ko' && next) low = (s.pt - from) / (shut - from);
-  else if (s.phase === 'intro' && (s.round > 1 || s.sudden)) [top, low] = [(s.pt - open) / (gone - open), 1];
-  if (low <= 0 || top >= 1) return;
-  const wide = 58,
-    /** How far down it has come at x. It runs in fingers with round ends, and some are quicker than others. */
-    at = (k: number, x: number) => {
-      const i = Math.floor(x / wide),
-        side = (x / wide - i) * 2 - 1,
-        slow = (Math.abs(Math.sin(i * 12.9 + s.round * 3.1) * 437.5) % 1) * 260 * Math.min(1, k * 3);
-      return -90 + (H + 360) * Math.max(0, k) ** 1.5 - slow + Math.sqrt(1 - side * side) * 44;
-    },
-    sheet = (up: number, down: number, fill: string | CanvasGradient) => {
-      c.fillStyle = fill;
-      c.beginPath();
-      for (let x = 0; x <= W; x += 4) c.lineTo(x, top > 0 ? at(top, x) + up : -90);
-      for (let x = W; x >= 0; x -= 4) c.lineTo(x, Math.max(at(low, x) + down, -90));
-      c.fill();
-    };
-  c.save();
-  sheet(-7, 7, '#12000a');
-  sheet(0, 0, '#b3062a');
-  const g = c.createLinearGradient(0, 0, 0, H);
-  g.addColorStop(0, '#4e0012');
-  g.addColorStop(1, '#8a0020');
-  sheet(12, -12, g);
-  c.restore();
+  else if (s.phase === 'intro' && (s.round > 1 || s.sudden))
+    [top, low] = [(s.pt - open) / (gone - open), 1.3];
+  return low <= 0 || top >= 1.3 ? null : [Math.max(0, top), low, s.round];
 }
 
 /** What shows during a fight. The gore is the point of the game, so this is two slim bars per player, the
