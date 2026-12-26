@@ -15,6 +15,7 @@ import {
   Quaternion,
   PMREMGenerator,
   Scene,
+  ShaderChunk,
   SkinnedMesh,
   Sphere,
   ShaderMaterial,
@@ -50,6 +51,12 @@ import { Swift } from './swift.ts';
 /** Where the lights are, relative to what the camera looks at. */
 /** The colour of the flash of a hit. */
 const HIT = '#ffb09a';
+
+// What a lamp does to a surface takes long to work out, and three.js does so for one that is out or in shadow as well.
+ShaderChunk.lights_fragment_begin = ShaderChunk.lights_fragment_begin.replace(
+  /RE_Direct\( directLight,/g,
+  'if ( directLight.color.r + directLight.color.g + directLight.color.b > 0. ) $&',
+);
 
 const KEY = new Vector3(-520, 760, 900),
   EYE = new Vector3(-360, 1000, -820);
@@ -456,7 +463,8 @@ export class World {
     eye.position.copy(EYE).add(eye.target.position);
     key.target.position.set(cam.x, 150, 0);
     key.position.copy(KEY).add(key.target.position);
-    this.hit.intensity *= 0.8;
+    // it is out once it can't be seen any more
+    this.hit.intensity = this.hit.intensity > 1 ? this.hit.intensity * 0.8 : 0;
     const dim = 1 - p.cine * 1.1;
     key.intensity = stage.art.light.key[1] * (1 - p.cine * 0.5) * (1 + p.show * 0.9);
     eye.intensity = stage.art.light.back[1] * (1 + p.show * 0.8);
