@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { coarse, run, setup as start } from './drive.ts';
 
@@ -102,4 +103,75 @@ test('a finisher can be skipped, with the ultra button or from the pause menu, a
   expect(button).toEqual(watched);
   expect(menu).toEqual(watched);
   expect(errors).toEqual([]);
+});
+
+test('a finisher skipped before the head comes off leaves nobody with their head back on', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('pageerror', (e) => errors.push(e.message));
+  await setup(page);
+  const seen = await run(page, (w) => {
+    const g = w.g, left: unknown[] = [];
+    // both scenes take the head off without cutting the body to pieces
+    for (const [who, ending] of [['gozan', 'second'], ['nibbles', 'secret']])
+      for (const skip of [false, true]) {
+        g.begin(who, 'vesna', '2p', 'lake');
+        let press: string | null = null;
+        g.inputs = () => { const i = { ...w.noInput(), press }; press = null; return [w.noInput(), i]; };
+        const [a, b] = g.sim.f;
+        while (g.sim.phase !== 'fight') w.step();
+        a.wins = 1;
+        b.hp = 0;
+        g.sim.kill(b, false);
+        w.step(30);
+        a.x = b.x - 120;
+        g.sim.execute(a, ending);
+        w.step(45);
+        const { head } = g.views[1].warp;
+        // either player may have had enough
+        if (skip) press = 'su';
+        for (let i = 0; i < 1500 && g.sim.phase === 'finisher'; i++) w.step();
+        w.step(5);
+        g.draw();
+        left.push([who, head, g.views[1].warp.head, g.views[1].spent]);
+      }
+    return left;
+  });
+  expect(seen).toEqual([
+    ['gozan', 1, 0, true], ['gozan', 1, 0, true],
+    ['nibbles', 1, 0, true], ['nibbles', 1, 0, true],
+  ]);
+  expect(errors).toEqual([]);
+});
+
+test('a victory scene keeps clear of the dead boss and of the walls', async ({ page }) => {
+  // these two have scenes that need the space, and their models are not in the repository
+  test.skip(!['snooze', 'dusty'].every((c) => existsSync(`models/${c}.glb`)), 'no models of them here');
+  await setup(page);
+  const r = await run(page, (w) => {
+    const g = w.g,
+      out: Record<string, number> = {};
+    for (const [who, foe, x] of [['snooze', 'swine', 0], ['snooze', 'vesna', 1], ['dusty', 'vesna', 1], ['dusty', 'vesna', -1]] as const) {
+      g.begin(who, foe, '2p', 'carnival');
+      g.inputs = () => [w.noInput(), w.noInput()];
+      const [a, b] = g.sim.f,
+        { half } = g.stage.def;
+      while (g.sim.phase !== 'fight') w.step();
+      a.wins = 1;
+      a.x = x * (half - 200) - 60;
+      b.x = a.x + 120;
+      b.hp = 0;
+      g.sim.kill(b, false);
+      w.step(30);
+      g.sim.collapse(b);
+      for (let i = 0; i < 600 && !g.encore; i++) w.step();
+      const { home } = g.encore, { hip, head } = g.views[1].j;
+      out[`${who} ${foe} ${x}`] = x ? half - Math.abs(home) : Math.min(Math.abs(home - hip.x), Math.abs(home - head.x));
+    }
+    return out;
+  });
+  expect(r['snooze swine 0']).toBeGreaterThan(300);
+  expect(r['snooze vesna 1']).toBeGreaterThanOrEqual(300);
+  expect(r['dusty vesna 1']).toBeGreaterThanOrEqual(420);
+  expect(r['dusty vesna -1']).toBeGreaterThanOrEqual(420);
 });

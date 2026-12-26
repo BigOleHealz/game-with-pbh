@@ -36,6 +36,7 @@ import { Stage } from './stage.ts';
 import { STAGES, type StageDef, type StageId } from './stages.ts';
 import { Training } from './training.ts';
 import type { Act, Angle, Cue, Show } from './ultimates/show.ts';
+import type { Cry } from './voices.ts';
 import { ahead } from './world/ahead.ts';
 import { SHUT } from './world/inside.ts';
 import { planId, type PlanId } from './world/plans.ts';
@@ -72,6 +73,12 @@ const SPLINTERS = ['#d9a35a', '#fff1d0', '#8a4a20', '#b81a24'],
   /** And in the operating theatre. */
   SPARKS = ['#fff', '#d8fff6', '#6fe0ff'],
   CONFETTI = ['#ffd98a', '#ff5a8a', '#4ad8c0', '#ffffff', '#ff9a30'];
+
+/** Takes any call, and does nothing. It stands in for the sounds and the blood of a scene that is skipped. */
+const NOTHING: unknown = new Proxy(() => {}, {
+  get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : k === Symbol.iterator ? [][Symbol.iterator] : NOTHING),
+  apply: () => NOTHING,
+});
 
 /** Ticks for which each arena is up while nobody knows which it will be. */
 const TOUR = 90;
@@ -1206,8 +1213,8 @@ export class Game {
   }
   /** How hard the sky glares at whoever is about to be fed to the arena. */
   private stare = 0;
-  /** Set off whatever an ultimate has planned for frame n. */
-  private cue({ act, cut }: { act: Act; cut?: Scene['cut'] }, n: number, who: 0 | 1) {
+  /** Set off whatever an ultimate has planned for frame n. `unseen` leaves only what it does to the fighters. */
+  private cue({ act, cut }: { act: Act; cut?: Scene['cut'] }, n: number, who: 0 | 1, unseen = false) {
     const [own, foe] = who ? [this.views[1], this.views[0]] : this.views,
       { hip, chest } = foe.j,
       vic = who ? 0 : 1,
@@ -1263,6 +1270,17 @@ export class Game {
           }
         },
       };
+    if (unseen) {
+      const { cry, wound } = q;
+      Object.assign(q, Object.fromEntries(Object.keys(q).map((k) => [k, NOTHING])), {
+        own,
+        foe,
+        gut: q.gut,
+        dir: q.dir,
+        wound,
+        cry: (side: 'own' | 'foe', c: Cry | null) => c || cry(side, c),
+      });
+    }
     for (const [at, go] of act.cues) if (at === n) go(q);
     cut?.each?.(q, n);
   }
@@ -1439,11 +1457,15 @@ export class Game {
   /** Go straight to the end of a finisher. The rules still run all of it, so nothing comes out differently. */
   skip() {
     const s = this.sim,
+      scene = this.ultimate(),
       all: Ev[] = [];
     // no scene is anywhere near this long
     for (let i = 0; i < 3000 && s.phase === 'finisher'; i++) {
       s.step([noInput(), noInput()]);
       all.push(...s.ev.splice(0));
+      // whoever loses their head in a scene has lost it, whether or not anybody saw
+      if (scene && s.phase === 'finisher' && s.pt !== this.cued)
+        this.cue(scene, (this.cued = s.pt), scene.who, true);
     }
     // what is left of them has to be right. The blows are not needed
     s.ev.push(...all.filter(({ e }) => !['hit', 'cut', 'strain', 'blink', 'lift'].includes(e)));
@@ -1737,17 +1759,45 @@ export class Game {
   private triumph() {
     const s = this.sim,
       w = s.f[s.winner],
-      wall = this.stage.def.half - Math.abs(w.x) < 260;
+      { half } = this.stage.def,
+      wall = half - Math.abs(w.x) < 260;
     if (reel(s) || w.st !== 'win' || w.y) return;
-    const turn = TRIUMPHS[w.ch];
+    const turn = TRIUMPHS[w.ch],
+      most = half - (turn.off ?? 0);
     // with their back to a wall, or a nose against it, there is only one way to go
     this.encore = {
       turn,
       n: -1,
       up: turn.ends,
-      home: w.x,
+      home: turn.off ? Math.min(most, Math.max(-most, w.x)) : w.x,
       dir: wall ? (w.x > 0 ? -1 : 1) : w.face,
+      ...(turn.room && this.beside(turn.room)),
     };
+  }
+  /**
+   * The nearest place with this much room on both sides, clear of the boss. He is a hill when he is dead, and anyone
+   * else is flat enough. What there is less of lies behind them, where things come from.
+   */
+  private beside(room: number): { home: number; dir: 1 | -1 } | undefined {
+    const s = this.sim,
+      { x, ch } = s.f[s.winner ? 0 : 1],
+      at = s.f[s.winner].x;
+    if (CHARS[ch].half < 60) return;
+    const { head, hip } = this.views[s.winner ? 0 : 1].j,
+      parts = this.fx.gore.pieces.flatMap(({ part }) => part?.limp.solids ?? []),
+      // where he lies, and how far from there it is clear
+      lies: [number, number][] = parts.length
+        ? parts.map((o) => [o.at.x, room + (o.limb === 'chest' || o.limb === 'pelvis' ? 110 : 50)])
+        : [head.x, hip.x, x].map((x) => [x, room + 110]),
+      clear = (home: number) => lies.every(([x, far]) => Math.abs(home - x) >= far - 1);
+    if (clear(at)) return;
+    const [home] = lies
+      .flatMap(([x, far]) => [x - far, x + far])
+      .filter((x) => Math.abs(x) + room < this.stage.def.half && clear(x))
+      .sort((a, b) => Math.abs(a - at) - Math.abs(b - at));
+    if (home === undefined) return;
+    const left = lies.filter(([x]) => x < home).length;
+    return { home, dir: left * 2 > lies.length ? -1 : 1 };
   }
   /** One tick of that. It goes on beside the results. */
   private celebrate() {
