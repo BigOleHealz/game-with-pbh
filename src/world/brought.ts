@@ -690,7 +690,24 @@ const head = () =>
     .scale(0.92, 0.92, 0.92)
     .rotateY(Math.PI / 2);
 
+/** A white chrysanthemum, for the dead, on a short stem. */
+const mum = () =>
+  join([
+    at(rod(1.8, 1.4, 26, 'paint', '#4d7a35', 0, 8), 0, -10, 0),
+    ...[0, 1, 2, 3].flatMap((ring) =>
+      Array.from({ length: 16 - ring * 3 }, (_, i) =>
+        of(new SphereGeometry(1, 8, 6), 'linen', ring === 3 ? '#fff0b8' : '#ffffff')
+          .scale(3, 9.4 - ring * 1.3, 1.3)
+          .translate(0, 11 - ring * 1.6, 0)
+          .rotateX(1.35 - ring * 0.4)
+          .rotateY(((i + ring * 0.5) / (16 - ring * 3)) * Math.PI * 2)
+          .translate(0, 6 + ring * 1.5, 0),
+      ),
+    ),
+  ]);
+
 export const BROUGHT = {
+  mum,
   bone: thigh,
   rack,
   ribMeat,
