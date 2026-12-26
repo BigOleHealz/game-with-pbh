@@ -70,6 +70,15 @@ test('throw data makes sense', () => {
   assert.equal(new Set(names).size, ALL.length * 2);
 });
 
+test('no throw puts anyone under the floor', () => {
+  for (const c of ALL)
+    for (const side of SIDES)
+      for (const { at, y, up = 0 } of CHARS[c].throws[side].path) {
+        assert.ok(y <= 0, `${c} ${side} ${at}: the victim`);
+        assert.ok(up <= 0, `${c} ${side} ${at}: the thrower`);
+      }
+});
+
 test('blocking, standing or crouching, does not stop a throw', () => {
   for (const me of BOTH)
     for (const d of [false, true]) {

@@ -232,9 +232,9 @@ export const nibbles: CharDef = {
       path: [
         { at: 0, x: 78, y: 0, rot: 0 },
         { at: 14, x: 78, y: 0, rot: 0 },
-        { at: 21, x: 44, y: 0, rot: -8, up: 150 },
-        { at: 44, x: 44, y: 0, rot: -12, up: 150 },
-        { at: 52, x: 84, y: 0, rot: -4, up: 40 },
+        { at: 21, x: 44, y: 0, rot: -8, up: -150 },
+        { at: 44, x: 44, y: 0, rot: -12, up: -150 },
+        { at: 52, x: 84, y: 0, rot: -4, up: -40 },
       ],
       hits: [
         { at: 24, dmg: 3, y: -270, gore: 3, kind: 'slash' },
