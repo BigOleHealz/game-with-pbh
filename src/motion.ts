@@ -226,3 +226,21 @@ export function clear(
     up = lay(a, y, long[0]);
   return [up, lay(b, y - Math.cos((up - turned) * rad) * long[0], long[1])];
 }
+
+/** How many degrees an arm can be bent the wrong way, which is a straight arm with some life in it. */
+const STRAIGHT = 8;
+/** No elbow bends backwards. One that would is straightened, and the hand stays on the line it was on. */
+export function elbows(p: Pose): Pose {
+  const q = [...p];
+  for (const i of [2, 4]) {
+    // from 100 the wrong way it is an arm folded right up, and not one that is broken
+    const bent = ((((p[i + 1] - p[i] + 100) % 360) + 360) % 360) - 100,
+      over = -STRAIGHT - bent;
+    if (over <= 0) continue;
+    // folded further than any arm goes, there is no way back that doesn't jump, so that it fades out
+    const by = (over * Math.min(1, (100 + bent) / 30)) / 2;
+    q[i] -= by;
+    q[i + 1] += by;
+  }
+  return q;
+}

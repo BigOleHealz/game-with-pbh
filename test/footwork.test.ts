@@ -14,8 +14,7 @@ import {
   sit,
   struck,
   tumble,
-  type Struck,
-} from '../src/motion.ts';
+  type Struck, elbows } from '../src/motion.ts';
 import { beatOf } from '../src/acting.ts';
 import { ace, dusty, folly, snooze, stache } from '../src/looks/acts.ts';
 import { rad } from '../src/rig.ts';
@@ -207,4 +206,17 @@ test('what knocked someone down shows in how they fly, and everybody lands the s
   assert.ok(rising[2][0] > 40 && rising[1][0] < -20);
   for (const how of ways) assert.deepEqual(flung(launched, how, 12), launched);
   assert.deepEqual(flung(launched, 'behind', -8), launched);
+});
+
+test('no elbow bends backwards, and none jumps on the way', () => {
+  const arm = (upper: number, bent: number) => [0, 0, upper, upper + bent, 0, 60, 0, 0, 0, 0, 0, 0];
+  let was: number[] | null = null;
+  for (let bent = 170; bent >= -170; bent--) {
+    const now = elbows(arm(40, bent)), d = now[3] - now[2];
+    if (bent > -70) assert.ok(d >= -8.001, `${bent}: ${d}`);
+    if (bent > -8) assert.deepEqual(now, arm(40, bent));
+    assert.ok(Math.abs(now[2] + now[3] - 80 - bent) < 1e-6, 'the hand stays on its line');
+    if (was) assert.ok(Math.abs(now[3] - was[3]) < 6 && Math.abs(now[2] - was[2]) < 6, `jumps at ${bent}`);
+    was = now;
+  }
 });
