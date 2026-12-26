@@ -213,6 +213,8 @@ export class FighterView {
   bloody = 0;
   flare: Flare = [9, 3.6, 9, 3.6];
   shadow = 0;
+  /** How near they are to coming down out of the sky, 0 to 1, and how much floor they will need. */
+  loom = { k: 0, wide: 0 };
   /** Where the near and far hands hold someone, and how firmly, from 0 to 1. */
   hands: [Hand, Hand] = [
     { x: 0, y: 0, z: 0, k: 0 },
@@ -820,6 +822,9 @@ export class FighterView {
                 : 0;
     this.aura += (glow - this.aura) * (staged ? 0.3 : 0.1);
     this.shadow = clamp(1 + f.y / 500);
+    const drop = s.phase === 'fight' && f.st === 'attack' && f.mv ? moveOf(this.ch, f.mv, f.amp) : null;
+    this.loom.k = drop?.drop && f.lift < 0 ? clamp((f.t - 14) / (drop.s - 18)) : 0;
+    if (this.loom.k) this.loom.wide = drop!.box[2] / 2 + 70;
     if (this.j) this.been.push(this.j);
     if (this.been.length > 2) this.been.shift();
     const small = clamp(PUFFED / CHARS[this.ch].height, 1, 1.4),

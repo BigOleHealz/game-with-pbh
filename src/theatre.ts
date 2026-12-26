@@ -76,7 +76,8 @@ const remote = (s: Shared) =>
 const innards = (s: Shared) =>
   s.once('innards', () => {
     const m = stuff(s, { emissive: '#2a0505' }, { wear: -0.3 });
-    m.color.set('#d8c4c0');
+    // duller than what comes out of the fighters, which has to stand out in front of it
+    m.color.set('#8d7c90');
     return m;
   });
 const smooth = (k: number) => {

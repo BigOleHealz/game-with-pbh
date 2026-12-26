@@ -1434,7 +1434,10 @@ export class Sim {
         wide = 1 + (CHARS[v.ch].half - 32) / 90,
         // paths face the way the throw began, and leave room for wide fighters
         dir = turn && f.t > turn ? -f.face : f.face,
-        x = f.x + dir * go(a.x, b.x) * wide,
+        // to sit on somebody enormous, they have to get past the legs
+        past =
+          own && !b.run ? Math.min(1, go(a.up, b.up) / -34) * Math.max(0, CHARS[v.ch].height - 400) * 1.4 : 0,
+        x = f.x + dir * (go(a.x, b.x) * wide - past),
         inside = this.arena.clamp(x);
       f.x += inside - x; // against a wall, the thrower gives way
       v.x += (inside - v.x) * (f.t < (own ? 5 : ESCAPE) ? 0.3 : 1);
@@ -1480,6 +1483,10 @@ export class Sim {
     f.buf = [];
     v.low = false;
     v.face = f.face === 1 ? -1 : 1;
+    // the blow stops time for a moment, and that is already part of the hold
+    const { rot, up = 0 } = moveOf(f.ch, mv, amp).hold!.path[0];
+    v.rot = rot;
+    f.lift = up;
   }
 
   /** An escaped throw: both are pushed apart, unhurt. */
@@ -1908,6 +1915,32 @@ export class Sim {
     return true;
   }
 
+  /** Sends a thrown object back the way it came if whoever it was meant for meets it with a bat. */
+  private homer(o: StageObject) {
+    const v = this.f[other(o.hot!)],
+      m = v.st === 'attack' ? this.move(v) : null;
+    if (!m?.bats || v.t >= m.s + m.a) return;
+    // things are thrown from overhead, and dip to where the bat is as he winds up
+    const low = Math.min(-60, sizeOf(o).height / 2 - 225),
+      near = Math.abs(o.x - v.x) < 460;
+    if (v.t < m.s) {
+      if (near && o.y < low) o.vy += ((low - o.y) / (m.s + 2 - v.t) - o.vy) * 0.5;
+      return;
+    }
+    const [bx, by, bw, bh] = m.box;
+    if (!touches(sizeOf(o), o.x, o.y, [v.face === 1 ? v.x + bx : v.x - bx - bw, v.y + by, bw, bh])) return;
+    const { speed, rise = 7, bounces = 0 } = o.spec.lift!;
+    o.hot = v.id;
+    o.face = v.face;
+    o.vx = v.face * speed * 1.2;
+    o.vy = -rise;
+    o.left = bounces;
+    o.cool = 0;
+    v.meter = Math.min(100, v.meter + 5);
+    this.hitstop = Math.max(this.hitstop, 9);
+    this.ev.push({ e: 'bat', who: v.id, x: o.x, y: o.y - sizeOf(o).height / 2, dir: v.face });
+  }
+
   /** Keep held objects in their holder's hands, throw them, or drop them if the holder was hit. */
   private hands() {
     for (const o of this.arena.objects) {
@@ -1976,6 +2009,7 @@ export class Sim {
   private tickObjects() {
     const { objects } = this.arena;
     const thrown = objects.filter((o) => o.hot !== null);
+    for (const o of thrown) this.homer(o);
     for (const o of thrown) this.arena.plough(o, this.ev);
     for (const o of thrown)
       for (const p of this.proj) {

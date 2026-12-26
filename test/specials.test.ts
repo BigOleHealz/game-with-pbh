@@ -402,6 +402,43 @@ test('Line Drive sends a shot back to whoever threw it, and only while the bat i
   assert.equal(late.only('bat').length, 0);
 });
 
+/** Dusty throws the boulder at his end at Ace, who may do something about it. */
+function pitch(theirs: (s: Sim) => Partial<Input>, seed = 1) {
+  const s = new Sim('dusty', 'ace', seed), seen: Ev[] = [];
+  while (s.phase === 'intro') s.step([noInput(), noInput()]);
+  s.arena.hazards.length = 0;
+  const [f, v] = s.f, [stone] = s.arena.objects;
+  f.x = stone.x; v.x = stone.x + 480;
+  for (let i = 0; i < 150; i++) {
+    const press = i === 0 ? 'gr' : f.st === 'carry' ? 'hp' : null;
+    s.step([{ ...noInput(), press }, { ...noInput(), ...theirs(s) }]);
+    seen.push(...s.ev.splice(0));
+  }
+  return { f, v, bats: seen.filter((e) => e.e === 'bat').length };
+}
+test('Line Drive sends a thrown boulder back too, into whoever threw it', () => {
+  const { s } = moveOf('ace', 'fsp');
+  let swung = false;
+  const g = pitch((q) => {
+    const [stone] = q.arena.objects;
+    if (swung || stone.hot !== 0 || Math.abs(stone.x - q.f[1].x) > Math.abs(stone.vx) * (s + 3) + 150) return {};
+    swung = true;
+    return { press: 'sp', l: true };
+  });
+  assert.deepEqual([g.bats, g.v.hp], [1, 100]);
+  assert.ok(g.f.hp < 85, String(g.f.hp));
+  const without = pitch(() => ({}));
+  assert.ok(without.bats === 0 && without.v.hp < 85 && without.f.hp === 100);
+});
+test('a good CPU sometimes bats a boulder back', () => {
+  let n = 0;
+  for (let seed = 1; seed <= 20; seed++) {
+    const ai = new AI(1, 0.9);
+    n += pitch((s) => (s.arena.objects[0].hot === 0 ? ai.think(s) : {}), seed).bats;
+  }
+  assert.ok(n > 3 && n < 20, String(n));
+});
+
 test('Sleepwalk goes through a shot, and stops at the first person he bumps into', () => {
   const g = setup('snooze', 'dusty', 420);
   g.step({}, { press: 'sp' });

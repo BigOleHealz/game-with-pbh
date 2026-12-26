@@ -446,11 +446,14 @@ export class World {
       .copy(lens.position)
       .add(new Vector3(0, stage.art.skyHeight / 1.539, -1).multiplyScalar(6000));
     for (const { body } of this.cast) body.object.visible = false;
+    shared.loom.value.z = 0;
     seen.forEach(({ i, flat }) => {
       const { view, body } = this.cast[i];
       body.object.visible = true;
       body.update(px * cam.z, flat);
       shared.feet.value[i].set(view.j.hip.x, view.shadow);
+      const { k, wide } = view.loom;
+      if (k) shared.loom.value.set(view.j.hip.x, wide * (0.5 + 0.5 * k), 0.4 + 0.5 * k);
     });
     for (const i of [0, 1])
       if (!seen.some((o) => o.i === i)) {

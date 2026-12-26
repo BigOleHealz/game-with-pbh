@@ -38,6 +38,8 @@ export class Shared {
   reach = { value: 1200 };
   /** x, and how close to the floor (0 to 1), of each fighter. */
   feet = { value: [new Vector2(), new Vector2()] };
+  /** The shadow of someone who is about to come down out of the sky: its x, how wide it is, and how dark. */
+  loom = { value: new Vector3() };
   /** How dark it is under what touches the floor (red) and what hangs over it (green), and where in that picture a
    *  place is. See Contact. */
   contact: Value<Texture | null> = { value: null };
