@@ -663,7 +663,11 @@ export class FighterView {
     const [to, rate] = this.target(f, s),
       // nothing gets ready to be hit: the pause shows them struck already, not on their way to it
       hit = !!this.footing && this.sting === 1 && !f.rot && (f.st === 'hurt' || f.st === 'launched'),
-      t = hit && f.st === 'launched' ? this.struck(f, 0) : to;
+      t = this.look.armed
+        ? this.sheer(hit && f.st === 'launched' ? this.struck(f, 0) : to, f, foe)
+        : hit && f.st === 'launched'
+          ? this.struck(f, 0)
+          : to;
     let k = hit ? 0.94 : rate;
     // a sweep takes the feet off the floor there and then
     if (hit && f.st === 'launched' && this.blow.at === 'low') this.footing!.lose();
@@ -744,6 +748,17 @@ export class FighterView {
       this.trail = [];
     this.trail.push({ ...this.look.trail(this.j), on: on && !this.sheathed });
     if (this.trail.length > 9) this.trail.shift();
+  }
+
+  /** Turn a blade that nobody is cutting with away from whoever stands too close, or it goes right through them. */
+  private sheer(p: Pose, f: Fighter, foe: Fighter): Pose {
+    if (!['idle', 'walk', 'crouch', 'land', 'hurt', 'held', 'dizzy'].includes(f.st)) return p;
+    const near = clamp((250 - (foe.x - f.x) * f.face) / 70);
+    // turned away, or past them already
+    if (!near || (foe.x - f.x) * f.face < -20) return p;
+    const a = p[11],
+      to = a > 75 ? Math.max(a, 196) : Math.min(a, -28);
+    return p.map((v, i) => (i === 11 ? a + (to - a) * near : v)) as unknown as Pose;
   }
 
   private filmedAsVictim(f: Fighter, s: Sim) {
