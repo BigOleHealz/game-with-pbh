@@ -725,6 +725,7 @@ export class Game {
         this.land(e.who, blockFeel('heavy'));
         break;
       case 'parry':
+        this.views[e.who].parry();
         fx.ring(e.x, e.y, 210, '#ffec3d');
         fx.sparks(e.x, e.y, e.dir, 24, ['#ffec3d', '#fff']);
         this.flash(0.3, [1, 0.9, 0.4]);
