@@ -356,19 +356,25 @@ const FOLEY = {
   },
   crowd: { db: -11, takes: [[[346689, 9.5, 1.6, 1]], [[346685, 5, 1.6, 1]], [[346684, 1.6, 1.6, 1]]] },
 };
-/** A man's cries. Everybody but Vesna has them, each at the pitch of their own throat. */
+/** A man's cries, for everybody who has none of their own. `db` is for the loudest fifth of a second here, and quiet
+ *  beginnings and ends are turned up, or they would be lost under everything that is going on. Four fighters
+ *  divide the takes between them where there are eight or more: the first, fifth and ninth are one fighter's. */
 const MAN = {
   effort: {
-    db: -8,
+    db: -12,
     takes: [
       [[218895, 2.62, 0.28, 1]],
       [[218895, 5.76, 0.32, 1]],
       [[427972, 13, 0.2, 1]],
       [[427972, 2, 0.24, 1]],
+      [[427972, 0.58, 0.3, 1]],
+      [[218895, 8.31, 0.36, 1]],
+      [[427972, 9.2, 0.34, 1]],
+      [[218895, 6.94, 0.3, 1]],
     ],
   },
   grunt: {
-    db: -6,
+    db: -10,
     takes: [
       [[218894, 0, 0.38, 1]],
       [[218894, 2.32, 0.27, 1]],
@@ -376,31 +382,46 @@ const MAN = {
       [[218895, 9.73, 0.32, 1]],
       [[218895, 12.5, 0.27, 1]],
       [[399626, 0.55, 0.3, 1]],
+      [[218894, 4.06, 0.37, 1]],
+      [[171942, 3.87, 0.33, 1]],
     ],
   },
   yell: {
-    db: -6,
+    db: -9,
     takes: [
       [[320247, 0.24, 0.62, 1]],
       [[256603, 0.3, 0.6, 1]],
       [[336537, 1.14, 0.62, 1]],
+      [[68136, 0.07, 0.5, 1]],
+      [[391362, 0.08, 0.75, 1]],
       [[256603, 3.62, 0.56, 1]],
+      [[395736, 1.7, 0.7, 1]],
       [[427972, 6.81, 0.38, 1]],
+      [[166157, 0.65, 0.7, 1]],
       [[218894, 10.54, 0.62, 1]],
+      [[391362, 1.38, 0.86, 1]],
+      [[149825, 0.3, 0.66, 1]],
     ],
   },
   scream: {
-    db: -5.5,
+    db: -7,
     takes: [
       [[104029, 0.12, 1.15, 1]],
       [[249791, 0.41, 1.17, 1]],
       [[169628, 0.1, 1.1, 1]],
       [[257691, 0.62, 1.15, 1]],
+      [[395736, 0.66, 1.2, 1]],
+      [[104033, 0.46, 1.2, 1]],
+      [[149825, 0.3, 1.2, 1]],
+      [[391362, 2.65, 1.05, 1]],
+      [[166157, 0.65, 1.25, 1]],
+      [[134021, 0.04, 1.2, 1]],
       [[169628, 5.4, 1.1, 1]],
+      [[104032, 0.22, 1.2, 1]],
     ],
   },
   death: {
-    db: -5.5,
+    db: -7,
     takes: [
       [[396799, 0, 1.9, 1]],
       [[345450, 0.06, 1.55, 1]],
@@ -409,10 +430,17 @@ const MAN = {
         [257691, 0.62, 1.75, 1, { rate: 0.94 }],
         [190580, 0.04, 0.55, 0.35, { at: 1.3 }],
       ],
+      [
+        [149825, 0.3, 1.95, 1],
+        [190580, 0.04, 0.55, 0.3, { at: 1.4 }],
+      ],
+      [[166157, 1.4, 1.95, 1]],
+      [[395736, 0.66, 1.8, 1, { rate: 0.93 }]],
+      [[104033, 3.1, 1.95, 1]],
     ],
   },
   gasp: {
-    db: -8,
+    db: -11,
     takes: [
       [[344407, 0.16, 0.3, 1]],
       [[318077, 0.4, 0.55, 1]],
@@ -421,27 +449,39 @@ const MAN = {
       [[171942, 9.17, 0.4, 1]],
     ],
   },
-  plea: { db: -7, takes: [[[336538, 5.93, 1.9, 1]], [[336538, 8.86, 1.95, 1]], [[345463, 0.05, 1.35, 1]]] },
+  // 'no', mostly
+  plea: {
+    db: -10,
+    takes: [
+      [[336538, 7.14, 0.62, 1]],
+      [[336538, 9.52, 1.3, 1]],
+      [[345463, 0.05, 1.35, 1]],
+      [[172080, 0.33, 1.4, 1]],
+    ],
+  },
   whimper: {
-    db: -6,
+    db: -11,
     takes: [
       [[154427, 2.2, 0.4, 1]],
       [[154427, 6.74, 0.6, 1]],
       [[336538, 13.26, 0.48, 1]],
       [[336538, 4.5, 0.6, 1]],
+      [[154427, 1.03, 0.52, 1]],
+      [[154428, 5.27, 0.75, 1]],
     ],
   },
   choke: {
-    db: -6,
+    db: -10,
     takes: [
       [[317440, 0.86, 1.2, 1]],
       [[317440, 4.7, 1.3, 1]],
       [[317439, 0.37, 0.75, 1]],
-      [[318079, 1.1, 1.3, 1]],
+      [[318079, 2.14, 0.7, 1]],
+      [[318079, 4.06, 0.9, 1]],
     ],
   },
   gurgle: {
-    db: -6,
+    db: -9,
     takes: [
       [
         [190580, 0.03, 0.55, 1],
@@ -458,59 +498,389 @@ const MAN = {
         [162893, 9.2, 1, 0.6],
         [190580, 0.03, 0.5, 0.6, { at: 0.25, rate: 0.9 }],
       ],
+      [
+        [317440, 1.56, 0.5, 0.9, { rate: 0.8 }],
+        [167454, 0.1, 0.9, 0.7],
+        [190580, 0.03, 0.55, 0.5, { at: 0.3 }],
+      ],
     ],
   },
   // through a pillow, a sack or somebody's stomach
   muffled: {
-    db: -7,
+    db: -9,
     takes: [
       [[104029, 0.12, 1.1, 1, { low: 520 }]],
       [[249791, 0.41, 1.1, 1, { low: 520 }]],
       [[169628, 2.5, 1, 1, { low: 520 }]],
       [[257691, 0.62, 1.1, 1, { low: 520 }]],
+      [[149825, 0.3, 1.1, 1, { low: 560 }]],
+      [[395736, 0.9, 1, 1, { low: 640 }]],
     ],
   },
   shriek: {
-    db: -5.5,
+    db: -7,
     takes: [
       [[104031, 0.3, 1.9, 1]],
       [[104030, 0.95, 1.9, 1]],
       [[104028, 0.08, 1.65, 1]],
       [[169628, 2.6, 1.8, 1, { rate: 1.12 }]],
+      [[104033, 1.5, 1.9, 1, { rate: 1.05 }]],
+      [[391362, 2.65, 1.05, 1, { rate: 1.15 }]],
+      [[134021, 0.6, 1.95, 1, { rate: 1.1 }]],
+      [[395736, 0.66, 1.9, 1, { rate: 1.12 }]],
     ],
   },
-  laugh: { db: -7, takes: [[[317479, 2.26, 1.4, 1]], [[336535, 1.5, 1.55, 1]], [[154504, 0.06, 1.2, 1]]] },
-  burp: { db: -8, takes: [[[399750, 0.05, 1.2, 1]], [[399752, 0.03, 1.2, 1]], [[399760, 1, 1.3, 1]]] },
-  moo: {
-    db: -7,
+  laugh: {
+    db: -10,
     takes: [
-      [[365134, 0.98, 1, 1]],
-      [[365134, 16.65, 1.4, 1]],
-      [[233127, 0.78, 1.45, 1]],
-      [[233129, 0.06, 1.55, 1]],
+      [[317479, 2.26, 1.4, 1]],
+      [[336535, 1.5, 1.55, 1]],
+      [[154504, 0.06, 0.95, 1]],
+      [[148915, 0.14, 1.6, 1]],
+      [[154508, 0.16, 1.6, 1]],
+      [[119459, 0.22, 1.65, 1]],
+      [[154507, 0.08, 1.1, 1]],
+      [[154580, 0.13, 1.1, 1]],
+    ],
+  },
+  burp: { db: -10, takes: [[[399750, 0.05, 1.2, 1]], [[399752, 0.03, 1.2, 1]], [[399760, 1, 1.3, 1]]] },
+  moo: {
+    db: -9,
+    takes: [
+      [[365134, 1.35, 0.7, 1]],
+      [[365134, 16.75, 1.3, 1]],
+      [[233127, 0.93, 1.3, 1]],
+      [[233129, 0.26, 1.35, 1]],
     ],
   },
 };
 /** Vesna's. What is missing here is still generated. */
 const WOMAN = {
-  grunt: { db: -7, takes: [[[242622, 0.07, 0.28, 1]], [[242623, 0.05, 0.27, 1]]] },
-  yell: { db: -6, takes: [[[384213, 0.67, 0.5, 1]], [[391358, 1.55, 0.62, 1]], [[384213, 5.0, 0.75, 1]]] },
+  grunt: { db: -10, takes: [[[242622, 0.07, 0.28, 1]], [[242623, 0.05, 0.27, 1]]] },
+  yell: { db: -8, takes: [[[384213, 0.67, 0.5, 1]], [[391358, 1.55, 0.62, 1]], [[384213, 5.0, 0.75, 1]]] },
   scream: {
-    db: -5.5,
+    db: -7,
     takes: [
       [[391358, 0.09, 0.98, 1]],
       [[391358, 2.58, 0.9, 1]],
       [[208893, 1.18, 0.92, 1]],
       [[384213, 1.91, 1.1, 1]],
+      [[220312, 0.1, 1.2, 1]],
     ],
   },
   shriek: {
-    db: -5.5,
-    takes: [[[208893, 4.47, 1.45, 1]], [[384213, 1.91, 1.45, 1]], [[241515, 0.2, 1.55, 1]]],
+    db: -7,
+    takes: [[[208893, 4.47, 1.45, 1]], [[384213, 1.91, 1.45, 1]], [[241515, 0.28, 1.5, 1]]],
   },
-  death: { db: -5.5, takes: [[[384213, 3.93, 1.85, 1]], [[208893, 4.47, 1.45, 1, { rate: 0.9 }]]] },
-  gasp: { db: -8, takes: [[[318078, 0.4, 0.55, 1]], [[343878, 0.02, 0.55, 1]]] },
+  death: { db: -7, takes: [[[384213, 3.93, 1.85, 1]], [[208893, 4.47, 1.45, 1, { rate: 0.9 }]]] },
+  gasp: { db: -10, takes: [[[318078, 0.4, 0.55, 1]], [[343878, 0.02, 0.55, 1]]] },
 };
+/** The boss is a pig, and pigs are very loud. */
+const PIG = {
+  effort: {
+    db: -11,
+    takes: [[[233147, 0.32, 0.22, 1, { rate: 0.85 }]], [[233171, 0.27, 0.36, 1, { rate: 0.9 }]]],
+  },
+  grunt: {
+    db: -8.5,
+    takes: [
+      [[233173, 0.77, 0.36, 1, { rate: 0.95 }]],
+      [[233171, 0.6, 0.4, 1, { rate: 0.95 }]],
+      [[233147, 0.32, 0.24, 1, { rate: 0.75 }]],
+    ],
+  },
+  yell: {
+    db: -8,
+    takes: [
+      [[365141, 0.03, 0.68, 1]],
+      [[233154, 16.42, 0.56, 1, { rate: 0.9 }]],
+      [[233178, 0.47, 0.6, 1, { rate: 0.9 }]],
+    ],
+  },
+  scream: {
+    db: -7,
+    takes: [
+      [[233152, 0.36, 1.15, 1]],
+      [[233178, 2.13, 1.03, 1, { rate: 0.9 }]],
+      [[233155, 0.45, 1.2, 1]],
+      [[233154, 5.2, 1.1, 1, { rate: 0.9 }]],
+    ],
+  },
+  shriek: {
+    db: -7,
+    takes: [
+      [[233155, 1.0, 1.9, 1, { rate: 1.05 }]],
+      [
+        [233152, 0.36, 1.6, 1],
+        [365141, 0.03, 0.68, 0.6, { at: 0.8 }],
+      ],
+      [[233178, 0.45, 1.35, 1]],
+    ],
+  },
+  death: {
+    db: -7,
+    takes: [
+      [
+        [233152, 0.36, 1.6, 1, { rate: 0.85 }],
+        [190580, 0.04, 0.55, 0.35, { at: 1.2 }],
+      ],
+      [
+        [233155, 0.45, 1.6, 1, { rate: 0.85 }],
+        [233173, 0.77, 0.6, 0.6, { at: 1.3 }],
+      ],
+    ],
+  },
+  // a man and a pig, laughing at the same thing
+  laugh: {
+    db: -8,
+    takes: [
+      [
+        [336535, 1.5, 1.35, 1, { rate: 0.72 }],
+        [233147, 0.32, 0.24, 0.9, { at: 0.55, rate: 0.85 }],
+        [233147, 0.32, 0.24, 0.9, { at: 1.25, rate: 0.78 }],
+      ],
+      [
+        [317479, 2.26, 1.35, 1, { rate: 0.72 }],
+        [233171, 0.27, 0.4, 0.8, { at: 0.9 }],
+        [233147, 0.32, 0.24, 0.9, { at: 1.4, rate: 0.8 }],
+      ],
+    ],
+  },
+};
+/** Gozan's: a man slowed down until he is far too big, with something behind him that is not a man at all. */
+const BEAST = {
+  yell: {
+    db: -8,
+    takes: [
+      [
+        [320247, 0.24, 0.62, 1, { rate: 0.74 }],
+        [157890, 0.25, 0.8, 0.6],
+      ],
+      [
+        [166157, 0.65, 0.65, 1, { rate: 0.8 }],
+        [429124, 0.21, 0.85, 0.7],
+      ],
+      [
+        [326743, 0.4, 0.69, 1],
+        [256603, 0.3, 0.6, 0.7, { rate: 0.76 }],
+      ],
+    ],
+  },
+  scream: {
+    db: -7,
+    takes: [
+      [
+        [249791, 0.41, 1.1, 1, { rate: 0.74 }],
+        [157890, 0.23, 1.13, 0.7],
+      ],
+      [
+        [104029, 0.12, 1.15, 1, { rate: 0.7 }],
+        [429124, 0.21, 0.98, 0.8, { at: 0.05 }],
+      ],
+      [
+        [395736, 0.66, 1.1, 1, { rate: 0.68 }],
+        [326743, 0.4, 0.69, 0.8],
+      ],
+      [
+        [149825, 0.3, 1.1, 1, { rate: 0.74 }],
+        [157890, 4.0, 0.99, 0.7, { at: 0.1 }],
+      ],
+    ],
+  },
+  shriek: {
+    db: -7,
+    takes: [
+      [
+        [104031, 0.3, 1.4, 1, { rate: 0.75 }],
+        [429124, 0.21, 0.98, 0.7, { at: 0.2 }],
+      ],
+      [
+        [169628, 2.6, 1.4, 1, { rate: 0.76 }],
+        [326743, 0.4, 0.69, 0.8, { at: 0.1 }],
+      ],
+      [
+        [104033, 1.5, 1.4, 1, { rate: 0.74 }],
+        [157890, 0.23, 1.13, 0.7, { at: 0.2 }],
+      ],
+    ],
+  },
+  death: {
+    db: -7,
+    takes: [
+      [
+        [396799, 0, 1.45, 1, { rate: 0.75 }],
+        [157890, 2.31, 0.9, 0.7, { at: 0.7 }],
+      ],
+      [
+        [104035, 1.9, 1.45, 1, { rate: 0.75 }],
+        [326743, 3.42, 0.69, 0.8, { at: 0.9 }],
+      ],
+    ],
+  },
+  laugh: {
+    db: -10,
+    takes: [
+      [[336535, 1.5, 1.4, 1, { rate: 0.74 }]],
+      [
+        [148915, 3.22, 1.4, 1, { rate: 0.75 }],
+        [157890, 2.31, 0.9, 0.4],
+      ],
+    ],
+  },
+};
+/** Folly's: never quite sure whether it hurts or whether it is funny. */
+const FOOL = {
+  yell: {
+    db: -8.5,
+    takes: [
+      [
+        [68136, 0.07, 0.5, 1, { rate: 1.15 }],
+        [405602, 2.76, 0.18, 0.7, { at: 0.35, rate: 1.1 }],
+      ],
+      [
+        [343955, 0.03, 0.75, 1, { rate: 1.2 }],
+        [405602, 3.04, 0.2, 0.6, { at: 0.45, rate: 1.1 }],
+      ],
+      [[405602, 0.39, 0.8, 1, { rate: 1.3 }]],
+    ],
+  },
+  scream: {
+    db: -7.5,
+    takes: [
+      [
+        [134021, 0.04, 1.4, 1, { rate: 1.3 }],
+        [405602, 0.39, 1.2, 0.6, { at: 0.1, rate: 1.25 }],
+      ],
+      [
+        [343955, 0.03, 1.35, 1, { rate: 1.3 }],
+        [405602, 1.5, 1.1, 0.6, { at: 0.2, rate: 1.2 }],
+      ],
+      [
+        [104032, 0.22, 1.5, 1, { rate: 1.25 }],
+        [405602, 0.6, 1.2, 0.5, { at: 0.2, rate: 1.4 }],
+      ],
+    ],
+  },
+  shriek: {
+    db: -7.5,
+    takes: [
+      [
+        [104028, 0.08, 1.5, 1, { rate: 1.25 }],
+        [405602, 0.39, 1.2, 0.5, { at: 0.3, rate: 1.5 }],
+      ],
+      [
+        [104030, 0.95, 2, 1, { rate: 1.28 }],
+        [405602, 1.2, 1.2, 0.5, { at: 0.4, rate: 1.45 }],
+      ],
+    ],
+  },
+  death: {
+    db: -7.5,
+    takes: [
+      [
+        [104035, 1.9, 1.7, 1, { rate: 1.2 }],
+        [405602, 1.5, 1.1, 0.8, { at: 0.9 }],
+      ],
+      [
+        [134021, 0.04, 1.6, 1, { rate: 1.15 }],
+        [405602, 0.39, 1, 0.8, { at: 0.9, rate: 0.9 }],
+      ],
+    ],
+  },
+  laugh: {
+    db: -10,
+    takes: [
+      [[405602, 0.39, 1.5, 1, { rate: 1.1 }]],
+      [[405602, 1.3, 1.95, 1, { rate: 1.18 }]],
+      [[154508, 0.16, 1.6, 1, { rate: 1.3 }]],
+    ],
+  },
+};
+/** Nibbles's: small, sharp, and closer to a rat than anybody would like. */
+const VERMIN = {
+  grunt: {
+    db: -10,
+    takes: [
+      [
+        [218894, 2.32, 0.27, 1, { rate: 1.4 }],
+        [143125, 6.92, 0.13, 0.7],
+      ],
+      [
+        [399626, 0.55, 0.3, 1, { rate: 1.3 }],
+        [143125, 9.36, 0.18, 0.7],
+      ],
+    ],
+  },
+  yell: {
+    db: -8.5,
+    takes: [
+      [
+        [336537, 1.14, 0.7, 1, { rate: 1.4 }],
+        [143125, 7.86, 0.18, 0.7, { at: 0.25 }],
+      ],
+      [
+        [68136, 0.07, 0.5, 1, { rate: 1.35 }],
+        [397651, 0.31, 0.3, 0.3, { at: 0.05 }],
+      ],
+      [
+        [391362, 1.38, 0.86, 1, { rate: 1.4 }],
+        [143125, 9.81, 0.16, 0.7, { at: 0.35 }],
+      ],
+    ],
+  },
+  scream: {
+    db: -7.5,
+    takes: [
+      [
+        [104029, 0.12, 1.6, 1, { rate: 1.45 }],
+        [143125, 7.38, 0.16, 0.6, { at: 0.5 }],
+      ],
+      [
+        [169628, 0.1, 1.6, 1, { rate: 1.45 }],
+        [397651, 0.31, 0.65, 0.25],
+      ],
+      [
+        [391362, 2.65, 1.05, 1, { rate: 1.3 }],
+        [143125, 9.36, 0.18, 0.7, { at: 0.55 }],
+      ],
+    ],
+  },
+  shriek: {
+    db: -7.5,
+    takes: [
+      [
+        [104031, 0.3, 2.6, 1, { rate: 1.5 }],
+        [143125, 7.86, 0.18, 0.5, { at: 1.3 }],
+      ],
+      [
+        [169628, 2.6, 2.4, 1, { rate: 1.5 }],
+        [397651, 0.31, 0.65, 0.25, { at: 0.6 }],
+      ],
+    ],
+  },
+  death: {
+    db: -7.5,
+    takes: [
+      [
+        [345450, 0.06, 1.55, 1, { rate: 1.35 }],
+        [143125, 9.81, 0.16, 0.7, { at: 1.05, rate: 0.8 }],
+      ],
+      [
+        [396799, 0, 1.95, 1, { rate: 1.4 }],
+        [143125, 7.38, 0.16, 0.7, { at: 1.3, rate: 0.75 }],
+      ],
+    ],
+  },
+  laugh: {
+    db: -10,
+    takes: [
+      [[154580, 0.13, 1.1, 1, { rate: 1.4 }]],
+      [[336535, 1.5, 1.8, 1, { rate: 1.45 }]],
+      [[148915, 0.14, 2, 1, { rate: 1.45 }]],
+    ],
+  },
+};
+const CRIES = { man: MAN, woman: WOMAN, pig: PIG, beast: BEAST, fool: FOOL, vermin: VERMIN };
 
 const info = Object.fromEntries(
   ['dev', 'eval'].flatMap((part) =>
@@ -543,9 +913,9 @@ async function clip(id) {
 }
 
 const peak = (x) => x.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
-/** The loudest 50 ms, in dB. */
-function loud(x) {
-  const n = Math.min(x.length, Math.round(RATE * 0.05));
+/** The loudest `s` seconds, in dB. */
+function loud(x, s = 0.05) {
+  const n = Math.min(x.length, Math.round(RATE * s));
   let e = 0,
     top = 0;
   x.forEach((v, i) => {
@@ -610,11 +980,32 @@ async function layer([id, from, len, vol, o = {}], hit) {
   used.set(id, info[id]);
   return { at: Math.round((o.at ?? 0) * RATE), x: x.map((v) => v * k) };
 }
-async function take(layers, { db, hit }) {
+/** A cry with its quiet beginning cut off and its quiet parts brought halfway up to the loud ones. */
+function even(x) {
+  const top = 10 ** (loud(x, 0.2) / 20),
+    level = new Float32Array(x.length),
+    a = 1 - Math.exp(-1 / (RATE * 0.03));
+  for (const back of [false, true])
+    for (let i = 0, e = 0; i < x.length; i++) {
+      const j = back ? x.length - 1 - i : i;
+      e += a * (x[j] ** 2 - e);
+      level[j] = Math.max(level[j], Math.sqrt(e));
+    }
+  const from = Math.max(
+      0,
+      level.findIndex((v) => v > top * 0.2),
+    ),
+    inn = RATE * 0.008,
+    y = x.map((v, i) => v * Math.min(2.8, Math.sqrt(top / Math.max(level[i], top * 0.05)))).slice(from);
+  return y.map((v, i) => v * Math.min(1, i / inn, (y.length - 1 - i) / (RATE * 0.04)));
+}
+async function take(layers, { db, hit }, cry) {
   const ls = [];
   for (const l of layers) ls.push(await layer(l, hit));
-  const sum = new Float32Array(Math.max(...ls.map((l) => l.at + l.x.length)));
+  let sum = new Float32Array(Math.max(...ls.map((l) => l.at + l.x.length)));
   for (const l of ls) l.x.forEach((v, i) => (sum[l.at + i] += v));
+  if (cry) sum = even(sum);
+  const over = cry ? 0.2 : 0.05;
   // turned up until it is loud enough, with the peaks rounded off rather than cut. Some never get there
   const top = peak(sum);
   let best = sum;
@@ -622,10 +1013,10 @@ async function take(layers, { db, hit }) {
     best = sum.map((v) => 0.9 * Math.tanh((v / top) * drive));
     const k = 0.9 / peak(best);
     best = best.map((v) => v * k);
-    if (loud(best) >= db) break;
+    if (loud(best, over) >= db) break;
   }
-  const over = 10 ** (Math.min(0, db - loud(best)) / 20);
-  return best.map((v) => v * over);
+  const down = 10 ** (Math.min(0, db - loud(best, over)) / 20);
+  return best.map((v) => v * down);
 }
 function wav(x) {
   const b = Buffer.alloc(44 + x.length * 2);
@@ -648,19 +1039,21 @@ function wav(x) {
 mkdirSync(OUT, { recursive: true });
 for (const f of readdirSync(OUT)) if (f.endsWith('.flac')) rmSync(join(OUT, f));
 const counts = {};
-for (const [set, sounds] of Object.entries({ foley: FOLEY, man: MAN, woman: WOMAN })) {
+for (const [set, sounds] of Object.entries({ foley: FOLEY, ...CRIES })) {
   counts[set] = {};
   for (const [s, spec] of Object.entries(sounds)) {
     counts[set][s] = spec.takes.length;
     const got = [];
     for (const [i, t] of spec.takes.entries()) {
-      const x = await take(t, spec),
+      const x = await take(t, spec, set !== 'foley'),
         name = `${set === 'foley' ? '' : set + '-'}${s}-${i + 1}`,
         tmp = join(RAW, 'cut.wav');
       writeFileSync(tmp, wav(x));
       // lossless, so that hits keep their first milliseconds, and every browser can read it
-      execFileSync('afconvert', ['-f', 'flac', '-d', 'flac', tmp, join(OUT, `${name}.flac`)]);
-      got.push(`${(x.length / RATE).toFixed(2)}s ${loud(x).toFixed(1)}`);
+      // nobody screams above 15 kHz, and leaving that out saves a third
+      const how = set === 'foley' ? 'flac' : 'flac@32000';
+      execFileSync('afconvert', ['-f', 'flac', '-d', how, tmp, join(OUT, `${name}.flac`)]);
+      got.push(`${(x.length / RATE).toFixed(2)}s ${loud(x, set === 'foley' ? 0.05 : 0.2).toFixed(1)}`);
     }
     console.log(set, s, spec.db, '|', got.join(', '));
   }
