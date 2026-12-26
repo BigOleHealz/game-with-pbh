@@ -71,6 +71,64 @@ const thigh = () =>
     1.25,
   );
 
+/** A rack of ribs, 124 wide: six of them, hanging from a strip of the backbone. */
+const rack = () =>
+  bony(
+    [
+      ...[-50, -30, -10, 10, 30, 50].flatMap((x, i) => {
+        const long = 34 + 6 * Math.sin(i * 0.63) - (i === 5 ? 9 : 0);
+        return [
+          ...cord(
+            [
+              [x, 33, -3, 4.6],
+              [x + 1, 16, 5, 3.8],
+              [x + 2, -6, 8, 3.9],
+              [x + 1, -long, 2, 4.3],
+            ],
+            FRESH,
+          ),
+          ball([x + 1, -long - 2, 1.5], [5, 4.6, 5], END),
+          // the backbone, sawn through
+          ball([x, 38, -4], [10.6, 7.6, 7], END),
+          ball([x, 41, 2.4], [4, 3.4, 3], MARROW),
+        ];
+      }),
+      ...[-40, 0, 40].map((x) => ball([x, 30, 0], [9, 4, 3], SINEW)),
+      ball([-31, 4, 9], [3.4, 7, 2.6], SCRAP),
+      ball([12, -20, 9], [3, 6, 2.4], SCRAP),
+    ],
+    [-66, -50, -14],
+    [66, 50, 16],
+    2.25,
+  );
+/** What is between two of them, until somebody has been at it. */
+const ribMeat = () =>
+  bony(
+    [
+      bar([0, 25, 1], [1, -25, 5], 10.5, 8.6, SCRAP),
+      ball([1, -2, 9], [7.4, 17, 4.4], { color: '#b5463f', kind: 'meat', blood: 0.5 }),
+      ...cord(
+        [
+          [-4, 20, 10, 2.4],
+          [-2, 4, 13, 2.2],
+          [-3, -20, 11, 1.6],
+        ],
+        SINEW,
+      ),
+      ...cord(
+        [
+          [3, -24, 7, 4],
+          [5, -36, 8, 2.8],
+          [3, -46, 8, 1],
+        ],
+        SCRAP,
+      ),
+    ],
+    [-15, -52, -13],
+    [17, 39, 19],
+    1.6,
+  );
+
 /** One arm of a wishbone, which is flat and narrows to where it was joined on. */
 const arm = (p: [number, number, number, number][]) => [
   ...cord(p, FRESH),
@@ -632,6 +690,8 @@ const head = () =>
 
 export const BROUGHT = {
   bone: thigh,
+  rack,
+  ribMeat,
   wishbone,
   wishLong,
   wishShort,
