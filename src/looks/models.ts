@@ -179,6 +179,7 @@ export const MODELS = {
     faces: acts.dusty.faces,
     sleeve: 0.25,
     hands: 'bare',
+    belt: [0.097, 0.126],
     hair: 'under a hat',
     pal: [
       { a: '#7a5a3c', rim: '#ffc27a', glow: '#ffb43a', glow2: '#ff4a1f' },
