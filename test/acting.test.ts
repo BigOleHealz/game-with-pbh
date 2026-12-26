@@ -1,4 +1,5 @@
 // How fighters move and feel: wind-ups, follow-through, weight and faces.
+import { specials } from '../src/looks/basics.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
@@ -141,4 +142,14 @@ test('nobody who waits stands still, and their feet are asked for no more than a
     assert.equal(a[10], 0);
   }
   assert.equal(still, 0);
+});
+
+test('the four who share the numbers of a special each have their own way of doing it', () => {
+  const all = Object.values(specials),
+    apart = (a: number[], b: number[]) => a.reduce((sum, v, i) => sum + Math.abs(v - b[i]), 0);
+  for (const mv of ['sp', 'fsp'] as const) {
+    const hits = all.flatMap((s) => (s[mv] ? [s[mv].hit] : []));
+    hits.forEach((a, i) => hits.slice(i + 1).forEach((b) => assert.ok(apart(a, b) > 150, mv)));
+  }
+  assert.ok(all.every((s) => s.fsp));
 });

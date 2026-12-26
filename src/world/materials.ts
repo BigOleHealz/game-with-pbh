@@ -38,8 +38,10 @@ export class Shared {
   reach = { value: 1200 };
   /** x, and how close to the floor (0 to 1), of each fighter. */
   feet = { value: [new Vector2(), new Vector2()] };
-  /** The same for each of the four feet. */
-  soles = { value: [new Vector2(), new Vector2(), new Vector2(), new Vector2()] };
+  /** How dark it is under what touches the floor (red) and what hangs over it (green), and where in that picture a
+   *  place is. See Contact. */
+  contact: Value<Texture | null> = { value: null };
+  contactAt = { value: new Matrix4() };
   /** How much blood has been spilled this match, 0 to 1. */
   spill = { value: 0 };
   /** Where the middle of the sky is, as a place far away in the scene. */

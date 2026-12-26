@@ -82,6 +82,7 @@ The game is ready to play 1.4 seconds after opening it from this computer. Since
 - What covers other things is drawn first: blood and fighters, then the scenery (`World.setStage`), then the floor. In the worst fights, lighting surfaces that blood then covered took over 1 ms.
 - The sky and the floor's reflection take turns, one each frame, and are both redrawn when the camera cuts (`World.drawnFrom`).
 - Shadows are drawn before any picture, and from the simpler fighters (`World.shadows`).
+- The darkness where something meets the floor comes from one more shadow picture, drawn from under the floor looking up (`src/world/contact.ts`). It is made from the same shapes as the other two, so anything that casts a shadow grounds itself. Something flat that lies on the floor, such as a rail, needs `shadeSheet` over it.
 - Scenery and the floor add up the lamps in a cheaper way than three.js does (`LAMPS` in `src/world/stuff.ts`).
 - What takes long to make for an arena is made by the same worker while the menus are open (`src/world/ahead.ts`). Without that, the first fight in Hog Heaven would start 0.4 s later. Anything slow in a new arena belongs in its list.
 - `World.warm` prepares shaders before the first fight. Anything new that first turns up in the middle of a fight belongs there too, or the game stops for 0.1 to 0.8 s when it does. It has to be drawn there, since the graphics card finishes a shader only then, and its shadow has to be drawn the way fights do it (`World.shadows`).

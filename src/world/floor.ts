@@ -1,10 +1,35 @@
 // The floor of an arena: wet stone that mirrors the scene, takes blood, and is worn and pitted up close.
-import { Color, MeshStandardMaterial } from 'three';
-import { keep, NOISE, type Rock, type Shared } from './materials.ts';
+import { Color, Mesh, MeshStandardMaterial, PlaneGeometry, ShaderMaterial } from 'three';
+import { keep, NOISE, see, type Rock, type Shared } from './materials.ts';
 import { detailMap, HAZE, LAMPS } from './stuff.ts';
 
 /** The strip of floor that keeps blood, from the back of the arena to the front. */
 export const FIELD = { back: -170, front: 330 };
+
+/** How dark it is under what stands or hangs over a spot. See contact.ts. */
+const UNDER = /* glsl */ `
+  uniform sampler2D contact; uniform mat4 contactAt;
+  // how much touches the floor around here, and how much hangs over it
+  vec2 under(vec3 p) {
+    vec2 u = (contactAt * vec4(p, 1.)).xy, edge = smoothstep(vec2(.5), vec2(.47), abs(u - .5));
+    return (1. - exp(texture2D(contact, u).rg * vec2(-5.5, -7.))) * edge.x * edge.y;
+  }
+  float shaded(vec3 p) { vec2 k = under(p); return (1. - .85 * k.r) * (1. - .8 * k.g); }`;
+
+/** The same darkness for things that lie flat on the floor, such as rails: a sheet to lay just over them. */
+export function shadeSheet(s: Shared, wide: number, deep: number, y: number) {
+  const sheet = new Mesh(
+    new PlaneGeometry(wide, deep).rotateX(-Math.PI / 2).translate(0, y, 0),
+    new ShaderMaterial({
+      ...see(false),
+      uniforms: { contact: s.contact, contactAt: s.contactAt },
+      vertexShader: `varying vec3 vAt; void main() { vAt = (modelMatrix * vec4(position, 1.)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(vAt, 1.); }`,
+      fragmentShader: `varying vec3 vAt; ${UNDER} void main() { gl_FragColor = vec4(0., 0., 0., 1. - shaded(vAt)); }`,
+    }),
+  );
+  sheet.renderOrder = 0.3; // after the floor, before blood and glows
+  return sheet;
+}
 
 /** The floor the fight happens on: wet, mirroring, and stained by whatever has bled on it. */
 export function floorMaterial(
@@ -26,7 +51,8 @@ export function floorMaterial(
       stains: s.stains,
       reach: s.reach,
       feet: s.feet,
-      soles: s.soles,
+      contact: s.contact,
+      contactAt: s.contactAt,
       spill: s.spill,
       shine: { value: mirror },
       ripple: { value: new Color(ripple) },
@@ -49,9 +75,10 @@ export function floorMaterial(
         '#include <common>',
         `#include <common>
         uniform highp sampler2DArray detail; uniform float rain;
-        uniform sampler2D mirrorPic, stains; uniform float time, reach, shine, spill; uniform vec2 feet[2], soles[4]; uniform vec3 ripple;
-        varying vec4 vMirror; varying vec3 vAt; float wet, rings, gash, flood, shade; vec2 grain, drops;
+        uniform sampler2D mirrorPic, stains; uniform float time, reach, shine, spill; uniform vec2 feet[2]; uniform vec3 ripple;
+        varying vec4 vMirror; varying vec3 vAt; float wet, rings, gash, flood, shade, touch; vec2 grain, drops;
         ${NOISE}
+        ${UNDER}
         vec2 pool(vec2 p) { return vec2(p.x / reach * .5 + .5, (p.y - (${FIELD.back}.)) / ${FIELD.front - FIELD.back}.); }
         float deep(vec2 u) { return texture2D(stains, u).r; }
         // rings where raindrops land, one at a time in each cell
@@ -82,20 +109,14 @@ export function floorMaterial(
         gash = smoothstep(.17, .2, level);
         diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.2, .0, .007), vec3(.045, .0, .003), smoothstep(.2, .9, level)), gash * .97);
         wet = max(wet, gash);
-        rings = 0.; float under = 0.;
+        rings = 0.;
         for (int i = 0; i < 2; i++) {
           vec2 e = vAt.xz - vec2(feet[i].x, 0.); float r = length(e);
           rings += sin(r * .17 - time * 7.) * smoothstep(170., 30., r) * smoothstep(10., 40., r) * feet[i].y;
-          under = max(under, exp(-dot(e * vec2(.0125, .026), e * vec2(.0125, .026))) * feet[i].y);
         }
-        under *= .7;
-        // where a foot touches down the floor is darkest
-        for (int i = 0; i < 4; i++) {
-          vec2 e = (vAt.xz - vec2(soles[i].x, 4.)) * vec2(.036, .06);
-          under = max(under, exp(-dot(e, e)) * soles[i].y);
-        }
-        shade = 1. - under * .85;
-        diffuseColor.rgb *= shade;`,
+        // it is dark under whatever stands or hangs here, and darkest where it touches
+        touch = under(vAt).r;
+        shade = shaded(vAt);`,
       )
       .replace(
         '#include <roughnessmap_fragment>',
@@ -116,11 +137,11 @@ export function floorMaterial(
       )
       .replace(
         '#include <opaque_fragment>',
-        `vec2 wob = (normal.xy - nonPerturbedNormal.xy) * .09 + vec2(n2(vAt.xz * .03 + time * .4) - .5, rings * .5) * .014 * wet + drops * .02 * wet;
+        `vec2 wob = (normal.xy - nonPerturbedNormal.xy) * .09 * (1. - .85 * touch) + vec2(n2(vAt.xz * .03 + time * .4) - .5, rings * .5) * .014 * wet + drops * .02 * wet;
         vec3 seen = texture2D(mirrorPic, vMirror.xy / vMirror.w + wob).rgb;
         float glance = pow(1. - clamp(dot(nonPerturbedNormal, geometryViewDir), 0., 1.), 2.5);
         seen = mix(seen, seen * vec3(1., .25, .3), max(gash, flood) * .7);
-        outgoingLight = mix(outgoingLight, seen * (.35 + .45 * shade), clamp(shine * (.05 + wet * .95) * (.3 + glance), 0., .8) * (1. - gash * .3));
+        outgoingLight = mix(outgoingLight, seen * .8, clamp(shine * (.05 + wet * .95) * (.3 + glance), 0., .8) * (1. - gash * .3)) * shade;
         outgoingLight += ripple * smoothstep(.75, 1., rings) * .16 * wet;
         #include <opaque_fragment>`,
       )
