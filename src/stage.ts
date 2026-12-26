@@ -67,6 +67,25 @@ export class Stage {
     });
   }
 
+  /** Somebody hit a wall at this height, which leaves blood on every bump of it, and most where they were. */
+  smear(on: Splashes, dir: number, y: number) {
+    const { object } = this.walls[dir < 0 ? 0 : 1],
+      any = (k: number) => (Math.random() - 0.5) * k;
+    // straight at it, and from the front, where it is seen from
+    for (const [size, out, front] of [
+      [170, 0, 0.7],
+      [130, 40, 0.15],
+      [80, 200, 0.7],
+    ])
+      on.splat(
+        object,
+        new Vector3(dir * (this.def.half + 10), Math.max(size * 0.5, -y + any(out)), any(out) - 40),
+        new Vector3(dir, -0.1, -front),
+        size,
+        true,
+      );
+  }
+
   /** What blood can land on here: the objects, then the walls. */
   solids(sim: Sim, on: Splashes): Solid[] {
     const { objects } = sim.arena,

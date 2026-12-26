@@ -170,12 +170,33 @@ function facesOf(g: BufferGeometry): Faces {
 interface Coat {
   mesh: Mesh;
   next: number;
+  room: number;
 }
-/** Triangles of blood that one mesh can wear. */
-const COAT = 1100;
+/** Triangles of blood that one mesh can wear from drops, and from bodies smashed into it. Layers of blood are slow to
+ *  draw, so what flies about all the time gets few. */
+const COAT = 1100,
+  SMASHED = 8000;
+
+/** A triangle in the corners of a splash's box, beside the runs and beyond the drops, which would show nothing. */
+function bare(p: Float32Array) {
+  let x = 9,
+    X = -9,
+    y = 9,
+    Y = -9;
+  for (let v = 0; v < 9; v += 3) {
+    x = Math.min(x, p[v]);
+    X = Math.max(X, p[v]);
+    y = Math.min(y, p[v + 1]);
+    Y = Math.max(Y, p[v + 1]);
+  }
+  if (x < 0.36 && X > -0.36) return false;
+  // as in the shader: everything else is within .72 of (0, .38)
+  return Math.hypot(Math.max(x, -X, 0), Math.max(y - 0.38, 0.38 - Y, 0)) > 0.72;
+}
 
 export class Splashes {
   private coats = new Map<Mesh, Coat>();
+  private smashed = new Map<Mesh, Coat>();
   private material: MeshStandardMaterial;
   private time: { value: number };
 
@@ -216,8 +237,9 @@ export class Splashes {
     };
   }
 
-  /** Splash onto whatever part of `root` lies at `at`, for blood going the way of `dir`. False if nothing does. */
-  splat(root: Object3D, at: Vector3, dir: Vector3, size: number): boolean {
+  /** Splash onto whatever part of `root` lies at `at`, for blood going the way of `dir`. False if nothing does. A `body`
+   *  leaves more than a drop, and drops don't take its place. */
+  splat(root: Object3D, at: Vector3, dir: Vector3, size: number, body = false): boolean {
     root.updateWorldMatrix(true, true);
     const z = dir.clone().negate().normalize(),
       x = new Vector3(0, 1, 0).cross(z);
@@ -234,11 +256,11 @@ export class Splashes {
       if (m.isMesh && !(m as InstancedMesh).isInstancedMesh && m.material !== this.material)
         if ((m.material as MeshStandardMaterial).isMeshStandardMaterial) hit.push(m);
     });
-    return hit.filter((m) => this.wrap(m, from, z, seed)).length > 0;
+    return hit.filter((m) => this.wrap(m, from, z, seed, body)).length > 0;
   }
 
   /** Copy the triangles that lie in the box and face the blood. */
-  private wrap(m: Mesh, from: Matrix4, toward: Vector3, seed: number): boolean {
+  private wrap(m: Mesh, from: Matrix4, toward: Vector3, seed: number, body: boolean): boolean {
     const box = from.clone().multiply(m.matrixWorld).elements,
       { at, normal } = facesOf(m.geometry),
       // the way the blood comes from, as this mesh has it
@@ -246,8 +268,8 @@ export class Splashes {
       p = new Float32Array(9),
       // blood that only grazes a side leaves nothing there
       steep = way.length() * 0.3;
-    let coat = this.coats.get(m),
-      any = false;
+    let coat = (body ? this.smashed : this.coats).get(m),
+      laid = 0;
     for (let i = 0; i < at.length; i += 9) {
       if (normal[i] * way.x + normal[i + 1] * way.y + normal[i + 2] * way.z <= steep) continue;
       let out = false;
@@ -263,9 +285,9 @@ export class Splashes {
         }
         out = lo > 1 || hi < -1;
       }
-      if (out) continue;
-      any = true;
-      coat ??= this.coat(m);
+      if (out || bare(p)) continue;
+      laid++;
+      coat ??= this.coat(m, body);
       const { position, normal: n, spot } = coat.mesh.geometry.attributes,
         o = coat.next * 3;
       for (let v = 0; v < 3; v++) {
@@ -274,10 +296,18 @@ export class Splashes {
         n.setXYZ(o + v, normal[j], normal[j + 1], normal[j + 2]);
         spot.setXYZW(o + v, p[v * 3], p[v * 3 + 1], seed, this.time.value);
       }
-      position.needsUpdate = n.needsUpdate = spot.needsUpdate = true;
-      coat.next = (coat.next + 1) % COAT;
+      coat.next = (coat.next + 1) % coat.room;
     }
-    return any;
+    if (!coat || !laid) return false;
+    // send only what is new to the graphics card
+    const first = coat.next - Math.min(laid, coat.room);
+    for (const q of Object.values(coat.mesh.geometry.attributes) as BufferAttribute[]) {
+      const k = q.itemSize * 3;
+      q.addUpdateRange(Math.max(0, first) * k, (coat.next - Math.max(0, first)) * k);
+      if (first < 0) q.addUpdateRange((first + coat.room) * k, -first * k);
+      q.needsUpdate = true;
+    }
+    return true;
   }
   /** One blank coat, for the graphics card to get ready with. */
   sample() {
@@ -297,24 +327,26 @@ export class Splashes {
     mesh.renderOrder = 1;
     return mesh;
   }
-  private coat(m: Mesh): Coat {
-    const mesh = this.blank(COAT * 3);
+  private coat(m: Mesh, body: boolean): Coat {
+    const room = body ? Math.min(SMASHED, Math.max(COAT, facesOf(m.geometry).at.length / 9)) : COAT,
+      mesh = this.blank(room * 3);
     m.add(mesh);
-    const c = { mesh, next: 0 };
-    this.coats.set(m, c);
+    const c = { mesh, next: 0, room };
+    (body ? this.smashed : this.coats).set(m, c);
     return c;
   }
 
   /** Everything on `root` is clean again. Without one, everything everywhere. */
   wipe(root?: Object3D) {
-    for (const [m, c] of this.coats) {
-      let o: Object3D | null = m;
-      while (root && o && o !== root) o = o.parent;
-      if (!o) continue;
-      c.mesh.removeFromParent();
-      c.mesh.geometry.dispose();
-      this.coats.delete(m);
-    }
+    for (const coats of [this.coats, this.smashed])
+      for (const [m, c] of coats) {
+        let o: Object3D | null = m;
+        while (root && o && o !== root) o = o.parent;
+        if (!o) continue;
+        c.mesh.removeFromParent();
+        c.mesh.geometry.dispose();
+        coats.delete(m);
+      }
   }
 }
 
