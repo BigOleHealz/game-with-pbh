@@ -1,7 +1,19 @@
 // How fighters move and feel: wind-ups, follow-through, weight and faces.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { beatOf, crossing, FACES, looped, spring, strike, swing, swung, wring, type Act } from '../src/acting.ts';
+import {
+  beatOf,
+  crossing,
+  FACES,
+  looped,
+  spring,
+  strike,
+  sway,
+  swing,
+  swung,
+  wring,
+  type Act,
+} from '../src/acting.ts';
 import type { Pose } from '../src/poses.ts';
 
 const rest: Pose = [6, 0, 30, 80, -20, 60, -24, -50, 30, -10, 0, 90],
@@ -14,12 +26,20 @@ test('a heavy blow coils back, crosses in a few frames, arrives on time and carr
     off = timing.s - crossing(timing, true);
   assert.ok(at(off - 1)[0] < wind[0], 'leans back further than the drawn wind-up');
   assert.deepEqual(at(12), hit, 'there on the frame of contact');
-  assert.ok(strike(17, timing, { wind, hit }, rest, true)![0][2] > hit[2], 'the arm swings on past the target');
+  assert.ok(
+    strike(17, timing, { wind, hit }, rest, true)![0][2] > hit[2],
+    'the arm swings on past the target',
+  );
   assert.equal(strike(12 + 4 + 15, timing, { wind, hit }, rest, true), null, 'then goes home');
 });
 
 test('no blow starts with a jerk, stops in its wind-up or skips its swing', () => {
-  for (const [big, s] of [[true, 12], [true, 20], [true, 34], [false, 8]] as const) {
+  for (const [big, s] of [
+    [true, 12],
+    [true, 20],
+    [true, 34],
+    [false, 8],
+  ] as const) {
     const m = { ...timing, s },
       off = s - crossing(m, big),
       arm = Array.from({ length: s + 1 }, (_, t) => swing(t, m, { wind, hit }, rest, big)[2]),
@@ -47,7 +67,8 @@ test('a blow that follows another starts from wherever that one was', () => {
 test('nothing hangs still after contact: the elbow folds first, on an arc of its own', () => {
   for (const big of [true, false])
     for (let t = 17; t < 24; t++) {
-      const [now] = strike(t, timing, { wind, hit }, rest, big)!, [next] = strike(t + 1, timing, { wind, hit }, rest, big)!;
+      const [now] = strike(t, timing, { wind, hit }, rest, big)!,
+        [next] = strike(t + 1, timing, { wind, hit }, rest, big)!;
       assert.ok(Math.abs(next[2] - now[2]) > 0.5 && Math.abs(next[3] - now[3]) > 0.1, `moves on frame ${t}`);
     }
   const guard = [12, -10, 14, -12] as const,
@@ -105,4 +126,19 @@ test('every feeling shows, and a calm face is left as it was made', () => {
   assert.ok(Object.values(FACES.cool).every((v) => v === 0));
   for (const k of ['hurt', 'rage', 'smug', 'terror'] as const)
     assert.ok(Object.values(FACES[k]).filter((v) => Math.abs(v) > 0.2).length >= 2, k);
+});
+
+test('nobody who waits stands still, and their feet are asked for no more than a shift of weight', () => {
+  const r = { beat: 0.1, sink: 6, shift: 5, lean: 4, hands: 12 };
+  let still = 0;
+  for (let t = 0; t < 260; t++) {
+    const a = sway(t * r.beat, r),
+      b = sway((t + 1) * r.beat, r);
+    if (Math.max(...a.map((v, i) => Math.abs(v - b[i]))) < 0.4) still++;
+    a.forEach((v, i) =>
+      assert.ok(Math.abs(v) <= (i > 5 && i < 10 ? r.sink * 1.3 + r.shift : 12), `${i} at ${t}`),
+    );
+    assert.equal(a[10], 0);
+  }
+  assert.equal(still, 0);
 });
