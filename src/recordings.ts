@@ -7,7 +7,7 @@
 // use anyone's voice without their say.
 //
 // To change or add one, edit the cuts in scripts/cut-recordings.mjs, run it, and put how many takes there are
-// here. test/recordings.test.ts wants two or more of each, and less than 10 MB in all.
+// here. test/recordings.test.ts wants two or more of each, and less than 12 MB in all.
 import type { Foley } from './foley.ts';
 import type { Cry } from './voices.ts';
 
@@ -39,28 +39,39 @@ export const RECORDINGS = all<Foley>({
 });
 
 /** Who can be heard crying out. */
-export type Cast = 'man' | 'woman';
-/** Cries, which speaker.ts plays at the pitch of whoever is in pain. What the woman lacks is generated. */
+export type Cast = 'man' | 'woman' | 'pig' | 'beast' | 'fool' | 'vermin';
+/** Cries. speaker.ts plays the man's at the pitch of whoever is in pain, and the others as they are. What somebody
+ *  lacks is the man's, except for the woman, who gets a generated one. */
 export const CRY_RECORDINGS: Record<Cast, Partial<Record<Cry, string[]>>> = {
   man: all<Cry>(
     {
-      effort: 4,
-      grunt: 6,
-      yell: 6,
-      scream: 5,
-      death: 4,
+      effort: 8,
+      grunt: 8,
+      yell: 12,
+      scream: 12,
+      death: 8,
       gasp: 5,
-      plea: 3,
-      whimper: 4,
-      choke: 4,
-      gurgle: 3,
-      muffled: 4,
-      shriek: 4,
-      laugh: 3,
+      plea: 4,
+      whimper: 6,
+      choke: 5,
+      gurgle: 4,
+      muffled: 6,
+      shriek: 8,
+      laugh: 8,
       burp: 3,
       moo: 4,
     },
     'man-',
   ),
-  woman: all<Cry>({ grunt: 2, yell: 3, scream: 4, shriek: 3, death: 2, gasp: 2 }, 'woman-'),
+  woman: all<Cry>({ grunt: 2, yell: 3, scream: 5, shriek: 3, death: 2, gasp: 2 }, 'woman-'),
+  pig: all<Cry>({ effort: 2, grunt: 3, yell: 3, scream: 4, shriek: 3, death: 2, laugh: 2 }, 'pig-'),
+  beast: all<Cry>({ yell: 3, scream: 4, shriek: 3, death: 2, laugh: 2 }, 'beast-'),
+  fool: all<Cry>({ yell: 3, scream: 3, shriek: 2, death: 2, laugh: 3 }, 'fool-'),
+  vermin: all<Cry>({ grunt: 2, yell: 3, scream: 3, shriek: 2, death: 2, laugh: 3 }, 'vermin-'),
 };
+
+/** How many fighters divide the man's cries between them, so that no two scream with the same recordings. */
+const SHARES = 4;
+/** One fighter's part of the man's recordings of a cry. Where there are too few to go round, they get them all. */
+export const shareOf = <T>(all: T[], share: number): T[] =>
+  all.length < SHARES * 2 ? all : all.filter((_, i) => i % SHARES === share % SHARES);

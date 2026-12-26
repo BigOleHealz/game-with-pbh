@@ -1,6 +1,7 @@
 // Decides who speaks up when, and plays it. voices.ts has the lines, and voice.ts turns them into sound.
 import type { Sound } from './audio.ts';
 import { BOSS, ROSTER, type CharId } from './moves.ts';
+import { shareOf } from './recordings.ts';
 import { settings } from './settings.ts';
 import type { Ev, Sim } from './sim.ts';
 import { gape, lips, SLICE, speak, VOICE_RATE, type Line, type Lips, type Throat } from './voice.ts';
@@ -129,16 +130,19 @@ export class Speaker {
   }
   /** A cry: recorded if there is one, at the pitch of the fighter's own throat, and otherwise generated. */
   private noise(who: 0 | 1, ch: CharId, c: Cry): Noise {
-    const { throat, cast = 'man' } = VOICES[ch],
-      his = cast === 'woman' && ANYONE.has(c),
-      all = this.snd.cries.get(`${his ? 'man' : cast} ${c}`);
+    const { throat, cast = 'man', share = 0 } = VOICES[ch],
+      own = this.snd.cries.get(`${cast} ${c}`),
+      man = this.snd.cries.get(`man ${c}`),
+      // the woman only borrows what sounds the same out of any throat
+      lent = man && (cast !== 'woman' || ANYONE.has(c)) ? shareOf(man, share) : undefined,
+      all = cast === 'man' ? lent : (own ?? lent);
     if (!all)
       return this.make(c === 'moo' ? STEER : throat, this.pick(`${who}${c}`, { ...CRIES, ...THROES }[c]));
-    const sound = this.pick(`${who}${c} ${cast}`, all);
+    const sound = this.pick(`${who}${c} ${cast}${share}`, all);
     let l = this.mouths.get(sound);
     if (!l) this.mouths.set(sound, (l = gape(sound.getChannelData(0), sound.sampleRate)));
-    // bigger people sound lower. The woman and the cows are fine as they are
-    const rate = c === 'moo' || (cast === 'woman' && !his) ? 1 : throat.size;
+    // bigger people sound lower. Recordings made for one fighter, and the cows, are fine as they are
+    const rate = c === 'moo' || (cast !== 'man' && own) ? 1 : throat.size;
     return { sound, lips: l, text: '', rate };
   }
   /** What a fighter's mouth is doing at this moment, if they are making any noise. */
