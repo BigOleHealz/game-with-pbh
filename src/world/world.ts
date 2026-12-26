@@ -53,11 +53,23 @@ import { Swift } from './swift.ts';
 /** The colour of the flash of a hit. */
 const HIT = '#ffb09a';
 
-// What a lamp does to a surface takes long to work out, and three.js does so for one that is out or in shadow as well.
-ShaderChunk.lights_fragment_begin = ShaderChunk.lights_fragment_begin.replace(
-  /RE_Direct\( directLight,/g,
-  'if ( directLight.color.r + directLight.color.g + directLight.color.b > 0. ) $&',
-);
+// What a lamp does to a surface takes long to work out, and three.js does so for one that is out, in shadow or behind the
+// surface as well. It also looks up the shadow for what faces away. FACES says whether any light gets there: a material
+// that light goes round the edges of has one of its own.
+ShaderChunk.lights_fragment_begin =
+  `#ifndef FACES
+  #define FACES(l) (dot(geometryNormal, l) > 0.)
+  #endif
+  ` +
+  ShaderChunk.lights_fragment_begin
+    .replace(
+      /RE_Direct\( directLight,/g,
+      'if ( directLight.color.r + directLight.color.g + directLight.color.b > 0. && FACES(directLight.direction) ) $&',
+    )
+    .replace(
+      /\( directLight\.visible && receiveShadow \)( \? getShadow\( directionalShadowMap)/g,
+      '( directLight.visible && receiveShadow && FACES(directLight.direction) )$1',
+    );
 
 const KEY = new Vector3(-520, 760, 900),
   EYE = new Vector3(-360, 1000, -820);

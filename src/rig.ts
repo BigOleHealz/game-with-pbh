@@ -118,3 +118,13 @@ export interface Look {
   /** In the head's own space, facing +x, about 60 units across. */
   drawHead(v: FighterView, c: C2): void;
 }
+
+/** The part of the world that something flat covers: left, top, right, bottom, with y down. */
+export type Box = [number, number, number, number];
+/** Make room for a place, and `by` around it. */
+export function widen(box: Box, x: number, y: number, by = 0) {
+  box[0] = Math.min(box[0], x - by);
+  box[1] = Math.min(box[1], y - by);
+  box[2] = Math.max(box[2], x + by);
+  box[3] = Math.max(box[3], y + by);
+}

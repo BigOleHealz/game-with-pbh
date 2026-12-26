@@ -21,7 +21,7 @@ import type { FighterView, Pressed } from '../fighterView.ts';
 import { CHARS } from '../moves.ts';
 import { Undone } from './undone.ts';
 import type { Actor } from '../puppet.ts';
-import type { C2 } from '../rig.ts';
+import type { Box, C2 } from '../rig.ts';
 
 const plane = new PlaneGeometry(1, 1);
 const over = {
@@ -46,7 +46,7 @@ function canvasTexture(c: HTMLCanvasElement) {
   return t;
 }
 
-/** A see-through sheet on the fight line that covers the whole screen, for effects drawn in 2D. */
+/** What leaves something on a canvas. */
 const INKS = [
   'fill',
   'stroke',
@@ -58,18 +58,18 @@ const INKS = [
   'putImageData',
 ] as const;
 
-export class Sheet {
-  readonly mesh: Mesh;
+/** One of the canvases a sheet can be drawn on. */
+class Page {
   readonly c: C2;
-  private canvas = document.createElement('canvas');
-  private tex = canvasTexture(this.canvas);
+  readonly canvas = document.createElement('canvas');
+  readonly tex = canvasTexture(this.canvas);
   private clean = true;
   /** Whether anything has been drawn on it since it was last wiped. */
-  private used = false;
+  used = false;
   /** Whether the graphics card has room for it yet. Making that takes a moment, so it is not left until a hit. */
-  private known = false;
+  known = false;
 
-  constructor(order: number) {
+  constructor() {
     this.c = this.canvas.getContext('2d')!;
     for (const k of INKS) {
       const draw = this.c[k] as (...a: unknown[]) => void;
@@ -80,11 +80,45 @@ export class Sheet {
         },
       });
     }
+  }
+  resize(w: number, h: number) {
+    this.canvas.width = w;
+    this.canvas.height = h;
+    this.tex.dispose();
+    this.clean = true;
+    this.known = false;
+  }
+  /** Draw on it, with the place in the world that x and y are at in its top left corner. */
+  paint(kx: number, ky: number, x: number, y: number, draw: (c: C2) => void) {
+    const { c, canvas } = this;
+    if (!this.clean) {
+      c.setTransform(1, 0, 0, 1, 0, 0);
+      c.clearRect(0, 0, canvas.width, canvas.height);
+    }
+    this.used = false;
+    c.setTransform(kx, 0, 0, ky, -x * kx, -y * ky);
+    c.save();
+    draw(c);
+    c.restore();
+    this.clean = !this.used;
+  }
+}
+
+/** A see-through sheet on the fight line in front of the camera, for effects drawn in 2D. */
+export class Sheet {
+  readonly mesh: Mesh;
+  private whole = new Page();
+  /** For what takes up less than half the screen each way, as most of it does. It is just as sharp, and a quarter of
+   *  the work to hand over. */
+  private part = new Page();
+  private map = { value: this.whole.tex };
+
+  constructor(order: number) {
     this.mesh = new Mesh(
       plane,
       new ShaderMaterial({
         ...over,
-        uniforms: { map: { value: this.tex } },
+        uniforms: { map: this.map },
         vertexShader: VERTEX,
         fragmentShader: `uniform sampler2D map; varying vec2 vUv; varying vec3 vAt; ${READ}
           void main() { vec4 c = pick(texture2D(map, vUv)); gl_FragColor = vec4(c.rgb * c.a, c.a); }`,
@@ -95,35 +129,48 @@ export class Sheet {
     this.mesh.userData.still = true;
   }
   resize(w: number, h: number) {
-    this.canvas.width = w;
-    this.canvas.height = h;
-    this.tex.dispose();
-    this.clean = true;
-    this.known = false;
+    this.whole.resize(w, h);
+    this.part.resize(Math.round(w / 2), Math.round(h / 2));
   }
   /** Draw with x right and y down in world units, as the fight rules have them. As long as `draw` leaves it empty, the
-   *  graphics card is neither sent this screenful nor made to lay it over the picture. */
-  paint(cam: Camera, draw: (c: C2) => void) {
-    const { c, canvas } = this,
-      [l, t, r, b] = cam.view(),
-      kx = canvas.width / (r - l),
-      ky = canvas.height / (b - t);
-    if (!this.clean) {
-      c.setTransform(1, 0, 0, 1, 0, 0);
-      c.clearRect(0, 0, canvas.width, canvas.height);
+   *  graphics card is neither sent this screenful nor made to lay it over the picture. `box` is where everything will
+   *  be, if that is known. */
+  paint(cam: Camera, draw: (c: C2) => void, box?: Box | null) {
+    const [l, t, r, b] = cam.view(),
+      { width, height } = this.whole.canvas,
+      kx = width / (r - l),
+      ky = height / (b - t);
+    let page = this.whole,
+      x = l,
+      y = t;
+    // the graphics card gets to know both before the first hit
+    if (this.whole.known && !this.part.known) page = this.part;
+    else if (box) {
+      const { width: w, height: h } = this.part.canvas,
+        from = (lo: number, hi: number, at: number, k: number, size: number, all: number) => {
+          const a = Math.max(0, Math.floor((lo - at) * k)),
+            z = Math.min(all, Math.ceil((hi - at) * k));
+          return z - a <= size ? Math.min(a, all - size) : -1;
+        },
+        px = from(box[0], box[2], l, kx, w, width),
+        py = from(box[1], box[3], t, ky, h, height);
+      if (px >= 0 && py >= 0) {
+        page = this.part;
+        x += px / kx;
+        y += py / ky;
+      }
     }
-    this.used = false;
-    c.setTransform(kx, 0, 0, ky, -l * kx, -t * ky);
-    c.save();
-    draw(c);
-    c.restore();
-    this.clean = !this.used;
-    this.mesh.visible = this.used || !this.known;
+    page.paint(kx, ky, x, y, draw);
+    this.mesh.visible = page.used || !page.known;
     if (!this.mesh.visible) return;
-    this.known = true;
-    this.mesh.position.set((l + r) / 2, -(t + b) / 2, 0);
-    this.mesh.scale.set(r - l, b - t, 1);
-    this.tex.needsUpdate = true;
+    page.known = true;
+    const { canvas, tex } = page,
+      wide = canvas.width / kx,
+      high = canvas.height / ky;
+    this.map.value = tex;
+    this.mesh.position.set(x + wide / 2, -(y + high / 2), 0);
+    this.mesh.scale.set(wide, high, 1);
+    tex.needsUpdate = true;
   }
 }
 

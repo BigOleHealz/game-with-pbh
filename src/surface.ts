@@ -306,9 +306,13 @@ export const rich = {
         vec3 lit = saturate((nl + wrap) / ((1.0 + wrap) * (1.0 + wrap)));
         reflectedLight.directDiffuse += lit * directLight.color * BRDF_Lambert(material.diffuseColor);
         // an oily shine over a broader one
-        PhysicalMaterial oil = material; oil.roughness = max(.18, material.roughness * .58);
-        vec3 shine = mix(BRDF_GGX(L, V, N, material), BRDF_GGX(L, V, N, oil), .35);
-        reflectedLight.directSpecular += saturate(dot(N, L)) * directLight.color * shine * .8;
+        float down = dot(N, L);
+        if (down <= 0.0) return;
+        // BRDF_GGX twice, with all that doesn't depend on how rough it is worked out once
+        vec3 H = normalize(L + V);
+        float nv = saturate(dot(N, V)), nh = saturate(dot(N, H)), a = pow2(max(material.roughness, .045)), b = pow2(max(.18, material.roughness * .58));
+        float shine = mix(V_GGX_SmithCorrelated(a, down, nv) * D_GGX(a, nh), V_GGX_SmithCorrelated(b, down, nv) * D_GGX(b, nh), .35);
+        reflectedLight.directSpecular += down * directLight.color * F_Schlick(material.specularColorBlended, material.specularF90, saturate(dot(V, H))) * shine * .8;
         return;
       }
       if (hair > .5) {
@@ -320,11 +324,13 @@ export const rich = {
         reflectedLight.directSpecular += wrapped * directLight.color * (s1 * .035 + s2 * .3 * material.diffuseColor) * (.55 + tilt * .9);
         return;
       }
-      RE_Direct_Physical(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
+      if (dot(N, L) > 0.0) RE_Direct_Physical(directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
       // loose fibres catch the light along the edges of cloth
       float edge = pow(1.0 - saturate(dot(N, V)), 3.5);
       reflectedLight.directDiffuse += fuzz * edge * saturate((dot(N, L) + .4) / 1.4) * directLight.color * (material.diffuseColor * .5 + .025);
     }
+    // light reaches a little further round than halfway, see the .38, .3 and .4 above
+    #define FACES(l) (max(dot(geometryNormal, l), dot(soft, l)) > -.4)
     #undef RE_Direct
     #define RE_Direct RE_Direct_Fighter`,
 
@@ -333,9 +339,9 @@ export const rich = {
     // two lights behind the fighter, one to each side, that only this fighter gets
     IncidentLight extra; extra.visible = true;
     extra.direction = normalize(vec3(-.86, .38, -.36)); extra.color = rimLeft * shut;
-    RE_Direct(extra, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
+    if (FACES(extra.direction)) RE_Direct(extra, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
     extra.direction = normalize(vec3(.86, .38, -.36)); extra.color = rimRight * shut;
-    RE_Direct(extra, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
+    if (FACES(extra.direction)) RE_Direct(extra, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight);
     // a fighter keeps more of their own colour than the scenery does, however strongly the place is lit
     reflectedLight.indirectDiffuse = mix(reflectedLight.indirectDiffuse, grey(reflectedLight.indirectDiffuse / max(diffuseColor.rgb, vec3(.02))) * diffuseColor.rgb, .6);
     // the wet front of an eye always catches some light from where the viewer is, or it looks dead

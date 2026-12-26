@@ -62,6 +62,8 @@ import {
   type Palette,
   type Pt,
   type Grapple,
+  widen,
+  type Box,
 } from './rig.ts';
 import { GRAB, HURL, LIFT, SMASH, type Fighter, type Sim } from './sim.ts';
 import { share, skin } from './touch.ts';
@@ -1607,6 +1609,22 @@ export class FighterView {
     c.restore();
   }
 
+  /** Where that will be, at most. */
+  trailBox(): Box | null {
+    const last = this.trail.slice(-6),
+      at = last.slice(last.map(({ on }) => on).lastIndexOf(false) + 1);
+    if (at.length < 2) return null;
+    const box: Box = [1e9, 1e9, -1e9, -1e9];
+    at.forEach(({ a, b }, i) => {
+      const x = (a.x + b.x) / 2,
+        y = (a.y + b.y) / 2,
+        // the arc between two of them goes round outside of both
+        q = at[Math.max(0, i - 1)],
+        off = 20 + Math.hypot(x - (q.a.x + q.b.x) / 2, y - (q.a.y + q.b.y) / 2);
+      widen(box, x, y, off);
+    });
+    return box;
+  }
   drawTrail(c: C2) {
     c.save();
     c.globalCompositeOperation = 'lighter';

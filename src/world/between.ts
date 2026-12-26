@@ -304,8 +304,7 @@ export class Between {
       for (const [start, count] of parts) {
         for (let i = start; i < start + count; i += 3) {
           // what is hidden has all of its corners in the middle of the world
-          const by =
-            (was[i] || was[i + 1]) && (now[i] || now[i + 1]) && far(was, i, now, i) < TORN ? k : 1;
+          const by = (was[i] || was[i + 1]) && (now[i] || now[i + 1]) && far(was, i, now, i) < TORN ? k : 1;
           for (let n = i; n < i + 3; n++) out[n] = was[n] + (now[n] - was[n]) * by;
         }
         list.addUpdateRange(start, count);

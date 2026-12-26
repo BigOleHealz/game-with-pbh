@@ -5,6 +5,8 @@ import {
   Color,
   CustomBlending,
   DataTexture,
+  DataUtils,
+  HalfFloatType,
   LinearFilter,
   LinearMipmapLinearFilter,
   Matrix4,
@@ -364,10 +366,49 @@ export const NOISE = /* glsl */ `
   float h2(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
   float n2(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y); }`;
 
+/** Cells along each side before `n2` repeats, and how many there are on the near side of 0. */
+const CELLS = 512;
+/** `h2` for whole numbers, as a graphics card works it out, and for the three cells next to each. */
+const cells = () => {
+  const { fround } = Math,
+    n = CELLS,
+    one = new Float32Array(n * n),
+    fract = (v: number) => fround(v - Math.floor(v)),
+    data = new Uint16Array(n * n * 4);
+  for (let y = 0; y < n; y++)
+    for (let x = 0; x < n; x++) {
+      // the far half stands for the numbers below 0
+      const a = fract(fround((x < n / 2 ? x : x - n) * fround(123.34))),
+        b = fract(fround((y < n / 2 ? y : y - n) * fround(456.21))),
+        by = fround(fround(a * fround(a + fround(45.32))) + fround(b * fround(b + fround(45.32))));
+      one[y * n + x] = fract(fround(fround(a + by) * fround(b + by)));
+    }
+  for (let y = 0, i = 0; y < n; y++)
+    for (let x = 0; x < n; x++)
+      for (const [r, d] of [
+        [0, 0],
+        [1, 0],
+        [0, 1],
+        [1, 1],
+      ])
+        data[i++] = DataUtils.toHalfFloat(one[((y + d) % n) * n + ((x + r) % n)]);
+  const t = new DataTexture(data, n, n, RGBAFormat, HalfFloatType);
+  t.needsUpdate = true;
+  return t;
+};
+/** The same as NOISE with a table to look it up in, for whatever covers much of the picture. It needs `known` among its
+ *  uniforms. */
+export const known = { cellPic: { value: cells() } };
+export const KNOWN = /* glsl */ `
+  uniform highp sampler2D cellPic;
+  float h2(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
+  float n2(vec2 p){ vec2 i=floor(p),f=p-i; f=f*f*(3.-2.*f); vec4 c=texelFetch(cellPic,ivec2(i)&${CELLS - 1},0); return mix(mix(c.x,c.y,f.x),mix(c.z,c.w,f.x),f.y); }`;
+
 /** The lake itself. */
 export function waterMaterial(s: Shared) {
   return new ShaderMaterial({
     uniforms: {
+      ...known,
       time: s.time,
       spill: s.spill,
       mirrorPic: s.mirror,
@@ -384,7 +425,7 @@ export function waterMaterial(s: Shared) {
     fragmentShader: /* glsl */ `
       uniform sampler2D mirrorPic; uniform float time, spill, fogDensity; uniform vec3 fogColor;
       varying vec4 vMirror; varying vec3 vAt; varying float vFar;
-      ${NOISE}
+      ${KNOWN}
       float wave(vec2 p) { return n2(p * vec2(.007, .018) + time * vec2(.12, .35)) * .65 + n2(p * vec2(.019, .05) - time * vec2(.2, .5)) * .35; }
       void main() {
         vec2 p = vAt.xz; float a = wave(p), e = 9.;
@@ -442,13 +483,13 @@ export function domeMaterial(s: Shared) {
 export function shaftMaterial(s: Shared, from: Value<Vector3>, color: string, strength: number, count = 13) {
   return new ShaderMaterial({
     ...see(true),
-    uniforms: { time: s.time, from, tint: { value: new Color(color).multiplyScalar(strength) } },
+    uniforms: { ...known, time: s.time, from, tint: { value: new Color(color).multiplyScalar(strength) } },
     vertexShader: /* glsl */ `
       uniform vec3 from; varying vec4 vHere, vFrom; varying vec2 vUv;
       void main() { vUv = uv; mat4 m = projectionMatrix * viewMatrix; vFrom = m * vec4(from, 1.); vHere = m * modelMatrix * vec4(position, 1.); gl_Position = vHere; }`,
     fragmentShader: /* glsl */ `
       uniform float time; uniform vec3 tint; varying vec4 vHere, vFrom; varying vec2 vUv;
-      ${NOISE}
+      ${KNOWN}
       void main() {
         vec2 d = (vHere.xy / vHere.w - vFrom.xy / vFrom.w) * vec2(1.78, 1.); float r = length(d); vec2 way = d / max(r, .001); // not its angle, which has a seam
         float ray = n2(way * ${count.toFixed(1)} + time * .35) * .6 + n2(way * ${(count * 2.7).toFixed(1)} + 9. - time * .5) * .4;
@@ -463,13 +504,13 @@ export function shaftMaterial(s: Shared, from: Value<Vector3>, color: string, st
 export function mistMaterial(s: Shared, color: string, amount: number) {
   return new ShaderMaterial({
     ...see(false),
-    uniforms: { time: s.time, tint: { value: new Color(color) }, amount: { value: amount } },
+    uniforms: { ...known, time: s.time, tint: { value: new Color(color) }, amount: { value: amount } },
     vertexShader: /* glsl */ `
       varying vec2 vUv; varying vec3 vAt;
       void main() { vUv = uv; vec4 w = modelMatrix * vec4(position, 1.); vAt = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: /* glsl */ `
       uniform float time, amount; uniform vec3 tint; varying vec2 vUv; varying vec3 vAt;
-      ${NOISE}
+      ${KNOWN}
       void main() {
         vec2 p = vAt.xy * vec2(.0016, .005) + vec2(time * .05 + vAt.z, -time * .02);
         float d = n2(p * 1.5) * .6 + n2(p * 4.) * .4;
@@ -540,7 +581,7 @@ export function haloMaterial(color: string, power: number) {
 export function fireMaterial(s: Shared) {
   return new ShaderMaterial({
     ...see(true),
-    uniforms: { time: s.time },
+    uniforms: { ...known, time: s.time },
     vertexShader: /* glsl */ `
       varying vec2 vUv; varying float vId;
       void main() {
@@ -551,7 +592,7 @@ export function fireMaterial(s: Shared) {
       }`,
     fragmentShader: /* glsl */ `
       uniform float time; varying vec2 vUv; varying float vId;
-      ${NOISE}
+      ${KNOWN}
       void main() {
         vec2 p = vec2(vUv.x * 2. - 1., vUv.y); float t = time * 1.9 + vId * 9.;
         float n = n2(vec2(p.x * 2.4 + vId, p.y * 3. - t * 1.7)) * .62 + n2(vec2(p.x * 6., p.y * 6.5 - t * 3.1)) * .38;

@@ -16,6 +16,7 @@ import { aimed, dozing, loop, palm, roped, type Prop, type Show } from './ultima
 import { piglet } from './piglet.ts';
 import { solids } from './trips.ts';
 import type { Placed } from './world/props.ts';
+import { widen, type Box } from './rig.ts';
 import { arena, ending, ladder, pauseMenu, results, select, title, versus } from './screens.ts';
 import { practice } from './trainingView.ts';
 
@@ -169,17 +170,28 @@ export function arrange(game: Game) {
     r = reel(s),
     on = staged(game, r),
     seen = order.filter((i) => !s.f[i].hidden);
-  world.front.paint(cam, (c) => {
-    shown.begin(c);
-    if (game.xray) return;
-    for (const i of seen) game.views[i].drawTrail(c);
-    for (const [cut, p] of on) {
-      c.save();
-      cut.draw?.(c, p);
-      c.restore();
+  // what a scene draws can be anywhere
+  const box: Box = [1e9, 1e9, -1e9, -1e9];
+  for (const b of [fx.bitsBox(), ...seen.map((i) => game.views[i].trailBox())])
+    if (b) {
+      widen(box, b[0], b[1]);
+      widen(box, b[2], b[3]);
     }
-    fx.drawBits(c);
-  });
+  world.front.paint(
+    cam,
+    (c) => {
+      shown.begin(c);
+      if (game.xray) return;
+      for (const i of seen) game.views[i].drawTrail(c);
+      for (const [cut, p] of on) {
+        c.save();
+        cut.draw?.(c, p);
+        c.restore();
+      }
+      fx.drawBits(c);
+    },
+    on.some(([cut]) => cut.draw) ? null : box,
+  );
   world.set([
     ...lasso(game),
     ...bats(game),

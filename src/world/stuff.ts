@@ -15,7 +15,7 @@ import {
   type Texture,
 } from 'three';
 import { REAL } from '../post.ts';
-import { MELT, melting, NOISE, rand, SCENERY, type Shared } from './materials.ts';
+import { MELT, melting, KNOWN, known, rand, SCENERY, type Shared } from './materials.ts';
 
 /** `wood` has its grain along y, `plank` along x. `lacquer` and `beam` are the same with paint that flakes off.
  *  `cloth` is coarse, for ropes and rags, and `linen` is woven. */
@@ -356,6 +356,7 @@ export function stuff(
   if (m instanceof MeshStandardMaterial) s.scenery.push(m);
   m.onBeforeCompile = (q) => {
     Object.assign(q.uniforms, {
+      ...known,
       detail: detailMap(),
       time: s.time,
       spill: s.spill,
@@ -395,7 +396,7 @@ export function stuff(
         const vec4 LOOK[${STUFF.length}] = ${table(0)};
         const vec4 UNDER[${STUFF.length}] = ${table(1)};
         const vec4 DEEP[${STUFF.length}] = ${table(2)};
-        ${NOISE}
+        ${KNOWN}
         #ifdef MELTS
           uniform float reach;
           ${MELT}
