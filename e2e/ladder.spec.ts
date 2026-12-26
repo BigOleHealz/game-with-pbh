@@ -22,6 +22,9 @@ test('climb the ladder with a loss on the way, beat the boss, and see the ending
   const foes = await run(page, (w) => w.g.run.foes), skills: number[] = [];
   for (let at = 0; at < foes.length; at++) {
     await run(page, (w) => { w.key('Enter'); w.step(5); });
+    // only the boss makes an entrance, and that can be skipped like any other
+    expect(await run(page, (w) => w.g.screen === 'versus' && [w.g.bill.late, ...w.g.sim.f.map((f: any) => !f.hidden)])).toEqual(at === foes.length - 1 && [true, false, true]);
+    if (at === foes.length - 1) await run(page, (w) => { w.step(20); w.key('Enter'); w.step(5); });
     expect(await run(page, (w) => [w.g.screen, w.g.mode, ...w.g.sim.f.map((f: any) => f.ch)])).toEqual(['fight', '1p', 'vesna', foes[at]]);
     skills.push(await run(page, (w) => w.g.ais[1].skill));
     if (at === 1) {

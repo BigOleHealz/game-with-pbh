@@ -9,7 +9,7 @@ import { atTop, clock, foe } from './ladder.ts';
 import type { Game } from './main.ts';
 import { ACTION_NAMES, arenaCells, bindable, grid, items, type Pick } from './menus.ts';
 import { CHARS, type CharId } from './moves.ts';
-import { active, shotAt, SHOTS } from './posing.ts';
+import { active, shotOf } from './posing.ts';
 import { settings, type Attack } from './settings.ts';
 import { STAGES } from './stages.ts';
 import { VOICES } from './voices.ts';
@@ -269,15 +269,14 @@ export function arena(game: Game, h: C2) {
 
 /** Before the first round: a name beside each fighter as they come up. The camera does the rest. */
 export function versus(game: Game, h: C2) {
-  const { n, cast } = game.bill!,
-    i = shotAt(n);
+  const { cast } = game.bill!,
+    { shot: i, t } = shotOf(game.bill!);
   if (i === 2) return;
-  const t = n - SHOTS[i],
-    C = CHARS[cast[i]],
+  const C = CHARS[cast[i]],
     side = i ? -1 : 1,
     // it shoots in, and then drifts
     k = Math.min(1, t / 9) ** 0.5,
-    x = 640 + side * (300 + (1 - k) * 520 - t * 0.25),
+    x = 640 + side * (322 + (1 - k) * 520 - t * 0.16),
     g = h.createLinearGradient(i ? 760 : 520, 0, i ? 0 : W, 0);
   g.addColorStop(0, 'rgba(5,0,14,0)');
   g.addColorStop(1, 'rgba(5,0,14,.7)');
@@ -442,7 +441,7 @@ export function ending(game: Game, h: C2) {
 export const PRIZE_AT = [64, 88, 112];
 /** The prizes, as tags for a toe: each player's on their own side, and a guest's wherever there is room. */
 function prizes(game: Game, h: C2) {
-  const { pt } = game.sim;
+  const pt = game.tally;
   game.prizes.forEach((p, i) => {
     const side = i % 2,
       k = Math.min(1, Math.max(0, (pt - PRIZE_AT[i] + 5) / 5));
@@ -501,20 +500,21 @@ const SIDE = 334;
 export function results(game: Game, h: C2) {
   const s = game.sim,
     w = s.f[s.winner],
+    pt = game.tally,
     k = menuKeys(game);
   h.save();
-  h.globalAlpha = Math.min(1, s.pt / 20);
+  h.globalAlpha = Math.min(1, pt / 20);
   const g = h.createLinearGradient(0, 0, 760, 0);
   g.addColorStop(0, 'rgba(5,0,14,.82)');
   g.addColorStop(0.55, 'rgba(5,0,14,.6)');
   g.addColorStop(1, 'rgba(5,0,14,0)');
   h.fillStyle = g;
   h.fillRect(0, 0, 760, H);
-  drip(h, `${CHARS[w.ch].name} FEASTS`, SIDE, 108, 84, s.pt, undefined, 560);
+  drip(h, `${CHARS[w.ch].name} FEASTS`, SIDE, 108, 84, pt, undefined, 560);
   if (w.hp >= 100) text(h, 'UNTOUCHED', SIDE, 172, 42, '#ffec3d', { al: 'center' });
   prizes(game, h);
   // the choices show up once they work
-  h.globalAlpha = Math.max(0, Math.min(1, (s.pt - 40) / 10));
+  h.globalAlpha = Math.max(0, Math.min(1, (pt - (game.encore ? 4 : 40)) / 10));
   list(game, h, 646 - items(game).length * 52, 52, 40, SIDE);
   hints(h, [
     [k.move, 'CHOOSE'],

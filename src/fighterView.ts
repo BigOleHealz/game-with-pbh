@@ -326,17 +326,8 @@ export class FighterView {
     const ult = this.act(f, s),
       beats = ult?.mine ? ult.act.poses : ult?.act.foe,
       beat = beats?.find(([until]) => ult!.n < until) ?? (s.phase === 'end' ? beats?.at(-1) : undefined);
-    const away =
-      ult?.mine && ult.act.sheathe?.find(([from, , out = Infinity]) => ult.n >= from && ult.n < out);
-    if (away) {
-      const [from, home, out = Infinity] = away;
-      this.sheathed = {
-        // most of it at once, and the last of it slowly
-        by: 1 - (1 - clamp((ult.n - from) / (home - from))) ** 1.5,
-        // back on the hilt in time to draw it
-        hand: Math.max(1 - clamp((ult.n - home - 8) / 14), clamp((ult.n - out + 14) / 10)),
-      };
-    }
+    if (ult?.mine) this.sheathe(ult.act.sheathe, ult.n);
+    else if (this.show?.turn) this.sheathe(this.show.turn.sheathe, this.show.t);
     if (ult?.mine) this.guise = ult.act.faces?.find(([until]) => ult.n < until)?.[1];
     else if (ult)
       this.guise = this.spent
@@ -607,6 +598,18 @@ export class FighterView {
           0.4,
         ];
   }
+  /** Where the sword is on tick n of a scene that puts it away. */
+  private sheathe(times: Act['sheathe'], n: number) {
+    const away = times?.find(([from, , out = Infinity]) => n >= from && n < out);
+    if (!away) return;
+    const [from, home, out = Infinity] = away;
+    this.sheathed = {
+      // most of it at once, and the last of it slowly
+      by: 1 - (1 - clamp((n - from) / (home - from))) ** 1.5,
+      // back on the hilt in time to draw it
+      hand: Math.max(1 - clamp((n - home - 8) / 14), clamp((n - out + 14) / 10)),
+    };
+  }
   /** Idling, gloating or beaten: what this fighter does with the time. */
   private perform(f: Fighter, s: Sim): [Pose, number] | null {
     const { breath, fidget, win, again, loss } = this.look.acting,
@@ -617,10 +620,18 @@ export class FighterView {
         const by = Math.sin(this.lungs) * 0.8,
           p = beat[1].map((v, i) => v + breath.by[i] * by);
         // eased into so slowly, the rhythm of a winner would hardly show if it weren't a big one
-        return [f.st === 'dead' ? p : this.alive(p, f.st === 'win' ? 1.6 : 0.5), beat[2]];
+        if (f.st === 'dead' || Math.abs(p[10]) > 60) return [p, beat[2]];
+        return [this.alive(p, f.st === 'win' && !this.show?.turn ? 1.6 : 0.5), beat[2]];
       };
     if (this.show) {
-      const { act, t } = this.show;
+      const { act, t, turn } = this.show;
+      if (turn) {
+        const beat = turn.beats.find(([until]) => t < until) ?? turn.beats.at(-1)!,
+          [until, p, rate, extra] = beat;
+        if (p) return go([until, p, rate, extra]);
+        this.extra = extra;
+        return null;
+      }
       return act === 'gloat' ? go(looped(win, t, again)) : act === 'taunt' ? go(beatOf(fidget, t)) : null;
     }
     if (f.st === 'dead') return go(beatOf(loss, f.t) ?? loss[loss.length - 1]);

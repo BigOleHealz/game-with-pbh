@@ -48,7 +48,7 @@ test('a fight against the CPU starts from the title screen and plays to the end 
     screens.push(g.screen);
     tap('Enter'); // FIGHT
     screens.push(g.screen);
-    for (let n = 0; n < 250 && g.screen === 'versus'; n++) { g.frame(1000 / 60 + 0.01); if (n % 60 === 0) show(); }
+    for (let n = 0; n < 500 && g.screen === 'versus'; n++) { g.frame(1000 / 60 + 0.01); if (n % 60 === 0) show(); }
     screens.push(g.screen);
     const mode = g.mode;
     for (let n = 0; n < 1000 && g.sim.phase === 'intro'; n++) g.tick();

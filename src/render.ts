@@ -9,6 +9,9 @@ import { shown } from './shown.ts';
 import { running, shotOf } from './world/shots.ts';
 import { reel, type Reel } from './cinema.ts';
 import { endingOf } from './endings.ts';
+import { ENTRANCES } from './entrances.ts';
+import { site } from './onstage.ts';
+import { HOME, shotOf as entering } from './posing.ts';
 import { aimed, dozing, loop, palm, roped, type Prop, type Show } from './ultimates/show.ts';
 import { piglet } from './piglet.ts';
 import { solids } from './trips.ts';
@@ -107,6 +110,16 @@ function snores(game: Game): Placed[] {
   ];
 }
 
+/** What whoever is coming on, or celebrating, has brought along. */
+function onstage({ screen, bill, views, encore, sim }: Game): Placed[] {
+  if (screen === 'fight' && encore)
+    return encore.turn.set?.(encore.n, site(views[sim.winner], encore.home, encore.dir)) ?? [];
+  if (screen !== 'versus') return [];
+  const { shot, t } = entering(bill!);
+  if (shot === 2) return [];
+  return ENTRANCES[bill!.cast[shot]].set?.(t, site(views[shot], shot ? HOME : -HOME, shot ? -1 : 1)) ?? [];
+}
+
 /** The killing under way, as its props need to know it. */
 function scene({ sim: s, views, t, p }: Game, { who, part, n }: Reel): Prop {
   return {
@@ -175,6 +188,7 @@ export function render(game: Game) {
     ...runners(game),
     ...on.flatMap(([cut, p]) => cut.set?.(p) ?? []),
     ...(game.screen === 'ending' ? endingOf(s.f[0].ch).set(game.tale.n) : []),
+    ...onstage(game),
     ...game.antics.placed,
   ]);
   const lit = world.shots.update(s.proj, game.views, game.t, s.arena.def.half);
@@ -196,7 +210,7 @@ export function render(game: Game) {
   if (game.screen === 'fight') {
     game.hud.draw(h, s, game.t, game.practicing);
     if (game.practicing && !game.paused) practice(game, h);
-    if (s.phase === 'end') results(game, h);
+    if (s.phase === 'end' && game.tally >= 0) results(game, h);
     if (game.paused) pauseMenu(game, h);
   } else if (game.screen === 'title') title(game, h);
   else if (game.screen === 'arena') arena(game, h);

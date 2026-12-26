@@ -119,21 +119,25 @@ test('each fighter is introduced alone before the first round, and any player ca
     w.plug(0); w.plug(1); w.tap(0, 0); w.tap(1, 0); w.tap(0, 0); w.tap(1, 0); w.tap(0, 0);
   });
   expect(await see()).toEqual(['versus', true, false]);
-  await run(page, (w) => w.step(90));
+  // however long each of them takes
+  const until = (was: unknown[]) =>
+    run(page, `(w) => { for (let n = 0; n < 200 && w.g.sim.f.map((f) => !f.hidden).join() === '${was}'; n++) w.step(); }` as never);
+  await until([true, false]);
+  await run(page, (w) => w.step(60));
   expect(await see()).toEqual(['versus', false, true]);
-  await run(page, (w) => w.step(90));
+  await until([false, true]);
   expect(await see()).toEqual(['versus', true, true]);
   // left alone, it goes on to the fight, from its very start and with the camera where it left off
-  const x = await run(page, (w) => { while (w.g.bill.n < 231) w.step(); return w.g.cam.z; });
-  const [zoom, ...rest] = await run(page, (w) => { w.step(); return [w.g.cam.z, w.g.screen, w.g.mode, w.g.sim.phase, w.g.sim.round]; });
+  const x = await run(page, (w) => { let z = 0; while (w.g.screen === 'versus') { z = w.g.cam.z; w.step(); } return z; });
+  const [zoom, ...rest] = await run(page, (w) => { return [w.g.cam.z, w.g.screen, w.g.mode, w.g.sim.phase, w.g.sim.round]; });
   expect(rest).toEqual(['fight', '2p', 'intro', 1]);
   expect(Math.abs(zoom - x)).toBeLessThan(0.05);
   // the second time, player 2 is in a hurry
-  await run(page, (w) => { w.g.present('gozan', 'folly', '2p', 'lake'); w.tap(1, 0); });
+  await run(page, (w) => { w.g.present('vesna', 'folly', '2p', 'lake'); w.tap(1, 0); });
   expect(await see()).toEqual(['versus', true, false]);
   await run(page, (w) => { w.step(20); w.tap(1, 0); });
   expect(await see()).toEqual(['fight', true, true]);
-  expect(await run(page, (w) => [...w.g.sim.f.map((f: any) => f.ch), ...w.g.views.map((v: any) => v.show)])).toEqual(['gozan', 'folly', undefined, undefined]);
+  expect(await run(page, (w) => [...w.g.sim.f.map((f: any) => f.ch), ...w.g.views.map((v: any) => v.show)])).toEqual(['vesna', 'folly', undefined, undefined]);
 });
 
 test('pause resumes, shows moves and settings, restarts and quits, by controller', async ({ page }) => {
