@@ -66,6 +66,8 @@ const LAST_BLOW: Angle[] = [
 
 /** What flies off things at the carnival. */
 const SPLINTERS = ['#d9a35a', '#fff1d0', '#8a4a20', '#b81a24'],
+  /** And in the operating theatre. */
+  SPARKS = ['#fff', '#d8fff6', '#6fe0ff'],
   CONFETTI = ['#ffd98a', '#ff5a8a', '#4ad8c0', '#ffffff', '#ff9a30'];
 
 /** Ticks for which each arena is up while nobody knows which it will be. */
@@ -836,6 +838,30 @@ export class Game {
             fx.sparks(e.x, e.y - 60, -1, 30, SPLINTERS);
             snd.gore();
             snd.whack();
+          } else if (e.kind === 'tank') {
+            for (const s of [1, -1])
+              fx.sparks(e.x, Math.min(e.y, -30) - 30, s, 44, ['#fff', '#ffd36a', '#ff7a1f']);
+            fx.ring(e.x, Math.min(e.y, -30), 300, '#d8fff6');
+            this.wave(e.x, e.y - 50, 1.4);
+            snd.boom();
+            snd.play([
+              ['clang', 1, 0, 0.7],
+              ['flame', 0.9, 0.03],
+            ]);
+          } else if (e.kind === 'jar') {
+            // somebody was in there
+            fx.butcher(e.x, e.y, 1);
+            for (const s of [1, -1]) {
+              fx.gore.spill(e.x, e.y - 60, s, 4, 1.1, ['eye', 'brain', 'eye', 'strip']);
+              fx.sparks(e.x, e.y - 60, s, 34, ['#fff', '#d8fff6', '#b8d84a']);
+            }
+            fx.splash(e.x, 30, 1.4);
+            snd.play([
+              ['shatter', 0.8, 0, 1.3],
+              ['clink', 1],
+              ['splat', 0.9, 0.03],
+              ['gush', 0.6, 0.06],
+            ]);
           } else {
             if (e.kind !== 'gate') fx.rubble(e.x, e.y, 14);
             snd.crash();
@@ -906,6 +932,35 @@ export class Game {
           if (e.x < 0) snd.pop();
           break;
         }
+        if (e.kind === 'paddles') {
+          if (e.st === 'warn') {
+            snd.charge(due, 0.7);
+            break;
+          }
+          for (const s of [1, -1]) fx.sparks(e.x - s * 250, -24, s, 40, SPARKS);
+          fx.ring(e.x - 250, -10, 150, '#6fe0ff');
+          fx.ring(e.x + 250, -10, 150, '#6fe0ff');
+          fx.gore.jolt(e.x, 300, 14);
+          this.cam.shake = Math.max(this.cam.shake, 12);
+          this.flash(0.22, [0.5, 0.9, 1]);
+          this.shock(e.x, 0.5);
+          snd.zap();
+          break;
+        }
+        if (e.kind === 'syringe') {
+          if (e.st === 'warn') {
+            snd.poise('syringe', due);
+            break;
+          }
+          for (const s of [1, -1]) fx.sparks(e.x, -14, s, 34, ['#fff', '#b8ff4a', '#4ad84a']);
+          fx.ring(e.x, -10, 210, '#b8ff4a');
+          fx.gore.jolt(e.x, 280, 15);
+          this.cam.shake = Math.max(this.cam.shake, 16);
+          this.wave(e.x, -30, 1.2);
+          this.shock(e.x, 0.6);
+          snd.inject();
+          break;
+        }
         if (e.kind === 'mallet') {
           if (e.st === 'warn') {
             snd.poise('mallet', due);
@@ -937,7 +992,8 @@ export class Game {
         fx.blood(x, e.y, -e.dir, 34, 0.8, 1.8);
         if (this.stage.def.wall === 'steel') {
           fx.sparks(x, e.y, -e.dir, 46, ['#fff', '#9ff3ff', '#ffe14a']);
-          snd.chop();
+          if (this.stage.def.backdrop === 'theatre') snd.crash();
+          else snd.chop();
         } else if (this.stage.def.wall === 'wood') {
           fx.sparks(x, e.y, -e.dir, 40, SPLINTERS);
           fx.sparks(x, e.y, -e.dir, 24, CONFETTI);

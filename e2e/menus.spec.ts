@@ -95,7 +95,7 @@ test('a random arena shows all of them in turn', async ({ page }) => {
     w.g.draw();
     return [w.g.arena, [...all].sort()];
   });
-  expect(seen).toEqual(['random', ['abattoir', 'carnival', 'lake']]);
+  expect(seen).toEqual(['random', ['abattoir', 'carnival', 'lake', 'theatre']]);
 });
 
 test('each line of an ending has its own shot, also when it is skipped to', async ({ page }) => {

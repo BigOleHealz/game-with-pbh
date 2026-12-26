@@ -9,6 +9,7 @@ import { lake } from './lake.ts';
 import type { PostState } from './post.ts';
 import type { Sim } from './sim.ts';
 import type { BackdropId } from './stages.ts';
+import { theatre } from './theatre.ts';
 import type { Shared } from './world/materials.ts';
 
 /** Something that stands in the arena. World units: y up, z towards the viewer, floor at 0, fight line at z = 0. */
@@ -71,4 +72,4 @@ export interface Backdrop {
   finisher?: (s: Shared) => Prop<Feast>;
 }
 
-export const BACKDROPS: Record<BackdropId, Backdrop> = { lake, abattoir, carnival };
+export const BACKDROPS: Record<BackdropId, Backdrop> = { lake, abattoir, carnival, theatre };

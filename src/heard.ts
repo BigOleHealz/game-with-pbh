@@ -495,6 +495,28 @@ export const BULKS: Record<string, { land: Layer[]; crack: Layer[] }> = {
       ['wood', 0.7, 0, 0.9],
     ],
   },
+  tank: {
+    land: [
+      ['clang', 0.9, 0, 0.62],
+      ['thud', 0.7],
+      ['knock', 0.5, 0.03, 0.6],
+    ],
+    crack: [
+      ['clang', 0.6, 0, 0.8],
+      ['squirt', 0.4, 0.03, 0.7],
+    ],
+  },
+  jar: {
+    land: [
+      ['clink', 0.9, 0, 0.6],
+      ['squish', 0.6, 0.02],
+      ['thud', 0.6],
+    ],
+    crack: [
+      ['clink', 0.9, 0, 0.75],
+      ['squish', 0.3],
+    ],
+  },
   rock: {
     land: [
       ['shatter', 0.6],

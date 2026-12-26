@@ -561,6 +561,25 @@ export class Sound {
       ['springs', 0.5, 0.05],
     ]);
   }
+  /** Two plates the size of a table, with everything that was in them. */
+  zap() {
+    this.play([
+      ['sub', 0.9],
+      ['smack', 0.9],
+      ['flame', 0.5],
+      ['clang', 0.4, 0.01],
+    ]);
+    this.hiss('bandpass', 5200, 900, 2, 0.5, 0.32, this.ctx?.currentTime ?? 0);
+    this.tone('sawtooth', [120, 58], 0.2, 0.34, this.ctx?.currentTime ?? 0);
+  }
+  /** A needle as long as an arm, and what comes out of it. */
+  inject() {
+    this.play([
+      ['stab', 1],
+      ['clang', 0.6, 0.01],
+      ['squirt', 0.9, 0.05],
+    ]);
+  }
   /** The stands like that. */
   crowd() {
     this.play([['crowd', 0.35]]);
@@ -680,7 +699,7 @@ export class Sound {
     if (this.ctx && this.on) this.air.update(this.ctx, this.sfx, this.noise, at, k, (l) => this.play(l));
   }
   /** Something with a mallet or a blade on the end of it, `seconds` before it comes down. */
-  poise(kind: 'mallet' | 'cleaver' | 'maw', seconds: number) {
+  poise(kind: 'mallet' | 'cleaver' | 'maw' | 'syringe', seconds: number) {
     const last = seconds - PEAK.heave / 60;
     if (kind === 'maw')
       this.play([
@@ -694,6 +713,12 @@ export class Sound {
         ['drag', 0.3],
         ['slide', 0.6, last - 0.1, 0.6],
         ['heave', 0.7, last, 0.9],
+      ]);
+    else if (kind === 'syringe')
+      this.play([
+        ['slide', 0.6],
+        ['squirt', 0.35, seconds * 0.45, 1.2],
+        ['heave', 0.75, last, 1.1],
       ]);
     // twice for practice
     else

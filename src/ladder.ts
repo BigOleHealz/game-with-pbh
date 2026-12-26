@@ -65,7 +65,7 @@ export function climb(
 
 export const foe = (r: Run) => r.foes[r.at];
 export const atTop = (r: Run) => r.at === r.foes.length - 1;
-const WAY: StageId[] = ['lake', 'abattoir', 'carnival'];
+const WAY: StageId[] = ['lake', 'carnival', 'theatre'];
 /** Hog Heaven belongs to the boss. The way there passes through everywhere. */
 export const arenaOf = (r: Run): StageId => (atTop(r) ? 'abattoir' : WAY[r.at % WAY.length]);
 

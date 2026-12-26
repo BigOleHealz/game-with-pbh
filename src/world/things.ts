@@ -21,6 +21,7 @@ import { bellShape, BRONZE, jawShape, STONE, tailShape } from './oddments.ts';
 import { rod, turned } from './relics.ts';
 import { merge, shade } from './shapes.ts';
 import { stuff } from './stuff.ts';
+import { scalpel } from './surgery.ts';
 
 /** What all of them have in common: a body that turns about its middle, comes up out of the floor when it is due
  *  back, and glows from its cracks once it is damaged. */
@@ -92,9 +93,10 @@ function bell(s: Shared): Prop<StageObject> {
   };
 }
 
-function pole(s: Shared): Prop<StageObject> {
+/** Something long that stands with its point in the floor, and flies with it in front. */
+function spear(s: Shared, id: string, shape: () => BufferGeometry, down = false): Prop<StageObject> {
   const { object, turn, add, pose } = base(s);
-  add(s.once('pole', () => part('pole')));
+  add(s.once(id, shape));
   turn.add(shade(s.once('poleShade', () => rod(8, 8, 246, 'wood', '#6e4a30', 0, 6))));
   let lean = 0;
   return {
@@ -103,7 +105,7 @@ function pole(s: Shared): Prop<StageObject> {
       // planted in the floor where it belongs, and flat anywhere else
       const planted = o.by === null && o.on === null && o.hot === null && o.x === o.spec.x && !o.vx,
         flat = -o.face * (Math.PI / 2);
-      pose(o, t, planted ? 122 : 12);
+      pose(o, t, planted ? (down ? 108 : 122) : 12);
       const aim =
         o.on !== null
           ? flat - o.face * 0.16
@@ -111,13 +113,20 @@ function pole(s: Shared): Prop<StageObject> {
             ? flat - o.vy * 0.02 * o.face
             : flat;
       if (o.age < GROW) lean = 0;
-      lean = planted ? (o.spec.x > 0 ? -0.07 : 0.07) : ease(lean, aim, 0.45);
+      // one that stands on its point is turned over as it is pulled out
+      if (down && !planted && Math.abs(lean) > 2.5) lean = -o.face * Math.PI;
+      lean = planted ? (o.spec.x > 0 ? -0.07 : 0.07) + (down ? Math.PI : 0) : ease(lean, aim, 0.45);
       turn.rotation.z = lean;
       // in at the front, out at the back
       if (o.on !== null) turn.position.x = o.face * 18 + Math.sin(t * 0.13) * 1.5;
     },
   };
 }
+
+const pole = (s: Shared) => spear(s, 'pole', () => part('pole'));
+/** As long as they are tall. In the hand, its blade is in front. */
+const blade = (s: Shared) =>
+  spear(s, 'bigScalpel', () => scalpel(130, 1.16, 0.4).translate(0, -128, 0).rotateZ(Math.PI), true);
 
 function lantern(s: Shared): Prop<StageObject> {
   const { object, turn, add, pose } = base(s),
@@ -233,7 +242,14 @@ function fish(s: Shared): Prop<StageObject> {
 }
 
 /** One for each of THINGS. */
-export const LOOKS: Record<ThingId, (s: Shared) => Prop<StageObject>> = { bell, pole, lantern, head, fish };
+export const LOOKS: Record<ThingId, (s: Shared) => Prop<StageObject>> = {
+  bell,
+  pole,
+  scalpel: blade,
+  lantern,
+  head,
+  fish,
+};
 
 /** Fires on the floor, all in one draw call. */
 const MOST = 3,

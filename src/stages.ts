@@ -1,6 +1,7 @@
 // What each arena is, as plain data: no DOM, no rendering. Its art is in backdrops.ts, its rules in arena.ts.
 import { grab } from './finishers/carnival.ts';
 import { feast } from './finishers/lake.ts';
+import { operate } from './finishers/theatre.ts';
 import type { Finisher, Kind } from './moves.ts';
 import type { TrackId } from './music.ts';
 import { pair } from './things.ts';
@@ -77,7 +78,7 @@ export interface HazardSpec {
   kb: number;
 }
 
-export type BackdropId = 'lake' | 'abattoir' | 'carnival';
+export type BackdropId = 'lake' | 'abattoir' | 'carnival' | 'theatre';
 
 export interface StageDef {
   name: string;
@@ -378,6 +379,72 @@ export const STAGES = {
     ],
     // out of the claw machine
     finisher: grab,
+  },
+  theatre: {
+    name: 'MALPRACTICE',
+    backdrop: 'theatre',
+    half: 940,
+    splash: ['#c8fff0', '#ff8a9a', '#a01028'],
+    wall: 'steel',
+    music: 'theatre',
+    objects: [
+      // gas under pressure, which burns
+      ...[-700, 700].map((x) => ({
+        kind: 'tank',
+        x,
+        half: 48,
+        height: 150,
+        hp: 2,
+        back: 800,
+        fire: 120,
+        lift: { dmg: 19, slam: 23, speed: 21, kb: 18 },
+      })),
+      // somebody who has been kept
+      ...[-430, 430].map((x) => ({
+        kind: 'jar',
+        x,
+        half: 50,
+        height: 132,
+        hp: 1,
+        back: 950,
+        lift: { dmg: 25, slam: 29, speed: 17, kb: 16 },
+      })),
+      ...pair('scalpel', 565),
+    ],
+    hazards: [
+      // a current from one paddle to the other. It is low, so it can be jumped
+      {
+        kind: 'paddles',
+        x: 0,
+        half: 240,
+        height: 44,
+        first: 620,
+        warn: 100,
+        on: 18,
+        rest: 882,
+        dmg: 11,
+        gore: 3,
+        hit: 'blunt',
+        up: 18,
+        kb: 4,
+      },
+      {
+        kind: 'syringe',
+        half: 92,
+        height: 900,
+        first: 1120,
+        warn: 90,
+        on: 18,
+        rest: 892,
+        dmg: 14,
+        gore: 7,
+        hit: 'slash',
+        up: 14,
+        kb: 9,
+      },
+    ],
+    // the loser goes under the knife
+    finisher: operate,
   },
 } satisfies Record<string, StageDef>;
 export type StageId = keyof typeof STAGES;
