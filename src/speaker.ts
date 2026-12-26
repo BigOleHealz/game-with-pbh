@@ -21,7 +21,17 @@ import {
 } from './voices.ts';
 
 /** Cries with little breath behind them, which would drown in the noise around them. */
-const FAINT = new Set<Cry>(['choke', 'gurgle', 'whimper', 'muffled', 'gasp', 'plea']);
+const FAINT = new Set<Cry>([
+  'choke',
+  'gurgle',
+  'whimper',
+  'muffled',
+  'gasp',
+  'plea',
+  'effort',
+  'burp',
+  'laugh',
+]);
 /** Cries that sound the same out of any throat, so a woman can borrow a man's. */
 const ANYONE = new Set<Cry>(['choke', 'gurgle', 'muffled', 'burp']);
 
