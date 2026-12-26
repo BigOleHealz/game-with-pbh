@@ -22,7 +22,7 @@ import { ramp } from './finishers/kit.ts';
 import type { Pt } from './rig.ts';
 import { NOISE, painted, rand as r, see, v3, type Shared } from './world/materials.ts';
 import { tusk } from './world/relics.ts';
-import { stuff } from './world/stuff.ts';
+import { detailMap, stuff } from './world/stuff.ts';
 
 /** Bloodshot, with a burning iris. It looks along +z. */
 export const eyeball = (s: Shared) =>
@@ -102,43 +102,58 @@ export function jaws(s: Shared) {
     DEEP = 78,
     open = { value: 0 },
     heat = { value: 0 };
+  const ACROSS = WIDE * 1.3,
+    ALONG = DEEP * 1.45,
+    /** How far q is from the opening, under 0 inside it. The edge wanders a little, as skin does. */
+    EDGE = /* glsl */ `
+      uniform float time, open;
+      float edge(vec2 q) { return abs(q.y + (n2(q * 3. + time * .3) - .5) * .09) - open * .74 * sqrt(max(0., 1. - q.x * q.x * 1.45)); }`;
   const lips = new Mesh(
-    new PlaneGeometry(2, 2, 84, 56).rotateX(-Math.PI / 2).scale(WIDE * 1.3, 1, DEEP * 1.45),
+    new PlaneGeometry(2, 2, 96, 72).rotateX(-Math.PI / 2).scale(ACROSS, 1, ALONG),
     new ShaderMaterial({
       ...see(false),
-      uniforms: { time: s.time, open, heat },
-      // the lips stand up out of the floor, thickest where they part, and swell with every breath
+      uniforms: { time: s.time, open, heat, detail: detailMap() },
+      // The lips stand up out of the floor, thickest where they part, and swell with every breath. Folds of skin run
+      // away from the opening.
       vertexShader: /* glsl */ `
-        uniform float time, open; varying vec2 q; varying vec3 vAt; ${NOISE}
+        varying vec2 q; varying vec3 vAt, vN; ${NOISE} ${EDGE}
+        float tall(vec2 q) {
+          float e = edge(q), r = length(q), roll = smoothstep(-.05, .13, e) * smoothstep(.66, .12, e) * smoothstep(1., .66, r);
+          float fold = sin(q.x * 25. + sin(q.x * 7.) * 1.6 + (e - .2) * 5. * q.x);
+          return roll * (21. + 4. * sin(time * 1.7 + q.x * 3.) + 7. * n2(q * vec2(4., 3.) + 2.) + 2.6 * fold * smoothstep(.02, .3, e));
+        }
         void main() {
-          q = uv * 2. - 1.; float r = length(q), w = n2(q * 5. + time * .4) - .5;
-          float e = abs(q.y + w * .07) - open * .74 * sqrt(max(0., 1. - q.x * q.x * 1.45));
-          float lip = smoothstep(-.03, .07, e) * smoothstep(.62, .1, e) * smoothstep(1., .72, r);
-          vec3 p = position; p.y += lip * (17. + 5. * sin(time * 1.7 + q.x * 3.) + 9. * n2(q * vec2(7., 5.) + 2.));
-          vec4 at = modelMatrix * vec4(p, 1.); vAt = at.xyz; gl_Position = projectionMatrix * viewMatrix * at;
+          q = vec2(uv.x, 1. - uv.y) * 2. - 1.;
+          float h = tall(q), d = .02;
+          vN = vec3((h - tall(q + vec2(d, 0.))) / (d * ${ACROSS.toFixed(1)}), 1., (h - tall(q + vec2(0., d))) / (d * ${ALONG.toFixed(1)}));
+          vec4 at = modelMatrix * vec4(position + vec3(0., h, 0.), 1.); vAt = at.xyz; gl_Position = projectionMatrix * viewMatrix * at;
         }`,
       fragmentShader: /* glsl */ `
-        uniform float time, open, heat; varying vec2 q; varying vec3 vAt; ${NOISE}
+        uniform float heat; uniform highp sampler2DArray detail; varying vec2 q; varying vec3 vAt, vN; ${NOISE} ${EDGE}
         void main() {
-          float r = length(q), w = n2(q * 5. + time * .4) - .5;
-          float gap = open * .74 * sqrt(max(0., 1. - q.x * q.x * 1.45)), e = abs(q.y + w * .07) - gap;
-          // creases run out from the opening, with veins and pimples between them
-          vec2 c1 = vec2(q.x * 21. + w * 2.5, e * 5. + w);
-          float crease = n2(c1) * .6 + n2(c1 * vec2(2.3, 3.) + 5.) * .4, pimple = n2(q * 34.), vein = smoothstep(.07, .0, abs(n2(q * vec2(9., 13.) + 7.) - .5));
-          float relief = (crease * 4. + pimple * 1.6) * smoothstep(2.4, .6, length(fwidth(q)) * 200.);
-          vec3 dx = dFdx(vAt), dy = dFdy(vAt), n = normalize(cross(dx, dy)); n *= sign(n.y + 1e-4);
-          vec3 r1 = cross(dy, n), r2 = cross(n, dx); float det = dot(dx, r1);
-          n = normalize(abs(det) * n - sign(det) * (dFdx(relief) * r1 + dFdy(relief) * r2));
+          float r = length(q), e = edge(q), w = n2(q * 5. + time * .4) - .5;
+          // raw muscle by the opening, creased hide further out
+          float raw = smoothstep(.26, .04, e);
+          vec2 along = vec2(vAt.x, vAt.z - vAt.y * sign(vN.z) * 1.2); // so that nothing is stretched where the lips are steep
+          vec4 hide = texture(detail, vec3(along / 62., 4.)), meat = texture(detail, vec3(along * vec2(1., .7) / 120., 5.)), big = texture(detail, vec3(along / 230., 4.));
+          vec2 lean = mix((hide.xy - .5) * 1.1, (meat.xy - .5) * .45, raw) + (big.xy - .5) * .5;
+          float high = mix(hide.z, meat.z, raw);
+          vec3 n = normalize(vN), side = normalize(vec3(n.y, -n.x, 0.)); n = normalize(n + side * lean.x + cross(side, n) * lean.y);
           vec3 v = normalize(cameraPosition - vAt), l1 = normalize(vec3(-.42, .62, .7)), l2 = normalize(vec3(-.26, .7, -.6));
-          vec3 skin = mix(vec3(.07, .004, .01), vec3(.25, .03, .035), crease) * (1. - vein * .5) * mix(1.25, .5, smoothstep(.1, .5, e));
-          vec3 flesh = skin * (.25 + vec3(1., .85, .78) * max(0., dot(n, l1)) * 1.5 + vec3(1., .3, .4) * max(0., dot(n, l2)) * 1.3);
-          flesh += vec3(1., .85, .8) * pow(max(0., dot(n, normalize(l1 + v))), 60.) * .55 + vec3(1., .4, .5) * pow(max(0., dot(n, normalize(l2 + v))), 34.) * .7;
-          flesh += vec3(.5, .03, .02) * heat * smoothstep(.3, .0, e) * .5; // the glow shines through
+          vec3 skin = mix(vec3(.06, .011, .016), vec3(.125, .012, .016), raw) * mix(.3, 1.5, high) * mix(.7, 1.25, big.w);
+          skin = mix(skin, vec3(.05, .0, .004), smoothstep(.52, .7, n2(q * vec2(7., 4.) + 11.)) * .6); // where blood has dried
+          // light wraps around flesh, and what comes through it is red
+          float a1 = dot(n, l1), a2 = dot(n, l2);
+          vec3 flesh = skin * (.3 + vec3(1., .86, .78) * max(0., a1) * 1.7 + vec3(1., .3, .4) * max(0., a2) * 1.2 + vec3(.5, .04, .03) * smoothstep(-.5, .3, a1) * raw);
+          float slick = mix(.14, .11, raw) * mix(.35, 1., high);
+          flesh += slick * (vec3(1., .88, .82) * pow(max(0., dot(n, normalize(l1 + v))), 70.) + vec3(1., .4, .5) * pow(max(0., dot(n, normalize(l2 + v))), 40.) * .8);
+          flesh *= mix(.35, 1., smoothstep(-.02, .1, e)) * mix(1., .55, smoothstep(.72, .95, r));
+          flesh += vec3(.5, .03, .02) * heat * smoothstep(.3, .0, e) * .4; // the glow shines through
           // down the throat: rings of muscle, lit from far below
           float d = clamp(-e * 2.4, 0., 1.), ring = sin(length(q * vec2(1., 1.5)) * 26. + time * 9. + w * 5.);
           vec3 throat = mix(vec3(.05, .0, .012), vec3(.9, .07, .03), heat * smoothstep(.1, 1., ring) * (.25 + d)) + vec3(1.5, .35, .06) * heat * d * d * .7;
-          vec3 c = mix(flesh, throat, smoothstep(.02, -.03, e));
-          float a = smoothstep(.98, .8, r + w * .25);
+          vec3 c = mix(flesh, throat, smoothstep(.0, -.04, e));
+          float a = smoothstep(.98, .74, r + w * .25 + (.5 - high) * .12);
           c += vec3(1.8, .12, .1) * heat * heat * smoothstep(.1, .0, abs(r - .86)) * .7;
           gl_FragColor = vec4(c * a, a);
         }`,
