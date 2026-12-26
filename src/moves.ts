@@ -228,7 +228,7 @@ export type Encore = 'second' | 'secret';
 /** One thing that happens during a finisher. Frames count from its start, and `to` is included. */
 export type Beat =
   | { do: 'close'; from?: number; to: number; gap: number; room?: number } // slide in, or back, to stand `gap` away, and `room` from the walls
-  | { do: 'blink'; at: number; past: number } // teleport `past` beyond the victim
+  | { do: 'blink'; at: number; past: number; back?: boolean } // teleport `past` beyond the victim, and maybe turn round
   | { do: 'hit'; at: number; y: number; gore: number; kind: Kind }
   | { do: 'cut'; from: number; to: number; every: number } // slashes all over the victim
   | { do: 'lift'; from: number; to: number; over: number; height: number; turn: number } // hoist overhead
@@ -241,6 +241,8 @@ export interface Finisher {
   name: string;
   /** How close the camera gets. */
   zoom: number;
+  /** Room it needs behind and in front of the killer, as for an Ultra. Without it, it happens right where they stand. */
+  room?: [behind: number, ahead: number];
   beats: Beat[];
   /** The victim comes apart, and the action stops for `stop` frames. */
   kill: { at: number; style: DiceStyle; stop: number };

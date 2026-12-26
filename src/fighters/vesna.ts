@@ -255,12 +255,14 @@ export const vesna: CharDef = {
   endings,
   finisher: {
     name: 'THOUSAND PETALS',
+    room: [170, 330],
     zoom: 1.24,
     beats: [
       { do: 'blink', at: 46, past: 210 },
       { do: 'cut', from: 56, to: 108, every: 4 },
+      { do: 'blink', at: 236, past: 158, back: true },
     ],
     kill: { at: 132, style: 'petals', stop: 10 },
-    end: 290,
+    end: 340,
   },
 };

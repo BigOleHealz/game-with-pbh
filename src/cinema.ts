@@ -164,8 +164,11 @@ export function reel(s: Sim): Reel | null {
   const who = s.winner as 0 | 1,
     { ch } = s.f[who],
     { ultra } = LOOKS[ch],
-    kept = s.phase === 'end' && s.spoils && !!ultra.keeps;
-  if (s.phase === 'end' && !s.ending && !kept) return null;
+    kept = s.phase === 'end' && s.spoils && !!ultra.keeps,
+    { first } = cutsOf(ch),
+    // the loser is in pieces, and that wasn't the arena or an ultimate
+    after = s.phase === 'end' && !s.ending && !s.fed && !s.spoils && s.f[who ? 0 : 1].hidden && !!first.keeps;
+  if (s.phase === 'end' && !s.ending && !kept && !after) return null;
   if (s.fatal || kept) {
     return {
       who,
@@ -186,7 +189,7 @@ export function reel(s: Sim): Reel | null {
     };
   }
   const own = s.arena.def.finisher;
-  let cut = cutsOf(ch).first;
+  let cut: Cut = first;
   if (s.fed && own) {
     cut = FEASTS[s.arena.def.backdrop] ??
       directed.get(own) ?? {
@@ -197,5 +200,5 @@ export function reel(s: Sim): Reel | null {
       };
     directed.set(own, cut);
   }
-  return { who, cut, act: cut.act, n: s.pt, part: 'finale' };
+  return { who, cut, act: cut.act, n: after ? CHARS[ch].finisher.end + s.pt : s.pt, part: 'finale' };
 }

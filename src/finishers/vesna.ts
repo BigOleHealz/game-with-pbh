@@ -6,6 +6,7 @@ import { between, build, flurry, LIMP, type Cut, snaps } from '../ultimates/show
 import type { Layer } from '../audio.ts';
 import type { PropId } from '../world/props.ts';
 import type { Cuts } from './index.ts';
+import { Bouquet, RIM, STEMS } from './bouquet.ts';
 import { erupt, give, guts, organ, ramp, severed, thump, times, type Attacks } from './kit.ts';
 
 const STAB = 22,
@@ -642,19 +643,41 @@ const omakase = (A: Attacks): Cut => ({
   },
 });
 
+/** When the vase comes, when each stem goes into it, when she puts one of them right, and how wrong that was. */
+const VASE = 170,
+  STEM = (i: number) => (i < 5 ? 186 + i * 8 : 228),
+  NUDGE = 270,
+  OFF = 0.42;
+let bouquet: Bouquet | null = null;
+const vigil: Pose = [2, 16, -22, 14, 40, 74, -10, -8, 10, 0, 0, 236],
+  study: Pose = [10, 14, 16, 128, -10, 60, -12, -14, 14, -2, 0, 236],
+  tweak: Pose = [24, 4, 82, 96, -20, 20, -30, -40, 36, -6, 0, 236];
+
 export const cuts: Cuts = (A) => ({
   first: {
     dye: [0.6, 0.7, 1],
     wash: 0.4,
     kal: 0.6,
+    keeps: true,
     act: {
-      poses: [],
+      // nothing to see here, until everything is in the vase
+      poses: [
+        [46, A.fsp.wind, 0.5],
+        [104, A.fsp.hit, 0.8],
+        [180, sheathe, 0.12],
+        [236, vigil, 0.1],
+        [NUDGE - 6, study, 0.16],
+        [NUDGE + 16, tweak, 0.25],
+        [NUDGE + 34, study, 0.14],
+        [400, bow, 0.09],
+      ],
       // she hardly notices
       faces: [
         [52, 'cool'],
         [90, 'strain'],
-        [176, 'cool'],
-        [340, 'smug'],
+        [NUDGE - 6, 'cool'],
+        [NUDGE + 16, 'strain'],
+        [400, 'smug'],
       ],
       // over so soon that they feel for a wound, find none, and are pleased with themselves
       foe: [
@@ -673,7 +696,7 @@ export const cuts: Cuts = (A) => ({
       // it comes out for one stroke, and goes back for the other
       sheathe: [
         [4, 26, 45],
-        [104, 132, 176],
+        [104, 132],
       ],
       shots: [
         { at: 0, zoom: 1.5, orbit: 0.4, on: 0, h: 200, to: { zoom: 2.1, orbit: 0.2 } },
@@ -702,16 +725,43 @@ export const cuts: Cuts = (A) => ({
           ease: 0.5,
           to: { zoom: 3.8 },
         },
-        { at: 131, zoom: 1.05, orbit: 0.1, on: 0.6, h: 210, cut: true, ease: 0.3 },
+        { at: 131, zoom: 1.15, orbit: 0.1, on: 0.8, h: 230, cut: true, ease: 0.3 },
+        // up they go
         {
-          at: 214,
-          zoom: 1.5,
-          orbit: 0.35,
-          on: 0,
-          h: 230,
-          rise: -110,
+          at: 150,
+          zoom: 0.95,
+          orbit: -0.2,
+          on: 0.9,
+          h: 300,
+          rise: -120,
           cut: true,
-          to: { orbit: 0.05, zoom: 1.7 },
+          ease: 0.4,
+          to: { orbit: 0.15 },
+        },
+        { at: VASE - 5, zoom: 2, orbit: 0.25, on: 1, h: 80, cut: true, ease: 0.4, to: { zoom: 2.15 } },
+        {
+          at: STEM(0) - 6,
+          zoom: 1.05,
+          orbit: -0.1,
+          on: 0.9,
+          h: 250,
+          cut: true,
+          ease: 0.4,
+          to: { zoom: 1.35, h: 210 },
+        },
+        { at: STEM(3) - 5, zoom: 1.6, orbit: 0.4, on: 1, h: 190, cut: true, ease: 0.4, to: { orbit: 0.15 } },
+        { at: 236, zoom: 1.35, orbit: -0.2, on: 0.7, h: 200, cut: true, ease: 0.4, to: { zoom: 1.5 } },
+        { at: NUDGE - 8, zoom: 2.4, orbit: 0.2, on: 0.75, h: 185, cut: true, ease: 0.4, to: { zoom: 2.6 } },
+        {
+          at: NUDGE + 22,
+          zoom: 1.75,
+          orbit: 0.35,
+          on: 0.9,
+          h: 190,
+          rise: -70,
+          cut: true,
+          ease: 0.4,
+          to: { orbit: -0.05, zoom: 1.45 },
         },
       ],
       cues: [
@@ -743,8 +793,84 @@ export const cuts: Cuts = (A) => ({
               ['splat', 1, 0.08],
             ]),
         ],
-        [190, (q) => q.snd.play([['drip', 0.5]])],
+        ...times(
+          Array.from({ length: 206 }, (_, i) => 133 + i),
+          (q, i) => {
+            if (!i) bouquet = Bouquet.of(q.fx.gore.pieces, q.foe.j.hip.x);
+            bouquet?.pose(133 + i, 148, STEM, OFF * (1 - ramp(133 + i, NUDGE, NUDGE + 3)));
+          },
+        ),
+        [
+          148,
+          (q) => (
+            q.snd.play([
+              ['whoosh', 1],
+              ['rip', 0.8],
+            ]),
+            q.fx.petals(q.gut.x, -200, 60)
+          ),
+        ],
+        [
+          VASE,
+          (q) => {
+            q.blow(
+              'stone',
+              0.4,
+              [
+                ['clink', 1],
+                ['thud', 0.9],
+                ['drag', 0.4, 0.03],
+              ],
+              { x: q.gut.x, y: -10 },
+            );
+            thump(q, q.gut.x, 0.3);
+          },
+        ],
+        ...times(
+          Array.from({ length: STEMS }, (_, i) => STEM(i)),
+          (q, i) => {
+            const at = { x: q.gut.x, y: -RIM };
+            q.blow(
+              'flesh',
+              0.3 + i * 0.06,
+              [
+                ['whoosh', 0.4],
+                [i % 2 ? 'squish' : 'splat', 0.9],
+                [i % 2 ? 'clink' : 'crunch', 0.6, 0.01],
+                ['slurp', 0.3 + i * 0.08, 0.05],
+              ],
+              at,
+            );
+            for (const s of [1, -1]) q.fx.blood(at.x, at.y, s, 12, 0.8, 1.5);
+            q.fx.gore.spill(at.x, at.y, i % 2 ? 1 : -1, 1, 0.7, ['strip', 'eye', 'meat', 'liver']);
+            if (i === STEMS - 1) q.fx.petals(at.x, -300, 80);
+          },
+        ),
+        [237, (q) => q.snd.play([['whoosh', 0.5]])],
+        // no. A little to the left
+        [
+          NUDGE,
+          (q) =>
+            q.blow(
+              'bone',
+              0.3,
+              [
+                ['crack', 1],
+                ['squish', 0.7, 0.02],
+              ],
+              { x: q.gut.x + q.dir * 70, y: -160 },
+            ),
+        ],
+        [NUDGE + 30, (q) => (q.snd.ching(), q.fx.petals(q.gut.x, -300, 60))],
+        [NUDGE + 36, (q) => q.snd.play([['drip', 0.5]])],
       ],
+    },
+    set({ n }) {
+      if (n < VASE - 8 || !bouquet) return [];
+      // it comes down out of nowhere, and rocks
+      const up = (1 - ramp(n, VASE - 8, VASE)) * 700,
+        rock = n < VASE ? 0 : Math.sin((n - VASE) * 0.7) * 0.1 * Math.exp(-(n - VASE) * 0.12);
+      return [{ id: 'vase', x: bouquet.x, y: -up, z: 10, rz: rock }];
     },
   },
   second: unravelled,

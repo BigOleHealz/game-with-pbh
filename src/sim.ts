@@ -308,6 +308,8 @@ export const PARRY = { window: 6, lock: 20, own: 6, foe: 16, meter: 5 };
 export const ROLL = { speed: 9.5, free: 21, end: 27 };
 /** Ticks on the floor, and then to get up in place. */
 const RISE = { lie: 26, up: 20 };
+/** Frames it takes to get away from a wall before a finisher. */
+const MAKE_ROOM = 12;
 /** How close the winner has to be to start a finisher. */
 const FINISH_RANGE = 230;
 /** Ticks that the second button of a pair may come after the first. */
@@ -1088,7 +1090,8 @@ export class Sim {
     for (const q of this.arena.objects) if (q.on !== null) this.arena.shatter(q, this.ev);
     o.vx = f.vx = 0;
     o.face = f.face === 1 ? -1 : 1;
-    if (this.ending) this.stake(f, o, CHARS[f.ch].endings[this.ending].room);
+    const { room } = this.finale;
+    if (room) this.stake(f, o, room);
     else this.mark = { x: o.x, dir: f.face, from: [f.x, o.x, o.y] };
     this.ev.push({ e: 'finisherStart', who: f.id });
   }
@@ -2125,7 +2128,9 @@ export class Sim {
       return;
     }
     if ('own' in finale) return;
-    const { beats, kill, end } = finale;
+    const { beats, kill, end, room } = finale;
+    // away from the wall, both of them at once
+    if (room && t <= MAKE_ROOM) for (const f of [w, v]) f.x += (this.mark.x - this.mark.from[1]) / MAKE_ROOM;
     for (const b of beats) this.beat(b, t, w, v);
     if (t === kill.at) {
       this.ev.push({ e: 'dice', vic: v.id, style: kill.style });
@@ -2161,6 +2166,7 @@ export class Sim {
         const x1 = v.x + w.face * b.past;
         this.ev.push({ e: 'blink', x0: w.x, x1, y: -150 });
         w.x = x1;
+        if (b.back) w.face = w.face === 1 ? -1 : 1;
         this.hitstop = 5;
         break;
       }
