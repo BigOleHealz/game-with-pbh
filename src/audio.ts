@@ -689,6 +689,32 @@ export class Sound {
       s.stop(end + 0.05);
     }
   }
+  /** The whistle of something enormous on its way down, louder and lower until it lands. */
+  plunge(seconds: number) {
+    const c = this.ctx;
+    if (!c || !this.on) return;
+    const t = c.currentTime,
+      end = t + seconds,
+      g = c.createGain(),
+      whistle = c.createOscillator(),
+      wobble = c.createOscillator(),
+      depth = c.createGain();
+    g.gain.setValueAtTime(0.03, t);
+    g.gain.exponentialRampToValueAtTime(0.3, end - 0.03);
+    g.gain.linearRampToValueAtTime(0, end);
+    g.connect(this.sfx);
+    whistle.type = 'triangle';
+    whistle.frequency.setValueAtTime(1500, t);
+    whistle.frequency.exponentialRampToValueAtTime(420, end);
+    wobble.frequency.value = 11;
+    depth.gain.value = 22;
+    wobble.connect(depth).connect(whistle.frequency);
+    whistle.connect(g);
+    for (const s of [whistle, wobble]) {
+      s.start(t);
+      s.stop(end + 0.02);
+    }
+  }
   /** The world stops while somebody draws on everything they have, and does it their way. */
   omen(ch: CharId) {
     this.charge(OMEN / 60 + 0.05, 0.7);

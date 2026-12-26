@@ -119,6 +119,13 @@ export class World {
       powerPreference: 'high-performance',
     });
     screen.gl = this.gl;
+    // a graphics card can lose everything it has been given, as when a laptop wakes up. three.js hands most of it over
+    // again, but what the card had drawn for itself is gone
+    canvas.addEventListener('webglcontextrestored', () => {
+      this.around.clear();
+      this.within.clear();
+      if (this.stage) this.setStage(this.stage);
+    });
     this.gl.setPixelRatio(1);
     this.gl.setClearColor(0, 0);
     // near to far, whatever things are made of: the scenery costs more to light than to switch to

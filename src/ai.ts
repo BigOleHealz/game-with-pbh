@@ -596,7 +596,7 @@ export class AI {
     if (met < m.s || met >= m.s + m.a - 1 || rock.y + (rock.vy + met * 0.4) * met > m.box[1] + m.box[3])
       return;
     this.weighed.add(rock);
-    if (s.rnd() < (this.level?.trick ?? this.skill) * 0.6) return mv;
+    if (s.rnd() < (this.level?.trick ?? this.skill) * 0.25) return mv;
   }
   /** How near the one who threw it has to be. From further away, their next shot would arrive before this move is over. */
   private gets(f: Fighter, o: Fighter, mv: SpecialId): number {

@@ -6,7 +6,7 @@ import { BULKS, HEARD } from './heard.ts';
 import { Awards, type Award } from './awards.ts';
 import { BACKDROPS, type Scenery } from './backdrops.ts';
 import { Camera, H, W, type Aim } from './camera.ts';
-import { FighterView, PARTING } from './fighterView.ts';
+import { FighterView, PARTING, STRAIGHT } from './fighterView.ts';
 import { STUFF, duckFor } from './blow.ts';
 import { frame, reel, victor, type Reel } from './cinema.ts';
 import { endingOf, LINES_AT, OVER } from './endings.ts';
@@ -427,6 +427,10 @@ export class Game {
         fx.lens.length = 0;
         this.views.forEach((v) => {
           v.bloody *= 0.6;
+          // an ultimate that killed them may have taken their head and eaten the rest. For the next round they are whole
+          Object.assign(v.warp, STRAIGHT);
+          v.spent = v.hollow = false;
+          v.gnawed = null;
         });
         // whoever had their guts hanging out still does
         for (const i of [0, 1] as const) if (this.views[i].wounds.belly) this.gut(i);
@@ -1056,6 +1060,7 @@ export class Game {
       left = m.s - f.t;
     // lying down or sticking a chin out moves no air
     if (m.rest || m.parry) due.heavy = false;
+    if (m.drop && f.t === 14) this.snd.plunge(left / 60);
     if (left > swingOf(due.heavy).lead) return;
     this.swings[who] = null;
     if (!m.rest && !m.parry) this.snd.swing(due.heavy, left, f.ch, due.mv);

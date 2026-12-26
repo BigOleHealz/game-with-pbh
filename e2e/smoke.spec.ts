@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { run, setup } from './drive.ts';
 
 /*
  * Without a graphics card a frame can take seconds to draw, so the fight is not played in real time:
@@ -81,4 +82,40 @@ test('a fight against the CPU starts from the title screen and plays to the end 
 
   expect(result).toMatchObject({ screens: ['title', 'select', 'arena', 'versus', 'fight'], mode: '1p', landed: true, phase: 'end' });
   expect(errors).toEqual([]);
+});
+
+test('the picture is as bright as before once the graphics card has been reset', async ({ page }) => {
+  await setup(page);
+  await run(page, (w) => {
+    w.g.begin('dusty', 'ace', '2p', 'theatre');
+    w.g.inputs = () => [w.noInput(), w.noInput()];
+    while (w.g.sim.phase !== 'fight') w.step();
+  });
+  const bright = () =>
+    run(page, (w) => {
+      const c = document.createElement('canvas'), x = c.getContext('2d')!;
+      c.width = 64;
+      c.height = 36;
+      // the exposure and the lamps settle over a few frames
+      for (let i = 0; i < 5; i++) w.g.draw();
+      x.drawImage(document.getElementById('gl') as HTMLCanvasElement, 0, 0, 64, 36);
+      const { data } = x.getImageData(0, 0, 64, 36);
+      return data.reduce((sum: number, v: number, i: number) => sum + (i % 4 < 3 ? v : 0), 0) / (64 * 36 * 3);
+    });
+  const before = await bright();
+  await page.evaluate(async () => {
+    const canvas = document.getElementById('gl')!,
+      lost = (window as any).g.world.gl.getContext().getExtension('WEBGL_lose_context'),
+      when = (name: string) => new Promise((done) => canvas.addEventListener(name, done, { once: true })),
+      gone = when('webglcontextlost');
+    lost.loseContext();
+    await gone;
+    // it can't be given back while the page is still being told
+    await new Promise((done) => setTimeout(done, 50));
+    const back = when('webglcontextrestored');
+    lost.restoreContext();
+    await back;
+  });
+  expect(before).toBeGreaterThan(20);
+  expect(Math.abs((await bright()) / before - 1)).toBeLessThan(0.03);
 });

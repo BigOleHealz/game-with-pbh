@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { run, setup } from './drive.ts';
+import { coarse, run, setup } from './drive.ts';
 
 test('wounds stay for the whole match and heal for the next one', async ({ page }) => {
   const errors: string[] = [];
@@ -40,4 +40,32 @@ test('wounds stay for the whole match and heal for the next one', async ({ page 
   expect(r.sudden.lost).toBe(r.hurt.lost);
   expect(r.fresh).toEqual(none);
   expect(errors).toEqual([]);
+});
+
+test('a head lost to an ultimate is back for the next round', async ({ page }) => {
+  await setup(page);
+  await coarse(page);
+  const heads = await run(page, (w) => {
+    const g = w.g;
+    g.begin('ace', 'dusty', '2p', 'lake');
+    g.inputs = () => [w.noInput(), w.noInput()];
+    while (g.sim.phase !== 'fight') w.step();
+    const [ace, dusty] = g.sim.f;
+    dusty.x = ace.x + 110;
+    dusty.hp = 2;
+    ace.meter = 100;
+    g.inputs = () => [{ ...w.noInput(), press: 'su' }, w.noInput()];
+    w.step();
+    g.inputs = () => [w.noInput(), w.noInput()];
+    let least = 1;
+    for (let n = 0; n < 3000 && g.sim.round < 2; n++) {
+      w.step();
+      // the scene bends and cuts them as it is drawn
+      if (g.sim.fatal && n % 10 === 0) g.draw();
+      least = Math.min(least, g.views[1].warp.head);
+    }
+    w.step(5);
+    return { round: g.sim.round, least, next: g.views[1].warp.head };
+  });
+  expect(heads).toEqual({ round: 2, least: 0, next: 1 });
 });
