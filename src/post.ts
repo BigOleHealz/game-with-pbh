@@ -45,7 +45,7 @@ void main(){
 const COMP = `
 precision highp float; in vec2 uv; out vec4 o;
 uniform sampler2D scene, prev, sky; uniform highp sampler2D speed, reach;
-uniform float time, trip, kal, cine, wash, blur; uniform vec3 dye; uniform vec2 lime; uniform vec4 wave[4];
+uniform float time, trip, kal, cine, wash, blur, melt; uniform vec3 dye; uniform vec2 lime; uniform vec4 wave[4];
 const float A=16./9.;
 vec3 srgb(vec3 c){ return pow(max(c,0.),vec3(1./2.2)); }
 mat2 rot(float a){ float c=cos(a),s=sin(a); return mat2(c,-s,s,c); }
@@ -82,6 +82,8 @@ void main(){
   float fa=.05*trip; vec2 pu=(rot(.006*trip*sin(time*.7))*(uv-.5))*(1.-.018*trip)+.5;
   vec3 pv=hue(texture(prev,pu).rgb,.22*trip);
   col=mix(col,max(col,pv*.975),clamp(trip*1.05-.12,0.,.88)*(1.-s.a*.97)); col=mix(col,pv,fa*far);
+  // the picture before this one runs off, some of it quicker than the rest
+  if(melt>.01){ float x=uv.x*9., run=.5+.25*sin(x*1.7+2.)+.25*sin(x*4.3+x*x*.21); col=mix(col,texture(prev,uv+vec2(0.,.008+.05*run*run)).rgb,min(.94,melt*(.9+.45*run))); }
   o=vec4(col,s.a); // the last step looks for REAL
 }`;
 
@@ -136,6 +138,8 @@ export interface PostState {
   lines: number;
   focus: [number, number];
   dark: number;
+  /** How much is left of the picture before a cut to another place, from 1 to 0. */
+  melt: number;
   waves: [number, number, number, number][];
   /** What has hit the glass, and what runs down it between two rounds. */
   lens: readonly Lens[];
