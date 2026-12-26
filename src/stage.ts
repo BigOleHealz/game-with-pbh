@@ -103,7 +103,7 @@ export class Stage {
       const z = o.by !== null || o.y < 0 ? 45 : -75;
       if (o.on !== null) {
         // in the chest or on the head of whoever has it, wherever that is, and leaning with them
-        const { look, j } = views[o.on],
+        const { j } = views[o.on],
           { chest, hip, head } = j,
           at =
             o.spec.lift!.stick!.on === 'head'
@@ -111,8 +111,7 @@ export class Stage {
               : { x: chest.x + (hip.x - chest.x) * 0.4, y: chest.y + (hip.y - chest.y) * 0.4 };
         q.object.visible = !sim.f[o.on].hidden;
         q.object.rotation.z = Math.atan2(chest.x - head.x, chest.y - head.y);
-        // through a model, but in front of a drawing, which would hide all of it
-        q.object.position.set(at.x, Math.max(14, -at.y), look.actor ? 0 : 24);
+        q.object.position.set(at.x, Math.max(14, -at.y), 0);
       } else {
         const { lean, up } = this.rock[i];
         spring(lean, 0, 0.2, 0.84);

@@ -184,15 +184,15 @@ TypeScript, Vite and three.js, and nearly everything is generated in code: art, 
 | `src/awards.ts` | The silly prizes on the results screen: what is counted, and what it takes to win one |
 | `src/cinema.ts` | The camera during a killing: which shot is on, how it moves, and what is left on show afterwards |
 | `src/looks/` | Each fighter's colours, poses, and the way they carry themselves |
-| `src/fighterView.ts`, `src/rig.ts`, `src/poses.ts` | What all fighters share: skeleton, cel shading, hair and cloth physics |
+| `src/fighterView.ts`, `src/rig.ts`, `src/poses.ts` | What all fighters share: skeleton, stance, and how blows bend them |
 | `src/impact.ts` | How hard each kind of hit lands: pause, shake, gore, sparks and rumble, in one table |
 | `src/fx.ts` | Blood, dismemberment, sparks |
 | `src/gore.ts`, `src/shown.ts` | Loose organs, bones, severed parts and intestines, and how they move (no drawing). `shown.ts` lists what a finisher holds up |
-| `src/world/gore3d.ts`, `src/world/organs.ts`, `src/world/flesh.ts`, `src/world/slab.ts`, `src/world/blood.ts` | How all of that looks in 3D: the shapes, the wet flesh, cut-off parts of drawn fighters, and blood in the air, in pools and on whatever it hits |
+| `src/world/gore3d.ts`, `src/world/organs.ts`, `src/world/flesh.ts`, `src/world/blood.ts` | How all of that looks in 3D: the shapes, the wet flesh, and blood in the air, in pools and on whatever it hits |
 | `src/world/cutting.ts`, `src/world/plans.ts`, `src/world/remains.ts` | Cuts a 3D fighter into solid pieces: where each kind of kill cuts, and clean, torn or crushed faces with flesh and bone. `src/world/carver.ts` does it on another thread before it is needed, `src/world/raw.ts` is what the inside looks like, and `src/world/undone.ts` is a body without a head, or crushed |
 | `src/limp.ts`, `src/world/ragdoll.ts` | How those pieces fall, bend at their joints and come to rest |
 | `src/world/skeleton.ts`, `src/world/inside.ts` | The bones of a 3D fighter, already in splinters, and the hole in the skin that shows them break |
-| `src/wounds.ts`, `src/scars.ts` | Wounds on the fighters themselves: where they were hit and how the match wears them down (no drawing), and how that looks on the 2D fighters. `src/puppet.ts` shows it on the 3D ones |
+| `src/wounds.ts` | Wounds on the fighters themselves: where they were hit and how the match wears them down (no drawing). `src/puppet.ts` shows it |
 | `src/post.ts` | Full-screen shaders: the sky, feedback trails, kaleidoscope, bloom, impact frames |
 | `src/stage.ts`, `src/backdrops.ts`, `src/lake.ts`, `src/maw.ts`, `src/abattoir.ts`, `src/carnival.ts` | Builds the current arena, the list of arena scenery, and the scenery of the blood lake, the mouth in its floor, the slaughterhouse, and the haunted carnival (its shapes are in `src/world/fairground.ts`). `src/world/shapes.ts` has the shapes they share |
 | `src/world/sculpt.ts`, `src/world/relics.ts`, `src/world/butchery.ts` | Shapes for the scenery, sculpted in code when an arena is first shown: skulls, stones, ropes and tusks, and hogs, hooks and offal |

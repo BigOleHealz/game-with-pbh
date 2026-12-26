@@ -103,24 +103,8 @@ export function guts(c: C2, pts: Place[], w = 15) {
 
 /** A severed head, held up by the hair or on the end of something, with a ragged neck. */
 export function severed(c: C2, v: FighterView, at: Place, rot: number, size = 1, face = v.face) {
-  if (v.look.actor) {
-    // the real one
-    v.headAt = shown.place(c, at, size, rot);
-    v.headFace = face;
-    return;
-  }
-  const s = v.look.headScale * size;
-  c.save();
-  c.translate(at.x, at.y);
-  c.rotate(rot);
-  c.scale(s, s);
-  // what the neck was attached to
-  c.fillStyle = '#1a0008';
-  c.fill(new Path2D('M-17,16 L17,16 L15,40 L8,33 L3,46 L-4,35 L-10,43 L-15,32 Z'));
-  c.fillStyle = '#c4122e';
-  c.fill(new Path2D('M-14,16 L14,16 L12,34 L7,29 L3,40 L-4,31 L-9,38 L-12,29 Z'));
-  v.drawHead(c, 0, 0, 1, 0, face);
-  c.restore();
+  v.headAt = shown.place(c, at, size, rot);
+  v.headFace = face;
 }
 /** Somebody who has been pressed flat, as a sheet that is somewhere else. Their hips are at `p`, in world units with y up.
  *  It is turned about its own middle first, then tipped, then turned. */
@@ -136,34 +120,6 @@ export const sheet = (
     .multiply(new Matrix4().makeRotationZ(turn.rz ?? 0)),
   bend,
 });
-/** What is left where a head was. */
-export function stump(c: C2, v: FighterView, s = 1) {
-  // 3D bodies have one of their own
-  if (v.look.actor) return;
-  const { x, y } = neck(v),
-    { chest, head } = v.j,
-    a = Math.atan2(head.y - chest.y, head.x - chest.x) + Math.PI / 2;
-  c.save();
-  c.translate(x, y);
-  c.rotate(a);
-  c.scale(s, s);
-  sinew(
-    c,
-    [
-      { x: 0, y: 14, z: 0 },
-      { x: 0, y: -5, z: 0 },
-    ],
-    34,
-  );
-  for (const [dx, z, turn] of [
-    [-9, 8, 1.3],
-    [10, 5, 1.9],
-    [1, -9, 1.6],
-  ])
-    organ(c, 'strip', { x: dx, y: -5, z }, 0.42, turn);
-  organ(c, 'vertebra', { x: 0, y: -9, z: 1 }, 0.62);
-  c.restore();
-}
 /** A backbone hanging from a point, swinging. Returns its bones from top to bottom. */
 export function backbone(c: C2, from: Pt, angle: number, n: number, sway: number, s = 1): Pt[] {
   const all: Pt[] = [];

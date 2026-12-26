@@ -140,17 +140,7 @@ export function render(game: Game) {
   const order = (active.includes(s.f[0].st) && s.f[1].st !== 'throw') || s.f[1].hidden ? [1, 0] : [0, 1],
     r = reel(s),
     on = staged(game, r),
-    star = s.ending ? undefined : game.ultimate()?.who,
-    seen = order.filter((i) => !s.f[i].hidden),
-    aura = seen.some((i) => game.views[i].aura > 0.02 && !game.views[i].look.actor);
-  world.back.paint(
-    cam,
-    aura
-      ? (c) => {
-          for (const i of seen) game.views[i].drawAura(c);
-        }
-      : null,
-  );
+    seen = order.filter((i) => !s.f[i].hidden);
   world.front.paint(cam, (c) => {
     shown.begin(c);
     if (game.xray) return;
@@ -179,15 +169,7 @@ export function render(game: Game) {
   world.render(
     cam,
     game.p,
-    // a drawing has no depth, and would be flat in front of the bones
-    seen
-      .filter((i) => !game.xray || game.views[i].peek || game.views[i].look.actor)
-      .map((i) => ({
-        i,
-        flat: s.f[i].flat && s.f[i].st === 'dead',
-        front: s.f[i].st === 'throw' || star === i,
-        behind: star !== undefined && star !== i,
-      })),
+    seen.map((i) => ({ i, flat: s.f[i].flat && s.f[i].st === 'dead' })),
     game.scale,
   );
   const h = game.hudC,

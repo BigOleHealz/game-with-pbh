@@ -193,7 +193,6 @@ export class GoreView {
   /** Which place in the batch each piece has, for as long as it exists. */
   private slots = new Map<Piece, number>();
   private free: number[] = [];
-  private shapes = new Set<NonNullable<Piece['shape']>>();
   /** Parts of 3D fighters, by the body that they came from. */
   private bodies = new Map<Remains, Set<Part>>();
   /** Whether those are drawn with all of their triangles. */
@@ -419,20 +418,8 @@ export class GoreView {
         this.free.push(slot);
         this.slots.delete(p);
       }
-    const kept = new Set<object>();
     for (const p of pieces) {
       if (p.part) continue;
-      if (p.shape) {
-        kept.add(p.shape);
-        if (!this.shapes.has(p.shape)) {
-          this.shapes.add(p.shape);
-          this.object.add(p.shape);
-        }
-        p.shape.position.set(p.x, -p.y, p.z);
-        p.shape.quaternion.copy(p.turn);
-        p.shape.scale.setScalar(p.s);
-        continue;
-      }
       let slot = this.slots.get(p),
         fresh = changed;
       if (slot === undefined) {
@@ -448,22 +435,6 @@ export class GoreView {
       M.premultiply(SQUASH.makeScale(wide, 1 - p.sq, wide));
       M.setPosition(p.x, -p.y - KINDS[p.kind].r * p.s * p.sq, p.z);
       this.pieces.setMatrixAt(slot, M);
-    }
-    const worn = new Set<unknown>();
-    for (const s of this.shapes) if (kept.has(s)) s.traverse((o) => worn.add((o as Mesh).material));
-    for (const s of this.shapes) {
-      if (kept.has(s)) continue;
-      this.shapes.delete(s);
-      this.object.remove(s);
-      s.traverse((o) => {
-        const m = o as Mesh<BufferGeometry, MeshStandardMaterial>;
-        if (!m.isMesh) return;
-        m.geometry.dispose();
-        // some are everyone's, or still worn by other parts of the same body
-        if (m.material === (flesh as Material) || worn.has(m.material)) return;
-        m.material.map?.dispose();
-        m.material.dispose();
-      });
     }
   }
 

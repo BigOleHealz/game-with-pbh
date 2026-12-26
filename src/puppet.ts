@@ -1,4 +1,4 @@
-// Poses and draws a rigged 3D character. It moves by the same joint angles as the 2D fighters.
+// Poses and draws a rigged 3D character.
 // actor() gives a figure to put in a three.js scene, and render() a picture for the 2D canvas.
 import {
   BackSide,
