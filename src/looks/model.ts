@@ -27,6 +27,8 @@ export interface ModelLook {
   socks?: number;
   /** Boxers, up to this height, where the clothes let the body show at the waist. */
   boxers?: number;
+  /** A shirt tucked into a belt under a waistcoat that swings: how high the belt reaches, in front and at the back. */
+  belt?: readonly [front: number, back: number];
   /** The foot of a tuft that the scan left standing off the head like a horn, in model units. It is laid down. */
   horn?: readonly [number, number, number];
   /** The second player's clothes, trimmings, seams and hair each get a colour of their own. */
