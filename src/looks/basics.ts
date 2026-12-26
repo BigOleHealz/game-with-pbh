@@ -403,3 +403,55 @@ export const gozan: Basics = {
     hit: [62, -10, 52, 30, 58, 38, -10, -84, 40, -72, 0, 0],
   },
 };
+
+/** Hooves, hams and whatever weighs most, in that order. */
+export const swine: Basics = {
+  // a trotter in the face, with the other arm out for balance
+  lp: {
+    wind: [-6, 2, -20, 104, -40, 30, -26, -44, 30, -12, 0, 0],
+    hit: [18, -12, 92, 88, -76, -30, -34, -48, 48, -2, 0, 0],
+  },
+  // the whole ham, from behind the wings
+  hp: {
+    wind: [-24, -6, -112, -60, 58, 96, -20, -34, 30, -18, 0, 0],
+    hit: [34, -14, 96, 90, -92, -50, -42, -56, 62, -4, 0, 0],
+    follow: [44, -10, 58, 40, -104, -70, -44, -58, 66, -6, 0, 0],
+  },
+  // hock first
+  lk: {
+    wind: [4, -6, 40, 100, -50, 20, 98, -10, -10, -24, 0, 0],
+    hit: [-22, 8, 70, 110, -96, -60, 92, 84, -6, -16, 0, 0],
+    still: true,
+  },
+  cl: {
+    wind: [20, -10, -20, 70, 30, 90, ...CROUCH, 0, 0],
+    hit: [38, -20, 80, 82, -40, 10, ...CROUCH, 0, 0],
+  },
+  // both arms, off the floor and over his own head
+  chp: {
+    wind: [46, -6, 10, 0, 16, 6, ...CROUCH, 0, 0],
+    hit: [-18, -30, 160, 176, 150, 168, -24, -38, 30, 0, 0, 0],
+    follow: [-26, -38, 184, 204, 172, 194, -22, -36, 28, 0, 0, 0],
+  },
+  // snuffling along the floor behind a hoof
+  clk: {
+    wind: [34, -8, 40, 60, -30, 10, -40, -90, 60, -40, 0, 0],
+    hit: [-16, 0, -60, -20, -80, -40, 76, 80, 54, -88, 0, 0],
+    still: true,
+  },
+  alp: {
+    wind: [-4, 0, 130, 176, -90, -120, 34, -64, 70, -50, 0, 0],
+    hit: [38, -16, 70, 58, -100, -120, 10, -70, 56, -62, 0, 0],
+  },
+  // both hooves out in front, sitting on nothing
+  alk: {
+    wind: [10, -6, 60, 110, -60, -90, 96, -30, 88, -36, 0, 0],
+    hit: [-20, 6, 116, 150, -118, -150, 84, 60, 72, 44, 0, 0],
+    still: true,
+  },
+  // the sky, falling
+  ahp: {
+    wind: [-22, -14, 178, 206, 168, 196, 30, -70, 60, -56, 0, 0],
+    hit: [52, -14, 62, 46, 68, 54, 16, -76, 44, -66, 0, 0],
+  },
+};

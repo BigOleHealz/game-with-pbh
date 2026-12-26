@@ -605,6 +605,9 @@ const SHAPES = {
   steerA: () => steer(1),
   steerB: () => steer(-1),
   ...CRITTERS,
+  pig: () => [part('pig')],
+  pigLeg: () => [part('pigLeg')],
+  pigWing: () => [part('pigWing')],
 } satisfies Record<string, () => BufferGeometry[]>;
 export type PropId = keyof typeof SHAPES | keyof typeof BROUGHT;
 

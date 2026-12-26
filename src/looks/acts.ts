@@ -590,3 +590,103 @@ export const gozan: Character = {
     beg: [42, 14, 30, 14, 26, 50, 84, -14, 14, -88, 0, 0],
   },
 };
+
+/** Hands on the belly, which goes up and down. */
+const chuckle = (k: number): Pose => [
+    -12 + k * 9,
+    -16 + k * 12,
+    26,
+    92 - k * 8,
+    10,
+    82 - k * 8,
+    -26,
+    -30 - k * 5,
+    24,
+    -4 - k * 5,
+    0,
+    0,
+  ],
+  /** Arms up, for the faithful at the back. */
+  bless = (k: number): Pose => [
+    -10 - k * 5,
+    -18 - k * 8,
+    118 + k * 14,
+    150 + k * 16,
+    -112 - k * 14,
+    -146 - k * 16,
+    -24,
+    -20,
+    24,
+    0,
+    0,
+    0,
+  ];
+/** A god, and well fed. Everything arrives belly first, and nothing is done in a hurry. */
+export const swine: Character = {
+  idle: [0, 2, 38, 98, -26, 58, -26, -42, 28, -10, 0, 0],
+  walk: [4, -2, 28, 86, -18, 62, 0, 0, 0, 0, 0, 0],
+  jump: [10, -8, 96, 140, -96, -140, 40, -66, 66, -50, 0, 0],
+  faces: {
+    cool: { brow: -0.45, open: 0.1, lids: -0.25, wide: 0.2 },
+    smug: { open: 0.3, wide: 1, near: 0.7, far: 0.5, brow: -0.1, lids: -0.45 },
+    rage: { open: 1.2, bite: 0.3, wide: 0.4, brow: -1 },
+  },
+  acting: {
+    gait: {
+      // waddles: short steps, feet well apart, all of him going from one side to the other
+      stride: 236,
+      duty: 0.66,
+      apart: 46,
+      wide: 48,
+      lift: 20,
+      heel: 12,
+      bob: 12,
+      tip: 9,
+      turn: 14,
+      arms: 16,
+      nod: 4,
+    },
+    breath: { speed: 0.045, by: [4, 2, 4, 5, 3, 5, 2, -2, -2, -2, 0, 0] },
+    // a good scratch, and a laugh about it
+    fidget: [
+      [14, chuckle(0), 0.3],
+      ...Array.from({ length: 7 }, (_, i): Acting['win'][number] => [
+        22 + i * 8,
+        chuckle(i % 2),
+        0.4,
+        { face: 'smug' },
+      ]),
+    ],
+    win: [
+      [24, chuckle(0), 0.3, { face: 'smug' }],
+      ...Array.from({ length: 6 }, (_, i): Acting['win'][number] => [
+        32 + i * 8,
+        chuckle(i % 2),
+        0.45,
+        { face: 'smug' },
+      ]),
+      [110, bless(0), 0.2, { face: 'rage' }],
+      ...Array.from({ length: 6 }, (_, i): Acting['win'][number] => [
+        122 + i * 12,
+        bless(i % 2),
+        0.3,
+        { face: 'rage' },
+      ]),
+    ],
+    again: 194,
+    // rolls on to one side, and that is as far as it goes
+    loss: [
+      [18, BACK, 0.4],
+      [50, [30, 12, 30, 64, -40, -70, 20, -40, 34, 0, -66, 0], 0.09, { face: 'strain' }],
+      [66, [34, 6, 34, 70, -44, -76, 24, -44, 36, 0, -60, 0], 0.1, { face: 'strain' }],
+      [400, BACK, 0.4],
+    ],
+    // rocks himself up over his own belly
+    rise: [
+      [7, [44, -4, 80, 60, -70, -40, 80, 20, 64, 10, -78, 0], 0.4, { face: 'strain' }],
+      [18, [66, -30, 50, 20, 40, 14, 86, -20, 60, -50, 0, 0], 0.34, { face: 'strain' }],
+      [40, [30, -16, 34, 70, 10, 50, -28, -54, 44, -30, 0, 0], 0.26, { face: 'rage' }],
+    ],
+    beg: [28, 16, 52, 120, 48, 116, 84, -14, 14, -88, 0, 0],
+  },
+};

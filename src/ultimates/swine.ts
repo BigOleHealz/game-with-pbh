@@ -227,28 +227,29 @@ export const show = (_: Record<MoveId, Atk>, P: Record<string, Pose>): Show => (
     ],
   },
   // the faithful come down with them
-  draw(c, { foe, f, part, n, t, dir }) {
+  set({ foe, f, part, n, t, dir }) {
     const from = part === 'scene' ? SKY - 6 : part === 'fatal' ? 30 : Infinity,
       hit = part === 'scene' ? DROP : KILL;
-    if (n < from) return;
+    if (n < from) return [];
     const x0 = f.x + (foe.j.hip.x - f.x) * 0.9;
-    for (let i = 0; i < 9; i++) {
+    return Array.from({ length: 9 }, (_, i) => {
       const side = (i % 2 ? 1 : -1) * dir,
         lands = hit - 10 + ((i * 7) % 26),
         x = x0 + side * (110 + ((i * 97) % 330)),
         k = n - lands;
       // they fall, bounce once, and run for it
       const y = k < 0 ? k * 24 : k < 16 ? -4 * k * (16 - k) * 0.35 : 0;
-      if (y < -900) continue;
-      piglet(
-        c,
-        x + (k > 0 ? side * k * (k < 16 ? 3 : 9) - (k < 16 ? 0 : side * 96) : 0),
+      if (y < -900) return [];
+      return piglet({
+        x: x + (k > 0 ? side * k * (k < 16 ? 3 : 9) - (k < 16 ? 0 : side * 96) : 0),
         y,
-        0.75,
-        side,
-        t + i * 5,
-        k < 0,
-      );
-    }
+        // some in front of the two of them, and some behind
+        z: ((i * 53) % 190) - 105,
+        size: 0.8 + (i % 3) * 0.12,
+        dir: side,
+        t: t + i * 5,
+        falling: k < 0,
+      });
+    }).flat();
   },
 });

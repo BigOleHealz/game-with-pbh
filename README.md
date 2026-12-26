@@ -120,6 +120,7 @@ The pause menu sets:
 - **Gozan**, Ash Oni of the Ninth Pit. Slow, hits like a truck. Finishers: *Wishbone* and *Backbone*. Also a 3D fighter [sculpted by a script](tools/sculpt-gozan.py).
 - **Nibbles**, Please Do Not Pet. Knee-high, furry, and older than the pit. Quick and hard to hit. Finishers: *Bite Sized* and *Inside Job*.
 - **Dusty**, **Ace**, **Stache** and **Snooze** are 3D fighters whose models are not on GitHub.
+- **Swine Divine**, Holy Hog of Hog Heaven, waits at the top of the arcade ladder. Nobody can pick them. Also [sculpted by a script](tools/sculpt-swine.py).
 - **Folly**, the Last Laugh. A jester who is never where they were, and never plays fair. Finishers: *Sawn in Half* and *Hand Puppet*. Also a 3D fighter, but made up and [sculpted by a script](tools/sculpt-folly.py), so the model is here.
 
 Everyone uses the same buttons, but no two fighters share a punch or a kick. Vesna cuts with a sword, Gozan hits with his claws, Nibbles bites, and the rest are bare-knuckle:
@@ -181,7 +182,7 @@ TypeScript, Vite and three.js, and nearly everything is generated in code: art, 
 | `src/antics.ts`, `src/world/critters.ts` | Rare surprises behind a fight, such as a crow that steals an eye: what they do and how often they come, and their shapes. They never change the fight |
 | `src/awards.ts` | The silly prizes on the results screen: what is counted, and what it takes to win one |
 | `src/cinema.ts` | The camera during a killing: which shot is on, how it moves, and what is left on show afterwards |
-| `src/looks/` | Each fighter's colours, poses and drawing |
+| `src/looks/` | Each fighter's colours, poses, and the way they carry themselves |
 | `src/fighterView.ts`, `src/rig.ts`, `src/poses.ts` | What all fighters share: skeleton, cel shading, hair and cloth physics |
 | `src/impact.ts` | How hard each kind of hit lands: pause, shake, gore, sparks and rumble, in one table |
 | `src/fx.ts` | Blood, dismemberment, sparks |
