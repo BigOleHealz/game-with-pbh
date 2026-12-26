@@ -65,7 +65,7 @@ The fight moves in 60 steps a second, and always will: matches and recordings de
 - `Between` (`src/world/between.ts`) remembers where everything was a step ago. Limbs turn about their joints, the camera moves too, and whatever jumps, or is a new shot, is not joined up. The rules never see any of it. A new thing that moves needs nothing if it is an ordinary mesh, skeleton, `InstancedMesh` or `BatchedMesh`. Corners that move need the name `MOVES` on their list, instances that change places need `userData.from`, and `userData.still` leaves something out.
 - At 120 Hz a new step is shown half of the way at once, and all of the way on the next picture. A blow that lands, which stops the fight for a moment, is shown whole at once.
 - `World.arrange` does what is needed once a step (the scene, the sky or the mirror, the 2D sheet). `World.draw` makes each picture.
-- `Pace` (`src/pace.ts`) goes back to 60 even pictures when a fifth of the last 30 refreshes of the screen came too late, and tries again after 1 to 16 seconds, or in the next fight.
+- `Pace` (`src/pace.ts`) goes back to 60 even pictures when a fifth of the last 30 refreshes of the screen came too late, and tries again after 4 to 32 seconds, or in the next fight.
 
 Input lag, from a key press to the first picture that shows the attack, over 60 presses at different moments, simulated by calling `Game.frame` at the speed of the screen (it leaves out what the browser and the screen add):
 
@@ -76,15 +76,19 @@ Input lag, from a key press to the first picture that shows the attack, over 60 
 
 A picture has to take less than 8.33 ms for this. Measured on 26 December 2026 on an M2 Pro at 2560x1440, in fights between two CPU players run at 120 pictures a second without waiting for a screen. Each moment is a quarter of a second:
 
-| Arena          | Fight                 | Moments under 8.33 ms, before | Now | Half of them under, now |
-| -------------- | --------------------- | ----------------------------- | --- | ----------------------- |
-| Lake           | Ace against Dusty     | 83%                           | 92% | 6.7 ms                  |
-| Slaughterhouse | Ace against Dusty     | 33%                           | 92% | 7.4 ms                  |
-| Carnival       | Ace against Dusty     | 11%                           | 91% | 7.7 ms                  |
-| Theatre        | Ace against Dusty     | 17%                           | 88% | 7.5 ms                  |
-| Carnival       | Stache against Snooze | not measured                  | 92% | 7.7 ms                  |
+| Arena          | Fight                 | First 7 to 13 s, before | First 7 to 13 s, now | Whole match, now |
+| -------------- | --------------------- | ----------------------- | -------------------- | ---------------- |
+| Lake           | Ace against Dusty     | 83%                     | 92%                  | 83% (100 s)      |
+| Slaughterhouse | Ace against Dusty     | 33%                     | 92%                  | not measured     |
+| Carnival       | Ace against Dusty     | 11%                     | 91%                  | 25% (125 s)      |
+| Theatre        | Ace against Dusty     | 17%                     | 88%                  | not measured     |
+| Slaughterhouse | Stache against Snooze | not measured            | not measured         | 32% (89 s)       |
 
-"Before" is two whole pictures for each step. Ultimates, finishers and the bloodiest moments take longer than 8.33 ms, and are shown at 60. None of this has been watched on a real 120 Hz screen yet, only measured and looked at picture by picture.
+"Before" is two whole pictures for each step. The numbers are the share of moments under 8.33 ms. A match gets heavier as it goes on: in the lake the same fight goes from 5.8 to 8.1 ms a picture after 3000 steps. Loose organs are about 0.8 ms of that, all of it in their shader, and fighters about 0.6. In the carnival, half of the moments in an ultimate are under 7.8 ms, after a knockout under 9.4, and at the end of a match under 9.1. Ace's first finisher on a bloody floor has 53% of its moments under 8.33 ms in the lake, 44% in the slaughterhouse, 41% in the carnival and 37% in the theatre (a twentieth of a second each).
+
+Tried and left out, because they saved nothing: sharing the sums of the two layers of light on flesh, and skipping wounds that are out of a pixel's reach. What is left to save would show.
+
+`Pace` was played on the timings of those three matches, with pictures that cost 10% less, the same and 10% more, and with more and less room for late ones. It changes 1 to 8 times a minute, counting both ways. Before it waited 4 seconds, and up to 32, it was up to 18 times. None of this has been watched on a real 120 Hz screen yet, only measured and looked at picture by picture.
 
 ## Memory and loading
 

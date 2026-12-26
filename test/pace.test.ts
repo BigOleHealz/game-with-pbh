@@ -46,6 +46,17 @@ test('a heavy scene settles on one picture for each tick, and rarely tries again
   assert.ok(on < 0.05, `${on}`);
 });
 
+test('a fight that is just too heavy, on and off, rarely changes back and forth', () => {
+  for (const mid of [7.8, 8.3, 8.8, 9.5]) {
+    const p = new Pace();
+    let turns = 0;
+    // pieces of half a second, each a little heavier or lighter, as in the carnival
+    for (let n = 0; n < 240; n++)
+      turns += run(p, 120, 0.5, mid + 1.2 * Math.sin(n * 0.9) + 0.6 * Math.sin(n * 2.3)).turns;
+    assert.ok(turns <= 16, `${mid}: ${turns} in two minutes`);
+  }
+});
+
 test('it comes back when the scene gets lighter, and at once in a new one', () => {
   const p = new Pace();
   run(p, 120, 3, 13);
