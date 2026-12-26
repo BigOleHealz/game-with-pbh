@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { PLACES } from '../src/air.ts';
 import { blockLayers, blowLayers, hitLayers, swingOf, type Layer } from '../src/audio.ts';
 import { FOLEY, RATE, render, takesOf, type Foley } from '../src/foley.ts';
-import { HEARD } from '../src/heard.ts';
+import { BULKS, HEARD } from '../src/heard.ts';
 import { POWERS } from '../src/impact.ts';
 import { BOSS, CHARS, ROSTER, type MoveId } from '../src/moves.ts';
+import { STAGES } from '../src/stages.ts';
+import { THINGS } from '../src/things.ts';
 
 const all = new Map(FOLEY.map((s) => [s, Array.from({ length: takesOf(s) }, (_, n) => render(s, n))]));
 const rms = (d: Float32Array) => Math.sqrt(d.reduce((a, x) => a + x * x, 0) / d.length);
@@ -97,6 +100,8 @@ test('the harder the block, the louder the guard rings', () => {
   assert.ok(heavy > light * 1.2 && special > heavy * 1.2, `${light} ${heavy} ${special}`);
 });
 
+/** What is plainly stone. */
+const ROCK = ['boulder', 'gate'];
 const FIGHTERS = [...ROSTER, BOSS], MOVES: MoveId[] = ['lp', 'hp', 'lk', 'cl', 'chp', 'clk', 'alp', 'alk', 'ahp', 'sp', 'fsp', 'dsp', 'bsp'];
 
 test('no two fighters walk, punch or kick with the same sound', () => {
@@ -129,4 +134,24 @@ test('whoever hits, heavy blows are louder than light ones', () => {
 
 test('steps are far quieter than blows', () => {
   for (const ch of FIGHTERS) assert.ok(energy(HEARD[ch].step.map(([s, v]) => [s, v * 0.18])) < energy(blowLayers(false, 'light', { ch, mv: 'lp' })) / 3, ch);
+});
+
+test('every ultimate is announced in its own way', () => {
+  const each = FIGHTERS.map((ch) => JSON.stringify(HEARD[ch].omen));
+  assert.equal(new Set(each).size, each.length);
+  // and is over before the scene starts
+  for (const ch of FIGHTERS) for (const [s, , after = 0] of HEARD[ch].omen) assert.ok(after < 0.5, `${ch} ${s}`);
+});
+
+test('what an arena does by itself is never as loud as a step', () => {
+  const quietest = Math.min(...FIGHTERS.map((ch) => energy(HEARD[ch].step.map(([s, v]) => [s, v * 0.3]))));
+  for (const [id, { far, beds }] of Object.entries(PLACES)) {
+    assert.ok(far.length > 3 && beds.length > 1, id);
+    for (const l of far) assert.ok(energy(l) < quietest * 1.5, `${id} ${l[0][0]} ${energy(l)} ${quietest}`);
+  }
+});
+
+test('everything in an arena that breaks slowly is heard for what it is', () => {
+  for (const { objects } of Object.values(STAGES))
+    for (const { kind, hp } of objects as { kind: string; hp?: number }[]) if (hp) assert.ok(BULKS[kind] || ROCK.includes(kind) || kind in THINGS, kind);
 });

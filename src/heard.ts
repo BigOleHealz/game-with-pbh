@@ -27,6 +27,8 @@ export interface Heard {
   /** What the floor, or whatever they swing, does on the frame of the blow, whether it hits anyone or not. */
   floor?: Partial<Record<MoveId, Layer[]>>;
   thrown?: Partial<Record<MoveId, Thrown>>;
+  /** Under their boast, while everything stops for their ultimate. */
+  omen: Layer[];
 }
 
 export const KICKS: MoveId[] = ['lk', 'clk', 'alk'];
@@ -40,6 +42,11 @@ export const HEARD: Record<CharId, Heard> = {
   // a sword, and feet that hardly touch the ground
   vesna: {
     size: 0.86,
+    omen: [
+      ['slide', 0.8, 0, 0.7],
+      ['swish', 0.6, 0.12, 0.7],
+      ['clink', 0.3, 0.3, 1.2],
+    ],
     step: [['pad', 0.55, 0, 1.15]],
     arm: [
       ['swish', 0.42],
@@ -61,6 +68,11 @@ export const HEARD: Record<CharId, Heard> = {
   // claws, and a great deal of him
   gozan: {
     size: 1.3,
+    omen: [
+      ['drag', 0.6, 0, 0.6],
+      ['flame', 0.9, 0.1],
+      ['thud', 0.8, 0.32, 0.7],
+    ],
     step: [
       ['pad', 1, 0, 0.72],
       ['thud', 0.3, 0, 0.9],
@@ -96,6 +108,12 @@ export const HEARD: Record<CharId, Heard> = {
   // boots, with spurs on
   dusty: {
     size: 1.05,
+    omen: [
+      ['jingle', 0.6, 0, 1.2],
+      ['boot', 0.8, 0.1, 0.85],
+      ['boot', 0.9, 0.36, 0.8],
+      ['jingle', 0.6, 0.38, 1.2],
+    ],
     step: [
       ['boot', 1],
       ['jingle', 0.22, 0.012, 1.25],
@@ -143,6 +161,11 @@ export const HEARD: Record<CharId, Heard> = {
   // light on his toes. It is all in the wrist
   ace: {
     size: 0.95,
+    omen: [
+      ['knock', 0.7, 0, 1.2],
+      ['knock', 0.7, 0.2, 1.25],
+      ['crowd', 0.5, 0.05],
+    ],
     step: [['sock', 0.8, 0, 1.1]],
     arm: [['cloth', 0.12, 0, 1.2]],
     hand: [
@@ -180,6 +203,12 @@ export const HEARD: Record<CharId, Heard> = {
   // bare knuckles, elbows and shins
   stache: {
     size: 1.08,
+    omen: [
+      ['crack', 0.45, 0, 1.1],
+      ['crack', 0.5, 0.2],
+      ['slap', 0.7, 0.42, 0.8],
+      ['crowd', 0.4, 0.05, 0.9],
+    ],
     step: [
       ['sock', 1, 0, 0.92],
       ['thud', 0.12],
@@ -214,6 +243,11 @@ export const HEARD: Record<CharId, Heard> = {
   // slippers, and nothing done with any effort
   snooze: {
     size: 1,
+    omen: [
+      ['cloth', 0.6, 0, 0.6],
+      ['heave', 0.5, 0.05, 0.45],
+      ['fall', 0.4, 0.45, 0.8],
+    ],
     step: [
       ['sock', 0.6],
       ['cloth', 0.3, 0.01, 0.85],
@@ -257,6 +291,12 @@ export const HEARD: Record<CharId, Heard> = {
   // paws, claws and teeth, and hardly anything behind them until they open
   nibbles: {
     size: 0.55,
+    omen: [
+      ['teeth', 0.7, 0, 1.4],
+      ['teeth', 0.8, 0.13, 1.2],
+      ['teeth', 0.9, 0.26],
+      ['stretch', 0.9, 0.2, 0.7],
+    ],
     step: [
       ['pad', 0.45, 0, 1.5],
       ['claw', 0.12, 0, 1.5],
@@ -286,6 +326,12 @@ export const HEARD: Record<CharId, Heard> = {
   // bells on everything
   folly: {
     size: 0.85,
+    omen: [
+      ['jingle', 0.6],
+      ['springs', 0.6, 0.1, 0.7],
+      ['jingle', 0.7, 0.24, 0.8],
+      ['cards', 0.7, 0.3],
+    ],
     step: [
       ['sock', 0.45, 0, 1.2],
       ['jingle', 0.3, 0, 0.85],
@@ -333,6 +379,12 @@ export const HEARD: Record<CharId, Heard> = {
   // trotters, and the floor knows it
   swine: {
     size: 1.45,
+    omen: [
+      ['hoof', 0.8, 0, 0.7],
+      ['hoof', 0.9, 0.2, 0.65],
+      ['drag', 0.5, 0.25, 0.8],
+      ['squeal', 0.5, 0.35, 0.55],
+    ],
     step: [
       ['hoof', 0.65, 0, 0.75],
       ['thud', 0.3, 0, 0.8],
@@ -393,4 +445,64 @@ export const FLOORS: Record<'stone' | 'steel' | 'wood', Layer[]> = {
     ['clink', 0.05, 0, 0.55],
   ],
   wood: [['wood', 0.35, 0, 0.75]],
+};
+
+/** What the big things in an arena are made of: coming down, and hit but still whole. Rock is the rule. */
+export const BULKS: Record<string, { land: Layer[]; crack: Layer[] }> = {
+  hog: {
+    land: [
+      ['fall', 0.9, 0, 0.8],
+      ['splat', 0.7, 0.01, 0.85],
+      ['sub', 0.5],
+    ],
+    crack: [
+      ['smack', 0.9, 0, 0.75],
+      ['wet', 0.6, 0.015],
+      ['chains', 0.2, 0.03],
+    ],
+  },
+  barrel: {
+    land: [
+      ['clang', 0.5, 0, 0.65],
+      ['thud', 0.9, 0, 0.8],
+      ['gulp', 0.5, 0.06, 0.6],
+    ],
+    crack: [
+      ['clang', 0.5, 0, 0.7],
+      ['knock', 0.6, 0, 0.8],
+    ],
+  },
+  horse: {
+    land: [
+      ['wood', 1, 0, 0.75],
+      ['thud', 0.7],
+      ['springs', 0.3, 0.05],
+    ],
+    crack: [
+      ['wood', 0.9, 0, 0.9],
+      ['snap', 0.5, 0.01],
+      ['springs', 0.2, 0.04],
+    ],
+  },
+  popcorn: {
+    land: [
+      ['wood', 0.8, 0, 0.7],
+      ['clink', 0.5, 0.02, 0.7],
+      ['thud', 0.7],
+    ],
+    crack: [
+      ['clink', 0.7, 0, 0.8],
+      ['wood', 0.7, 0, 0.9],
+    ],
+  },
+  rock: {
+    land: [
+      ['shatter', 0.6],
+      ['sub', 0.36],
+    ],
+    crack: [
+      ['knock', 0.8, 0, 0.85],
+      ['shatter', 0.25],
+    ],
+  },
 };

@@ -2,7 +2,7 @@ import { Vector3 } from 'three';
 import { AI, CPU } from './ai.ts';
 import { ANTIC_IDS, Antics, type AnticId } from './antics.ts';
 import { Sound, swingOf } from './audio.ts';
-import { HEARD } from './heard.ts';
+import { BULKS, HEARD } from './heard.ts';
 import { Awards, type Award } from './awards.ts';
 import { Camera, H, W, type Aim } from './camera.ts';
 import { FighterView, PARTING } from './fighterView.ts';
@@ -542,7 +542,7 @@ export class Game {
       }
       case 'superStart':
         hud.say(CHARS[sim.f[e.who].ch].ultra.name);
-        snd.charge();
+        snd.omen(sim.f[e.who].ch);
         this.cued = 0;
         this.flash(0.5, [1, 1, 1]);
         break;
@@ -790,7 +790,7 @@ export class Game {
           fx.gore.jolt(e.x, 420, 12);
           fx.ring(e.x, 0, 110, '#ff5a8a');
           this.cam.shake = Math.max(this.cam.shake, 12);
-          snd.crash(0.6);
+          snd.play((BULKS[e.kind] ?? BULKS.rock).land);
           break;
         }
         if (e.st === 'break') {
@@ -821,13 +821,15 @@ export class Game {
         fx.sparks(e.x, e.y - 60, 1, e.st === 'break' ? 40 : 16, ['#fff', '#ffd0a0', '#8a5a4a']);
         fx.ring(e.x, e.y, e.st === 'break' ? 160 : 80, '#ffd0a0');
         this.cam.shake = Math.max(this.cam.shake, e.st === 'break' ? 14 : 6);
-        if (e.st === 'crack') snd.knock();
+        if (e.st === 'crack') snd.play((BULKS[e.kind] ?? BULKS.rock).crack);
         break;
-      case 'hazard':
+      case 'hazard': {
         if (e.st === 'off') break;
+        // seconds until it strikes, to be loudest when it does
+        const due = (this.stage.def.hazards.find((h) => h.kind === e.kind)?.warn ?? 60) / 60;
         if (e.kind === 'glare') {
           if (e.st === 'warn') {
-            snd.charge();
+            snd.charge(due, 0.8);
             break;
           }
           fx.sparks(e.x, -30, 1, 40, ['#fff', '#ffd36a', '#ff5a2a']);
@@ -850,7 +852,7 @@ export class Game {
         }
         if (e.kind === 'cleaver') {
           if (e.st === 'warn') {
-            snd.chains();
+            snd.poise('cleaver', due);
             break;
           }
           for (const s of [1, -1]) fx.sparks(e.x, -14, s, 44, ['#fff', '#9ff3ff', '#ffe14a']);
@@ -878,7 +880,7 @@ export class Game {
         }
         if (e.kind === 'mallet') {
           if (e.st === 'warn') {
-            snd.whoosh(true);
+            snd.poise('mallet', due);
             break;
           }
           for (const s of [1, -1]) fx.sparks(e.x, -14, s, 40, SPLINTERS);
@@ -895,8 +897,9 @@ export class Game {
         fx.splash(e.x, e.st === 'on' ? 40 : 16, 1.5);
         this.cam.shake = Math.max(this.cam.shake, e.st === 'on' ? 12 : 5);
         if (e.st === 'on') snd.bite();
-        else snd.scrape();
+        else snd.poise('maw', due);
         break;
+      }
       case 'splat': {
         const x = e.x - e.dir * 45,
           v = this.views[e.vic];
@@ -1715,6 +1718,8 @@ export class Game {
     if (this.screen === 'fight')
       this.snd.music(this.stage.def.music, tension(this.sim, this.spilt, !!this.ultimate()), this.paused);
     else this.snd.music('menu', MENU[this.screen]);
+    // a cutscene has its own sounds
+    this.snd.place(this.screen === 'fight' ? this.stageId : null, this.paused ? 0 : this.staged ? 0.3 : 1);
     // The fight moves 60 times a second. A 120Hz screen would get every picture twice, for twice the work, so it
     // is drawn as often as it moves. The numbers behind this are in docs/performance.md.
     this.due += dt;
