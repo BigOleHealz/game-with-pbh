@@ -50,7 +50,9 @@ On 26 December, after lamps that are out stopped costing time, over three rounds
 | Stache against Snooze   | Everything at once, finisher, arena finisher | 99.8%         | 15.5 ms   |
 | Nibbles against Nibbles | First and second finisher                    | 99.3%         | 16.1 ms   |
 
-Of these, the one with the most late frames is the first finisher of two Nibbles in the lake, with 98.6% under 16.7 ms.
+Of these, the one with the most late frames is the first finisher of two Nibbles in the lake: 98.6% under 16.7 ms over three rounds, and 99.1% over four. The late ones are nearly all among its first three.
+
+Played at real speed on 26 December (`--live`), Ace against Dusty in all three arenas: none of 16,213 frames of finishers, secret finishers and arena finishers came late, and 3 of 6,963 with everything at once.
 
 Played at real speed, before the new staging and at full resolution, 1 of 16,231 frames came late: the first one of the slaughterhouse.
 
