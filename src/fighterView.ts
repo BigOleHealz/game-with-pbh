@@ -68,7 +68,7 @@ import type { Lips } from './voice.ts';
 import { within, Wounds, type Blow } from './wounds.ts';
 import { Vector3, type Matrix4 } from 'three';
 import type { Drop } from './fx.ts';
-import type { Peek } from './world/inside.ts';
+import type { Gnawed, Peek } from './world/inside.ts';
 import type { Flown } from './world/regalia.ts';
 import type { PlanId } from './world/plans.ts';
 import type { Remains } from './world/remains.ts';
@@ -224,6 +224,8 @@ export class FighterView {
   peek: Peek | null = null;
   /** Something has gone right through them, and left a hole. */
   hollow = false;
+  /** Something has been eating them. */
+  gnawed: Gnawed | null = null;
   /** Swollen up to this many times their size. Someone tiny does it like a cat, for as long as a scene has hold of them. */
   puff = 1;
   /** Slabs of hide that are still whole. See world/crust.ts. */

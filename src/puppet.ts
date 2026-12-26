@@ -44,7 +44,7 @@ import type { PlanId } from './world/plans.ts';
 import { Butcher, Remains } from './world/remains.ts';
 import { Bore, boreIn, borePars } from './world/bore.ts';
 import { Crust, type Slab } from './world/crust.ts';
-import { Inside, peekIn, peekPars } from './world/inside.ts';
+import { gnawIn, gnawPars, Inside, peekIn, peekPars } from './world/inside.ts';
 import { screen } from './world/screen.ts';
 import { GUARD, POINT, type Carried } from './world/katana.ts';
 import type { Flown, Worn } from './world/regalia.ts';
@@ -427,6 +427,23 @@ ${torn}`,
     reflectedLight.directDiffuse += rim * (.12 + diffuseColor.rgb) * back * .45 * vShade;`,
 };
 
+/** Where something is that nobody has held for so many ticks. It ends up flat on the floor, along the fight line. */
+function dropped(m: Matrix4, fell: number) {
+  if (!fell) return m;
+  const at = new Vector3(),
+    turn = new Quaternion(),
+    size = new Vector3();
+  m.decompose(at, turn, size);
+  const high = Math.max(1, at.y - 5),
+    k = Math.min(1, fell / Math.sqrt(high / 0.42)),
+    way = new Vector3(0, 1, 0).applyQuaternion(turn),
+    flat = new Quaternion()
+      .setFromUnitVectors(way, new Vector3(Math.sign(way.x) || 1, 0, 0.3).normalize())
+      .multiply(turn);
+  at.y -= high * k * k;
+  return m.compose(at, turn.slerp(flat, k * k), size);
+}
+
 export interface Shot3 {
   pose: Pose;
   /** 1 faces right, -1 left. */
@@ -515,7 +532,7 @@ export interface Actor {
   /** Open a hole right through their middle. */
   bore(on: boolean): void;
   /** Bring what they carry to where the bones are now. pose() does so too, so this is for bones moved after that. */
-  carry(loose?: Flown | null): void;
+  carry(loose?: Flown | null, fell?: number): void;
   /** Blood on the skin. Whoever draws the scene has to update it. */
   blood: SkinBlood;
   /** Free what this figure alone holds on the graphics card. */
@@ -926,6 +943,7 @@ export class Puppet {
       aura: { value: 0 },
       peek: { value: new Vector4() },
       bore: { value: new Vector3() },
+      gnaw: { value: 0 },
     };
     const { brow, chin, mouth } = this.face;
     const small = 1 / u.big.value;
@@ -982,12 +1000,12 @@ export class Puppet {
           'begin_vertex',
           `${sink}${pull}\nvFelt = transformed; ${move}`,
         );
-        const holes = holed ? peekIn + boreIn : '';
+        const holes = holed ? peekIn + boreIn + gnawIn : '';
         const bare = this.surface ? 'float(part == UNDER && skin > .5)' : '0.0';
         let f = after(
           s.fragmentShader,
           'common',
-          `${this.short ? '#define SHORT_HAIR\n' : ''}#define BARE ${bare}\n#define DYED_SKIN ${this.surface ? '(skin > .5)' : 'false'}\n#define FABRIC(old) ${this.surface ? '(hair > .5 || part != 0 ? (old) : (1.0 - step(.5, skin)) * (1.0 - step(.5, orm.b)))' : '(old)'}\n#define DYED_CLOTH ${this.surface ? '(floor(kinds.b * 3.0 + .5) > 1.5)' : 'false'}\n${dress.fragmentPars}${fingersPars}${holed ? peekPars + borePars : ''}`,
+          `${this.short ? '#define SHORT_HAIR\n' : ''}#define BARE ${bare}\n#define DYED_SKIN ${this.surface ? '(skin > .5)' : 'false'}\n#define FABRIC(old) ${this.surface ? '(hair > .5 || part != 0 ? (old) : (1.0 - step(.5, skin)) * (1.0 - step(.5, orm.b)))' : '(old)'}\n#define DYED_CLOTH ${this.surface ? '(floor(kinds.b * 3.0 + .5) > 1.5)' : 'false'}\n${dress.fragmentPars}${fingersPars}${holed ? peekPars + borePars + gnawPars : ''}`,
         );
         if (this.surface) {
           s.uniforms.ormMap = { value: this.surface.orm };
@@ -1019,7 +1037,7 @@ export class Puppet {
     };
     const skin = dressed(false),
       holed = dressed(true),
-      worn = () => (u.peek.value.w > 0 || u.bore.value.z > 0 ? holed : skin);
+      worn = () => (u.peek.value.w > 0 || u.bore.value.z > 0 || u.gnaw.value > 0 ? holed : skin);
     const line = new MeshBasicMaterial({ color: '#0b0412', side: BackSide });
     line.customProgramCacheKey = () => key;
     line.onBeforeCompile = (s) => {
@@ -1116,6 +1134,7 @@ export class Puppet {
       },
       skeleton,
       u.peek.value,
+      u.gnaw,
     );
     object.add(inside.object);
     const through = { x: 0, y: this.rest.pelvis.y * 0.42 + this.rest.chest.y * 0.58 },
@@ -1130,12 +1149,12 @@ export class Puppet {
     if (carried) object.add(carried.object);
     const regalia = this.wears?.();
     if (regalia) object.add(regalia.object);
-    const carry = (loose?: Flown | null) => {
+    const carry = (loose?: Flown | null, fell = 0) => {
       regalia?.place(bones[this.index.head].matrixWorld, tick, loose);
       if (!own.hand) return;
       carried?.place(
-        new Matrix4().multiplyMatrices(bones[this.index[own.hand]].matrixWorld, own.inHand),
-        new Matrix4().multiplyMatrices(bones[this.index.pelvis].matrixWorld, own.onHip),
+        dropped(new Matrix4().multiplyMatrices(bones[this.index[own.hand]].matrixWorld, own.inHand), fell),
+        dropped(new Matrix4().multiplyMatrices(bones[this.index.pelvis].matrixWorld, own.onHip), fell),
       );
     };
     return {
@@ -1144,6 +1163,12 @@ export class Puppet {
       detail: (near, hair = 1) => {
         object.geometry = outline.geometry = near ? this.geometry : this.far;
         object.material = worn();
+        // bones have none, and neither do they have hide
+        object.castShadow = u.gnaw.value < 0.8;
+        if (u.gnaw.value) {
+          outline.visible = false;
+          if (crust) crust.object.visible = false;
+        }
         if (hairs) {
           hairs.visible = near;
           if (near) thin(hairs.geometry, hair);
