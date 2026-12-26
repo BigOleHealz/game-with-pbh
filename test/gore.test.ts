@@ -163,3 +163,20 @@ test('blood spreads toward the camera and away from it, and is capped', () => {
   assert.ok(fx.stains.some((s) => s.z > 60) && fx.stains.some((s) => s.z < -20));
   assert.equal(fx.strands.length, 0);
 });
+
+test('guts stay as long as they are, however hard the body is thrown about', () => {
+  const { gore } = make();
+  const at = { x: 0, y: -140 };
+  gore.hang(1, () => at);
+  const [r] = gore.ropes;
+  for (let i = 0; i < 300; i++) {
+    // slammed from side to side and up and down, with stops in between
+    if (i % 40 < 24) Object.assign(at, { x: Math.sin(i / 2) * 110, y: -160 + Math.cos(i / 1.7) * 110 });
+    gore.update();
+    for (let k = 1; k < r.p.length; k++) {
+      const [u, v] = [r.p[k - 1], r.p[k]],
+        d = Math.hypot(u.x - v.x, u.y - v.y, u.z - v.z);
+      assert.ok(d < 16, `a piece is ${d} long at step ${i}`);
+    }
+  }
+});

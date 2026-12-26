@@ -42,12 +42,22 @@ export function text(
   c.fillText(s, 0, 0);
   c.restore();
 }
-/** Text with blood running off the bottom edge. */
-export function drip(c: C2, s: string, x: number, y: number, size: number, t: number, col = '#e0002d') {
+/** Text with blood running off the bottom edge. It gets smaller if it would be wider than `max`. */
+export function drip(
+  c: C2,
+  s: string,
+  x: number,
+  y: number,
+  size: number,
+  t: number,
+  col = '#e0002d',
+  max = Infinity,
+) {
   c.save();
   c.font = `400 ${size}px ${LAT}`;
-  const w = c.measureText(s).width;
+  let w = c.measureText(s).width;
   c.restore();
+  if (w > max) [size, w] = [(size * max) / w, max];
   const n = Math.floor(w / 26);
   for (let i = 0; i < n; i++) {
     const h = Math.abs(Math.sin(i * 12.9 + s.length) * 437.5) % 1;
