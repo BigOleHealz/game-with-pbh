@@ -193,3 +193,18 @@ function meets(game: Game): Aim {
     roll: side * 0.035 * (1 - k),
   };
 }
+
+/** All of an arena, with whoever is fighting there kept above its name. */
+export function overlook(game: Game): Aim {
+  const [a, b] = game.sim.f;
+  return {
+    x: (a.x + b.x) / 2,
+    zoom: 0.86,
+    h: 132,
+    orbit: Math.sin(game.t * 0.006) * 0.26,
+    rise: 0,
+    roll: 0,
+    cut: false,
+    ease: 0.12,
+  };
+}

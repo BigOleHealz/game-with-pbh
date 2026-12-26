@@ -71,8 +71,9 @@ export function victor(s: Sim, v: FighterView, was: number): Aim {
     x: x + Math.max(-60, Math.min(60, was - x)),
     zoom: Math.min(2, 470 / tall),
     h: tall * 0.56,
-    orbit: face * 0.16 + Math.sin(s.pt * 0.006) * 0.12,
-    rise: -30,
+    // round to their face
+    orbit: face * (0.5 + Math.sin(s.pt * 0.006) * 0.12),
+    rise: -60,
     roll: 0,
     cut: false,
     ease: 0.06,

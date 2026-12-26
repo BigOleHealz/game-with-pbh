@@ -86,6 +86,31 @@ test('the arena screen comes after the fighters, and back returns to them', asyn
   expect(await run(page, (w) => { w.key('Enter'); w.key('Enter'); w.key('Enter'); w.skip(); return [w.g.screen, w.g.mode]; })).toEqual(['fight', '1p']);
 });
 
+test('a random arena shows all of them in turn', async ({ page }) => {
+  await setup(page);
+  const seen = await run(page, (w) => {
+    w.key('Enter'); w.key('Enter'); w.key('Enter'); w.key('ArrowLeft');
+    const all = new Set();
+    for (let i = 0; i < 300; i++) { w.step(); all.add(w.g.stageId); }
+    w.g.draw();
+    return [w.g.arena, [...all].sort()];
+  });
+  expect(seen).toEqual(['random', ['abattoir', 'carnival', 'lake']]);
+});
+
+test('each line of an ending has its own shot, also when it is skipped to', async ({ page }) => {
+  await setup(page);
+  const cuts = await run(page, (w) => {
+    w.key('ArrowDown'); w.key('Enter'); w.key('Enter');
+    w.g.toEnding(); w.step(30);
+    const at = () => [w.g.tale.lines, w.g.tale.shot];
+    const seen = [at()];
+    for (let i = 0; i < 2; i++) { w.step(20); w.key('Enter'); w.step(5); w.g.draw(); seen.push(at()); }
+    return seen;
+  });
+  expect(cuts).toEqual([[1, 0], [2, 1], [3, 2]]);
+});
+
 test('each fighter is introduced alone before the first round, and any player can skip it', async ({ page }) => {
   await setup(page);
   const see = () => run(page, (w) => { w.g.draw(); return [w.g.screen, ...w.g.sim.f.map((f: any) => !f.hidden)]; });

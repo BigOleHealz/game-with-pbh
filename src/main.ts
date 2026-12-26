@@ -18,7 +18,7 @@ import { closeAll, key, padPress, rival, type ArenaPick, type Page, type Pick } 
 import { BOSS, CHARS, moveOf, ROSTER, type CharId, type MoveId } from './moves.ts';
 import { tension } from './music.ts';
 import type { PostState } from './post.ts';
-import { MET, pose, posing, shotAt, SHOTS, stands } from './posing.ts';
+import { MET, pose, overlook, posing, shotAt, SHOTS, stands } from './posing.ts';
 import { $, mk, render } from './render.ts';
 import { PRIZE_AT } from './screens.ts';
 import { Seats, type Mode } from './seats.ts';
@@ -65,6 +65,9 @@ const LAST_BLOW: Angle[] = [
 /** What flies off things at the carnival. */
 const SPLINTERS = ['#d9a35a', '#fff1d0', '#8a4a20', '#b81a24'],
   CONFETTI = ['#ffd98a', '#ff5a8a', '#4ad8c0', '#ffffff', '#ff9a30'];
+
+/** Ticks for which each arena is up while nobody knows which it will be. */
+const TOUR = 90;
 
 export class Game {
   world = new World($('gl'));
@@ -1087,6 +1090,7 @@ export class Game {
    *  players to see the distance, then wherever the scene wants it. */
   private aim(): Aim | null {
     if (posing(this)) return stands(this);
+    if (this.screen === 'arena') return overlook(this);
     const u = this.ultimate(),
       s = this.sim,
       close = this.closeUp();
@@ -1340,6 +1344,7 @@ export class Game {
     if (this.screen === 'fight' && s.phase === 'end' && this.prizes[PRIZE_AT.indexOf(s.pt)]) this.snd.nail();
     this.hud.update(this.slow > 0 ? 1 / SLOW : 1);
     if (this.screen === 'ending') this.tell();
+    else if (this.screen === 'arena' && this.arena === 'random' && this.t % TOUR === 0) this.preview();
     else if (this.screen !== 'fight' && s.phase === 'end' && s.pt > 150) {
       if (this.screen === 'arena') this.preview();
       else if (this.screen === 'ladder') this.toLadder(true);
@@ -1381,7 +1386,7 @@ export class Game {
       0.14;
     const lit = posing(this) && !(this.screen === 'versus' && shotAt(this.bill!.n) === 2);
     p.melt = Math.max(0, p.melt - 1 / 16);
-    p.show += ((lit || this.screen === 'ending' ? 1 : 0) - p.show) * 0.2;
+    p.show += ((lit || this.screen === 'ending' || over ? 1 : 0) - p.show) * 0.2;
     p.lime = p.lime.map(
       (v, i) => v + ((lit && this.screen !== 'title' && !s.f[i].hidden ? 1 : 0) - v) * 0.15,
     ) as [number, number];
@@ -1536,11 +1541,14 @@ export class Game {
   }
   /** Show the arena under the cursor, with the chosen fighters in it. */
   preview() {
-    if (this.arena === 'random') return;
     const { mode } = this,
       [a, b] = this.pick,
       p = a === 'random' ? ROSTER[0] : a;
-    this.stageId = this.arena;
+    // for a random one, whichever is next: they all go by. See TOUR
+    this.stageId =
+      this.arena === 'random'
+        ? this.arenas[(this.arenas.indexOf(this.stageId) + 1) % this.arenas.length]
+        : this.arena;
     this.start(p, b === 'random' ? rival(p) : b, 'demo');
     this.sim.ev.length = 0;
     this.mode = mode;
