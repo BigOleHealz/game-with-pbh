@@ -647,6 +647,8 @@ export class FighterView {
       return v + (to[i] + weave - v) * (m ? 0.5 : 0.22);
     }) as Flare;
   }
+  /** They hold themselves up on their hands. */
+  props = false;
   /** Each hand on its way to the shape that the moment asks for. */
   private clasp(f: Fighter) {
     const a = f.st === 'attack' && f.mv ? this.look.attacks[f.mv] : undefined,
@@ -660,6 +662,7 @@ export class FighterView {
         (f.st === 'smash' && f.t < SMASH.from),
       reaching =
         f.st === 'grab' || f.st === 'part' || f.st === 'hurl' || (this.expr === 'hurt' && this.sting < 12);
+    this.props = !!a?.props;
     if (this.look.armed && this.j) {
       // the far hand takes hold of the hilt when the pose brings it there
       const { h2, grip } = this.j,
