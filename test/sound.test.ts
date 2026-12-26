@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { blockLayers, hitLayers, type Layer } from '../src/audio.ts';
+import { blockLayers, hitLayers, swingOf, type Layer } from '../src/audio.ts';
 import { FOLEY, RATE, render, takesOf, type Foley } from '../src/foley.ts';
 import { POWERS } from '../src/impact.ts';
 
@@ -74,4 +74,20 @@ test('bone, flesh, blade, blunt and cloth can’t be taken for each other', () =
     const far = Math.hypot(...p.map((x, j) => x - q[j]));
     assert.ok(far > 0.15, `${a} and ${b}: ${far}`);
   }));
+});
+
+test('a swing is at its loudest as the blow lands', () => {
+  for (const heavy of [false, true]) {
+    const { layer: [s], lead } = swingOf(heavy);
+    for (const d of all.get(s)!) {
+      const at = (t: number) => rms(d.slice(Math.max(0, (t - 1.5) / 60 * RATE), (t + 1.5) / 60 * RATE));
+      const top = Array.from({ length: Math.floor(d.length / RATE * 60) }, (_, t) => at(t)).reduce((b, v, t, a) => (v > a[b] ? t : b), 0);
+      assert.ok(Math.abs(top - lead) <= 3, `${s} peaks at ${top}, not ${lead}`);
+    }
+  }
+});
+
+test('the harder the block, the louder the guard rings', () => {
+  const [light, heavy, special] = (['light', 'heavy', 'special'] as const).map((p) => energy(blockLayers(p)));
+  assert.ok(heavy > light * 1.2 && special > heavy * 1.2, `${light} ${heavy} ${special}`);
 });
