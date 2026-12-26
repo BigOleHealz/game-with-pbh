@@ -15,6 +15,7 @@ import {
   InstancedMesh,
   LatheGeometry,
   LinearFilter,
+  MathUtils,
   Matrix4,
   Mesh,
   MeshStandardMaterial,
@@ -268,6 +269,13 @@ export class GoreView {
       bowel = (i: number, t: number, round: number) => {
         const c = gut[0].clone().lerp(gut[1 + (t % 2)], 0.5 + 0.5 * Math.sin(i * 0.17 + t * 2)),
           far = Math.abs(round * SIDES - FRILL);
+        // each stretch of it is another colour, from pale to nearly black
+        const dark = 0.5 + 0.3 * Math.sin(i * 0.11 + t * 1.7) + 0.2 * Math.sin(i * 0.29 + t * 4.1),
+          deep = MathUtils.smoothstep(dark, 0.5, 0.95),
+          red = 0.8 * MathUtils.smoothstep(1 - dark, 0.5, 0.9);
+        c.r *= 1 - 0.5 * deep + 0.04 * red;
+        c.g *= (1 - 0.76 * deep) * (1 - 0.38 * red);
+        c.b *= (1 - 0.72 * deep) * (1 - 0.42 * red);
         return far < 1.5 ? c.lerp(lard, Math.min(0.8, (frilled(i, t) - 1) * 1.7) * (far < 0.5 ? 1 : 0.4)) : c;
       };
     this.ropes = new Tubes(MAX_ROPES, LONG * FINE, SIDES, flesh, bowel);

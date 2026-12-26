@@ -93,17 +93,14 @@ function fleshMaterial() {
           } else {
             // stretched skin with fine lines round it, blotched where it was handled
             col *= (.72 + .3 * n2) * (.9 + .2 * noise(vec3(vRest.x * 2.6, vRest.yz * .4)));
-            // each stretch of it is another colour, from pale to nearly black
-            float stretch = noise(vRest * vec3(.032, .05, .05) + 21.);
-            col = mix(col, col * vec3(.50, .24, .28), smoothstep(.40, .72, stretch * .6 + n1 * .4));
-            col = mix(col, col * vec3(1.05, .62, .58), smoothstep(.55, .3, stretch) * .8);
             relief = n2 * .45 + n4 * .06;
             dull = .32;
           }
           if (kind < .5 || kind > 2.5) {
             // vessels, with finer ones that branch off near them
-            float big = abs(noise(vRest * .13 + n2 * .22 + 31.) - .5), fine = abs(noise(vRest * .42 + n4 * .16 + 47.) - .5);
-            vein = max(smoothstep(.026, .006, big) * smoothstep(.36, .5, noise(vRest * .06 + 12.)), smoothstep(.034, .008, fine) * smoothstep(.16, .03, big) * .75);
+            float big = abs(noise(vRest * .13 + n2 * .22 + 31.) - .5);
+            vein = smoothstep(.026, .006, big) * smoothstep(.36, .5, n1);
+            if (big < .16) vein = max(vein, smoothstep(.034, .008, abs(noise(vRest * .42 + n4 * .16 + 47.) - .5)) * smoothstep(.16, .03, big) * .75);
             col = mix(col, vec3(.13, .012, .026), vein * .72);
             relief += vein * .3;
           }
