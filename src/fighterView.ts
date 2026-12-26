@@ -465,6 +465,14 @@ export class FighterView {
       q[8] = 40;
       q[9] = -78;
     }
+    if (f.st !== 'block') this.swats = false;
+    else if (this.swats && this.footing) {
+      // the near arm knocks it aside, and goes on up with it
+      q[0] += 8;
+      q[2] = f.t < 1 ? 96 : 128;
+      q[3] = f.t < 1 ? 118 : 172;
+      if (this.look.armed) q[11] = f.t < 1 ? 120 : 60;
+    }
     const rate =
       f.st === 'hurt'
         ? 0.5
@@ -703,6 +711,14 @@ export class FighterView {
     this.emote(f, s);
   }
 
+  /** What they were doing a tick ago. */
+  private doing: Fighter['st'] = 'idle';
+  /** Parrying, which is more than holding still behind their arms. */
+  private swats = false;
+  parry() {
+    this.swats = true;
+  }
+
   /** Let go of in the middle of a throw, lying or upside down: they fall from there, and are not stood up first. */
   private tipped = false;
   private release(f: Fighter) {
@@ -737,7 +753,10 @@ export class FighterView {
         : hit && f.st === 'launched'
           ? this.struck(f, 0)
           : to;
-    let k = hit ? 0.94 : rate;
+    // nor does a guard come up after the blow that it stops
+    const stops = !!this.footing && f.st === 'block' && this.doing !== 'block';
+    this.doing = f.st;
+    let k = hit || stops ? 0.94 : rate;
     // a sweep takes the feet off the floor there and then
     if (hit && f.st === 'launched' && this.blow.at === 'low') this.footing!.lose();
     // let go of upside down, they go on turning the shorter way. Swung face down, they landed facing away

@@ -16,7 +16,7 @@ import {
   tumble,
   type Struck, elbows } from '../src/motion.ts';
 import { beatOf } from '../src/acting.ts';
-import { ace, dusty, folly, snooze, stache } from '../src/looks/acts.ts';
+import { ace, dusty, folly, gozan, snooze, stache, stances, swine } from '../src/looks/acts.ts';
 import { rad } from '../src/rig.ts';
 
 /** Flat on their back. */
@@ -218,5 +218,15 @@ test('no elbow bends backwards, and none jumps on the way', () => {
     assert.ok(Math.abs(now[2] + now[3] - 80 - bent) < 1e-6, 'the hand stays on its line');
     if (was) assert.ok(Math.abs(now[3] - was[3]) < 6 && Math.abs(now[2] - was[2]) < 6, `jumps at ${bent}`);
     was = now;
+  }
+});
+
+test('each guards in a way of their own, with a hand up by their head', () => {
+  const guards = [dusty, ace, stache, snooze, folly, gozan, swine].map((c) => stances(c).block!);
+  assert.equal(new Set(guards.map((g) => g.slice(0, 6).join())).size, guards.length);
+  for (const g of guards) {
+    assert.equal(g.length, 12);
+    assert.ok(g[3] > 90, 'the near forearm is up');
+    assert.deepEqual(elbows(g), g);
   }
 });

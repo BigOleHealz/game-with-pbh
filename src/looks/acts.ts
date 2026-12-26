@@ -16,10 +16,17 @@ interface Character {
   idle: Pose;
   walk: Pose;
   jump: Pose;
+  /** Lean, head and both arms, for a blow they stop. */
+  guard?: Pose;
   acting: Acting;
   faces?: Partial<Record<Expr, Partial<Face>>>;
 }
-export const stances = ({ idle, walk, jump }: Character) => ({ idle, walk, jump });
+export const stances = ({ idle, walk, jump, guard }: Character) => ({
+  idle,
+  walk,
+  jump,
+  ...(guard && { block: [...guard, -28, -48, 30, -15, 0, 0] }),
+});
 
 const tip: Pose = [2, 6, 70, 150, -14, 22, -14, -30, 22, -6, 0, 0],
   nod: Pose = [6, 24, 66, 146, -14, 22, -14, -32, 22, -8, 0, 0];
@@ -28,6 +35,8 @@ export const dusty: Character = {
   idle: [4, -2, -30, 34, 40, 146, -16, -36, 25, -8, 0, 0],
   walk: [3, -2, -18, 34, 34, 132, 0, 0, 0, 0, 0, 0],
   jump: [10, 0, 40, 96, 60, 128, 20, -64, 74, -34, 0, 0],
+  // one arm across, and his hat pulled down behind it
+  guard: [8, 18, 86, 160, 24, 118],
   faces: { smug: { near: 1.1, far: 0, lids: -0.5 } },
   acting: {
     guard: [24, -26, 18, -18],
@@ -107,6 +116,8 @@ export const ace: Character = {
   idle: [10, -4, 26, 156, 46, 146, -18, -42, 27, -15, 0, 0],
   walk: [14, -6, 28, 152, 50, 142, 0, 0, 0, 0, 0, 0],
   jump: [16, 4, 60, 140, 34, 118, 62, -58, 84, -48, 0, 0],
+  // behind both gloves, elbows in
+  guard: [10, 14, 60, 172, 56, 166],
   faces: { smug: { open: 0.3, bite: 1, near: 1.1, far: 0.7, wide: 0.9, lids: -0.2 } },
   acting: {
     guard: [14, -16, 12, -14],
@@ -199,6 +210,8 @@ export const stache: Character = {
   idle: [12, 6, 44, 164, 60, 156, -23, -35, 31, -7, 0, 0],
   walk: [14, 4, 42, 154, 58, 148, 0, 0, 0, 0, 0, 0],
   jump: [22, 4, 52, 118, 44, 108, 78, -70, 96, -60, 0, 0],
+  // arms crossed, chin out over them
+  guard: [4, -4, 64, 140, 80, 186],
   faces: {
     rage: { open: 1, bite: 0, wide: 0.4 },
     smug: { arch: 1, near: 0.9, far: 0.9 },
@@ -354,6 +367,8 @@ export const snooze: Character = {
   idle: [11, 9, -4, 58, 22, 126, -12, -28, 20, -6, 0, 0],
   walk: [17, 14, 0, 54, 16, 98, 0, 0, 0, 0, 0, 0],
   jump: [4, 12, 96, 70, -70, -30, 30, -30, 58, -14, 0, 0],
+  // as if someone had put the light on
+  guard: [-10, -8, 98, 176, 88, 152],
   faces: {
     cool: { lids: -0.42, arch: -0.2 },
     smug: { lids: -0.6, near: 0.7, far: 0.4, arch: 0.3 },
@@ -428,6 +443,8 @@ export const folly: Character = {
   idle: [16, -14, 58, 134, 34, 124, -20, -48, 28, -20, 0, 0],
   walk: [18, -14, 60, 138, 30, 116, 0, 0, 0, 0, 0, 0],
   jump: [22, 0, -70, -104, 60, 120, 96, -60, 40, -90, 0, 0],
+  // oh no, not the face
+  guard: [-16, -6, 82, 168, -50, -10],
   faces: {
     smug: { arch: 1, near: 1.1, far: 1.1, wide: 0.9, lids: 0.15 },
     rage: { open: 1, bite: 0.7, near: 1, far: 1, wide: 1, lids: 0.6 },
@@ -528,6 +545,8 @@ export const gozan: Character = {
   idle: [24, -16, 16, 66, 40, 78, -34, -52, 44, -14, 0, 0],
   walk: [31, -20, 8, 52, 24, 60, 0, 0, 0, 0, 0, 0],
   jump: [28, -8, -60, -20, -46, -10, 64, -72, 92, -50, 0, 0],
+  // behind the iron on his forearms
+  guard: [14, 4, 84, 176, 96, 168],
   faces: {
     // never quite closes his mouth
     cool: { brow: -0.75, open: 0.16, bite: 0.7, wide: 0.25 },
@@ -633,6 +652,8 @@ export const swine: Character = {
   idle: [0, 2, 38, 98, -26, 58, -26, -42, 28, -10, 0, 0],
   walk: [4, -2, 28, 86, -18, 62, 0, 0, 0, 0, 0, 0],
   jump: [10, -8, 96, 140, -96, -140, 40, -66, 66, -50, 0, 0],
+  // hooves up, belly in the way
+  guard: [-12, 8, 66, 144, 78, 158],
   faces: {
     cool: { brow: -0.45, open: 0.1, lids: -0.25, wide: 0.2 },
     smug: { open: 0.3, wide: 1, near: 0.7, far: 0.5, brow: -0.1, lids: -0.45 },
