@@ -18,6 +18,8 @@ export interface ModelLook {
   sleeve: number;
   /** Whose fingers are a person's own: they get nails and creases, and lose what cutting them apart left behind. */
   hands?: 'bare';
+  /** The arm with an iron plate over its shoulder, which rides up less far than the arm does. */
+  plate?: 'L' | 'R';
   /** Short hair of which single strands stand out, and not whole locks. Under a hat, none grows on the hat. */
   hair?: 'short' | 'under a hat';
   /** The second player's clothes, trimmings, seams and hair each get a colour of their own. */
