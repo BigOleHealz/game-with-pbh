@@ -73,7 +73,13 @@ export class World {
   private within = new Map<Stage, Texture>();
   /** Lights up whoever is near a hit. */
   private hit = new PointLight(HIT, 0, 900, 1.3);
-  private pic = new WebGLRenderTarget(1, 1, { samples: 4, colorSpace: 'srgb' });
+  /** Nobody looks at how deep it is, so the graphics card needn't write that to memory, at four numbers a pixel. */
+  private pic = new WebGLRenderTarget(1, 1, {
+    samples: 4,
+    colorSpace: 'srgb',
+    resolveDepthBuffer: false,
+    storeMultisampledDepthBuffer: false,
+  });
   private mirror = new WebGLRenderTarget(1, 1, {
     colorSpace: 'srgb',
     generateMipmaps: true,
@@ -100,6 +106,7 @@ export class World {
       canvas,
       alpha: false,
       antialias: false,
+      depth: false, // the last step only copies a finished picture there
       powerPreference: 'high-performance',
     });
     screen.gl = this.gl;
