@@ -44,7 +44,7 @@ import type { PlanId } from './world/plans.ts';
 import { Butcher, Remains } from './world/remains.ts';
 import { Bore, boreIn, borePars } from './world/bore.ts';
 import { Crust, type Slab } from './world/crust.ts';
-import { gnawIn, gnawPars, Inside, peekIn, peekPars } from './world/inside.ts';
+import { gnawIn, gnawPars, Inside, peekIn, peekPars, sunkIn, sunkPars } from './world/inside.ts';
 import { screen } from './world/screen.ts';
 import { GUARD, POINT, type Carried } from './world/katana.ts';
 import type { Flown, Worn } from './world/regalia.ts';
@@ -531,6 +531,8 @@ export interface Actor {
   inside: Inside;
   /** Open a hole right through their middle. */
   bore(on: boolean): void;
+  /** Draw nothing of them below this height. 0 is all of them. */
+  sink(to: number): void;
   /** Bring what they carry to where the bones are now. pose() does so too, so this is for bones moved after that. */
   carry(loose?: Flown | null, fell?: number): void;
   /** Blood on the skin. Whoever draws the scene has to update it. */
@@ -944,6 +946,7 @@ export class Puppet {
       peek: { value: new Vector4() },
       bore: { value: new Vector3() },
       gnaw: { value: 0 },
+      sunk: { value: 0 },
     };
     const { brow, chin, mouth } = this.face;
     const small = 1 / u.big.value;
@@ -1000,12 +1003,12 @@ export class Puppet {
           'begin_vertex',
           `${sink}${pull}\nvFelt = transformed; ${move}`,
         );
-        const holes = holed ? peekIn + boreIn + gnawIn : '';
+        const holes = holed ? sunkIn + peekIn + boreIn + gnawIn : '';
         const bare = this.surface ? 'float(part == UNDER && skin > .5)' : '0.0';
         let f = after(
           s.fragmentShader,
           'common',
-          `${this.short ? '#define SHORT_HAIR\n' : ''}#define BARE ${bare}\n#define DYED_SKIN ${this.surface ? '(skin > .5)' : 'false'}\n#define FABRIC(old) ${this.surface ? '(hair > .5 || part != 0 ? (old) : (1.0 - step(.5, skin)) * (1.0 - step(.5, orm.b)))' : '(old)'}\n#define DYED_CLOTH ${this.surface ? '(floor(kinds.b * 3.0 + .5) > 1.5)' : 'false'}\n${dress.fragmentPars}${fingersPars}${holed ? peekPars + borePars + gnawPars : ''}`,
+          `${this.short ? '#define SHORT_HAIR\n' : ''}#define BARE ${bare}\n#define DYED_SKIN ${this.surface ? '(skin > .5)' : 'false'}\n#define FABRIC(old) ${this.surface ? '(hair > .5 || part != 0 ? (old) : (1.0 - step(.5, skin)) * (1.0 - step(.5, orm.b)))' : '(old)'}\n#define DYED_CLOTH ${this.surface ? '(floor(kinds.b * 3.0 + .5) > 1.5)' : 'false'}\n${dress.fragmentPars}${fingersPars}${holed ? peekPars + borePars + gnawPars + sunkPars : ''}`,
         );
         if (this.surface) {
           s.uniforms.ormMap = { value: this.surface.orm };
@@ -1037,7 +1040,8 @@ export class Puppet {
     };
     const skin = dressed(false),
       holed = dressed(true),
-      worn = () => (u.peek.value.w > 0 || u.bore.value.z > 0 || u.gnaw.value > 0 ? holed : skin);
+      worn = () =>
+        u.peek.value.w > 0 || u.bore.value.z > 0 || u.gnaw.value > 0 || u.sunk.value > 0 ? holed : skin;
     const line = new MeshBasicMaterial({ color: '#0b0412', side: BackSide });
     line.customProgramCacheKey = () => key;
     line.onBeforeCompile = (s) => {
@@ -1164,8 +1168,8 @@ export class Puppet {
         object.geometry = outline.geometry = near ? this.geometry : this.far;
         object.material = worn();
         // bones have none, and neither do they have hide
-        object.castShadow = u.gnaw.value < 0.8;
-        if (u.gnaw.value) {
+        object.castShadow = u.gnaw.value < 0.8 && !u.sunk.value;
+        if (u.gnaw.value || u.sunk.value) {
           outline.visible = false;
           if (crust) crust.object.visible = false;
         }
@@ -1212,6 +1216,9 @@ export class Puppet {
       carve: (plan) => new Remains(this.butcher, plan, worn(), bones, () => cloth?.settle()),
       blood,
       inside,
+      sink: (to) => {
+        u.sunk.value = to;
+      },
       bore: (on) => {
         u.bore.value.set(through.x, through.y, hollow.open(on));
       },

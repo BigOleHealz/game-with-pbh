@@ -91,7 +91,7 @@ test('the killing blow is the biggest, no two are alike, and dread builds up to 
 test('the dead are quiet', () => {
   for (const { name, act, kill, style } of scenes) {
     // these leave a head that can still make a noise for a while, or somebody still in one piece
-    if (!style || ['stays', 'gone', 'waist'].includes(style)) continue;
+    if (!style || ['stays', 'gone', 'waist', 'cubes'].includes(style)) continue;
     for (const { at, cry } of listen(act)) assert.ok(at < kill || cry?.[0] !== 'foe' || !cry[1], `${name}, frame ${at}`);
   }
   // and nobody is left screaming
@@ -114,7 +114,7 @@ test('bones only break under a blow, with time to see it before the next look or
 });
 
 /** The fighters whose scenes were made for their 3D models. */
-const FILMED = ['dusty', 'ace', 'stache', 'snooze', 'nibbles', 'folly', 'vesna'] as const;
+const FILMED = ['dusty', 'ace', 'stache', 'snooze', 'nibbles', 'folly', 'vesna', 'swine'] as const;
 test('a finisher made for 3D fighters is filmed from at least four places, and close enough to see a face', async () => {
   for (const ch of FILMED) {
     const { attacks, poses } = MOVES,

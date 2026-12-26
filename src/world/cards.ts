@@ -1,5 +1,6 @@
 // How 2D drawings stand in the 3D scene, and one body for each fighter whether they are drawn or modelled.
 import {
+  type Bone,
   AddEquation,
   CanvasTexture,
   CustomBlending,
@@ -18,7 +19,7 @@ import {
   type WebGLRenderer,
 } from 'three';
 import type { Camera } from '../camera.ts';
-import type { FighterView } from '../fighterView.ts';
+import type { FighterView, Pressed } from '../fighterView.ts';
 import { CHARS } from '../moves.ts';
 import { Undone } from './undone.ts';
 import type { Actor } from '../puppet.ts';
@@ -232,7 +233,9 @@ export class FighterBody {
         for (const b of (actor.object as SkinnedMesh).skeleton.bones) b.matrixWorld.premultiply(by);
       }
       actor.bore(view.hollow);
+      actor.sink(view.within);
       this.bend(actor);
+      if (flat && view.pressed) this.press((actor.object as SkinnedMesh).skeleton.bones, view.pressed);
       actor.carry(view.halo, view.gnawed?.fell);
       view.halo = null;
       this.fast = actor.trace(view.time, view.face, view.halted);
@@ -244,8 +247,10 @@ export class FighterBody {
       view.ankles.forEach((p, n) => p.copy(actor.ankle(!n)));
       const { bones } = (actor.object as SkinnedMesh).skeleton,
         lost = view.warp.head === 0;
-      actor.object.visible = !flat && !lost;
-      if (flat) this.undone.crushed(actor, bones, hip.x);
+      const { pressed } = view;
+      actor.object.visible = (!flat || !!pressed) && !lost;
+      view.pressed = null;
+      if (flat && !pressed) this.undone.crushed(actor, bones, hip.x);
       else if (lost) this.undone.headless(actor, bones, view.headAt, view.headFace, true);
       else this.undone.mend();
       view.headAt = null;
@@ -287,6 +292,7 @@ export class FighterBody {
     if (!actor || !view.headAt || !this.stood) return false;
     this.near = density > this.close;
     actor.object.visible = false;
+    actor.sink(0);
     this.undone.headless(
       actor,
       (actor.object as SkinnedMesh).skeleton.bones,
@@ -296,6 +302,23 @@ export class FighterBody {
     );
     view.headAt = null;
     return true;
+  }
+
+  /** Press all of them into a sheet. */
+  private press(bones: Bone[], { at, bend }: Pressed) {
+    const { hip, chest } = this.view.j,
+      // stood up first
+      flat = new Matrix4()
+        .makeScale(1.16, 1.06, 0.09)
+        .multiply(new Matrix4().makeRotationZ(Math.atan2(chest.x - hip.x, hip.y - chest.y)))
+        .multiply(new Matrix4().makeTranslation(-hip.x, hip.y, 0)),
+      p = new Vector3();
+    for (const b of bones) {
+      b.matrixWorld.premultiply(flat);
+      p.setFromMatrixPosition(b.matrixWorld);
+      b.matrixWorld.elements[14] += bend(p.x, p.y);
+      b.matrixWorld.premultiply(at);
+    }
   }
 
   /** Turn and stretch a modelled fighter about their own middle, and swell or shrink their head. */

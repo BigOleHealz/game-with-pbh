@@ -1,13 +1,26 @@
 // The better part of what a finisher brings along (see props.ts): bones, tools and furniture that the camera gets
 // close to, made of the same worn and bloody materials as the arenas.
-import { Color, Quaternion, Shape, SphereGeometry, TorusGeometry, Vector3, type BufferGeometry } from 'three';
+import { handOf } from './pit.ts';
+import {
+  Color,
+  LatheGeometry,
+  Quaternion,
+  Shape,
+  SphereGeometry,
+  TorusGeometry,
+  Vector2,
+  Vector3,
+  type BufferGeometry,
+} from 'three';
 import { front, grit, join, plate, rod, skull, slab, turned } from './relics.ts';
 import { at } from './shapes.ts';
 import { ball, bar, block, cord, sculpt, type Look, type Lump, type P3 } from './sculpt.ts';
 import { of } from './stuff.ts';
+import { tube } from './clay.ts';
 import { bag, baseball, bat, clock, flag, glove, iron, line, noose, stick, tab, zip } from './kit.ts';
 import { bun, candy, frank, mustard, parsley, stump, tag, tray } from './snacks.ts';
 import { steer } from './steer.ts';
+import { banger, crank, grinder, mince } from './grinder.ts';
 import { card } from './thrown.ts';
 
 /** Picked clean not long ago, so it isn't brown yet, and what was missed. */
@@ -688,10 +701,72 @@ const head = () =>
     .scale(0.92, 0.92, 0.92)
     .rotateY(Math.PI / 2);
 
+/** A white vase with a blue wave round it, for flowers. Its rim is 96 high. */
+const vase = () => {
+  const side = [
+      [0, 0],
+      [34, 0],
+      [38, 5],
+      [50, 22],
+      [58, 42],
+      [55, 60],
+      [42, 76],
+      [33, 84],
+      [35, 91],
+      [44, 96],
+      [40, 97],
+      [30, 88],
+      [30, 80],
+      [0, 78],
+    ].map(([x, y]) => new Vector2(x, y)),
+    wave = (y: number, r: number, by: number, w: number) =>
+      tube(
+        Array.from({ length: 49 }, (_, i) => {
+          const a = (i / 48) * Math.PI * 2;
+          return new Vector3(Math.cos(a) * r, y + Math.sin(a * 8) * by, Math.sin(a) * r);
+        }),
+        w,
+        '#1c3f9c',
+        110,
+      );
+  return join([
+    of(new LatheGeometry(side, 40), 'paint', '#eef0f4'),
+    ...[wave(42, 56.6, 5, 2.4), wave(30, 53, 0, 1.6), wave(56, 55.2, 0, 1.6)].map((g) =>
+      of(g, 'paint', '#1c3f9c'),
+    ),
+  ]);
+};
+
+/** A white chrysanthemum, for the dead, on a short stem. */
+const mum = () =>
+  join([
+    at(rod(1.8, 1.4, 26, 'paint', '#4d7a35', 0, 8), 0, -10, 0),
+    ...[0, 1, 2, 3].flatMap((ring) =>
+      Array.from({ length: 16 - ring * 3 }, (_, i) =>
+        of(new SphereGeometry(1, 8, 6), 'linen', ring === 3 ? '#fff0b8' : '#ffffff')
+          .scale(3, 9.4 - ring * 1.3, 1.3)
+          .translate(0, 11 - ring * 1.6, 0)
+          .rotateX(1.35 - ring * 0.4)
+          .rotateY(((i + ring * 0.5) / (16 - ring * 3)) * Math.PI * 2)
+          .translate(0, 6 + ring * 1.5, 0),
+      ),
+    ),
+  ]);
+
 export const BROUGHT = {
+  mum,
+  vase,
   bone: thigh,
   rack,
   ribMeat,
+  grinder,
+  crank,
+  mince,
+  banger,
+  pitReach: () => handOf('reach'),
+  pitGrab: () => handOf('grab'),
+  pitFist: () => handOf('fist'),
+  pitThumb: () => handOf('thumb'),
   wishbone,
   wishLong,
   wishShort,

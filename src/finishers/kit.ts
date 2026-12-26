@@ -1,6 +1,7 @@
 // What the finishers share: ways to bleed, and pieces of people drawn in the hands of others.
+import { Matrix4, type Vector3 } from 'three';
 import type { Layer } from '../audio.ts';
-import type { FighterView } from '../fighterView.ts';
+import type { FighterView, Pressed } from '../fighterView.ts';
 import type { Piece, PieceKind } from '../gore.ts';
 import type { MoveId } from '../moves.ts';
 import type { Atk, Pose } from '../poses.ts';
@@ -121,6 +122,20 @@ export function severed(c: C2, v: FighterView, at: Place, rot: number, size = 1,
   v.drawHead(c, 0, 0, 1, 0, face);
   c.restore();
 }
+/** Somebody who has been pressed flat, as a sheet that is somewhere else. Their hips are at `p`, in world units with y up.
+ *  It is turned about its own middle first, then tipped, then turned. */
+export const sheet = (
+  p: Vector3,
+  turn: { rx?: number; ry?: number; rz?: number },
+  bend: Pressed['bend'],
+): Pressed => ({
+  at: new Matrix4()
+    .makeTranslation(p)
+    .multiply(new Matrix4().makeRotationY(turn.ry ?? 0))
+    .multiply(new Matrix4().makeRotationX(turn.rx ?? 0))
+    .multiply(new Matrix4().makeRotationZ(turn.rz ?? 0)),
+  bend,
+});
 /** What is left where a head was. */
 export function stump(c: C2, v: FighterView, s = 1) {
   // 3D bodies have one of their own
