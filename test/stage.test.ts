@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { Arena, settled } from '../src/arena.ts';
 import { noInput, Sim, type Ev } from '../src/sim.ts';
 import { STAGES, type HazardSpec, type ObjectSpec, type StageDef } from '../src/stages.ts';
 
@@ -168,4 +169,23 @@ test('a thrown boulder knocks a gate down and flies on, and a carried one leaves
     assert.ok(stone.gone === 0 && stone.vx * out > 0);
     assert.equal(s.arena.objects[3 - side].gone, 0, 'the other gate still stands');
   }
+});
+
+test('a hazard gets out of the way once the round is over, and does not strike again', () => {
+  for (const def of Object.values(STAGES) as StageDef[])
+    for (const [i, spec] of def.hazards.entries()) {
+      const h = new Arena(def).hazards[i];
+      assert.equal(settled(h, 0).st, 'rest');
+      assert.ok(settled(h, 0).t <= spec.rest - 46, 'away before its first strike');
+      for (const [st, t] of [['warn', 40], ['on', spec.on], ['on', 1], ['rest', spec.rest], ['rest', 5]] as const) {
+        const live = { ...h, st, t, x: spec.x ?? 100 };
+        assert.deepEqual(settled(live, 0), live);
+        for (let over = 1; over < 2000; over++) assert.notEqual(settled(live, over).st, 'warn');
+        const late = settled(live, spec.on + 60);
+        assert.equal(late.st, 'rest', `${spec.kind} from ${st}`);
+        assert.ok(late.t > 0 && late.t <= spec.rest - 60);
+        // what moves as it strikes gets to the end of its way
+        if (st === 'on' && t === spec.on) assert.ok(Math.abs(late.x - (spec.to ?? live.x)) < 1e-6);
+      }
+    }
 });

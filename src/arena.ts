@@ -314,3 +314,21 @@ export class Arena {
     }
   }
 }
+
+/** How long after a strike every hazard is out of the way again. */
+const AWAY = 60;
+/**
+ * A hazard as it is shown, `over` ticks after the round ended. The rules stop its clock there, so on its own it would
+ * stand in the picture until the next round: it finishes its strike, and goes. One that has yet to strike this round
+ * is away too, wherever the last round left it.
+ */
+export function settled(h: Hazard, over: number): Hazard {
+  const { rest } = h.spec;
+  if (h.st === 'rest') return { ...h, t: h.t > rest ? rest - AWAY : Math.max(1, h.t - over) };
+  if (!over) return h;
+  if (h.st === 'warn') return { ...h, st: 'rest', t: Math.max(1, rest - AWAY - over) };
+  const x = h.x + Arena.speed(h) * Math.min(over, h.t);
+  return over < h.t
+    ? { ...h, x, t: h.t - over }
+    : { ...h, x, st: 'rest', t: Math.max(1, rest - (over - h.t)) };
+}
