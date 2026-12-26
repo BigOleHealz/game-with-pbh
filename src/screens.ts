@@ -2,19 +2,19 @@
 import { H, W } from './camera.ts';
 import { FighterView } from './fighterView.ts';
 import { fightKeys, hints, keyCap, line, menuKeys, padCap, type FightKeys } from './glyphs.ts';
-import { drip, text } from './hud.ts';
+import { drip, P_COL, text } from './hud.ts';
 import type { Award } from './awards.ts';
 import { endingOf } from './endings.ts';
 import { atTop, clock, foe } from './ladder.ts';
 import type { Game } from './main.ts';
 import { ACTION_NAMES, arenaCells, bindable, grid, items, type Pick } from './menus.ts';
 import { CHARS, type CharId } from './moves.ts';
+import { active } from './posing.ts';
 import { settings, type Attack } from './settings.ts';
 import { STAGES } from './stages.ts';
 import { VOICES } from './voices.ts';
 
 type C2 = CanvasRenderingContext2D;
-const P_COL = ['#ffec3d', '#36f0ff'];
 
 /** The choices of the current list, from y down. */
 function list(game: Game, h: C2, y: number, gap = 56, size = 40, x = 640) {
@@ -90,36 +90,39 @@ function wall(h: C2, col: string, y0: number, y1: number) {
 }
 const glow = (ch: CharId, alt: boolean) => (views.get(ch + alt) ?? new FighterView(ch, alt)).pal.glow2;
 
-/** Whether player i's choice shows in the second colours: the same fighter twice. */
-const mirrored = (game: Game, i: 0 | 1) => i === 1 && game.pick[0] === game.pick[1];
-/** Whether player i has a cursor yet. */
-function active(game: Game, i: 0 | 1) {
-  return game.mode === '2p' ? !!game.seats.duo[i] : !i || game.locked[0];
-}
-
 export function select(game: Game, h: C2) {
   const { cells, rows, cols } = grid(),
     k = menuKeys(game),
     solo = game.mode !== '2p';
-  shade(h, 0.66);
+  // light behind the list and under the names. Whoever is on show stays clear of it
+  const top = h.createLinearGradient(0, 0, 0, 150);
+  top.addColorStop(0, 'rgba(5,0,14,.85)');
+  top.addColorStop(1, 'rgba(5,0,14,0)');
+  h.fillStyle = top;
+  h.fillRect(0, 0, W, 150);
+  const low = h.createLinearGradient(0, 470, 0, H);
+  low.addColorStop(0, 'rgba(5,0,14,0)');
+  low.addColorStop(0.45, 'rgba(5,0,14,.82)');
+  low.addColorStop(1, 'rgba(5,0,14,.96)');
+  h.fillStyle = low;
+  h.fillRect(0, 470, W, H - 470);
+  for (const i of [0, 1] as const) side(game, h, i);
   drip(
     h,
     game.mode === '1p' && game.locked[0] ? 'CHOOSE YOUR VICTIM' : 'CHOOSE YOUR BUTCHER',
     640,
-    58,
-    74,
+    52,
+    66,
     game.t,
   );
-  for (const i of game.climbing ? ([0] as const) : ([0, 1] as const)) panel(game, h, i);
-  if (game.climbing) waiting(game, h);
-  const cw = Math.min(150, 540 / cols),
-    ch = Math.min(170, 420 / rows);
+  const cw = Math.min(136, 420 / cols),
+    ch = Math.min(136, 420 / rows);
   cells.forEach((p, n) => {
     const row = Math.floor(n / cols),
       inRow = Math.min(cols, cells.length - row * cols),
       x = 640 + ((n % cols) - (inRow - 1) / 2) * cw,
-      y = 375 + (row - (rows - 1) / 2) * ch;
-    tile(game, h, p, x, y, cw - 14, ch - 14);
+      y = 350 + (row - (rows - 1) / 2) * ch;
+    tile(game, h, p, x, y, cw - 12, ch - 12);
   });
   if (solo)
     hints(h, [
@@ -181,48 +184,37 @@ function who(game: Game, i: 0 | 1) {
   return `P${i + 1}`;
 }
 
-/** One side of fighter select: who that player has, large, and what to press. */
-function panel(game: Game, h: C2, i: 0 | 1) {
+/** One side of fighter select: who that player has, under the fighter, and what to press. */
+function side(game: Game, h: C2, i: 0 | 1) {
   const p = game.pick[i],
-    here = active(game, i),
-    ready = game.locked[i],
-    alt = mirrored(game, i),
-    box = new Path2D(i ? 'M-165,0 L165,0 L165,400 L-125,400 Z' : 'M-165,0 L165,0 L125,400 L-165,400 Z');
+    climb = game.climbing && i === 1,
+    here = climb || active(game, i),
+    x = i ? W - 34 : 34,
+    al = i ? 'right' : 'left',
+    col = climb ? '#ff5a78' : P_COL[i],
+    X = i ? W - 206 : 206;
   if (game.lit[i] > 0) game.lit[i]--;
-  h.save();
-  h.translate(i ? 1095 : 185, 112);
-  h.save();
-  h.clip(box);
-  if (here && p !== 'random') {
-    wall(h, glow(p, alt), 0, 400);
-    h.fill(box);
-    text(h, CHARS[p].kanji, i ? 50 : -50, 170, 290, 'rgba(255,255,255,.28)', {
-      jp: true,
-      al: 'center',
-      skew: 0,
-      w: 0.01,
-    });
-    portrait(game, h, p, alt, true, 225, 4.3, i ? -1 : 1);
-  } else {
-    wall(h, here ? '#5b1fff' : '#2a1040', 0, 400);
-    h.fill(box);
-    if (here) text(h, '?', 0, 200, 300, '#fff', { al: 'center' });
-  }
-  h.restore();
-  h.lineWidth = ready ? 9 : 5;
-  h.strokeStyle = here ? P_COL[i] : '#8b7f9c';
-  h.stroke(box);
   const name =
     i && game.mode === '1p' && !game.practicing ? `${settings.cpu.toUpperCase()} CPU` : who(game, i);
-  text(h, name, i ? 150 : -150, 30, 54 + game.lit[i], P_COL[i], { al: i ? 'right' : 'left' });
-  if (ready) text(h, 'READY', 0, 366, 66, '#fff', { al: 'center', ink: '#c4002a' });
+  text(h, name, x, 108, 44 + game.lit[i], here ? col : '#8b7f9c', { al });
+  if (climb) {
+    line(h, 'EVERYBODY ELSE', X, 560, 50, '#fff', { max: 380 });
+    line(h, `STARTING ON ${settings.cpu.toUpperCase()}. IT GETS WORSE`, X, 602, 26, '#ffb3d0', { max: 370 });
+    return;
+  }
   if (here) {
-    line(h, p === 'random' ? 'RANDOM' : CHARS[p].name, 0, 436, 50, '#fff', { max: 330 });
-    line(h, p === 'random' ? 'LEAVE IT TO FATE' : CHARS[p].title, 0, 478, 28, '#ffb3d0', { max: 330 });
+    // a line in the player's colour, which fills up as they lock in
+    h.fillStyle = col;
+    h.globalAlpha = game.locked[i] ? 1 : 0.55;
+    h.fillRect(X - 165, 520, 330, game.locked[i] ? 8 : 4);
+    h.globalAlpha = 1;
+    line(h, p === 'random' ? 'RANDOM' : CHARS[p].name, X, 560, 58, '#fff', { max: 380 });
+    line(h, p === 'random' ? 'LEAVE IT TO FATE' : CHARS[p].title, X, 603, 27, '#ffb3d0', { max: 370 });
+    if (game.locked[i])
+      text(h, 'READY', X, 492, 60, '#fff', { al: 'center', ink: i ? '#006d7a' : '#c4002a' });
   }
   const s = say(game, i);
-  if (s) line(h, s, 0, here ? 520 : 200, 30, P_COL[i], { max: here ? 340 : 270 });
-  h.restore();
+  if (s) line(h, s, X, here ? 644 : 380, 28, col, { max: here ? 370 : 300 });
 }
 /** What player i is holding and can press, or how to join. */
 function say(game: Game, i: 0 | 1) {
@@ -274,22 +266,6 @@ export function arena(game: Game, h: C2) {
     [k.ok, 'FIGHT'],
     [k.back, 'BACK'],
   ]);
-}
-
-/** On the ladder there is nobody to choose on the other side. They are all up there already. */
-function waiting(game: Game, h: C2) {
-  h.save();
-  h.translate(1095, 112);
-  wall(h, '#a8002c', 0, 400);
-  const box = new Path2D('M-165,0 L165,0 L165,400 L-125,400 Z');
-  h.fill(box);
-  h.lineWidth = 5;
-  h.strokeStyle = '#ff5a78';
-  h.stroke(box);
-  text(h, '?', 10, 200, 300, '#fff', { al: 'center', ink: '#4a0016' });
-  line(h, 'EVERYBODY ELSE', 0, 436, 50, '#fff', { max: 330 });
-  line(h, `STARTING ON ${settings.cpu.toUpperCase()}. IT GETS WORSE`, 0, 478, 28, '#ffb3d0', { max: 330 });
-  h.restore();
 }
 
 /** Between two fights: how far up you are, and who is next. The two of you are standing there behind this. */

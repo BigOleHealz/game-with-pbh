@@ -189,7 +189,7 @@ export function modelLook(m: Puppet, d: ModelLook): Look {
         dyes: d.dyes,
         tones: d.tones,
         sleeve: d.sleeve,
-        rim: v.pal.rim,
+        rim: v.rim ?? v.pal.rim,
         tint: v.pal.a,
         ink: 0.45,
         mood: { ...FACES[v.expr], ...d.faces?.[v.expr] },

@@ -18,6 +18,7 @@ import { closeAll, key, padPress, rival, type ArenaPick, type Page, type Pick } 
 import { BOSS, CHARS, moveOf, ROSTER, type CharId, type MoveId } from './moves.ts';
 import { tension } from './music.ts';
 import type { PostState } from './post.ts';
+import { pose, posing, stands } from './posing.ts';
 import { $, mk, render } from './render.ts';
 import { PRIZE_AT } from './screens.ts';
 import { Seats, type Mode } from './seats.ts';
@@ -142,6 +143,8 @@ export class Game {
     glare: 0,
     kal: 0,
     cine: 0,
+    show: 0,
+    lime: [0, 0],
     dye: [1, 1, 1],
     wash: 0,
     blink: 0,
@@ -258,6 +261,22 @@ export class Game {
     this.ais = [new AI(0, 0.6), this.opponent(mode)];
     this.snap();
   }
+  /** Put someone else on side i of a menu that shows fighters off. The other one stays as they are. */
+  swap(i: 0 | 1, ch: CharId, alt: boolean) {
+    this.sim.f[i].ch = ch;
+    this.views[i] = new FighterView(ch, alt);
+    this.world.setCast(this.views);
+    this.settle(i);
+  }
+  /** Both players choose again, with nothing left of the last fight. */
+  lineUp() {
+    const { mode, sim } = this;
+    this.speaker.hush();
+    this.start(sim.f[0].ch, sim.f[1].ch, 'demo');
+    this.sim.ev.length = this.sim.arena.hazards.length = 0;
+    this.mode = mode;
+    this.screen = 'select';
+  }
   /** Get the next match's surprises ready. All of them come round before any comes back. */
   private surprise(seed: number) {
     this.antics?.stop();
@@ -305,13 +324,14 @@ export class Game {
     this.world.setStage(this.stage);
   }
   snap() {
-    this.sim.f.forEach((f, i) => {
-      const v = this.views[i];
-      for (let k = 0; k < 40; k++) {
-        v.update(f, this.sim);
-        v.cloth();
-      }
-    });
+    for (const i of [0, 1] as const) this.settle(i);
+  }
+  /** Let a fighter who has just turned up get into their stance. */
+  private settle(i: 0 | 1) {
+    for (let k = 0; k < 40; k++) {
+      this.views[i].update(this.sim.f[i], this.sim);
+      this.views[i].cloth();
+    }
   }
   resize() {
     this.world.resize(W * this.scale, H * this.scale);
@@ -1059,6 +1079,7 @@ export class Game {
   /** Where an ultimate has the camera: on the attacker as it is announced, then back far enough for both
    *  players to see the distance, then wherever the scene wants it. */
   private aim(): Aim | null {
+    if (posing(this)) return stands(this);
     const u = this.ultimate(),
       s = this.sim,
       close = this.closeUp();
@@ -1242,7 +1263,9 @@ export class Game {
       p = this.p;
     if (this.slow > 0) this.slow--;
     const frozen = s.hitstop > 0 || s.freeze > 0;
-    s.step((this.inp = this.inputs()));
+    // on some menus they are only there to be looked at
+    if (posing(this)) pose(this);
+    else s.step((this.inp = this.inputs()));
     if (this.bored()) this.skip();
     const ev = s.ev.splice(0);
     this.staged = this.planned(ev);
@@ -1327,7 +1350,12 @@ export class Game {
     const base = 0.16 + p.gore * 0.2 + (this.screen !== 'fight' ? 0.12 : 0);
     p.trip += (Math.min(1, base + this.tripKick * 0.62) * m - p.trip) * 0.08;
     p.kal += ((ult ? ult.cut.kal * m : this.kalT > 0 ? 0.92 * m : 0) - p.kal) * 0.07;
-    p.cine += ((ult || this.cineT > 0 ? 0.4 : 0) - p.cine) * 0.14;
+    p.cine += ((posing(this) ? 0.55 : ult || this.cineT > 0 ? 0.4 : 0) - p.cine) * 0.14;
+    p.show += ((posing(this) ? 1 : 0) - p.show) * 0.2;
+    p.lime = p.lime.map((v, i) => v + ((posing(this) && !s.f[i].hidden ? 1 : 0) - v) * 0.15) as [
+      number,
+      number,
+    ];
     // the world turns the colour of whoever's ultimate this is
     if (ult) p.dye = ult.cut.dye;
     p.wash += ((ult?.cut.wash ?? 0) - p.wash) * 0.16;
@@ -1553,7 +1581,7 @@ export class Game {
     if (!this.paused) {
       this.acc = Math.min(this.acc + dt * (this.slow > 0 ? SLOW : 1), 100);
       const m = this.mode;
-      if (this.screen !== 'fight') this.mode = 'demo';
+      if (this.screen !== 'fight' && !posing(this)) this.mode = 'demo';
       while (this.acc >= STEP) {
         this.acc -= STEP;
         this.tick();
