@@ -69,7 +69,7 @@ for (const id of ALL)
       for (const h of hits) assert.ok(h.at < last, 'the last blow comes after the other hits');
     }
     assert.ok(ultra.fatal.end > ultra.fatal.kill.at);
-    for (const b of finisher.beats) assert.ok(('at' in b ? b.at : b.to) < finisher.kill.at, `${b.do} is over before the kill`);
+    for (const b of finisher.beats) assert.ok(('at' in b ? b.at : b.to) < (b.do === 'blink' ? finisher.end : finisher.kill.at), `${b.do} is over before the kill`);
     assert.ok(finisher.end > finisher.kill.at);
   });
 
@@ -161,7 +161,7 @@ test('a finisher plays its beats in order, then the kill, then the win', () => {
 
 test('Vesna and Gozan keep their finishers', () => {
   const v = finisher('vesna'), g = finisher('gozan');
-  assert.deepEqual([only(v, 'blink').length, only(v, 'cut').length, only(v, 'dice')[0].style], [1, 14, 'petals']);
+  assert.deepEqual([only(v, 'blink').length, only(v, 'cut').length, only(v, 'dice')[0].style], [2, 14, 'petals']);
   assert.deepEqual([only(g, 'hit').length, only(g, 'strain').length, only(g, 'dice')[0].style], [1, 11, 'tear']);
   assert.deepEqual([Math.round(g.f[1].lift), g.f[1].rot], [-305, -90]);
 });

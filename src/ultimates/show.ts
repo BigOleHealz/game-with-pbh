@@ -113,6 +113,8 @@ export interface Show {
 /** How a finisher looks and sounds. The first of each fighter leaves the poses to their Look. */
 export interface Cut extends Pick<Show, 'dye' | 'wash' | 'kal' | 'draw' | 'set'> {
   act: Act;
+  /** Props stay on the results screen, also after a first finisher. `n` goes on counting there. */
+  keeps?: true;
   /** Called on every frame, for whatever goes on for longer than a cue. */
   each?(q: Cue, n: number): void;
 }
