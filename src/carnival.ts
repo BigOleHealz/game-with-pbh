@@ -52,7 +52,7 @@ import { at, box, merge, put, shade, smears, spread } from './world/shapes.ts';
 import { of, stuff } from './world/stuff.ts';
 
 const TAU = Math.PI * 2,
-  FOG = '#7a2f4c',
+  FOG = '#4a1a3c',
   BACK = -430,
   FRONT = 760;
 const RED = '#b81a24',
@@ -88,6 +88,21 @@ const flock = (g: BufferGeometry, m: Material, n: number) => {
   q.frustumCulled = false;
   return q;
 };
+/** A soft glow around each bulb, which always faces the camera. */
+const haloMaterial = () =>
+  new ShaderMaterial({
+    ...see(true),
+    uniforms: { size: { value: 1 } },
+    vertexShader: /* glsl */ `
+      uniform float size; varying vec2 q; varying vec3 c;
+      void main() {
+        q = position.xy; c = instanceColor;
+        gl_Position = projectionMatrix * (modelViewMatrix * instanceMatrix * vec4(0., 0., 0., 1.) + vec4(q * size, 6., 0.));
+      }`,
+    fragmentShader: /* glsl */ `
+      varying vec2 q; varying vec3 c;
+      void main() { float r = 1. - min(1., length(q)); gl_FragColor = vec4(c * vec3(.5, .4, .32) * (r * r * .16 + pow(r, 6.) * .5), 0.); }`,
+  });
 /** Bulbs that chase each other. */
 function bulbs(spots: Vector3[], size: number, pace = 9) {
   const object = new InstancedMesh(new SphereGeometry(size, 7, 5), new MeshBasicMaterial(), spots.length);
@@ -96,6 +111,14 @@ function bulbs(spots: Vector3[], size: number, pace = 9) {
     object.setColorAt(i, LIT);
   });
   object.frustumCulled = false;
+  // each has a halo, which is what makes the evening look dark
+  const halo = new InstancedMesh(new PlaneGeometry(2, 2), haloMaterial(), spots.length);
+  halo.instanceMatrix = object.instanceMatrix;
+  halo.instanceColor = object.instanceColor;
+  halo.material.uniforms.size.value = size * 7;
+  halo.frustumCulled = false;
+  halo.renderOrder = 1.1;
+  object.add(halo);
   let beat = -1;
   return {
     object,
@@ -842,9 +865,9 @@ function build(s: Shared): Scenery {
     ),
   ).renderOrder = 0.5;
   for (const [z, y, h, c, k] of [
-    [-820, 60, 420, '#c04a5a', 0.32],
-    [-1700, 60, 760, '#c04068', 0.45],
-    [-3100, 160, 1200, '#e8663a', 0.5],
+    [-820, 60, 420, '#7a2a4a', 0.32],
+    [-1700, 60, 760, '#8a2a48', 0.45],
+    [-3100, 160, 1200, '#c8482a', 0.5],
   ] as const) {
     const q = add(new Mesh(new PlaneGeometry(11000, h), mistMaterial(s, c, k)));
     q.position.set(0, y, z);
@@ -1302,42 +1325,63 @@ function finisher(s: Shared): Prop<Feast> {
 }
 
 const SKY = `
+// how high the ground of the moon is
+float crust(vec2 p){ float d=1.,k=0.; for(float i=0.;i<3.;i++){ vec2 g=p*(1.7+i*1.5)+i*7.3,c=floor(g); vec2 f=fract(g)-.3-.4*vec2(h(c+i),h(c+3.7)); float r=length(f)/(.16+.2*h(c+9.1)); k+=(smoothstep(.3,1.,r)-smoothstep(.95,1.7,r))*step(.6,h(c+5.))*d*.8; d*=.55; } return k*.5+fbm(p*5.)*.9; }
 vec3 sky(vec2 q){
   float t=time*.05, y=q.y+.2;
-  vec3 c=mix(vec3(1.,.36,.1),vec3(.6,.13,.3),smoothstep(-.02,.24,y));
-  c=mix(c,vec3(.05,.17,.27),smoothstep(.16,.6,y));
+  // the last of the sunset, with night on top of it
+  vec3 c=mix(vec3(.95,.3,.07),vec3(.3,.045,.13),smoothstep(-.04,.13,y));
+  c=mix(c,vec3(.06,.025,.125),smoothstep(.06,.3,y)); c=mix(c,vec3(.012,.03,.075),smoothstep(.26,.8,y));
+  vec2 sg=q*46.,sc=floor(sg); float star=h(sc+2.3); c+=vec3(.9,.85,1.)*step(.93,star)*smoothstep(.09,.0,length(fract(sg)-.5+.6*(vec2(h(sc),h(sc+4.))-.5)))*(.5+.5*sin(time*(1.+star*3.)+star*90.))*smoothstep(.16,.5,y)*.8;
   // a lollipop, licked for a very long time
   vec2 o=q-vec2(-.4,.015); float d=length(o), a=atan(o.y,o.x), w=sin(a*3.+log(d+.05)*7.-time*.22);
-  float edge=smoothstep(-.12,.12,w);
-  c=mix(c,mix(vec3(.95,.3,.22),vec3(.08,.42,.42),smoothstep(.0,.6,y)),edge*.42*smoothstep(1.5,.2,d));
+  float edge=smoothstep(-.5,.5,w);
+  c=mix(c,mix(vec3(.62,.1,.12),vec3(.03,.2,.24),smoothstep(.0,.6,y)),edge*.3*smoothstep(1.3,.15,d));
   c=mix(c,pal(d*1.3-t*1.5)*vec3(1.,.75,.7),trip*.35*edge);
   // the moon has come as a clown
   float R=.185+.012*shock; vec2 m=o/R; m*=rot(.12*sin(time*.6)+.1*shock*sin(time*24.)); float r=length(m);
-  c+=vec3(.95,.5,.25)*.14/(.3+max(0.,r-1.)*2.)*(1.-smoothstep(1.,.98,r));
-  // hair
-  float hair=0.; for(float i=0.;i<4.;i++){ vec2 k=vec2(abs(m.x)-(1.1+.05*sin(i*2.)),m.y-.52+i*.27); hair=max(hair,smoothstep(.27,.24,length(k)+.05*sin(atan(k.y,k.x)*7.+i))); }
-  c=mix(c,vec3(.93,.34,.06)*(.75+.4*fbm(m*6.)),hair);
+  c+=vec3(1.,.5,.2)*.13/(.22+max(0.,r-1.)*1.7)*(1.-smoothstep(1.,.98,r));
+  // hair, in wisps
+  vec2 hp=vec2(abs(m.x)-1.12,m.y-.12); float wisp=fbm(m*3.2+fbm(m*3.+time*.06+sign(m.x)*5.)*2.4);
+  float hair=smoothstep(.72,.3,length(hp*vec2(1.5,.86))+wisp*.55-.2); c=mix(c,mix(vec3(.2,.03,.02),vec3(1.,.36,.05),smoothstep(.3,.75,wisp)*(.55+.45*smoothstep(1.1,-.4,hp.x))),hair);
   float in_=smoothstep(1.01,.985,r);
-  float pit=fbm(m*3.4+3.); vec3 f=mix(vec3(.98,.93,.8),vec3(.8,.7,.62),smoothstep(.45,.7,pit)); 
-  float ax=abs(m.x);
-  f=mix(f,vec3(.94,.36,.38),smoothstep(.25,.2,length(vec2(ax-.6,m.y+.16)))*.85);
-  // blue diamonds through its eyes
-  vec2 e=vec2(ax-.36,m.y-.26); f=mix(f,vec3(.1,.45,.6),smoothstep(.02,-.02,abs(e.x)/.15+abs(e.y)/.46-1.));
-  float lid=max(.06,1.-blink); float ball=length(e/vec2(.2,.25*lid)); f=mix(f,vec3(1.,.98,.88),smoothstep(1.04,.96,ball)); f=mix(f,vec3(.12,.02,.05),smoothstep(.06,.0,abs(ball-1.02)));
-  vec2 pu=vec2(m.x-sign(m.x)*.36,m.y-.26)-look*vec2(.09,.08); f=mix(f,vec3(.1,.02,.06),smoothstep(.095+.03*shock,.075+.03*shock,length(pu))*smoothstep(1.,.95,ball));
-  f=mix(f,vec3(1.),smoothstep(.035,.02,length(pu-vec2(-.03,.035)))*smoothstep(1.,.95,ball));
-  // a grin, which drops open
-  vec2 g=vec2(m.x,m.y+.4-m.x*m.x*.55+.1*shock); float open=.13+.2*shock+.03*sin(time*1.7), lips=length(g/vec2(.68,open+.09)), gap=length(g/vec2(.58,open));
-  f=mix(f,vec3(.82,.06,.1),smoothstep(1.03,.97,lips)); f=mix(f,vec3(.16,.0,.03),smoothstep(1.03,.97,gap));
-  float teeth=smoothstep(open*.12,open*.2,g.y-open*.1*step(.5,fract(m.x*4.7)))*smoothstep(.06,.1,abs(fract(m.x*9.4)-.5)+.02); f=mix(f,vec3(.93,.86,.55),teeth*smoothstep(1.,.95,gap));
-  float n0=length(m-vec2(0.,.02)); f=mix(f,vec3(.9,.08,.1)*(1.15-n0*2.2),smoothstep(.17,.155,n0)); f=mix(f,vec3(1.,.8,.75),smoothstep(.045,.03,length(m-vec2(-.05,.075))));
-  f*=mix(vec3(1.),vec3(.42,.2,.38),smoothstep(.55,1.15,length(m-vec2(.22,.16))));
-  // it weeps for the losers
-  float run=smoothstep(.075,.05,abs(ax-.36+.03*sin(m.y*9.)))*smoothstep(.12-gore*1.25,.14-gore*1.25,m.y)*step(m.y,.1)*step(.02,gore); f=mix(f,vec3(.62,.0,.04),run*in_);
-  c=mix(c,f,in_);
-  // candyfloss
-  float k=fbm(vec2(q.x*1.5+t*1.6,q.y*3.6)+fbm(q*2.4-t)*1.2), fl=smoothstep(.5,.78,k);
-  vec3 floss=mix(vec3(.62,.16,.34),vec3(1.,.56,.42),smoothstep(.55,.9,k)); c=mix(c,floss,fl*.7*(1.-in_*.75));
+  if(r<1.02){
+    // it is a ball of rock, lit by the sunset from below and by the fair
+    vec3 N=vec3(m,sqrt(max(0.,1.-r*r))); vec2 p=m*(1.+.22*r*r); float ax=abs(p.x);
+    float H=crust(p), k=.025; vec2 G=vec2(crust(p+vec2(k,0.))-H,crust(p+vec2(0.,k))-H)/k;
+    // a grin, which drops open
+    vec2 g=vec2(p.x,p.y+.4-p.x*p.x*.55+.1*shock); float open=.15+.2*shock+.03*sin(time*1.7), lips=length(g/vec2(.7,open+.1)), gap=length(g/vec2(.58,open));
+    vec2 e=vec2(ax-.36,p.y-.26); float lid=max(.06,1.-blink), ball=length(e/vec2(.2,.24*lid)), n0=length(p-vec2(0.,.02));
+    // sockets, cheeks, lips and nose stand out from it
+    G*=smoothstep(.12,.3,n0)*smoothstep(.9,1.1,ball)*.16; G+=e*vec2(sign(p.x),1.)*5.*smoothstep(.42,.24,length(e*vec2(1.1,.9)));
+    vec2 ch=vec2(ax-.62,p.y+.12); G-=ch*vec2(sign(p.x),1.)*4.*smoothstep(.34,.1,length(ch))*1.2;
+    N=normalize(N-vec3(G,0.)*.42); if(n0<.17) N=normalize(vec3((p-vec2(0.,.02))/.17,.45));
+    float lit=max(0.,dot(N,normalize(vec3(.72,-.4,.42)))), cold=max(0.,dot(N,normalize(vec3(-.8,.5,.25))));
+    // greasepaint, worn off the high places
+    float worn=smoothstep(.62,.8,fbm(p*7.+2.)+.12*H);
+    vec3 rock=vec3(.5,.42,.36)*(.65+.5*fbm(p*9.)), f=mix(vec3(.95,.87,.74),rock,worn);
+    f=mix(f,vec3(.82,.16,.16),smoothstep(.27,.12,length(ch))*.8*(1.-worn));
+    f=mix(f,vec3(.05,.24,.4),smoothstep(.03,-.03,abs(e.x)/.16+abs(e.y)/.52-1.)*(1.-worn*.8));
+    f=mix(f,vec3(.62,.02,.04),smoothstep(1.05,.97,lips)*(1.-worn*.6)); f=mix(f,vec3(.75,.03,.04),smoothstep(.175,.16,n0));
+    vec3 s=f*(vec3(1.12,.66,.38)*lit+vec3(.1,.17,.36)*cold+vec3(.07,.035,.07));
+    s+=vec3(1.,.8,.6)*pow(lit,24.)*(smoothstep(.175,.16,n0)*.8+smoothstep(1.05,.97,lips)*.25);
+    // wet eyes, deep in their sockets
+    vec3 white=mix(vec3(.95,.85,.68),vec3(.75,.1,.08),smoothstep(.5,1.05,ball)*.8+smoothstep(.6,.75,fbm(e*26.))*.4)*(.35+.75*smoothstep(1.2,.1,length((e-vec2(.04,-.06))/vec2(.2,.24))));
+    vec2 pu=vec2(p.x-sign(p.x)*.36,p.y-.26)-look*vec2(.09,.08); float iris=length(pu)/(.1+.02*shock);
+    white=mix(white,mix(vec3(1.,.62,.08),vec3(.5,.08,.02),iris)*(.6+.6*fbm(vec2(atan(pu.y,pu.x)*5.,iris*2.))),smoothstep(1.05,.95,iris)); white=mix(white,vec3(.01,.0,.01),smoothstep(.55,.45,iris-.3*shock));
+    white+=vec3(1.)*smoothstep(.034,.018,length(pu-vec2(-.03,.035)));
+    s=mix(s,white,smoothstep(1.03,.96,ball)); s*=1.-.75*smoothstep(.16,.0,abs(ball-1.04));
+    // teeth in the dark, and something burning far down
+    vec3 maw=mix(vec3(.05,.0,.01),vec3(.7,.14,.03),smoothstep(.9,.1,length(g/vec2(.45,open*.8)))*(.3+.7*shock));
+    float tx=g.x*9.4, ty=g.y/open, tooth=1.-pow(abs(fract(tx)-.5)*2.,4.), top=smoothstep(.12+.12*h(vec2(floor(tx),1.)),.26,ty)*tooth, low=smoothstep(-.5+.14*h(vec2(floor(tx),2.)),-.66,ty)*tooth;
+    maw=mix(maw,vec3(.86,.72,.42)*(.35+.65*tooth)*(.45+.55*smoothstep(1.,.3,abs(ty))),max(top,low)); s=mix(s,maw,smoothstep(1.03,.96,gap));
+    // it weeps for the losers
+    float run=smoothstep(.075,.05,abs(ax-.36+.03*sin(p.y*9.)))*smoothstep(.12-gore*1.25,.14-gore*1.25,p.y)*step(p.y,.1)*step(.02,gore); s=mix(s,vec3(.42,.0,.02)*(.6+lit),run);
+    c=mix(c,s,in_);
+  }
+  // candyfloss, lit from below
+  float k2=fbm(vec2(q.x*1.5+t*1.6,q.y*3.6)+fbm(q*2.4-t)*1.2), fl=smoothstep(.48,.8,k2);
+  vec3 floss=mix(vec3(.13,.04,.14),vec3(1.,.38,.2),smoothstep(.55,.92,k2)*smoothstep(.5,-.05,y)); c=mix(c,floss,fl*.75*(1.-in_*.8));
   c=mix(c,vec3(.7,.04,.08),gore*.16*smoothstep(.5,.0,y));
   c+=vec3(.5,.3,.2)*shock*shock*fl*.4;
   return c;
@@ -1350,14 +1394,14 @@ export const carnival: Backdrop = {
   fog: { color: FOG, density: 0.00016 },
   damp: 0.3,
   light: {
-    key: ['#fff0dc', 1.95],
-    back: ['#ff9a50', 3.4],
-    ambient: ['#b8a0d0', '#5a2038', 0.62],
+    key: ['#ffe4c8', 1.75],
+    back: ['#ff8a3c', 3.7],
+    ambient: ['#6a62b0', '#54201c', 0.62],
     around: {
       below: [0.12, 0.05, 0.05],
-      above: [0.2, 0.34, 0.38],
-      back: [2.4, 1.1, 0.5],
-      front: [1.5, 1.2, 0.9],
+      above: [0.07, 0.1, 0.24],
+      back: [2.5, 0.95, 0.34],
+      front: [1.5, 1.1, 0.8],
     },
     drawn: { shade: [0.4, 0.24, 0.34], bounce: [0.8, 0.5, 0.4], rim: [1, 0.72, 0.4] },
   },

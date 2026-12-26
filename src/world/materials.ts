@@ -373,11 +373,11 @@ export function shaftMaterial(s: Shared, from: Value<Vector3>, color: string, st
       uniform float time; uniform vec3 tint; varying vec4 vHere, vFrom; varying vec2 vUv;
       ${NOISE}
       void main() {
-        vec2 d = (vHere.xy / vHere.w - vFrom.xy / vFrom.w) * vec2(1.78, 1.); float r = length(d), a = atan(d.y, d.x);
-        float ray = n2(vec2(a * ${count.toFixed(1)}, time * .5)) * .6 + n2(vec2(a * ${(count * 2.7).toFixed(1)} + 9., time * .8)) * .4;
+        vec2 d = (vHere.xy / vHere.w - vFrom.xy / vFrom.w) * vec2(1.78, 1.); float r = length(d); vec2 way = d / max(r, .001); // not its angle, which has a seam
+        float ray = n2(way * ${count.toFixed(1)} + time * .35) * .6 + n2(way * ${(count * 2.7).toFixed(1)} + 9. - time * .5) * .4;
         float dust = .6 + .6 * n2(vHere.xy / vHere.w * 5. + time * .15);
         float edge = smoothstep(0., .15, vUv.x) * smoothstep(1., .85, vUv.x) * smoothstep(0., .1, vUv.y) * smoothstep(1., .7, vUv.y);
-        gl_FragColor = vec4(tint * smoothstep(.42, .85, ray) * dust * edge * smoothstep(.05, .35, r) * exp(-r * 1.1), 1.);
+        gl_FragColor = vec4(tint * smoothstep(.46, .88, ray) * dust * edge * smoothstep(.05, .35, r) * exp(-r * 1.1), 1.);
       }`,
   });
 }
