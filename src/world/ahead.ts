@@ -1,6 +1,7 @@
 // What takes long to make for an arena is made on another thread while the menus are open, so that the arena opens
 // without a wait. Whatever isn't ready by then is made on the spot.
 import { BufferAttribute, BufferGeometry } from 'three';
+import { BROUGHT } from './brought.ts';
 import { entrails, hog, offal, severed } from './butchery.ts';
 import { bigFace, horse, jackHead, popcorn } from './fairground.ts';
 import { boards, texture, tiles, type Rock } from './materials.ts';
@@ -26,6 +27,8 @@ export const PARTS = {
   lantern: lanternShape,
   head: headShape,
   fish: fishShape,
+  /** What finishers bring along. */
+  ...BROUGHT,
 };
 export type PartId = keyof typeof PARTS;
 type Part<K extends PartId> = ReturnType<(typeof PARTS)[K]>;

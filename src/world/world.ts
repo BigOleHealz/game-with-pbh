@@ -40,7 +40,7 @@ import { Shots, type Lit } from './shots.ts';
 import { GoreView } from './gore3d.ts';
 import { CRITTERS } from './critters.ts';
 import { domeMaterial, Shared } from './materials.ts';
-import { Props, type Placed } from './props.ts';
+import { Props, type Placed, type PropId } from './props.ts';
 import { hide, slab } from './slab.ts';
 import { Swift } from './swift.ts';
 
@@ -59,7 +59,7 @@ export class World {
   /** 2D effects behind the fighters, and in front of them. */
   readonly back = new Sheet(1);
   readonly front = new Sheet(20);
-  private props = new Props();
+  private props = new Props(this.shared);
   private stage?: Stage;
   private dome: Mesh;
   private key = new DirectionalLight();
@@ -253,7 +253,7 @@ export class World {
       all = actors.map((a) => a.object);
     this.gore.show({ organs: [{ kind: 'tooth', at: new Matrix4() }], cords: [] });
     // what turns up in the middle of a fight can't make it wait
-    this.props.set((Object.keys(CRITTERS) as (keyof typeof CRITTERS)[]).map((id) => ({ id, x: 0, y: -100 })));
+    this.props.set([...Object.keys(CRITTERS), 'sticks'].map((id) => ({ id: id as PropId, x: 0, y: -100 })));
     this.shots.sample();
     // gore and splashes too, which are kept so that the graphics card doesn't forget them
     const px = document.createElement('canvas');

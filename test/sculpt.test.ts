@@ -2,8 +2,19 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Vector3, type BufferGeometry } from 'three';
 import { ahead, part, PARTS, plain, whole } from '../src/world/ahead.ts';
+import { BROUGHT } from '../src/world/brought.ts';
 import { entrails, hog, offal, severed } from '../src/world/butchery.ts';
-import { bigFace, gutDog, HEADS, horse, jackHead, popcorn, regular, talon, winch } from '../src/world/fairground.ts';
+import {
+  bigFace,
+  gutDog,
+  HEADS,
+  horse,
+  jackHead,
+  popcorn,
+  regular,
+  talon,
+  winch,
+} from '../src/world/fairground.ts';
 import { front, hewn, skull } from '../src/world/relics.ts';
 import { ball, sculpt } from '../src/world/sculpt.ts';
 import { STUFF } from '../src/world/stuff.ts';
@@ -80,6 +91,7 @@ test('props are made of something, and stay light enough to draw many of', () =>
     ['face on the wall', bigFace(9), 32000],
     ['claw', talon(), 1500],
     ['winch', winch(), 3000],
+    ...Object.entries(BROUGHT).map(([id, make]): [string, BufferGeometry, number] => [id, make(), 10500]),
   ];
   for (const [name, g, most] of all) {
     const { position, mat, color } = g.attributes;
