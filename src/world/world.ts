@@ -3,6 +3,7 @@ import {
   Color,
   DirectionalLight,
   FogExp2,
+  HalfFloatType,
   HemisphereLight,
   LinearMipmapLinearFilter,
   Mesh,
@@ -214,6 +215,58 @@ export class World {
     this.relight(stage.art);
     if (!this.within.has(stage)) this.within.set(stage, this.look(stage));
     for (const m of shared.scenery) m.envMap = this.within.get(stage)!;
+  }
+
+  /** Have an arena drawn before anyone sees it, a piece at a time: whoever is on the menu now shouldn't notice either.
+   *  `rest` waits for a good moment. */
+  async prepare(stage: Stage, rest: () => Promise<void>) {
+    const { gl, scene } = this,
+      { eye } = new Camera(),
+      { art, root } = stage,
+      // the way it is drawn for reflections, which are kept brighter than a screen can show
+      bright = new WebGLRenderTarget(1, 1, { type: HalfFloatType }),
+      inside = new Scene();
+    /** With this arena in place of the one that is up. */
+    const swapped = <T>(go: () => T) => {
+      const now = this.stage!.root,
+        { fog } = scene;
+      scene.remove(now);
+      scene.fog = new FogExp2(art.fog.color, art.fog.density);
+      const done = go();
+      scene.remove(root);
+      scene.add(now);
+      scene.fog = fog;
+      return done;
+    };
+    if (!this.around.has(art)) this.around.set(art, this.environment(art.light.around));
+    await rest();
+    // shaders, side by side with the game
+    inside.fog = new FogExp2(art.fog.color, art.fog.density);
+    gl.setRenderTarget(bright);
+    await gl.compileAsync(root, eye, inside);
+    bright.dispose();
+    await rest();
+    if (this.stage === stage) return;
+    if (!this.within.has(stage))
+      this.within.set(
+        stage,
+        swapped(() => this.look(stage)),
+      );
+    await rest();
+    if (this.stage === stage) return;
+    for (const m of this.shared.scenery) m.envMap ??= this.within.get(stage)!;
+    gl.setRenderTarget(this.pic);
+    await swapped(() => gl.compileAsync(root, eye, scene));
+    await rest();
+    if (this.stage === stage) return;
+    // and once for real, since the graphics card only finishes a shader when something is drawn with it
+    swapped(() => {
+      scene.add(root);
+      this.shadows(eye);
+      gl.setRenderTarget(this.pic);
+      gl.render(scene, eye);
+    });
+    this.redraw();
   }
 
   /** The arena as seen from the middle of it, for its own metal and wet stone to reflect. */

@@ -1,7 +1,7 @@
 // Builds whichever stage it is given, and keeps its objects and hazards where the fight rules say they are.
 import { Group, Vector3, type Material, type Mesh, type Object3D } from 'three';
 import { spring, type Sway } from './acting.ts';
-import type { Wall } from './arena.ts';
+import { settled, type Wall } from './arena.ts';
 import { BACKDROPS, type Backdrop, type Feast, type Prop, type Scenery } from './backdrops.ts';
 import type { FighterView } from './fighterView.ts';
 import type { Piece } from './gore.ts';
@@ -24,8 +24,12 @@ export class Stage {
   private flames?: Flames;
   /** How far each object is knocked over right now, and how high it hops, since a body landed next to it. */
   private rock: { lean: Sway; up: Sway }[];
+  /** Ticks since the round ended, and the moment that was counted up to. */
+  private over = 0;
+  private last = { phase: 'intro', pt: 0 };
 
-  constructor(def: StageDef, shared: Shared) {
+  /** `scenery` is what stands around, if that was made earlier. It is most of the work. */
+  constructor(def: StageDef, shared: Shared, scenery?: Scenery) {
     this.def = def;
     this.art = BACKDROPS[def.backdrop];
     const make = <T>(specs: { kind: string }[], art: Record<string, (s: Shared) => Prop<T>>) =>
@@ -33,7 +37,7 @@ export class Stage {
         if (!art[kind]) throw new Error(`${def.name} has no model for "${kind}"`);
         return art[kind](shared) as Prop<unknown>;
       });
-    this.scenery = this.art.build(shared);
+    this.scenery = scenery ?? this.art.build(shared);
     this.props = [
       ...make(def.objects, { ...LOOKS, ...this.art.objects }),
       ...make(def.hazards, this.art.hazards),
@@ -61,6 +65,25 @@ export class Stage {
       this.rock[i].lean.v += ((o.x < x ? 1 : -1) * by * 9) / height;
       this.rock[i].up.v += by * 3.4;
     });
+  }
+
+  /** Somebody hit a wall at this height, which leaves blood on every bump of it, and most where they were. */
+  smear(on: Splashes, dir: number, y: number) {
+    const { object } = this.walls[dir < 0 ? 0 : 1],
+      any = (k: number) => (Math.random() - 0.5) * k;
+    // straight at it, and from the front, where it is seen from
+    for (const [size, out, front] of [
+      [170, 0, 0.7],
+      [130, 40, 0.15],
+      [80, 200, 0.7],
+    ])
+      on.splat(
+        object,
+        new Vector3(dir * (this.def.half + 10), Math.max(size * 0.5, -y + any(out)), any(out) - 40),
+        new Vector3(dir, -0.1, -front),
+        size,
+        true,
+      );
   }
 
   /** What blood can land on here: the objects, then the walls. */
@@ -119,8 +142,11 @@ export class Stage {
 
   update(sim: Sim, t: number, p: PostState, views: FighterView[], pieces: Piece[]) {
     this.melt(p.gone, sim);
-    const { arena } = sim;
+    const { arena, phase, pt } = sim;
     this.scenery.update(t, p);
+    if (phase === 'fight' || phase === 'intro') this.over = 0;
+    else this.over += phase === this.last.phase ? pt - this.last.pt : pt;
+    this.last = { phase, pt };
     const n = arena.objects.length;
     arena.objects.forEach((o, i) => {
       const q = this.props[i];
@@ -170,9 +196,10 @@ export class Stage {
     this.walls.forEach((w, i) => w.update(arena.walls[i], t));
     this.def.hazards.forEach((_, i) => {
       const q = this.props[n + i],
-        h = arena.hazards[i];
-      q.object.visible = !!h; // not there when hazards are switched off
-      if (!h) return;
+        live = arena.hazards[i];
+      q.object.visible = !!live; // not there when hazards are switched off
+      if (!live) return;
+      const h = settled(live, this.over);
       q.object.position.x = h.x;
       q.update(h, t);
     });
