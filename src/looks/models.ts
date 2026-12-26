@@ -174,6 +174,7 @@ export const MODELS = {
   dusty: {
     height: 374,
     basics: basics.dusty,
+    own: basics.specials.dusty,
     acting: acts.dusty.acting,
     faces: acts.dusty.faces,
     sleeve: 0.25,
@@ -248,6 +249,7 @@ export const MODELS = {
     hands: 'bare',
     hair: 'under a hat',
     basics: basics.ace,
+    own: basics.specials.ace,
     acting: acts.ace.acting,
     faces: acts.ace.faces,
     poses: acts.stances(acts.ace),
@@ -323,6 +325,7 @@ export const MODELS = {
     hands: 'bare',
     hair: 'short',
     basics: basics.stache,
+    own: basics.specials.stache,
     acting: acts.stache.acting,
     faces: acts.stache.faces,
     poses: acts.stances(acts.stache),
@@ -400,6 +403,7 @@ export const MODELS = {
   snooze: {
     height: 360,
     basics: basics.snooze,
+    own: basics.specials.snooze,
     acting: acts.snooze.acting,
     faces: acts.snooze.faces,
     sleeve: 0.03,

@@ -54,6 +54,8 @@ export interface ModelLook {
   basics: Record<Basic, Atk>;
   /** The down and back specials are each fighter's own. */
   attacks: Partial<Record<MoveId, Atk>> & Record<'dsp' | 'bsp', Atk>;
+  /** Specials that share their numbers with someone else's, but not their looks. Scenes keep to the plain ones. */
+  own?: Partial<Record<'sp' | 'fsp', Atk>>;
   throws: Record<'fwd' | 'back', Grapple>;
   finisher: Look['finisher'];
   ultra(attacks: Record<MoveId, Atk>, poses: Record<string, Pose>): Show;
@@ -146,7 +148,7 @@ const base: Palette = {
 export function modelLook(m: Puppet, d: ModelLook): Look {
   const poses = { ...brawler, ...d.poses },
     plain = { ...strikes, ...d.attacks },
-    attacks = { ...plain, ...d.basics };
+    attacks = { ...plain, ...d.basics, ...d.own };
   m.carries = d.carries;
   m.wears = d.wears;
   /** Select screen portraits, kept because they are large and hold still. */
