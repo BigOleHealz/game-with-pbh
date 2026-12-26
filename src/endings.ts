@@ -270,7 +270,7 @@ export const ENDINGS: Partial<Record<CharId, Epilogue>> = {
     shots: shots(0.9, 210),
     // counting rats
     set: (n) => [
-      { id: 'bed', x: 30, y: 0, z: -140, s: 1.25 },
+      { id: 'bed', x: 30, y: 0, z: -230, s: 1.25 },
       ...range(5).map((i): Placed => {
         const x = lap(i * 290 + n * 3.4, 1450),
           over = Math.max(0, 1 - (x / 330) ** 2),
@@ -311,7 +311,14 @@ export const ENDINGS: Partial<Record<CharId, Epilogue>> = {
       }),
       ...range(4).map((i): Placed => {
         const x = lap(i * 330 + n * 2.6, 1320);
-        return { id: 'rat', x, y: -Math.abs(Math.sin(n * 0.25 + i)) * 10, z: -130, ry: facing(1, 0.3), s: 1.7 };
+        return {
+          id: 'rat',
+          x,
+          y: -Math.abs(Math.sin(n * 0.25 + i)) * 10,
+          z: -130,
+          ry: facing(1, 0.3),
+          s: 1.7,
+        };
       }),
     ],
     every: [70, 'squeak'],

@@ -13,7 +13,7 @@ type C2 = CanvasRenderingContext2D;
 const R = (a: number, b: number) => a + Math.random() * (b - a);
 const pick = <T>(a: readonly T[]) => a[Math.floor(Math.random() * a.length)];
 /** The most drops, strings and unpainted stains at once. */
-const MAX_DROPS = 620;
+export const MAX_DROPS = 620;
 export const MAX_STRANDS = 30;
 const MAX_STAINS = 900;
 /** Drops that may land on fighters and scenery in one tick. The rest fly past. */
@@ -109,8 +109,11 @@ export class Fx {
         this.stain(p.x, p.z, severed(p) ? 22 : 11);
       }
     },
-    slap: (p, side) =>
-      this.drops.push({ x: p.x, y: p.y, z: p.z, vx: side * 9, vy: 0, vz: 0, r: R(9, 13), in: 0 }),
+    slap: (p, side) => {
+      // one too many, and the graphics card draws none of them
+      if (this.drops.length >= MAX_DROPS) this.drops.shift();
+      this.drops.push({ x: p.x, y: p.y, z: p.z, vx: side * 9, vy: 0, vz: 0, r: R(9, 13), in: 0 });
+    },
   });
   /** What happens in a moment. */
   private due: { t: number; go: () => void }[] = [];
