@@ -48,7 +48,7 @@ import { gnawIn, gnawPars, Inside, peekIn, peekPars, sunkIn, sunkPars } from './
 import { screen } from './world/screen.ts';
 import { GUARD, POINT, type Carried } from './world/katana.ts';
 import type { Flown, Worn } from './world/regalia.ts';
-import { dress as cover, tuck } from './world/covered.ts';
+import { dress as cover, trim, tuck } from './world/covered.ts';
 import { comb, layDown } from './world/comb.ts';
 import { chart, fingers, fingersPars, type Digit } from './world/fingers.ts';
 import { reader, strands, thin } from './world/strands.ts';
@@ -710,6 +710,7 @@ export class Puppet {
     const kind = surface && reader(surface.kind),
       colour = surface && reader(map);
     if (kind && colour) cover(this.geometry, kind, colour);
+    if (colour) for (const g of [this.geometry, far]) console.log('trim', trim(g, colour), performance.now());
     if (own.belt) for (const g of [this.geometry, far]) tuck(g, own.belt[1]);
     if (kind && own.horn) layDown([this.geometry, far], own.horn, kind);
     this.short = !!own.hair;

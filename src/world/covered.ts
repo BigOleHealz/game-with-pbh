@@ -139,3 +139,80 @@ export function tuck(body: BufferGeometry, high: number) {
   for (const l of lists) l.needsUpdate = true;
   return down;
 }
+
+/** How different a colour is from that of the cloth, of 3 at most, to be a shred of something else. */
+const OTHER = 0.3,
+  /** How loose cloth has to hang for its edge to be a hem. */
+  HANGS = 0.3;
+
+/** Where a garment was cut loose along its hem, the picture still has shreds of what is below it: black bits of trousers
+ *  along a white hoodie looked like a torn edge. Take the colours there from a little further up. Returns how many
+ *  points of a hem had to. */
+export function trim(body: BufferGeometry, colour: Look): number {
+  const { position, uv, _part, _looseby } = body.attributes,
+    index = body.index;
+  if (!_looseby || !index) return 0;
+  const loose = (v: number) => [0, 1, 2, 3].reduce((sum, k) => sum + _looseby.getComponent(v, k), 0),
+    fits = (v: number) => _part.getX(v) === 0 || _part.getX(v) === LINING_OF_CLOTH,
+    spots = new Map<string, number>(),
+    spot = new Int32Array(position.count).fill(-1),
+    next = new Map<number, Set<number>>(),
+    seen = new Map<number, [count: number, a: number, b: number]>();
+  // the cloth and what is under it were one point before the cut, and only the cloth hangs
+  for (let v = 0; v < position.count; v++) {
+    if (!fits(v)) continue;
+    const key = [position.getX(v), position.getY(v), position.getZ(v), loose(v) * 0.1]
+      .map((n) => Math.round(n * 1e4))
+      .concat(_part.getX(v))
+      .join();
+    if (!spots.has(key)) spots.set(key, spots.size);
+    spot[v] = spots.get(key)!;
+  }
+  for (let i = 0; i < index.count; i += 3)
+    for (let k = 0; k < 3; k++) {
+      const a = index.getX(i + k),
+        b = index.getX(i + ((k + 1) % 3));
+      if (spot[a] < 0 || spot[b] < 0) continue;
+      const key = Math.min(spot[a], spot[b]) * spots.size + Math.max(spot[a], spot[b]),
+        side = seen.get(key);
+      if (side) side[0]++;
+      else seen.set(key, [1, a, b]);
+      for (const [p, q] of [
+        [a, b],
+        [b, a],
+      ]) {
+        if (!next.has(p)) next.set(p, new Set());
+        next.get(p)!.add(q);
+      }
+    }
+  const edge = new Set<number>();
+  for (const [count, a, b] of seen.values())
+    if (count === 1 && loose(a) > HANGS && loose(b) > HANGS) edge.add(spot[a]).add(spot[b]);
+  const moved: [v: number, u: number, w: number][] = [];
+  for (const [v, near] of next) {
+    if (!edge.has(spot[v])) continue;
+    // points further in, on the same scrap of the picture
+    const inner = new Set<number>();
+    for (const n of near) for (const m of [n, ...next.get(n)!]) if (!edge.has(spot[m])) inner.add(m);
+    if (!inner.size) continue;
+    const from = [uv.getX(v), uv.getY(v)],
+      at = (m: number, t: number) => [
+        from[0] + (uv.getX(m) - from[0]) * t,
+        from[1] + (uv.getY(m) - from[1]) * t,
+      ],
+      look = ([a, b]: number[]) => [0, 1, 2].map((c) => colour(a, b, c)),
+      far = (m: number) => Math.hypot(uv.getX(m) - from[0], uv.getY(m) - from[1]),
+      all = [...inner].map((m) => look(at(m, 1))),
+      usual = [0, 1, 2].map((c) => all.map((l) => l[c]).sort((p, q) => p - q)[all.length >> 1]),
+      off = (l: number[]) => l.reduce((sum, n, c) => sum + Math.abs(n - usual[c]), 0),
+      clean = [...inner].filter((_, i) => off(all[i]) < OTHER).sort((p, q) => far(p) - far(q))[0];
+    if (clean === undefined) continue;
+    let t = 1;
+    while (t > 0 && off(look(at(clean, t - 0.05))) < OTHER) t -= 0.05;
+    if (t <= 0.001) continue;
+    moved.push([v, ...(at(clean, Math.min(1, t + 0.25)) as [number, number])]);
+  }
+  for (const [v, a, b] of moved) uv.setXY(v, a, b);
+  if (moved.length) uv.needsUpdate = true;
+  return moved.length;
+}
