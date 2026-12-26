@@ -6,7 +6,22 @@ import type { Shape } from './hands.ts';
 import type { Atk, Pose } from './poses.ts';
 import { clamp } from './rig.ts';
 
-export type Expr = 'cool' | 'strain' | 'hurt' | 'rage' | 'dead' | 'smug' | 'terror' | 'asleep' | 'yawn';
+export type Expr =
+  'cool' | 'strain' | 'hurt' | 'rage' | 'dead' | 'smug' | 'terror' | 'asleep' | 'yawn' | Passing;
+/** Faces that last a moment, on the way from one of the others to the next. */
+type Passing =
+  /** Teeth together, about to hit someone. */
+  | 'set'
+  /** A small blow: teeth, a wrinkled nose, and one eye that has seen enough. */
+  | 'wince'
+  /** All the air knocked out of them. */
+  | 'gasp'
+  /** Screaming, with everything squeezed shut around it. */
+  | 'agony'
+  /** What they think of whoever just did that. Everyone has their own. */
+  | 'stung'
+  /** Hurt too much to scream any more. */
+  | 'fading';
 
 /** The muscles of a face. All of them are 0 at rest, which is the face as the model or drawing has it. */
 export interface Face {
@@ -26,6 +41,16 @@ export interface Face {
   far: number;
   /** 1 pulls the mouth wide, -1 makes it round. */
   wide: number;
+  /** Cheeks pushed up against the eyes, which crow's feet and the folds under them come from. */
+  squint: number;
+  /** The nose wrinkled and the upper lip drawn up beside it. */
+  sneer: number;
+  /** The eyebrow nearer the viewer up, and the other one down. */
+  tilt: number;
+  /** 1 shuts the eye nearer the viewer, -1 the other. */
+  wink: number;
+  /** Blood in the face: 1 is red, -1 is pale. */
+  flush: number;
 }
 const face = (f: Partial<Face> = {}): Face => ({
   brow: 0,
@@ -37,27 +62,119 @@ const face = (f: Partial<Face> = {}): Face => ({
   near: 0,
   far: 0,
   wide: 0,
+  squint: 0,
+  sneer: 0,
+  tilt: 0,
+  wink: 0,
+  flush: 0,
   ...f,
 });
 export const FACES: Record<Expr, Face> = {
   cool: face(),
   strain: face({
-    brow: -0.7,
+    brow: -0.75,
     arch: -0.2,
-    lids: -0.35,
-    open: 0.28,
+    lids: -0.3,
+    open: 0.4,
     bite: 1,
-    near: -0.3,
-    far: -0.3,
-    wide: 0.6,
+    near: -0.25,
+    far: -0.35,
+    wide: 0.8,
+    squint: 0.6,
+    sneer: 0.7,
+    flush: 0.4,
   }),
-  hurt: face({ brow: 0.35, arch: -0.7, lids: -0.9, open: 0.6, bite: 0.55, near: -0.7, far: -0.7, wide: 0.8 }),
-  rage: face({ brow: -1, arch: 0.5, lids: 0.3, open: 0.8, bite: 0.25, near: -0.2, far: -0.2, wide: 0.6 }),
-  dead: face({ brow: 0.5, arch: -0.3, lids: -0.3, roll: 1, open: 0.5, near: -0.5, far: -0.5, wide: -0.2 }),
-  smug: face({ brow: -0.25, arch: 0.7, lids: -0.4, near: 1, far: 0.25, wide: 0.5 }),
-  terror: face({ brow: 1, arch: 0.35, lids: 1, open: 0.75, near: -0.8, far: -0.8, wide: -0.1 }),
+  hurt: face({
+    brow: 0.3,
+    arch: -0.6,
+    lids: -1,
+    open: 0.75,
+    bite: 0.7,
+    near: -0.6,
+    far: -0.7,
+    wide: 0.9,
+    squint: 0.9,
+    sneer: 0.6,
+    flush: 0.4,
+  }),
+  rage: face({
+    brow: -1,
+    arch: 0.45,
+    lids: 0.25,
+    open: 1.25,
+    bite: 0.45,
+    near: -0.1,
+    far: -0.2,
+    wide: 0.6,
+    squint: 0.3,
+    sneer: 0.9,
+    flush: 0.6,
+  }),
+  dead: face({
+    brow: 0.5,
+    arch: -0.3,
+    lids: -0.3,
+    roll: 1,
+    open: 0.6,
+    near: -0.4,
+    far: -0.5,
+    wide: -0.2,
+    flush: -0.9,
+  }),
+  smug: face({ brow: -0.25, arch: 0.5, lids: -0.35, near: 1, far: 0.25, wide: 0.5, squint: 0.4, tilt: 0.5 }),
+  terror: face({ brow: 1, arch: 0.35, lids: 1, open: 0.95, near: -0.8, far: -0.8, wide: 0.15, flush: -0.8 }),
   asleep: face({ brow: 0.2, lids: -1, open: 0.22, wide: -0.5 }),
-  yawn: face({ brow: 0.8, arch: 0.2, lids: -1, open: 1, wide: -0.7 }),
+  yawn: face({ brow: 0.8, arch: 0.2, lids: -1, open: 1.4, wide: -0.7, squint: 0.4 }),
+  set: face({
+    brow: -0.85,
+    arch: 0.1,
+    lids: -0.3,
+    near: -0.3,
+    far: -0.4,
+    wide: 0.15,
+    squint: 0.35,
+    sneer: 0.25,
+  }),
+  wince: face({
+    brow: -0.4,
+    arch: -0.5,
+    lids: -0.5,
+    open: 0.35,
+    bite: 1,
+    near: 0.2,
+    far: -0.6,
+    wide: 0.9,
+    squint: 1,
+    sneer: 0.9,
+    wink: 0.6,
+    flush: 0.2,
+  }),
+  gasp: face({ brow: 0.8, arch: 0.3, lids: 0.7, open: 1.1, near: -0.3, far: -0.3, wide: -0.9, flush: 0.5 }),
+  agony: face({
+    brow: 0.75,
+    arch: -0.7,
+    lids: -1,
+    open: 1.6,
+    bite: 0.55,
+    near: -0.5,
+    far: -0.6,
+    wide: 0.75,
+    squint: 1,
+    sneer: 0.8,
+    flush: 0.8,
+  }),
+  stung: face({ brow: -0.7, lids: -0.3, near: -0.4, far: -0.5, squint: 0.3, sneer: 0.4, flush: 0.2 }),
+  fading: face({
+    brow: 0.8,
+    arch: -0.5,
+    lids: -0.55,
+    roll: 0.3,
+    open: 0.55,
+    near: -0.6,
+    far: -0.8,
+    wide: -0.1,
+    flush: -1,
+  }),
 };
 export const blend = (a: Face, b: Face, k: number): Face => {
   const out = { ...a };
@@ -118,8 +235,53 @@ export function sway(at: number, { sink, shift, lean, hands }: Rhythm): Pose {
   ];
 }
 
+/** Something a face does by itself now and then. */
+export interface Habit {
+  /** Frames from one time to the next, and how many it takes. */
+  every: number;
+  lasts: number;
+  /** What it adds, at most. */
+  by: Partial<Face>;
+  /** How many times it goes there and back. */
+  times?: number;
+}
+/** How much of a habit shows on frame t. */
+export function habitual(t: number, { every, lasts, times = 1 }: Habit) {
+  const n = t % every;
+  return n < lasts
+    ? Math.sin((n / lasts) * Math.PI * times) ** 2 * (times > 1 ? Math.sin((n / lasts) * Math.PI) ** 0.5 : 1)
+    : 0;
+}
+/** How far a face shakes: the jaw, the lips and the eyebrows. Any other is only never quite still. */
+const NERVES: Partial<Record<Expr, [jaw: number, lips: number, brows: number, speed: number]>> = {
+  terror: [0.12, 0.2, 0.14, 1.3],
+  agony: [0.2, 0.14, 0.2, 0.9],
+  fading: [0.09, 0.12, 0.08, 0.35],
+  rage: [0.12, 0.08, 0.1, 0.8],
+  hurt: [0.08, 0.14, 0.14, 0.7],
+  wince: [0.05, 0.12, 0.12, 0.8],
+  strain: [0.04, 0.12, 0.1, 1.1],
+  asleep: [0.05, 0, 0, 0.05],
+  dead: [0, 0, 0, 0],
+};
+/** What is alive in a face that holds an expression, on frame t. `f` is changed. */
+export function quiver(f: Face, e: Expr, t: number) {
+  const [jaw, lips, brows, speed] = NERVES[e] ?? [0, 0.07, 0.12, 0.045],
+    // three that never fall together, so that it doesn't repeat itself
+    w = (n: number) => (Math.sin(t * speed + n * 2.1) + Math.sin(t * speed * 1.62 + n * 4.7)) / 2;
+  f.open = Math.max(0, f.open + w(0) * jaw);
+  f.wide += w(1) * lips;
+  f.near += w(2) * lips;
+  f.far += w(3) * lips;
+  f.brow += w(4) * brows;
+  f.arch += w(5) * brows * 0.7;
+  if (e === 'agony' || e === 'rage') f.squint += w(6) * 0.15;
+}
+
 /** The things a fighter does that nobody else would. */
 export interface Acting {
+  /** What their face does when nothing is happening. */
+  habit?: Habit;
   /** Where their elbows and hands are when they stand ready. */
   guard?: Flare;
   /** Breathing while they stand and wait: how fast, and what it moves. */
@@ -258,19 +420,49 @@ const doomed = (f: Fighter, s: Sim) =>
   (s.phase === 'dizzy' || s.phase === 'finisher') && f.id !== s.winner && f.st !== 'dead';
 const OVER: Phase[] = ['dizzy', 'finisher', 'end'];
 
-/** What a fighter's face should show. `sting` is how many frames ago they last felt a blow. */
-export function feeling(f: Fighter, s: Sim, big: boolean, sting: number): Expr {
+/** The last blow somebody felt: how many frames ago, how hard and where. */
+export interface Felt {
+  ago: number;
+  force: number;
+  at: 'high' | 'mid' | 'low';
+}
+/** How hard a blow is that nobody shrugs off. */
+const HARD = 0.4;
+/** Frames for which a blow still shows in their face once they are on their feet again. */
+const RANKLES = 75;
+/** What a blow does to a face: first what it knocks out of them, then the pain. */
+export function ouch({ ago, force, at }: Felt): Expr {
+  if (force < HARD) return 'wince';
+  // a blow in the belly takes their breath, and the pain comes when it is back
+  if (at === 'mid') return ago < 16 ? 'gasp' : 'hurt';
+  return ago < 22 ? 'agony' : 'hurt';
+}
+/** The face of someone a scene is taking apart, if it isn't the one that the scene asked for. `torn` is how many blows
+ *  they have had in it. */
+export function suffering(asked: Expr | undefined, { ago }: Felt, torn: number): Expr | undefined {
+  // jokes keep their faces
+  if (asked && asked !== 'terror' && asked !== 'hurt') return asked;
+  if (torn && ago < 30) return 'agony';
+  if (asked) return asked;
+  return torn > 5 && ago > 44 ? 'fading' : undefined;
+}
+/** The part of a blow that someone is in. */
+export type Stage = 'before' | 'on' | 'after';
+
+/** What a fighter's face should show. */
+export function feeling(f: Fighter, s: Sim, big: boolean, felt: Felt, stage: Stage = 'on'): Expr {
+  const sting = felt.ago;
   const foe = s.f[f.id ? 0 : 1];
   if (f.st === 'dead') return 'dead';
   if (f.st === 'asleep') return 'asleep';
-  if (sting < 18 && !['attack', 'win', 'finish'].includes(f.st)) return 'hurt';
+  if (sting < 18 && !['attack', 'win', 'finish'].includes(f.st)) return ouch(felt);
   if (doomed(f, s)) return 'terror';
   switch (f.st) {
     case 'hurt':
     case 'launched':
     case 'splat':
     case 'down':
-      return 'hurt';
+      return ouch(felt);
     case 'held':
     case 'dizzy':
       return 'terror';
@@ -281,7 +473,7 @@ export function feeling(f: Fighter, s: Sim, big: boolean, sting: number): Expr {
     case 'throw':
       return 'rage';
     case 'attack':
-      return big ? 'rage' : 'strain';
+      return stage === 'before' ? 'set' : stage === 'on' ? (big ? 'rage' : 'strain') : big ? 'strain' : 'set';
     case 'block':
     case 'lift':
     case 'carry':
@@ -295,7 +487,7 @@ export function feeling(f: Fighter, s: Sim, big: boolean, sting: number): Expr {
   if (foe.st === 'hurl' || foe.st === 'smash') return 'terror';
   if (['down', 'launched', 'asleep', 'dizzy', 'splat'].includes(foe.st) || OVER.includes(s.phase))
     return 'smug';
-  return 'cool';
+  return sting < RANKLES ? 'stung' : 'cool';
 }
 
 /** Something with weight on a spring: it starts slowly, arrives late, swings past and settles. */

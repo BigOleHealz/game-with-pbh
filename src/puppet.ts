@@ -108,6 +108,8 @@ const PART = /* glsl */ `
 /** The muscles of the face, shared by the skin and its outline. A face at rest is left exactly as it is. */
 const muscles = /* glsl */ `
     uniform vec4 lips, moodA, moodB; // open, bite, corner on the +x side, on the -x side | brow, arch, lids, wide
+    uniform vec4 moodC; // squint, sneer, how much higher the eyebrow on the +x side is than the other, and blood in the face
+    uniform vec2 eyeAt[2]; // the middle of the eye on the +x side, and of the other
     uniform vec3 faceAt; // eyebrows, chin, and how far forward the lips are
     uniform float big; // how many times bigger than a person's the head is. The rest is in a person's measures
     float lipLine(float x) { return lips.y - lips.w * x * x; }
@@ -123,7 +125,11 @@ const pull = /* glsl */ `
       float bare = moodA.x * (.0022 + moodA.y * .0045);
       by.y += max(_part.y, 0.) * bare + min(_part.y, 0.) * bare * .9;
       by.z += abs(_part.y) * max(-moodB.w, 0.) * .005;
-      if (part == LID || part == LASH) by = vec3(0);
+      if (part == LID || part == LASH) {
+        // a lower lid that is pushed up goes round the ball, not through it
+        vec2 e = (p.xy - eyeAt[p.x > 0. ? 0 : 1]) / vec2(.0215, .0135);
+        by = vec3(0, 0, moodC.x * .0034 * smoothstep(1., .72, length(e)) * smoothstep(-.05, -.4, e.y));
+      }
       for (int i = 0; i < 2; i++) {
         float s = i == 0 ? 1. : -1., lift = i == 0 ? moodA.z : moodA.w;
         float corner = hump(vec2(p.x - lips.x - s * lips.z, p.y - lipLine(lips.z)) / .017) * face;
@@ -132,24 +138,61 @@ const pull = /* glsl */ `
         by.yz += vec2(.7, .5) * (max(lift, 0.) * .005 + max(-moodB.z, 0.) * .003) * hump((p.xy - vec2(s * .038, faceAt.x - .045)) / .02) * face;
         float inner = hump((p.xy - vec2(s * .018, faceAt.x)) / vec2(.015, .013)) * face, outer = hump((p.xy - vec2(s * .046, faceAt.x)) / vec2(.018, .013)) * face;
         by.xy += vec2(s * min(moodB.x, 0.) * .004, moodB.x * (moodB.x < 0. ? .0075 : .010)) * inner;
-        by.y += moodB.y * .0075 * outer;
+        by.y += (moodB.y * .0075 + s * moodC.z * .0055 - moodC.x * .002) * outer;
+        by.y += (s * moodC.z * .003 - moodC.x * .002) * inner;
+        // the cheek comes up under the eye, and the wing of the nose with the lip below it
+        // The lids stay where they are, so the skin next to them has to as well
+        float clear = smoothstep(1.1, 1.75, length((p.xy - eyeAt[i]) / vec2(.0215, .0135)));
+        by += moodC.x * vec3(0, .0046, .0042) * hump((p.xy - eyeAt[i] + vec2(0, .0245)) / vec2(.02, .015)) * face * clear;
+        by += moodC.y * vec3(s * .0008, .0036, .0006) * hump((p.xy - vec2(lips.x + s * .015, mix(lips.y, faceAt.x, .36))) / vec2(.01, .014)) * face * clear;
       }
+      if (part != LID && part != LASH) by.y += max(_part.y, 0.) * moodC.y * .0022;
       // the nose wrinkles over bared teeth
       by.y += moodA.x * moodA.y * .003 * hump((p.xy - vec2(lips.x, mix(lips.y, faceAt.x, .42))) / vec2(.02, .014)) * face;
       transformed += by * big;
-    }`;
+    } else if (part == EYE) transformed.z -= moodC.x * .0014 * big;`;
 /** Creases where the face is pushed together, which are too fine for the shape itself. */
 const mask = /* glsl */ `
     if ((part == 0 || part == LID) && vRest.z > (faceAt.z - .075) * big && vRest.y > (faceAt.y - .01) * big) {
       vec2 at = vFelt.xy / big;
+      float crease = 0.;
       for (int i = 0; i < 2; i++) {
         float s = i == 0 ? 1. : -1.;
-        float frown = max(-moodB.x, 0.) * hump((at - vec2(s * .0065, faceAt.x - .001)) / vec2(.0016, .008));
-        float fold = max(max(moodA.z, moodA.w), max(moodA.y * moodA.x * 2.2, max(-moodB.z - .4, 0.)));
+        // between the eyebrows, further apart at the top, and never two the same
+        vec2 q = at - vec2(0, faceAt.x + .001);
+        float x = q.x * s - .0052 - q.y * .22 - .0011 * sin(q.y * 330. + s);
+        float frown = max(-moodB.x, 0.) * hump(vec2(x / .0015, (q.y - s * .0015) / .0085));
+        crease = max(crease, frown);
+        // from the wing of the nose round the corner of the mouth
+        float fold = clamp(max(max(moodA.z, moodA.w), max(moodA.y * moodA.x * 1.6, max(-moodB.z - .4, 0.))) + moodC.x * .35 + moodC.y * .45, 0., 1.15);
         vec2 f = at - vec2(lips.x + s * (lips.z + .009), lips.y + .012);
-        frown = max(frown, clamp(fold, 0., 1.) * hump(vec2((f.x * s + f.y * .55) / .0022, f.y / .011)) * .8);
-        float brow = max(moodB.x, 0.) * hump(vec2(at.x / .035, 1.)) * 2.7 * smoothstep(.35, .9, cos((at.y - faceAt.x) * 6.2832 / .0085)) * smoothstep(.008, .013, at.y - faceAt.x) * smoothstep(.036, .026, at.y - faceAt.x);
-        diffuseColor.rgb *= 1. - .55 * min(1., frown + brow * .5);
+        float along = (f.x * s + f.y * .55);
+        crease = max(crease, fold * hump(vec2(along / .0021, f.y / .012)));
+        dent += fold * .0011 * hump(vec2((along - .0075) / .0055, f.y / .013));
+        // crow's feet, and the folds under an eye that is squeezed
+        vec2 c = vec2((at.x - eyeAt[i].x) * s - .0185, at.y - eyeAt[i].y + .001);
+        float far = length(c), turn = atan(c.y, c.x);
+        crease = max(crease, moodC.x * .6 * smoothstep(.35, .95, cos((turn + far * 14.) * 7.5 + .3)) * smoothstep(1.05, .7, abs(turn)) * smoothstep(.001, .005, far) * smoothstep(.0155, .006, far));
+        vec2 e = (at - eyeAt[i]) / vec2(.021, .0125);
+        float ring = length(e);
+        crease = max(crease, moodC.x * .5 * max(hump(vec2((ring - 1.05) / .13, 0)), hump(vec2((ring - 1.45) / .13, 0)) * .6) * smoothstep(-.25, -.6, e.y));
+        dent += moodC.x * .0008 * hump(vec2((ring - 1.2) / .13, 0)) * smoothstep(-.25, -.6, e.y);
+        // the side of the nose
+        vec2 n = vec2(at.x * s - .0085, at.y - eyeAt[i].y + .004);
+        crease = max(crease, moodC.y * .45 * smoothstep(.45, .95, cos((n.y - n.x * .9) * 1500.)) * hump(n / vec2(.0055, .0075)));
+      }
+      // across the forehead. Under a raised eyebrow it is only half of it
+      float up = at.y - faceAt.x, lift = max(max(moodB.x, 0.) * hump(vec2(at.x / .036, 0)), max(moodB.y * .6 + sign(at.x) * moodC.z * .8, 0.) * hump(vec2((abs(at.x) - .034) / .02, 0)));
+      crease = max(crease, lift * .85 * smoothstep(.45, .95, cos((up + .0014 * sin(at.x * 95.) - abs(at.x) * .05) * 6.2832 / .0088)) * smoothstep(.009, .015, up) * smoothstep(.037, .026, up));
+      crease = min(crease, 1.) * smoothstep(faceAt.z * big - .075 * big, faceAt.z * big - .055 * big, vRest.z);
+      dent -= crease * .0011;
+      dent *= big;
+      diffuseColor.rgb *= 1. - .36 * crease;
+      if (DYED_SKIN) {
+        // blood goes to the cheeks, the nose and the forehead first
+        float warm = moodC.w > 0. ? .45 + .55 * hump((at - vec2(0, faceAt.x - .035)) / vec2(.07, .03)) : 1.;
+        float edge = smoothstep(faceAt.z * big - .075 * big, faceAt.z * big - .03 * big, vRest.z);
+        diffuseColor.rgb = mix(diffuseColor.rgb, moodC.w > 0. ? diffuseColor.rgb * vec3(1.04, .68, .66) : mix(vec3(grey(diffuseColor.rgb)), diffuseColor.rgb, .55) * vec3(.96, 1., 1.), min(abs(moodC.w), 1.) * warm * edge * .6);
       }
     }`;
 /** Eyes, teeth, tongue and the inside of the mouth, which no texture covers. */
@@ -188,7 +231,7 @@ const organs = /* glsl */ `
     } else if (part == LINING) {
       diffuseColor.rgb = mix(mix(diffuseColor.rgb * .0 + flesh * vec3(.62, .3, .28), vec3(.36, .055, .06), smoothstep(.05, .4, vPart.z)), vec3(.05, .003, .006), smoothstep(.4, .95, vPart.z));
       dark = (1.0 - .8 * smoothstep(.1, .8, vPart.z)) * (1.0 - .8 * smoothstep(.04, .2, vPart.z) * smoothstep(.5, .95, abs(vRest.x / big - lips.x) / lips.z));
-      gloss = .24;
+      gloss = mix(.24, .6, smoothstep(.1, .3, vPart.z)); // or the lights outside shine in the cheeks
     } else if (part == TONGUE) {
       diffuseColor.rgb = mix(vec3(.47, .13, .13), vec3(.2, .025, .03), smoothstep(.3, .9, vPart.z)) * (.75 + .5 * noise(vRest * 700.0));
       dark = 1.0 - .75 * smoothstep(.25, .8, vPart.z);
@@ -949,6 +992,14 @@ export class Puppet {
       big: { value: this.face.big ?? 1 },
       moodA: { value: new Vector4() },
       moodB: { value: new Vector4() },
+      moodC: { value: new Vector4() },
+      eyeAt: {
+        value: ['L', 'R'].map((n) =>
+          new Vector2(this.rest['eye' + n].x, this.rest['eye' + n].y).multiplyScalar(
+            1 / (this.face.big ?? 1),
+          ),
+        ),
+      },
       iris: { value: this.face.eyes.map((e) => new Vector4(...new Color(e.colour).toArray(), e.size)) },
       gaze: { value: new Vector2() },
       lidAt: { value: new Vector2() },
@@ -1268,11 +1319,12 @@ export class Puppet {
           left = o.face < 0; // the near side of the face is on the model's left when they look left
         u.moodA.value.set(f.open, f.bite, left ? f.near : f.far, left ? f.far : f.near);
         u.moodB.value.set(f.brow, f.arch, f.lids, f.wide);
+        u.moodC.value.set(f.squint, f.sneer, left ? f.tilt : -f.tilt, f.flush);
         const [ahead, up] = this.look(o);
         u.gaze.value.set(Math.sin(ahead * rad), Math.sin(up * rad)).multiplyScalar(0.5);
         // height of the upper lid on the ball, for the shade under it
         this.face.shut.forEach((shut, i) =>
-          u.lidAt.value.setComponent(i, (Math.sin(shut * 0.55) - this.lids(f.lids)[0] * shut) * 0.5),
+          u.lidAt.value.setComponent(i, (Math.sin(shut * 0.55) - this.lids(f, i, o.face)[0] * shut) * 0.5),
         );
         u.pupil.value = 0.4 - 0.13 * clamp(f.lids) + f.roll * 0.12;
         u.cloudy.value = f.roll * 0.6;
@@ -1575,8 +1627,15 @@ export class Puppet {
   }
 
   /** How far each lid turns, as parts of the way that would shut the eye. */
-  private lids(k: number): [top: number, low: number] {
-    return k < 0 ? [-k * 0.84, k * 0.2] : [-k * 0.42, k * 0.16];
+  private lids({ lids, squint, wink }: Face, eye: number, face: number): [top: number, low: number] {
+    // the first eye is the one on the viewer's left, which is the near one of someone who looks right
+    const near = (eye === 0) === face > 0,
+      k = Math.max(-1, Math.min(1, lids) - Math.max(0, near ? wink : -wink)),
+      s = clamp(squint);
+    // squeezed, they meet higher up, because the cheek pushes the lower one
+    return k < 0
+      ? [-k * (0.84 - 0.1 * s), k * (0.2 + 0.1 * s) - (1 + k) * s * 0.14]
+      : [-k * 0.42 + s * 0.12, k * 0.16 - s * 0.14];
   }
   private look({ gaze: [ahead, up], face, mood }: Shot3): [number, number] {
     return [clamp(ahead, -16, 16) * face, clamp(up, -10, 10) + mood.roll * 21];
@@ -1585,18 +1644,19 @@ export class Puppet {
   private expression(o: Shot3, q: Quaternion) {
     const { open, lids } = o.mood,
       put = (name: string, by: Quaternion) => this.place(name, this.follow('head', name), chain(q, by)),
-      [top, low] = this.lids(lids),
       [ahead, up] = this.look(o);
     put(
       'jaw',
       rot(
         X,
-        clamp(open, 0, 1.15) * (this.face.gape ?? 17 * Math.min(1, this.face.mouth[2] / 0.0235)) -
+        clamp(open, 0, this.face.gape ? 1.15 : 1.7) *
+          (this.face.gape ?? 17 * Math.min(1, this.face.mouth[2] / 0.0235)) -
           (this.face.ajar ?? 0),
       ),
     );
     ['R', 'L'].forEach((n, i) => {
-      const shut = this.face.shut[i] / rad;
+      const shut = this.face.shut[i] / rad,
+        [top, low] = this.lids(o.mood, i, o.face);
       put('eye' + n, chain(rot(Y, ahead), rot(X, -up)));
       put('lidTop' + n, rot(X, top * shut - up * 0.25 * (lids < -0.5 ? 0 : 1)));
       put('lidLow' + n, rot(X, low * shut));
