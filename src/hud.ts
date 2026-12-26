@@ -5,6 +5,8 @@ type C2 = CanvasRenderingContext2D;
 const LAT = 'Impact,"Haettenschweiler","Arial Narrow Bold","Anton",sans-serif',
   JP = '"Hiragino Mincho ProN","Hiragino Mincho StdN","Yu Mincho","Noto Serif CJK JP",serif';
 
+/** The colours of player 1 and player 2. */
+export const P_COL = ['#ffec3d', '#36f0ff'];
 /** Ticks a callout may stay: never more than a second. */
 const MAX_CALL = 60;
 /** The colour of a mark of what only one fighter has. */

@@ -44,6 +44,7 @@ import {
   tumble,
   type Struck,
 } from './motion.ts';
+import type { Show } from './posing.ts';
 import { HEAVE, mix, PINNED, SAGGING, TUCK, wrestle, type Pose } from './poses.ts';
 import {
   clamp,
@@ -210,6 +211,10 @@ export class FighterView {
   /** Frames spent standing with nobody near. */
   private bored = 0;
   private extra?: Extra;
+  /** On a menu: what they do there. See posing.ts. */
+  show?: Show;
+  /** The colour of the light along their edges, if not their own. */
+  rim?: string;
   /** Where the body was on the last few frames. */
   private been: Joints[] = [];
   aura = 0;
@@ -256,8 +261,12 @@ export class FighterView {
   /** Cuts a 3D fighter into pieces, as they stand right now. Set by whoever draws them. */
   carve?: (plan: PlanId) => Remains | null;
 
+  /** In their second colours. */
+  readonly alt: boolean;
+
   constructor(ch: CharId, alt: boolean) {
     this.ch = ch;
+    this.alt = alt;
     this.look = LOOKS[ch];
     this.pal = this.look.pal[alt ? 1 : 0];
     this.pose = [...this.look.poses.idle];
@@ -582,6 +591,10 @@ export class FighterView {
         // eased into so slowly, the rhythm of a winner would hardly show if it weren't a big one
         return [f.st === 'dead' ? p : this.alive(p, f.st === 'win' ? 1.6 : 0.5), beat[2]];
       };
+    if (this.show) {
+      const { act, t } = this.show;
+      return act === 'gloat' ? go(looped(win, t, again)) : act === 'taunt' ? go(beatOf(fidget, t)) : null;
+    }
     if (f.st === 'dead') return go(beatOf(loss, f.t) ?? loss[loss.length - 1]);
     if (f.st === 'win') return go(looped(win, f.t, again));
     if (f.st !== 'idle') return null;

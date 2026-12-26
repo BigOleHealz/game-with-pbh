@@ -44,7 +44,7 @@ void main(){
 const COMP = `
 precision highp float; in vec2 uv; out vec4 o;
 uniform sampler2D scene, prev, sky; uniform highp sampler2D speed, reach;
-uniform float time, trip, kal, cine, wash, blur; uniform vec3 dye; uniform vec4 wave[4];
+uniform float time, trip, kal, cine, wash, blur; uniform vec3 dye; uniform vec2 lime; uniform vec4 wave[4];
 const float A=16./9.;
 vec3 srgb(vec3 c){ return pow(max(c,0.),vec3(1./2.2)); }
 mat2 rot(float a){ float c=cos(a),s=sin(a); return mat2(c,-s,s,c); }
@@ -75,6 +75,8 @@ void main(){
     col=mix(col,hue(srgb(texture(sky,fract(ku+vec2(0.,.12))).rgb),time*1.4)*1.15,kal*min(1.,far*1.2));
   }
   col=mix(col,col*vec3(.24,.16,.32),cine*min(1.,far*3.4));
+  // a haze in the colour of the player on each side, behind whoever they have picked
+  if(lime.x+lime.y>.01){ bool l=uv.x<.5; vec2 q=(uv-vec2(l?.16:.84,.56))*vec2(A,1.)*vec2(1.25,1.); col+=(l?vec3(1.,.86,.2)*lime.x:vec3(.16,.86,1.)*lime.y)*exp(-dot(q,q)*8.)*.36*min(1.,far*3.4); }
   if(wash>.01){ float red=smoothstep(.08,.26,col.r-max(col.g,col.b)); col=mix(col,dye*(dot(col,vec3(.4,.45,.15))*1.15+.015),wash*min(1.,far*3.4)*(1.-red*.8)); }
   float fa=.05*trip; vec2 pu=(rot(.006*trip*sin(time*.7))*(uv-.5))*(1.-.018*trip)+.5;
   vec3 pv=hue(texture(prev,pu).rgb,.22*trip);
@@ -115,6 +117,10 @@ export interface PostState {
   glare: number;
   kal: number;
   cine: number;
+  /** Fighters are up to be looked at, and lit for it, from 0 to 1. */
+  show: number;
+  /** How much of the light behind whoever stands on the left and on the right is on. */
+  lime: [number, number];
   /** The colour an ultimate turns the world, and how much. Blood stays red. */
   dye: [number, number, number];
   wash: number;
@@ -175,6 +181,7 @@ export class Post {
       reach: null,
       wave: [0, 1, 2, 3].map(() => new Vector4()),
       dye: new Vector3(),
+      lime: new Vector2(),
     });
     this.fin = this.make(FINAL, { t: null, focus: new Vector2(), fcol: new Vector3() });
   }

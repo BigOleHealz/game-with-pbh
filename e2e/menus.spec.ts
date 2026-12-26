@@ -35,6 +35,28 @@ test('a player picks the CPU fighter, and a mirror match gets the second colours
   expect(await run(page, (w) => w.g.views.map((v: any) => v.look.pal.indexOf(v.pal)))).toEqual([0, 1]);
 });
 
+test('fighter select shows off whoever each player is on, on their own side', async ({ page }) => {
+  await setup(page);
+  const see = () => run(page, (w) => {
+    w.step(20); w.g.draw();
+    const { sim, views, cam } = w.g;
+    return sim.f.map((f: any, i: number) => f.hidden ? null : [views[i].ch, views[i].alt, cam.toScreen(views[i].j.head.x, views[i].j.head.y)[0] < 0.5 ? 'left' : 'right', views[i].show.act]);
+  });
+  const names = await run(page, (w) => { w.key('ArrowDown'); w.key('ArrowDown'); w.key('Enter'); return w.g.pick; });
+  // nobody has joined yet
+  expect(await see()).toEqual([null, null]);
+  await run(page, (w) => { w.plug(0); w.plug(1); w.tap(0, 0); });
+  expect(await see()).toEqual([[names[0], false, 'left', 'taunt'], null]);
+  await run(page, (w) => w.tap(1, 0));
+  expect(await see()).toEqual([[names[0], false, 'left', 'taunt'], [names[1], false, 'right', 'taunt']]);
+  // the same fighter twice: player 2 gets the second colours
+  await run(page, (w) => { w.tap(0, 0); w.tap(1, 14); });
+  expect(await see()).toEqual([[names[0], false, 'left', 'gloat'], [names[0], true, 'right', 'taunt']]);
+  // the fight that follows starts from scratch
+  await run(page, (w) => { w.tap(1, 0); w.tap(0, 0); w.step(120); });
+  expect(await run(page, (w) => [w.g.screen, w.g.sim.phase, w.g.views.map((v: any) => [v.show, v.warp.turn])])).toEqual(['fight', 'fight', [[undefined, 0], [undefined, 0]]]);
+});
+
 test('hazards can be switched off on the arena screen, by keyboard or controller', async ({ page }) => {
   await setup(page);
   const see = () => run(page, (w) => { w.g.draw(); return [w.g.screen, w.g.hazards, w.g.sim.arena.hazards.length]; });

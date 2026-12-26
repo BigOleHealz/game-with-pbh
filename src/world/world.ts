@@ -246,11 +246,15 @@ export class World {
   }
 
   setCast(views: FighterView[]) {
-    for (const { body } of this.cast) {
+    const was = this.cast;
+    for (const { view, body } of was) {
+      if (views.includes(view)) continue; // still here
       this.scene.remove(body.object);
       body.dispose();
     }
-    this.cast = views.map((view) => ({ view, body: new FighterBody(view, this.shared) }));
+    this.cast = views.map(
+      (view) => was.find((c) => c.view === view) ?? { view, body: new FighterBody(view, this.shared) },
+    );
     // three.js wants to know how far a figure reaches before it first draws it, to sort by distance. Going through all
     // corners of a fighter for that takes 10 ms, in the middle of the fight for what only turns up then.
     for (const { body } of this.cast)
@@ -403,12 +407,13 @@ export class World {
     key.position.copy(KEY).add(key.target.position);
     this.hit.intensity *= 0.8;
     const dim = 1 - p.cine * 1.1;
-    key.intensity = stage.art.light.key[1] * (1 - p.cine * 0.5);
+    key.intensity = stage.art.light.key[1] * (1 - p.cine * 0.5) * (1 + p.show * 0.9);
+    eye.intensity = stage.art.light.back[1] * (1 + p.show * 0.8);
     // an ultimate lights the fighters in its own colour, most of all from behind
     const own = new Color(...p.dye).multiplyScalar(1 / Math.max(...p.dye));
     key.color.set(stage.art.light.key[0]).lerp(own, p.wash * 0.3);
     eye.color.set(stage.art.light.back[0]).lerp(own, p.wash * 0.85);
-    scene.environmentIntensity = 0.42 * dim;
+    scene.environmentIntensity = 0.42 * dim * (1 + p.show * 1.1);
     for (const m of shared.scenery) m.envMapIntensity = 0.75 * dim;
     this.dome.position.copy(lens.position);
 

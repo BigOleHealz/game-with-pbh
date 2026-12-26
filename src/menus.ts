@@ -340,7 +340,7 @@ function choose(game: Game, mode: Mode, pad?: PadId, practice = false) {
 }
 function reselect(game: Game) {
   game.locked = [false, false];
-  game.screen = 'select';
+  game.lineUp();
 }
 /** Both fighters are chosen: on to the arena. */
 function toArena(game: Game) {
