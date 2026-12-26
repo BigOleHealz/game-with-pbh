@@ -55,6 +55,7 @@ export function floorMaterial(
       feet: s.feet,
       contact: s.contact,
       contactAt: s.contactAt,
+      loom: s.loom,
       spill: s.spill,
       shine: { value: mirror },
       ripple: { value: new Color(ripple) },
@@ -79,7 +80,7 @@ export function floorMaterial(
         '#include <common>',
         `#include <common>
         uniform highp sampler2DArray detail; uniform float rain;
-        uniform sampler2D mirrorPic, stains; uniform float time, reach, shine, spill; uniform vec2 feet[2]; uniform vec3 ripple;
+        uniform sampler2D mirrorPic, stains; uniform float time, reach, shine, spill; uniform vec2 feet[2]; uniform vec3 ripple, loom;
         varying vec4 vMirror; varying vec3 vAt; float wet, rings, gash, flood, shade, touch; vec2 grain, drops;
         ${NOISE}
         ${UNDER}
@@ -129,7 +130,9 @@ export function floorMaterial(
         }
         // it is dark under whatever stands or hangs here, and darkest where it touches
         touch = under(vAt).r;
-        shade = shaded(vAt);`,
+        shade = shaded(vAt);
+        // someone is coming down here, from higher than that sees
+        if (loom.z > 0.) shade *= 1. - loom.z * smoothstep(1., .78, length(vec2(vAt.x - loom.x, vAt.z * 1.15)) / loom.y);`,
       )
       .replace(
         '#include <roughnessmap_fragment>',

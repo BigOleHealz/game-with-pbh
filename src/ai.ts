@@ -129,7 +129,7 @@ export class AI {
   private eager = false;
   private noticed = new WeakSet<Proj>();
   /** Shots it has thought about getting past. */
-  private weighed = new WeakSet<Proj>();
+  private weighed = new WeakSet<Proj | StageObject>();
   /** The last few attacks it has seen, and the one they keep repeating, if there is one. */
   private seen: Habit[] = [];
   private habit: Habit | null = null;
@@ -585,6 +585,18 @@ export class AI {
       this.weighed.add(p);
       if (s.rnd() < (this.level?.trick ?? this.skill) * 0.6) return mv;
     }
+    const mv = SPECIALS.find((q) => moveOf(f.ch, q).bats);
+    if (!mv) return;
+    // the same thing can be thrown again
+    for (const q of s.arena.objects) if (q.hot === null) this.weighed.delete(q);
+    const rock = s.arena.objects.find((q) => q.hot === o.id && (f.x - q.x) * q.vx > 0);
+    if (!rock || this.weighed.has(rock)) return;
+    const m = moveOf(f.ch, mv),
+      met = (Math.abs(rock.x - f.x) - m.box[0] - m.box[2] * 0.7) / Math.abs(rock.vx);
+    if (met < m.s || met >= m.s + m.a - 1 || rock.y + (rock.vy + met * 0.4) * met > m.box[1] + m.box[3])
+      return;
+    this.weighed.add(rock);
+    if (s.rnd() < (this.level?.trick ?? this.skill) * 0.25) return mv;
   }
   /** How near the one who threw it has to be. From further away, their next shot would arrive before this move is over. */
   private gets(f: Fighter, o: Fighter, mv: SpecialId): number {

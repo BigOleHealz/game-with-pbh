@@ -6,8 +6,8 @@ import { harder } from './brawler.ts';
 /** Under him, and then out from under him. */
 const flattened: Clutch = {
   path: [
-    { at: 0, x: 40, y: 0, rot: -40 },
-    { at: 3, x: 34, y: 0, rot: -90, slam: true, up: -44 },
+    // flat from the first moment. Standing up, they would stick out of his back
+    { at: 0, x: 34, y: 0, rot: -90, up: -44 },
     { at: 21, x: 34, y: 0, rot: -90, up: -44 },
   ],
   hits: [{ at: 12, dmg: 2, y: -20, gore: 4, kind: 'blunt' }],
