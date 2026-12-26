@@ -27,22 +27,8 @@ const PARS = /* glsl */ `
   uniform vec4 middle; // brow, how far forward the head and the chest are, and how wide the neck is in a scarf
   varying vec3 vRest, vTissue;
   ${NOISE}
-  ${SMALL_CELLS}
-  /** Scattered cells: how far the nearest wall is, a number for the cell, and how far its middle is. */
-  vec3 cells(vec3 p) {
-    vec3 i = floor(p), f = fract(p);
-    vec4 own = dice(i);
-    float a = dot(own.xyz - f, own.xyz - f), b = 9., id = own.w;
-    for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) for (int z = -1; z <= 1; z++) {
-      vec3 g = vec3(x, y, z), least = max(max(g - f, f - g - 1.), 0.);
-      // nothing in there can be near enough. That goes for most of them
-      if (dot(least, least) >= b || x == 0 && y == 0 && z == 0) continue;
-      vec4 at = dice(i + g); vec3 q = g + at.xyz - f;
-      float d = dot(q, q);
-      if (d < a) { b = a; a = d; id = at.w; } else if (d < b) b = d;
-    }
-    return vec3(sqrt(b) - sqrt(a), id, sqrt(a));
-  }`;
+  ${SMALL_CELLS}`;
+
 const COLOUR = /* glsl */ `
   float under = vTissue.x, what = vTissue.y, rough01 = vTissue.z * .5; // 0 a clean cut, .5 torn, 1 crushed
   float torn = smoothstep(.2, .5, rough01), mashed = smoothstep(.5, 1., rough01);
