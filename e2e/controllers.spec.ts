@@ -38,6 +38,16 @@ test('a lost controller pauses the fight, and comes back as the same player', as
     .toMatchObject({ screen: 'select', pads: [2, 1] });
 });
 
+test('a controller that drops out during the introductions comes back there and then', async ({ page }) => {
+  await setup(page);
+  await twoPads(page);
+  await run(page, (w) => { w.tap(0, 0); w.tap(1, 0); w.tap(0, 0); w.step(30); });
+  expect(await run(page, (w) => { w.unplug(1); w.step(); w.plug(1); w.step(5); return w.look(); })).toMatchObject({ screen: 'versus', missing: [1] });
+  // that press is only to say hello
+  expect(await run(page, (w) => { w.tap(1, 0); return w.look(); })).toMatchObject({ screen: 'versus', missing: [], pads: [0, 1] });
+  expect(await run(page, (w) => { w.tap(1, 0); w.step(5); return w.look(); })).toMatchObject({ screen: 'fight', paused: false });
+});
+
 test('both controllers drop and come back in each other\'s slots, and the first to press is player 1', async ({ page }) => {
   await setup(page);
   await twoPads(page);
