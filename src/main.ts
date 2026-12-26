@@ -1263,6 +1263,8 @@ export class Game {
       s.f.forEach((f, i) => this.views[i].update(f, s));
       this.meet();
       for (const go of this.marks.splice(0)) go();
+      v.yield(s.f[0], w);
+      w.yield(s.f[1], v);
       v.hold(s.f[0], w, s);
       w.hold(s.f[1], v, s);
       v.cloth();
