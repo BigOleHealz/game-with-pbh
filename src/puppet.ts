@@ -47,7 +47,7 @@ import { Crust, type Slab } from './world/crust.ts';
 import { Inside, peekIn, peekPars } from './world/inside.ts';
 import { screen } from './world/screen.ts';
 import { GUARD, POINT, type Carried } from './world/katana.ts';
-import type { Worn } from './world/regalia.ts';
+import type { Flown, Worn } from './world/regalia.ts';
 import { dress as cover } from './world/covered.ts';
 import { comb } from './world/comb.ts';
 import { chart, fingers, fingersPars, type Digit } from './world/fingers.ts';
@@ -498,7 +498,7 @@ export interface Actor {
   /** Open a hole right through their middle. */
   bore(on: boolean): void;
   /** Bring what they carry to where the bones are now. pose() does so too, so this is for bones moved after that. */
-  carry(): void;
+  carry(loose?: Flown | null): void;
   /** Blood on the skin. Whoever draws the scene has to update it. */
   blood: SkinBlood;
   /** Free what this figure alone holds on the graphics card. */
@@ -1113,8 +1113,8 @@ export class Puppet {
     if (carried) object.add(carried.object);
     const regalia = this.wears?.();
     if (regalia) object.add(regalia.object);
-    const carry = () => {
-      regalia?.place(bones[this.index.head].matrixWorld, tick);
+    const carry = (loose?: Flown | null) => {
+      regalia?.place(bones[this.index.head].matrixWorld, tick, loose);
       if (!own.hand) return;
       carried?.place(
         new Matrix4().multiplyMatrices(bones[this.index[own.hand]].matrixWorld, own.inHand),

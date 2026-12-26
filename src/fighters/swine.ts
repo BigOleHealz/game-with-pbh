@@ -1,4 +1,4 @@
-import { endings } from '../finishers/swine.ts';
+import { endings, first } from '../finishers/swine.ts';
 import { ultra } from '../ultimates/swine.ts';
 import type { CharDef } from '../moves.ts';
 
@@ -264,16 +264,5 @@ export const swine: CharDef = {
   },
   ultra,
   endings,
-  finisher: {
-    name: 'PULLED PORK',
-    zoom: 0.95,
-    beats: [
-      { do: 'close', to: 23, gap: 118 },
-      { do: 'hit', at: 24, y: -200, gore: 3, kind: 'blunt' },
-      { do: 'lift', from: 24, to: 139, over: 34, height: 385, turn: -90 },
-      { do: 'strain', from: 78, to: 138, every: 6, y: -410 },
-    ],
-    kill: { at: 140, style: 'tear', stop: 14 },
-    end: 300,
-  },
+  finisher: first,
 };
