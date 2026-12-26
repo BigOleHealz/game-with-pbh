@@ -233,7 +233,7 @@ export class FighterBody {
       }
       actor.bore(view.hollow);
       this.bend(actor);
-      actor.carry(view.halo);
+      actor.carry(view.halo, view.gnawed?.fell);
       view.halo = null;
       this.fast = actor.trace(view.time, view.face, view.halted);
       view.palms.forEach((p, n) => {
@@ -249,7 +249,7 @@ export class FighterBody {
       else if (lost) this.undone.headless(actor, bones, view.headAt, view.headFace, true);
       else this.undone.mend();
       view.headAt = null;
-      actor.inside.update(flat ? null : view.peek);
+      actor.inside.update(flat ? null : view.peek, view.gnawed);
       return;
     }
     if (!card) return;

@@ -4,6 +4,7 @@ import { LINKS, sway, swayed } from '../cloth.ts';
 import {
   BackSide,
   Bone,
+  Box3,
   BufferAttribute,
   BufferGeometry,
   Group,
@@ -39,6 +40,15 @@ export interface Peek {
   wide?: number;
   /** How far it has moved since it was last drawn. */
   fast?: number;
+}
+/** Something has eaten them down to the bones. */
+export interface Gnawed {
+  /** How much of them is gone, from 0 to 1. The skin goes before the meat does. */
+  k: number;
+  /** Ticks since the bones stopped holding together. 0 while they stand. */
+  fell: number;
+  /** The ribs, and what they hang from, are somewhere else. */
+  ribs?: boolean;
 }
 /** Ticks that it takes to close. */
 export const SHUT = 9;
@@ -81,13 +91,33 @@ export const peekIn = /* glsl */ `
     diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.55, .05, .04), vec3(.75, .42, .22), smoothstep(1.4, 2.6, lip)), smoothstep(5., 3.6, lip));
   }`;
 
+/** For the skin, and for the lining, which goes later: `gnaw` is how much of it has been eaten. */
+export const gnawPars = /* glsl */ `
+  uniform float gnaw;
+  /** How long a place lasts. It goes in bites, and the ends of somebody go last. */
+  float lasts(vec3 p) {
+    return .12 + .5 * noise(p * 11.) + .24 * noise(p * 31. + 3.) + .14 * noise(p * 95.) - gnaw * 1.12;
+  }`;
+export const gnawIn = /* glsl */ `
+  float left = 9.;
+  if (gnaw > 0.) {
+    left = lasts(vRest);
+    if (left < 0.) discard;
+    float grain = noise(vRest * vec3(190., 26., 190.));
+    // what is under the skin, for as long as that takes to go too
+    vec3 raw = mix(vec3(.16, .006, .010), vec3(.46, .035, .035), grain);
+    raw = mix(raw, vec3(.62, .36, .22), smoothstep(.72, .86, noise(vRest * 60. + 9.)) * .5);
+    diffuseColor.rgb = mix(diffuseColor.rgb, raw, smoothstep(.17, .13, left) * step(.001, gnaw));
+  }`;
+
 /** The far wall of the hole: the inside of the skin, lined with muscle. */
-function lining(peek: Vector4, loose?: Insider['loose']) {
+function lining(peek: Vector4, gnaw: { value: number }, loose?: Insider['loose']) {
   const m = new MeshStandardMaterial({ side: BackSide, roughness: 0.4, envMapIntensity: 0.3 });
   m.customProgramCacheKey = () => (loose ? 'loose lining' : 'lining');
   m.onBeforeCompile = (s) => {
     withNoise(s);
     s.uniforms.peek = { value: peek };
+    s.uniforms.gnaw = gnaw;
     if (loose) s.uniforms.loose = loose;
     s.vertexShader = (loose ? sway(s.vertexShader) : s.vertexShader)
       .replace(
@@ -101,12 +131,13 @@ function lining(peek: Vector4, loose?: Insider['loose']) {
     s.fragmentShader = s.fragmentShader
       .replace(
         '#include <common>',
-        `#include <common>\nvarying vec3 vRest; varying float vWhat;\n${NOISE}${peekPars}`,
+        `#include <common>\nvarying vec3 vRest; varying float vWhat;\n${NOISE}${peekPars}${gnawPars}`,
       )
       .replace(
         '#include <color_fragment>',
         `// eyes, teeth and the mouth are in the way of the skull
         if (vWhat > .5) discard;
+        if (gnaw > 0. && lasts(vRest) < -.16) discard;
         // an arm in front of the hole has one of its own
         if (-vViewPosition.z > (viewMatrix * vec4(peek.xyz, 1.)).z + 9. && toHole(-vViewPosition, vRest) < 0.) discard;
         float strand = noise(vRest * vec3(190., 26., 190.)), clump = noise(vRest * 34.);
@@ -126,12 +157,16 @@ function lining(peek: Vector4, loose?: Insider['loose']) {
 }
 
 /** Bones, each splinter of which can fly off by itself. */
-function boneMaterial() {
+function boneMaterial(ribs = -1) {
   const u = {
       hitAt: { value: new Vector3() },
       hitWay: { value: new Vector3(1, 0, 0) },
       /** How far around it bones break, how badly, for how many ticks they have been flying, and how large they are. */
       hit: { value: new Vector4(40, 0, 0, 1) },
+      /** Picked clean: 1 or 0, ticks since they came apart, and 1 without the ribs. */
+      bare: { value: new Vector3() },
+      /** The joint that the ribs are on. */
+      ribs: { value: ribs },
     },
     m = new MeshStandardMaterial({ roughness: 0.5, envMapIntensity: 0.55 });
   m.customProgramCacheKey = () => 'splinters';
@@ -142,7 +177,7 @@ function boneMaterial() {
       .replace(
         '#include <common>',
         `#include <common>
-        attribute vec4 hub; uniform vec3 hitAt, hitWay; uniform vec4 hit; varying vec3 vRest; varying float vSnapped, vLoose;
+        attribute vec4 hub, knot; uniform vec3 hitAt, hitWay, bare; uniform float ribs; uniform vec4 hit; varying vec3 vRest; varying float vSnapped, vLoose;
         vec3 dice3(vec3 p) { p = fract(p * vec3(71.31, 83.17, 97.73)); p += dot(p, p.yzx + 19.19); return fract((p.xxy + p.yzz) * p.zyx) - .5; }
         vec3 roll(vec3 v, vec3 axis, float a) { return v * cos(a) + cross(axis, v) * sin(a) + axis * dot(axis, v) * (1. - cos(a)); }`,
       )
@@ -154,19 +189,35 @@ function boneMaterial() {
         float near1 = smoothstep(hit.x, hit.x * .12, distance(core, hitAt)) * step(.0001, hit.z);
         float go = near1 * hit.y * (1. - exp(-hit.z * .16)), angle = go * (luck.x + luck.y) * 9.;
         objectNormal = roll(objectNormal, spinOn, angle);
-        vRest = position; vSnapped = hub.w; vLoose = near1 * hit.y;`,
+        vRest = position; vSnapped = hub.w; vLoose = near1 * hit.y;
+        // whole bones, each of which tips over on its way down, and lies on its side
+        vec3 whole = (boneMatX * vec4(knot.xyz, 1.)).xyz, chance = dice3(knot.xyz * 5.3 + 2.);
+        float down = max(0., bare.y - (chance.x + .5) * 9.), high = max(1., whole.y - knot.w),
+          lands = sqrt(high / .42), way1 = min(1., down / lands), after = max(0., down - lands),
+          tipped = (way1 * way1 * 1.45 + .12 * sin(after * .5) * exp(-after * .14)) * sign(chance.y);
+        vec3 tipOn = normalize(vec3(chance.z, chance.x * .25, chance.y + .02));
+        if (bare.y > 0.) objectNormal = roll(objectNormal, tipOn, tipped);
+        if (bare.x > .5) vSnapped *= .25;`,
       )
       .replace(
         '#include <skinning_vertex>',
         `#include <skinning_vertex>
         vec3 out1 = normalize(core - hitAt + luck * 14. + hitWay * hit.x * .35);
         transformed = core + roll(transformed - core, spinOn, angle) * hit.w
-          + (out1 * (22. + 46. * (luck.z + .5)) + hitWay * 26.) * go - vec3(0., near1 * hit.z * hit.z * .012, 0.);`,
+          + (out1 * (22. + 46. * (luck.z + .5)) + hitWay * 26.) * go - vec3(0., near1 * hit.z * hit.z * .012, 0.);
+        if (bare.y > 0.) {
+          float hop = abs(sin(after * .24)) * exp(-after * .1) * 16.;
+          transformed = whole + roll(transformed - whole, tipOn, tipped);
+          transformed.y += mix(0., knot.w - whole.y, way1 * way1) + hop;
+          transformed.xz += chance.zx * (way1 * 120. + 26. * (1. - exp(-after * .1)));
+          transformed.y = max(transformed.y, 1.5);
+        }
+        if (bare.z > .5 && abs(skinIndex.x - ribs) < .5) transformed = vec3(0., -900., 0.);`,
       );
     s.fragmentShader = s.fragmentShader
       .replace(
         '#include <common>',
-        `#include <common>\nvarying vec3 vRest; varying float vSnapped, vLoose; uniform vec3 hitAt;\n${NOISE}`,
+        `#include <common>\nvarying vec3 vRest; varying float vSnapped, vLoose; uniform vec3 hitAt, bare;\n${NOISE}`,
       )
       .replace(
         '#include <color_fragment>',
@@ -174,7 +225,8 @@ function boneMaterial() {
         diffuseColor.rgb = mix(vec3(.40, .29, .16), vec3(.66, .54, .37), n1 * .6 + grain * .4) * (.78 + .3 * n2);
         // it gets darker towards the back of the hole
         vec3 seen = -vViewPosition;
-        diffuseColor.rgb *= mix(.30, 1., smoothstep(-34., 16., seen.z - (viewMatrix * vec4(hitAt, 1.)).z));
+        diffuseColor.rgb *= mix(.30, 1., max(bare.x, smoothstep(-34., 16., seen.z - (viewMatrix * vec4(hitAt, 1.)).z)));
+        diffuseColor.rgb *= 1. + bare.x * .55;
         // sinew and blood cling to it, more of it where it broke
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.26, .012, .012), smoothstep(.58 - vLoose * .1, .72, noise(vRest * 38. + 7.) * .7 + n2 * .3) * .85);
         diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.20, .008, .008), vec3(.52, .15, .09), n2), smoothstep(.2, .7, vSnapped));`,
@@ -202,6 +254,7 @@ export function insideSample() {
   at('position', 3, [0, 0, 0, 1, 0, 0, 0, 1, 0]);
   at('normal', 3, [0, 0, 1, 0, 0, 1, 0, 0, 1]);
   at('hub', 4, Array(12).fill(0));
+  at('knot', 4, Array(12).fill(0));
   at('_part', 3, Array(9).fill(0));
   at('_looseat', 4, Array(12).fill(0));
   at('_looseby', 4, Array(12).fill(0));
@@ -211,7 +264,11 @@ export function insideSample() {
     all = new Group();
   // the kind for loose clothes too
   const loose = { value: new Float32Array(LINKS * 12) };
-  for (const m of [lining(new Vector4()), lining(new Vector4(), loose), boneMaterial().m]) {
+  for (const m of [
+    lining(new Vector4(), { value: 0 }),
+    lining(new Vector4(), { value: 0 }, loose),
+    boneMaterial().m,
+  ]) {
     const o = new SkinnedMesh(one, m);
     o.bind(rig, new Matrix4());
     o.frustumCulled = false;
@@ -220,6 +277,25 @@ export function insideSample() {
   return all;
 }
 
+/** The middle of everything that goes along with a joint, and half of how thick that is, in world units. */
+function knots({ on, position }: Splinters) {
+  const out = new Float32Array(on.length * 4),
+    boxes = new Map<number, Box3>(),
+    at = new Vector3();
+  on.forEach((j, i) => {
+    let box = boxes.get(j);
+    if (!box) boxes.set(j, (box = new Box3()));
+    box.expandByPoint(at.fromArray(position, i * 3));
+  });
+  const all = new Map(
+    [...boxes].map(([j, box]) => {
+      const { x, y, z } = box.getSize(at);
+      return [j, [...box.getCenter(new Vector3()).toArray(), Math.min(x, y, z) * 0.42 * 179]];
+    }),
+  );
+  on.forEach((j, i) => out.set(all.get(j)!, i * 4));
+  return out;
+}
 export function bonesGeometry(s: Splinters) {
   const g = new BufferGeometry(),
     n = s.on.length,
@@ -232,6 +308,7 @@ export function bonesGeometry(s: Splinters) {
   g.setAttribute('position', new BufferAttribute(s.position, 3));
   g.setAttribute('normal', new BufferAttribute(s.normal, 3));
   g.setAttribute('hub', new BufferAttribute(s.hub, 4));
+  g.setAttribute('knot', new BufferAttribute(knots(s), 4));
   g.setAttribute('skinIndex', new BufferAttribute(on, 4));
   g.setAttribute('skinWeight', new BufferAttribute(weight, 4));
   g.setIndex(new BufferAttribute(s.index, 1));
@@ -255,17 +332,20 @@ export class Inside {
   readonly object = new Group();
   private it: Insider;
   private rig: Skeleton;
-  private look = boneMaterial();
+  private look: ReturnType<typeof boneMaterial>;
   private wall: MeshStandardMaterial;
   private made = false;
   /** Shared with the skin. */
   readonly peek: Vector4;
+  private gnaw: { value: number };
 
-  constructor(it: Insider, rig: Skeleton, peek: Vector4) {
+  constructor(it: Insider, rig: Skeleton, peek: Vector4, gnaw: { value: number }) {
     this.it = it;
     this.rig = rig;
     this.peek = peek;
-    this.wall = lining(peek, it.loose);
+    this.gnaw = gnaw;
+    this.look = boneMaterial(it.joints.indexOf('chest'));
+    this.wall = lining(peek, gnaw, it.loose);
     this.object.visible = false;
   }
   private add(g: BufferGeometry, m: MeshStandardMaterial) {
@@ -286,11 +366,15 @@ export class Inside {
   }
 
   /** Call this once the joints are where they belong. */
-  update(p: Peek | null) {
-    this.object.visible = !!p;
+  update(p: Peek | null, eaten: Gnawed | null = null) {
+    this.object.visible = !!p || !!eaten?.k;
     this.peek.w = 0;
-    if (!p) return;
-    this.make();
+    this.gnaw.value = eaten?.k ?? 0;
+    const { bare, hit } = this.look.u;
+    bare.value.set(eaten?.k ? 1 : 0, eaten?.fell ?? 0, eaten?.ribs ? 1 : 0);
+    if (this.object.visible) this.make();
+    if (eaten?.k) hit.value.set(1, 0, 0, 1);
+    if (!p || eaten?.k) return;
     const { it, look, rig } = this,
       [name, usual] = SPOTS[p.spot],
       limb = p.spot === 'arm' || p.spot === 'leg',
@@ -312,7 +396,7 @@ export class Inside {
     p.fast = p.at?.distanceTo(at);
     p.at = at;
     p.wide = wide * p.size;
-    const { hitAt, hitWay, hit } = look.u;
+    const { hitAt, hitWay } = look.u;
     hitAt.value.copy(at).addScaledVector(p.way, -wide * 0.25);
     hitWay.value.copy(p.way);
     hit.value.set(wide * (0.85 + 0.5 * p.force), p.force, Math.max(0, p.t - p.breaks), shut);
