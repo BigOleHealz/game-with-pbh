@@ -423,7 +423,7 @@ function build(s: Shared): Scenery {
   );
   for (const x of racks) add(shade(rod(12, 12, 280, 'steel', CHROME, 0, 6).translate(x, 160, BACK)));
   // jars, whose tenants have an opinion
-  const jars = [-905, -420, 420, 905].map((x, i) => {
+  const jars = [-905, -555, 555, 905].map((x, i) => {
     const j = specimenJar(s);
     j.object.position.set(x, 44 + 62 * 1.3, BACK);
     j.object.scale.setScalar(1.3);

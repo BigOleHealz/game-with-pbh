@@ -389,7 +389,7 @@ export const STAGES = {
     music: 'theatre',
     objects: [
       // gas under pressure, which burns
-      ...[-430, 430].map((x) => ({
+      ...[-700, 700].map((x) => ({
         kind: 'tank',
         x,
         half: 48,
@@ -400,7 +400,7 @@ export const STAGES = {
         lift: { dmg: 19, slam: 23, speed: 21, kb: 18 },
       })),
       // somebody who has been kept
-      ...[-700, 700].map((x) => ({
+      ...[-430, 430].map((x) => ({
         kind: 'jar',
         x,
         half: 50,
