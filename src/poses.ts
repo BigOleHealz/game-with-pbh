@@ -18,6 +18,9 @@ export type Atk = {
   run?: boolean;
   /** How far it takes them off the floor, for the look of it only. In world units. */
   hop?: number;
+  /** On the way back from it, for whoever ends up on the floor: poses, each with the frame after the contact that it
+   *  lasts until and how fast to blend into it. */
+  back?: [until: number, pose: Pose, rate: number][];
 };
 
 /** Both legs folded, for crouching poses. */
